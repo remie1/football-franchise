@@ -16,22 +16,21 @@
  *    LOOPER_FREE) whose record stands at the snap (`standingRecordsOf`: a twist that frees a
  *    man again replaces the record he carries, his own or one a passed-off twist handed him) is one exactly when the bundle carries a late
  *    block and the arm's reading gives him a toucher off the clock (`freeRunKey.ts`: reading A, any hand; otherwise a touched man,
- *    D19). Under S each such CHECK has its late beat and no other CHECK has one. The beat comes
- *    after every pickup and stunt CHECK and before the play's first TICK. The late man has no
- *    `pass_rush_rep`, so no step-1 beat, and no `:jitter` roll; his ticks rise and none is before
+ *    D19). No other CHECK has late ticks. The late man has no
+ *    `pass_rush_rep` and no `:jitter` roll; his ticks rise and none is before
  *    `t_e`. Every `RUSH_THREAT` for him keeps his origin (PICKUP_LOST for a pickup's CHECK,
  *    STUNT_LOOPER for a stunt's) and names the touching CHECK; none comes before his beat tick, so
  *    none at the snap; and the first late tick from the beat tick (a RUSHER_WINS_REP tick) is
  *    followed on its own tick by his TRAVELLING threat.
  *  - **`s3Census`** (reported, never graded): the late blocks by the touching CHECK's band and kind,
- *    how many reached their beat tick, how many the play ended before, the carried ones (beat's
+ *    how many reached their beat tick, how many the play ended before, the carried ones (the late tick's
  *    first actor not the CHECK's rusher), the untouched exchanges (AM-2: a LATE_EXCHANGE with no
  *    looper blocker), and the men on the free-run clock under the arm's reading by origin (each
  *    rusher's first threat, as `metrics/collect.ts`'s key reads him).
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
-import { beatTickOf, lateBreakingTimeS, lateRepMargin } from "./clocks.js";
+import { lateRepMargin } from "./clocks.js";
 import { centerOfEvents, clockKeyOf, isTouched, onClockUnder, touchOfCheck, type ClockKey, type Touch } from "./freeRunKey.js";
 import { dialsOf, isS3Play, s1PlaysOf, type CheckAt, type Dials, type LateBlockAt, type S1Play } from "./s1Stream.js";
 
@@ -143,17 +142,9 @@ export function standingRecordsOf(play: Pick<S1Play, "checks">): ReadonlySet<str
   return new Set(carried.values());
 }
 
-/** The late block's beat tick on S, from its beat's U and the arm's dials (undefined: held the whole play, or not S). */
-export function lateBeatTickOf(b: LateBlockAt, d: Dials): number | undefined {
-  const late = d.tunables.blitzPickup.lateBlock;
-  const u = b.beat?.c.roll?.raw;
-  if (d.shape !== "S" || d.s === undefined || late === undefined || u === undefined) return undefined;
-  return beatTickOf(lateBreakingTimeS(lateRepMargin(b.touching.c.margin), u, late.engageSeconds, late.weakMultiplier, d.s), d.clock);
-}
-
-/** The late man: the beat's first actor (S), else the first tick's (L). */
+/** The late man: the first tick's first actor. */
 function lateManOf(b: LateBlockAt): string | undefined {
-  const first = b.beat?.c.actors[0] ?? b.ticks[0]?.c.actors[0];
+  const first = b.ticks[0]?.c.actors[0];
   return first === undefined ? undefined : String(first);
 }
 
@@ -185,7 +176,7 @@ export interface LateBlockFold extends S3CheckFold {
   /** Late blocks read, and the CHECKs the arm's reading made late blocks of. */
   lateBlocks: number;
   expected: number;
-  /** Late blocks whose beaten threat was published (S: the play reached the beat tick). */
+  /** Late blocks whose beaten threat was published. */
   beaten: number;
   /** Late ticks read. */
   ticks: number;
@@ -210,22 +201,16 @@ export function lateBlockCheck(fold: LateBlockFold, play: S1Play, tunables: Tuna
   for (const b of play.lateBlocks) blockOf.set(b.touching.c.roll?.rngLabel ?? "", b);
   const standing = standingRecordsOf(play);
   const center = centerOfEvents(play.events);
-  let lastTouching = -1;
   for (const k of play.checks) {
     if (!isTouchingKind(k.c.checkKind) || k.c.roll === undefined) continue;
-    lastTouching = Math.max(lastTouching, k.index);
     const touch = touchOfCheck(k.c, center);
     if (touch === undefined || !standing.has(k.c.roll.rngLabel)) continue;
     const expected = expectsLateBlock(tunables, key, k.c.checkKind, touch);
     if (expected) fold.expected += 1;
     const b = blockOf.get(k.c.roll.rngLabel);
-    if (d.shape === "S") {
-      if (expected && b?.beat === undefined) fail(fold, at(play, k), `a ${String(touch.band)} CHECK the arm's reading (${key.reading}) makes a late block has no late beat`);
-      if (!expected && b !== undefined) fail(fold, at(play, k), `a ${String(touch.band)} CHECK the arm's reading (${key.reading}) does not make a late block has one`);
-    } else if (!expected && b !== undefined) fail(fold, at(play, k), `a ${String(touch.band)} CHECK the arm's reading (${key.reading}) does not make a late block has late ticks`);
+    if (!expected && b !== undefined) fail(fold, at(play, k), `a ${String(touch.band)} CHECK the arm's reading (${key.reading}) does not make a late block has late ticks`);
   }
   if (play.lateBlocks.length === 0) return;
-  const firstTick = play.events.findIndex(({ event }) => event.type === "TICK");
   const threats = threatsOf(play);
   for (const b of play.lateBlocks) {
     fold.lateBlocks += 1;
@@ -236,11 +221,7 @@ export function lateBlockCheck(fold: LateBlockFold, play: S1Play, tunables: Tuna
       fail(fold, at(play, b.touching), "a late block with no man named");
       continue;
     }
-    if (b.beat !== undefined) {
-      if (b.beat.index < lastTouching) fail(fold, at(play, b.beat), "the late beat comes before the play's last pickup or stunt CHECK");
-      if (firstTick >= 0 && b.beat.index > firstTick) fail(fold, at(play, b.beat), "the late beat comes after the play's first TICK");
-    }
-    // No rep, so no step-1 beat, and no jitter die for the late man.
+    // No rep and no jitter die for the late man.
     for (const k of play.checks) {
       if (k.c.checkKind === "pass_rush_rep" && String(k.c.actors[0]) === man) fail(fold, at(play, k), `the late man ${man} has a pass_rush_rep`);
       for (const r of [k.c.roll, k.c.opposedRoll]) {
@@ -260,9 +241,9 @@ export function lateBlockCheck(fold: LateBlockFold, play: S1Play, tunables: Tuna
       if (t.origin !== origin) fail(fold, at(play), `the late man ${man}'s ${t.state} at ${String(t.tick)} has origin ${t.origin}, not ${String(origin)}`);
       if (t.rollRef !== label) fail(fold, at(play), `the late man ${man}'s ${t.state} at ${String(t.tick)} names ${t.rollRef}, not the touching CHECK`);
     }
-    // The beat tick: S from the beat's U; L at the first RUSHER_WINS_REP late tick.
+    // The beat tick: the first RUSHER_WINS_REP late tick.
     const winFloor = d.bands.win;
-    const beatTick = d.shape === "S" ? lateBeatTickOf(b, d) : b.ticks.find((k) => k.c.margin >= winFloor)?.tick;
+    const beatTick = b.ticks.find((k) => k.c.margin >= winFloor)?.tick;
     const first = his[0];
     if (first !== undefined && (beatTick === undefined || first.tick < beatTick - TOLERANCE)) {
       fail(fold, at(play), `the late man ${man}'s first threat at ${String(first.tick)} comes before his beat tick ${String(beatTick)}`);
@@ -287,7 +268,7 @@ export interface S3CensusFold {
   /** Late blocks whose play reached the beat tick (a late tick at or past it), and those it ended before. */
   reachedBeat: number;
   heldThePlay: number;
-  /** Late beats whose first actor is not the CHECK's own rusher or looper (a carried record). */
+  /** Late blocks whose first actor is not the CHECK's own rusher or looper (a carried record). */
   carried: number;
   /** AM-2's untouched exchange: a LATE_EXCHANGE stunt CHECK with no looper blocker. */
   untouchedExchanges: number;
@@ -352,7 +333,7 @@ export function s3Census(fold: S3CensusFold, play: S1Play, tunables: Tunables): 
     bump(fold.lateByBand, String(b.touching.c.band));
     bump(fold.lateByKind, b.touching.c.checkKind);
     bump(fold.lateByM, String(lateRepMargin(b.touching.c.margin)));
-    const beatTick = d.shape === "S" ? lateBeatTickOf(b, d) : b.ticks.find((k) => k.c.margin >= d.bands.win)?.tick;
+    const beatTick = b.ticks.find((k) => k.c.margin >= d.bands.win)?.tick;
     if (beatTick !== undefined && b.ticks.some((k) => k.tick >= beatTick - TOLERANCE)) fold.reachedBeat += 1;
     else fold.heldThePlay += 1;
     const man = lateManOf(b);

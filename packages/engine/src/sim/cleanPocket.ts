@@ -3,8 +3,8 @@
  * CHECKLIST, as pure functions.
  *
  * Every function here is called by `sim/passPlay.ts` only behind `rules.cleanPocket !== undefined`
- * (the `pocket.cleanPocket` block, `sim/pocketRules.ts`), which only a `pocket-1` bundle of shape S
- * or L can carry. Under `legacy`, every `pocket-1.s1` to `.s4` bundle and kind T none of them is
+ * (the `pocket.cleanPocket` block, `sim/pocketRules.ts`), which only a `pocket-1` bundle on the block
+ * clock can carry. Under `legacy`, every `pocket-1.s1` to `.s4` bundle and kind T none of them is
  * called, so their plays run today's code path (P-18's spies, `test/pocketLegacyIsolation.test.ts`).
  *
  * What the block does, item by item (the design's letters, ADR-089 §4.6):
@@ -129,6 +129,8 @@ export interface CleanPickArgs {
   readonly moveOffered: boolean;
   /** `breakOut` is on. */
   readonly escapeOffered: boolean;
+  /** ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. Left out, today's. */
+  readonly laneShut?: boolean;
   /** The play's `movement` fork; the pick forks `t<tick>:clean` from it. */
   readonly movementRng: Rng;
 }
@@ -158,6 +160,7 @@ export function resolveCleanPick(args: CleanPickArgs): PocketMovementOutcome | u
     stepUpsUsed: args.stepUpsUsed,
     throwawayAvailable: false,
     urgency: 0,
+    ...(args.laneShut === undefined ? {} : { laneShut: args.laneShut }),
   });
   const offered = ranked.filter((r) =>
     r.response === "STEP_UP" ? args.moveOffered : r.response === "ESCAPE" ? args.escapeOffered : false,

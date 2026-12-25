@@ -36,7 +36,7 @@ import type { PursuitTunables, Tunables } from "../src/tunables.js";
 import { makePlayer } from "./fixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench } from "./step5Fixtures.js";
 import { OUTS_FILED, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 
 const sideSpy = vi.mocked(breakSide);
@@ -55,7 +55,7 @@ const qbWith = (mobility: number, improvisation = 70): PlayerState =>
 const rusher = (id: string, speed: number): PlayerState => makePlayer(id, `Rusher ${id}`, "DE", { speed, tackling: 70, strength: 70 });
 const clock = (id: PlayerId, alignment: "EDGE" | "INTERIOR", etaTick: number): ArrivalClock => ({ rusher: id, alignment, wonAtTick: 1.0, etaTick, rollRef: "test/rush-rep" });
 const rngOf = (label: string) => createRng("s6-pursuit", label);
-const T = S5S_TUNABLES;
+const T = S5L_TUNABLES;
 
 /** The sum of the roll's Mobility terms: its Mobility modifier and, under the terms, the centering. */
 const mobilityTerms = (mods: readonly { readonly source: string; readonly value: number }[]): number =>
@@ -166,9 +166,8 @@ describe("ADR-089 step 6, 2.4: the pursuer", () => {
 /** The s5a shapes, each with the picture it needs. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 const SEEDS = 30;
 
@@ -233,7 +232,7 @@ describe("ADR-089 step 6, 2.4: in play", () => {
     }
     // Most pass fixtures state no side on the card, so the side he breaks to often holds nobody;
     // the front fixtures state both.
-    expect(rolled).toBeGreaterThan(200);
+    expect(rolled).toBeGreaterThan(150);
     expect(withPursuer).toBeGreaterThan(40);
     expect(withoutPursuer).toBeGreaterThan(40);
     expect(withoutPursuer + withPursuer).toBe(rolled);

@@ -23,6 +23,10 @@
  * `pnpm --filter @ff/calibration pocket -- --step 1 --digests --out <file>` (the 50-game folds,
  * events and stamps), and by a scratch run of the same `goldenGames` folds with `first: 10`, which
  * also showed the first 10 games of the 50-game run equal to a 10-game run (`first10`).
+ *
+ * THESE PINS AS RECORDS. An arm here that runs shape S (the sudden block clock, deleted under
+ * ADR-089 M.12) is not built or played at head: its folds stay as records and replay at commit
+ * 29f847ef. The suite plays the pinned arms that run on the block clock.
  */
 import type { CallerVersion } from "../caller/anticipate.js";
 import type { ArmId } from "./arms.js";

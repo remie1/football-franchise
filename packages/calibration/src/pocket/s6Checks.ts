@@ -355,6 +355,24 @@ function ratingOfQb(players: ReadonlyMap<string, PlayerState> | undefined, qb: s
 }
 
 /**
+ * The yards behind the line a play's scramble starts from, for S-13; `undefined` when unreadable. ADR-089 M, R21 (A9, one
+ * real drop): under the places it is his real depth at the tick he left the pocket, whole yards, read from that tick's
+ * POCKET_PLACES frame (the last frame at or before it); a play with no frame reads the card's drop.
+ */
+export function scrambleDropOf(xs: readonly Pick<Indexed, "type" | "payload">[], pursuitTick: number | undefined, call: Dropback["start"]["call"]): number | undefined {
+  const frames = xs.filter((x) => x.type === "POCKET_PLACES");
+  if (frames.length > 0) {
+    const left = frames.filter((x) => Number(x.payload["seconds"]) <= (pursuitTick ?? Number.POSITIVE_INFINITY) + TOL).at(-1);
+    return left === undefined ? undefined : Math.round(-(left.payload["qb"] as { readonly y: number }).y);
+  }
+  try {
+    return dropOfCall(call);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * One step-6 play into the proofs and the counts: `d` its dropback, `s6` its step-6 reading, `x5` its
  * step-5 reading (the clean expiries and the drop floor), `xs` its events with their ticks.
  */
@@ -454,12 +472,7 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
     if (start === undefined) {
       if (y < 0) fault(L, "S-13", `${where}: a scramble run of ${String(y)} yards, behind the line, without the scramble start`);
     } else {
-      let drop: number | undefined;
-      try {
-        drop = dropOfCall(d.start.call);
-      } catch {
-        drop = undefined;
-      }
+      const drop = scrambleDropOf(xs, d.pursuitTick, d.start.call);
       if (drop === undefined) bump(c, "dropUnread");
       else if (start === "ZERO_GAIN_ONLY") {
         if (y <= 0 && !same(y, -drop)) fault(L, "S-13", `${where}: a failed scramble of ${String(y)} yards, not minus the drop ${String(drop)} (ZERO_GAIN_ONLY)`);

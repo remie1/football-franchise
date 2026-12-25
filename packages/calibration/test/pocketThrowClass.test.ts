@@ -189,27 +189,15 @@ describe("the dropback reader", () => {
   });
 });
 
-// ADR-089 P3, guarded before it lands (K-a): only a `pass_rush_tick` may lack a roll (shape S's
-// tick, which draws no die). Built loosely, as a newer engine's file would carry it.
-describe("ADR-089 P3: the dropback reader and a CHECK with no die", () => {
-  const d100 = (raw: number, rngLabel: string) => ({ die: "d100", raw, modifiers: [], total: raw, rngLabel });
-  const rolledTick: Ev = {
-    type: "CHECK",
-    payload: { checkKind: "pass_rush_tick", actors: ["de1", "lt"], roll: d100(60, "t1.0/de1:jitter"), opposedRoll: d100(50, "t1.0/lt:jitter"), tier: "MARGINAL_SUCCESS", band: "STALEMATE", margin: 2, testsAttrs: [], rollRef: "rep/de1" },
-  };
+// Every CHECK the dropback reader reads carries its roll (the dieless tick is deleted, ADR-089 M.12).
+describe("the dropback reader and a CHECK with no die", () => {
   const dieless = (checkKind: string): Ev => ({
     type: "CHECK",
-    payload: { checkKind, actors: ["de1", "lt"], tier: "TIE", band: "STALEMATE", margin: 0, testsAttrs: [], rollRef: "beat/rep/de1" },
+    payload: { checkKind, actors: ["de1", "lt"], tier: "TIE", band: "STALEMATE", margin: 0, testsAttrs: [], rollRef: "rep/de1" },
   });
 
-  it("leaves a pass_rush_tick with no die out of the dropback's checks, and reads the rest", () => {
-    const d = one(play([tick(0.5), dieless("pass_rush_tick"), tick(1.0), rolledTick, read("wr1", 62), decide("THROW", "wr1"), thrown("wr1"), caught(true), result(12)]));
-    expect(d.checks.map((c) => [c.tick, c.rngLabel, c.rollTotal, c.opposedTotal])).toEqual([[1.0, "t1.0/de1:jitter", 60, 50]]);
-    expect(throwClassOf(d, T).cls).toBe("PROGRESSION");
-  });
-
-  it("refuses any other kind of CHECK with no roll", () => {
-    expect(() => dropbacksOf(play([tick(0.5), dieless("blitz_pickup"), result(0)]))).toThrow(/a blitz_pickup CHECK without a roll/);
+  it.each(["pass_rush_tick", "blitz_pickup"])("refuses a %s with no roll", (kind) => {
+    expect(() => dropbacksOf(play([tick(0.5), dieless(kind), result(0)]))).toThrow(new RegExp(`a ${kind} CHECK without a roll`));
   });
 });
 

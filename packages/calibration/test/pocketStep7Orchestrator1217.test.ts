@@ -11,13 +11,12 @@
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
-import { shapeSBreakingTime } from "../src/pocket/clocks.js";
 import type { S5Dropback } from "../src/pocket/s5Stream.js";
 import { checkStep7Play, emptyStep7LeagueFolds } from "../src/pocket/s7Checks.js";
 import { feelOf, liveBefore, readS7Play, registeredAt, registeredBy, s7ThreatPartsAt } from "../src/pocket/s7Stream.js";
 import { outsOf } from "../src/pocket/s6Stream.js";
 import { playsOf, readDropback } from "../src/pocket/throwClass.js";
-import { check, decision, onePlay, status, thrown, tick, type Body } from "./s6Fixtures.js";
+import { decision, onePlay, status, thrown, tick, type Body } from "./s6Fixtures.js";
 import { dodge, dodgeLabel, escapeRoll, feelCheck, hit7, look, mustActPick, pick, S7, step7TreeOf, threat7 } from "./s7Fixtures.js";
 
 const JF1 = step7TreeOf("JF1");
@@ -35,56 +34,6 @@ function playOf(body: readonly Body[], tunables: Tunables, moves: Readonly<Recor
   return { d: readDropback(slice)!, s7: readS7Play(slice.events, tunables)! };
 }
 const n = (L: ReturnType<typeof emptyStep7LeagueFolds>, id: string): number => L.faults[id]?.n ?? 0;
-const folds = (body: readonly Body[], tunables: Tunables, moves: Readonly<Record<string, string>> = {}) => {
-  const { d, s7 } = playOf(body, tunables, moves);
-  const L = emptyStep7LeagueFolds();
-  checkStep7Play(L, tunables, d, s7, {});
-  return L;
-};
-
-// --- R8 ------------------------------------------------------------------------------------------------
-
-/** The uniform a `pass_rush_beat` draws for a breaking time `T` on rep margin `m` under the bundle's own dials (the inverse of `shapeSBreakingTime`). */
-function uniformFor(tunables: Tunables, m: number, T: number): number {
-  const beat = tunables.passRush.beatClock!;
-  const scale = shapeSBreakingTime(m, Math.exp(-1), { theta: beat.thetaSeconds, k: beat.shape, beta: beat.ratingWeight });
-  return Math.exp(-((T / scale) ** (beat.shape)));
-}
-const REP = "g:play:1/rush/dt1:rep";
-const BEAT = "g:play:1/rush/beat/g:play:1/rush/dt1:rep";
-const repChecks = (margin: number, T: number): Body[] => [
-  check("pass_rush_rep", REP, { actors: ["dt1", "ot1"], margin }),
-  { type: "CHECK", payload: { checkKind: "pass_rush_beat", actors: ["dt1", "ot1"], roll: { die: "uniform", raw: uniformFor(JF1, margin, T), modifiers: [], total: 0, rngLabel: BEAT }, tier: "TIE", margin, testsAttrs: [], rollRef: REP } },
-];
-/**
- * g:2024:w1:t:29@t:02:r0:play:99's shape: the bull rusher dt1's rep is won at a breaking time of 1.9 s (beat tick 2.0, push window
- * first tick 1.0), no RUSH_THREAT of his is ever published, the ball leaves at 2.0, and his `:feel` (no rollRef) is drawn on it.
- */
-const noThreatPush = (): Body[] => [tick(0.5), status("CLEAN"), ...repChecks(5, 1.9), tick(1), status("CLEAN"), tick(1.5), status("CLEAN"), tick(2), status("CLEAN"), feelCheck("dt1", 2, -20), thrown("wr1")];
-
-describe("Orchestrator ruling 2026-12-17 R8: a PUSH man with no threat is registered at his push window's first tick", () => {
-  it("registers dt1 (POWER, margin 5) EARLY with cause PUSH at tick 1.0 and passes S-32 for his :feel with no rollRef", () => {
-    const { s7 } = playOf(noThreatPush(), JF1, { dt1: "POWER" });
-    expect(s7.threats.filter((x) => x.rusher === "dt1")).toEqual([]);
-    const feel = feelOf(s7, "dt1")!;
-    expect(feel.rollRef).toBeUndefined();
-    expect(registeredAt(s7, "dt1", feel.index)).toBe(true);
-    expect(registeredBy(s7, "dt1", feel.index)?.cause).toBe("PUSH");
-    expect(registeredAt(s7, "dt1", s7.tickEvents.find((x) => x.tick === 1)!.index)).toBe(false);
-    expect(n(folds(noThreatPush(), JF1, { dt1: "POWER" }), "S-32")).toBe(0);
-  });
-  it("the reading the ruling replaced (no threat, no registration) faulted S-32; it still does for a man the PUSH class does not name", () => {
-    expect(n(folds(noThreatPush(), JF1, { dt1: "SPEED" }), "S-32")).toBe(1);
-    // A POWER rep outside the card's PUSH range (15 or more) is no bull rusher either.
-    const big = [tick(0.5), status("CLEAN"), ...repChecks(20, 1.9), tick(1), status("CLEAN"), tick(1.5), status("CLEAN"), tick(2), status("CLEAN"), feelCheck("dt1", 2, -20), thrown("wr1")];
-    expect(n(folds(big, JF1, { dt1: "POWER" }), "S-32")).toBe(1);
-  });
-  it("does not register him when his beat falls after the play's last tick (the window then reports no tick), and leaves a man with a threat to his threat", () => {
-    const never = [tick(0.5), status("CLEAN"), ...repChecks(5, 40), tick(1), status("CLEAN"), thrown("wr1")];
-    const { s7 } = playOf(never, JF1, { dt1: "POWER" });
-    expect(registeredAt(s7, "dt1", s7.ticks.length)).toBe(false);
-  });
-});
 
 // --- R9 ------------------------------------------------------------------------------------------------
 

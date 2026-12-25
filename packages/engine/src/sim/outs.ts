@@ -4,7 +4,7 @@
  *
  * Every function here is called by `sim/passPlay.ts` only behind `rules.outs !== undefined` (the
  * `pocket.outs` block, `sim/pocketRules.ts`), and each only behind its own part's leaf. Only a
- * `pocket-1` bundle of shape S or L can carry the block. P9 to P12 have been in contracts since
+ * `pocket-1` bundle on the block clock can carry the block. P9 to P12 have been in contracts since
  * `d9596ce` and P20 since `ce6abaf`, so from the lift (`3ae42a2`) on no petition refuses a tree
  * carrying it but one with the unseen answer's leaf (`caughtSeen` `UNSEEN_IF_UNREGISTERED`), which
  * `step6Gate` refuses before the first die until P21 is lifted. A test reaches that leaf, or
@@ -27,7 +27,7 @@
  * - **2.2 The scramble start** (`scrambleStartYards`, `scrambleRunYards`; AM-13 `scrambleStart`:
  *   `ZERO_GAIN_ONLY`, recommended and the owner's answer in AM-13's `ownersWord`, each bundle's
  *   leaf): under `ZERO_GAIN_ONLY` a scramble run that gains nothing ends where he is, at minus the
- *   card's `dropDepthYards` (5.0 shotgun, 7.0 under center, D22), its zone events the run as
+ *   depth (the card's `dropDepthYards`, 5.0 shotgun, 7.0 under center, D22; under the places, ADR-089 A9, his real depth at the tick he leaves the pocket, moves included), its zone events the run as
  *   played; under `EVERY_RUN` every run starts there. The run's dice do not change.
  * - **2.3 The escape cap and the spent case** (`escapeRollSpends`, `escapeLeft`, `spentBranch`;
  *   AM-13 `escapeCap`, CHOSEN, and `spentChecklist`: `HOLD`, recommended and the owner's answer in
@@ -172,7 +172,7 @@ export function throwawayLegalInPocket(f: ThrowawayFacts): boolean {
 /**
  * 2.2 (AM-13 `scrambleStart`, by the owner's answer): where a scramble run starts, passed to
  * `advanceCarrier` as its start. Under `EVERY_RUN` (the design's words, "The run starts where he
- * is", ADR-089:727, :755) every run starts at minus the card's `dropDepthYards`, so its zone events
+ * is", ADR-089:727, :755) every run starts at minus his depth (the card's `dropDepthYards`; under the places his real depth at the tick he leaves the pocket, A9, rounded to whole yards by the caller), so its zone events
  * count from there and a tackle in the first zone can end behind the line. Under `ZERO_GAIN_ONLY`
  * the run starts at the line, as today: `undefined`, no start.
  */
@@ -183,8 +183,8 @@ export function scrambleStartYards(start: ScrambleStart, dropDepthYards: number)
 /**
  * 2.2: a scramble run's yards as `RUN_RESOLUTION.yards` and the play's result carry them. Under
  * `ZERO_GAIN_ONLY` (the design's pricing of the clause it grades, "zero-yard scrambles rescored",
- * ADR-089:754, :774) a run that gains nothing (0 yards or fewer) ends where he is, at minus the
- * card's `dropDepthYards`, and every other run keeps its yards; its zone events stay the run as
+ * ADR-089:754, :774) a run that gains nothing (0 yards or fewer) ends where he is, at minus his
+ * depth (the card's `dropDepthYards`; under the places his real depth at that tick, A9), and every other run keeps its yards; its zone events stay the run as
  * played (zone 1, 0 yards), as a designed run's tackle for loss breaks the zone sum. Under
  * `EVERY_RUN` the run's own yards, already counted from his start.
  */

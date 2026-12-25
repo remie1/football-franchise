@@ -34,7 +34,7 @@ import { DEFAULT_TUNABLES, applyTunablePatch } from "../src/tunables.js";
 import type { Tunables } from "../src/tunables.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, floorOfPlay, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, floorOfPlay, tickOfEvent } from "./step5Fixtures.js";
 import { OUTS_OFF, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 
 const ruleSpy = vi.mocked(throwawayLegalInPocket);
@@ -43,7 +43,6 @@ afterEach(() => ruleSpy.mockClear());
 /** The three s5a shapes, each with the picture it needs. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
 ];
 

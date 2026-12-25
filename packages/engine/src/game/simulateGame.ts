@@ -67,7 +67,7 @@ import { crewOnRecord, officiatingGameOf } from "../officials/officials.js";
 import { groundingAfterPlay } from "../sim/grounding.js";
 import { rollD100 } from "../rolls.js";
 import { simulatePlay } from "../sim/play.js";
-import { playsTodaysLine } from "../sim/pocketRules.js";
+import { assertNoDeletedBlockClock, playsTodaysLine } from "../sim/pocketRules.js";
 import { reduceStatlines } from "../stats/statline.js";
 import type { StatLine } from "../stats/statline.js";
 import { TUNABLES } from "../tunables.js";
@@ -179,6 +179,8 @@ export function simulateGame(
   if (state.phase === "FINAL") {
     throw new GameLoopError("this game is already over; construct a new MatchState to re-run it");
   }
+  // ADR-089 M.12: tunables naming the deleted sudden block clock are refused before the first snap.
+  assertNoDeletedBlockClock(tunables);
 
   const gameRng = createRng(seed, `game:${String(state.gameId)}`);
   const log = new GameEventLog(state.gameId, state.at, state.nextEventSeq);

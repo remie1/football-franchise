@@ -359,8 +359,8 @@ describe("the worker pool", () => {
     const base = { league, tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN };
     const card = { pushMinMargin: 1, pushMaxMargin: 14 };
     const pocket: readonly [string, unknown][] = [
-      ["the stamped s1 bundle", rulesTunables("pocket-1.s1")],
-      ["a stamp alone", { ...DEFAULT_TUNABLES, engineRules: { name: "pocket-1.s1", overlayDigest: "fnv1a:00000000" } }],
+      ["the stamped s5b bundle", rulesTunables("pocket-1.s5b")],
+      ["a stamp alone", { ...DEFAULT_TUNABLES, engineRules: { name: "pocket-1.s5b", overlayDigest: "fnv1a:00000000" } }],
       ["an approach card alone", { ...DEFAULT_TUNABLES, passRush: { ...DEFAULT_TUNABLES.passRush, approach: card } }],
       ["a rep clock alone", { ...DEFAULT_TUNABLES, passRush: { ...DEFAULT_TUNABLES.passRush, repClock: { fullExpressionSeconds: 5 } } }],
     ];

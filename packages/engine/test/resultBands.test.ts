@@ -22,9 +22,9 @@ import type { MatchEvent, MatchEventEnvelope, RollDetail } from "@ff/contracts";
 import { renderPlay, simulatePassPlay, simulateRunPlay } from "../src/index.js";
 import type { Tunables } from "../src/tunables.js";
 import { P10_IN_CONTRACTS, P11_IN_CONTRACTS, P12_IN_CONTRACTS, P6_IN_CONTRACTS, P7_IN_CONTRACTS, P8_IN_CONTRACTS, P9_IN_CONTRACTS } from "../src/sim/pocketRules.js";
-import { PASS_FIXTURES, SW_TUNABLES } from "./pocketTunables.js";
-import { S4S_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
-import { S6L_TUNABLES, S6S_TUNABLES } from "./step6Fixtures.js";
+import { PASS_FIXTURES, L5_TUNABLES } from "./pocketTunables.js";
+import { S4L_TUNABLES, T_TUNABLES } from "./step4Fixtures.js";
+import { S6L_TUNABLES } from "./step6Fixtures.js";
 import {
   RUN_SCHEMES,
   STAMP,
@@ -88,18 +88,8 @@ const UNBANDED: readonly string[] = [
 ];
 
 /**
- * ADR-089 P2 — a draw that TIMES a block: no band and no target. Its margin is a copy of the
- * margin the breaking time reads, and the CHECK its `rollRef` names carries that contest's band;
- * the band a block posts on a tick is the `pass_rush_tick`'s. Only `pocket-1`'s shape S draws one,
- * so the legacy sweep never sees it and the shape-S sweep below must.
- */
-const TIMING_DRAWS: readonly string[] = [
-  "pass_rush_beat",       // ADR-089 §4.1 — one uniform per block, the breaking time
-];
-
-/**
  * ADR-089 P6 — BANDED, but drawn only under `pocket-1` from `pocket-1.s4` (RUSHER_SACKS or
- * QB_SHEDS), so the legacy and shape-S sweeps never see it and the step-4 sweep below must.
+ * QB_SHEDS), so the legacy and block-clock sweeps never see it and the step-4 sweep below must.
  */
 const STEP4_BANDED: readonly string[] = [
   "arrival_contest",      // ADR-089 §4.5 RUSHER_SACKS / QB_SHEDS
@@ -107,7 +97,7 @@ const STEP4_BANDED: readonly string[] = [
 
 /**
  * ADR-089 P12: BANDED (TRAILING, EVEN or IN_FRONT), but drawn only under `pocket-1` from
- * `pocket-1.s6`, so the legacy, shape-S and step-4 sweeps never see it; the step-6 sweep below, which
+ * `pocket-1.s6`, so the legacy and step-4 sweeps never see it; the step-6 sweep below, which
  * landed with the step-6 gate, must.
  */
 const STEP6_BANDED: readonly string[] = [
@@ -116,7 +106,7 @@ const STEP6_BANDED: readonly string[] = [
 
 /**
  * ADR-089 P13 and P22: BANDED (EARLY, LATE or MISSED; LONG, SHORT or EXACT; OUTSIDE or INSIDE), but
- * drawn only under `pocket-1` from `pocket-1.s7`, so the legacy, shape-S, step-4 and step-6 sweeps
+ * drawn only under `pocket-1` from `pocket-1.s7`, so the legacy, step-4 and step-6 sweeps
  * never see them; the step-7 sweep, which lands with the step-7 gate, must.
  */
 const STEP7_BANDED: readonly string[] = [
@@ -206,7 +196,7 @@ function everyStream(seedPrefix: string, n: number, tunables?: Tunables): MatchE
 describe("ADR-011 — the band invariant", () => {
   for (const { name, tunables } of [
     { name: "legacy", tunables: undefined },
-    { name: "shape S with the window", tunables: SW_TUNABLES },
+    { name: "the block clock", tunables: L5_TUNABLES },
   ] as const) {
   it(`every CHECK whose resolution has a band table carries a non-empty band (${name})`, () => {
     const seen = new Set<string>();
@@ -237,14 +227,6 @@ describe("ADR-011 — the band invariant", () => {
           continue;
         }
 
-        if (TIMING_DRAWS.includes(p.checkKind)) {
-          expect(tunables, `${p.checkKind} is drawn only under shape S`).toBeDefined();
-          expect(p.band, `${p.checkKind} times a block and carries no band`).toBeUndefined();
-          expect(p.target, `${p.checkKind} times a block and has no target`).toBeUndefined();
-          expect(p.roll?.die).toBe("uniform");
-          continue;
-        }
-
         throw new Error(
           `check kind "${p.checkKind}" is classified neither BANDED nor UNBANDED — ` +
             "classify it in resultBands.test.ts when you add a check",
@@ -254,10 +236,9 @@ describe("ADR-011 — the band invariant", () => {
     expect(banded).toBeGreaterThan(0);
     // ...and the sample really did reach every kind the engine can emit, so the
     // invariant cannot pass by never exercising the interesting ones.
-    for (const kind of [...BANDED, ...UNBANDED, ...(tunables === undefined ? [] : TIMING_DRAWS)]) {
+    for (const kind of [...BANDED, ...UNBANDED]) {
       expect(seen, `no stream in the sweep emitted "${kind}"`).toContain(kind);
     }
-    if (tunables === undefined) for (const kind of TIMING_DRAWS) expect(seen).not.toContain(kind);
     for (const kind of STEP4_BANDED) expect(seen, `${kind} is drawn only from pocket-1.s4`).not.toContain(kind);
     for (const kind of STEP6_BANDED) expect(seen, `${kind} is drawn only from pocket-1.s6`).not.toContain(kind);
     for (const kind of STEP7_BANDED) expect(seen, `${kind} is drawn only from pocket-1.s7`).not.toContain(kind);
@@ -265,7 +246,7 @@ describe("ADR-011 — the band invariant", () => {
   }
 
   for (const { name, tunables } of [
-    { name: "pocket-1.s4 shape S with contact and the motion", tunables: S4S_TUNABLES },
+    { name: "pocket-1.s4 the block clock with contact and the motion", tunables: S4L_TUNABLES },
     { name: "pocket-1.s4 kind T", tunables: T_TUNABLES },
   ] as const) {
     it.runIf(STEP4_PLAYS)(`every arrival_contest CHECK carries its band, RUSHER_SACKS or QB_SHEDS, and every banded kind still does (${name})`, () => {
@@ -288,8 +269,7 @@ describe("ADR-011 — the band invariant", () => {
   }
 
   for (const { name, tunables } of [
-    { name: "pocket-1.s6 shape S, every part on", tunables: S6S_TUNABLES },
-    { name: "pocket-1.s6 shape L, every part on", tunables: S6L_TUNABLES },
+    { name: "pocket-1.s6 the block clock, every part on", tunables: S6L_TUNABLES },
   ] as const) {
     it.runIf(STEP6_PLAYS)(`every scramble_drill CHECK carries its band, TRAILING, EVEN or IN_FRONT, and every banded kind still does (${name})`, () => {
       let drills = 0;

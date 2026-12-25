@@ -16,11 +16,10 @@
  * its own pins, never a re-record under `pocket-1.s5a` (the rule in `s5Pins.ts`).
  */
 import { describe, expect, it } from "vitest";
-import { stableDigest } from "../src/harness/digest.js";
 import { armById, step5ArmRefusal } from "../src/pocket/arms.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES, GOLDEN_STRIP, type GoldenLeague } from "../src/pocket/golden.js";
-import { POCKET_1_S5A_DIGEST, POCKET_1_S5A_LEAVES, POCKET_1_S5A_RULES, rulesTunables } from "../src/pocket/rules.js";
+import { POCKET_1_S5A_DIGEST, POCKET_1_S5A_LEAVES, POCKET_1_S5A_RULES } from "../src/pocket/rules.js";
 import { POCKET_1_S1_BASE_PINS } from "../src/pocket/s1BasePins.js";
 import { POCKET_1_S1_PINS, type S1PinArm, type S1PinFolds } from "../src/pocket/s1Pins.js";
 import { POCKET_1_S2_PINS } from "../src/pocket/s2Pins.js";
@@ -29,10 +28,13 @@ import { POCKET_1_S4_PINS } from "../src/pocket/s4Pins.js";
 import { POCKET_1_S5A_PIN_STRIP, POCKET_1_S5A_PINS, S5A_PIN_ARM_IDS, type S5aPinArmId } from "../src/pocket/s5Pins.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
 import { STEP5_GRID_IDS } from "../src/pocket/step5.js";
+import { playsOnBlockClock } from "./blockClockTrees.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 10;
 const ARMS = Object.keys(POCKET_1_S5A_PINS.arms) as S5aPinArmId[];
+/** The arms this build plays: those on the sudden clock stay records (ADR-089 M.12). */
+const PLAYABLE = ARMS.filter(playsOnBlockClock);
 const DIGEST = /^fnv1a:[0-9a-f]{8}$/;
 
 interface Played {
@@ -118,10 +120,10 @@ describe("ADR-089 step 5, R-2: the pocket-1.s5a stream pins (F1 to F14)", () => 
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it("each pinned stamp is the arm this build makes, every one pocket-1.s5a with the fit's deltas, and F5 is the named bundle with POCKET_1_S5A_DIGEST", () => {
+  it("each pinned stamp is the arm this build makes, every one pocket-1.s5a with the fit's deltas, and F5's record carries POCKET_1_S5A_DIGEST", () => {
     if (POCKET_1_S5A_LEAVES === undefined) throw new Error("POCKET_1_S5A_LEAVES is unset: the 5a fit is not recorded");
     const leaves = POCKET_1_S5A_LEAVES.map((p) => `${p.tunableId}: ${String(p.currentValue)} -> ${String(p.proposedValue)}`);
-    for (const id of ARMS) {
+    for (const id of PLAYABLE) {
       const arm = armById(id);
       const pin = POCKET_1_S5A_PINS.arms[id].stamp;
       expect(pin.arm).toBe(id);
@@ -133,8 +135,6 @@ describe("ADR-089 step 5, R-2: the pocket-1.s5a stream pins (F1 to F14)", () => 
       expect(pin.patches, `${id}: the 5a fit's deltas`).toEqual(leaves);
     }
     expect(POCKET_1_S5A_PINS.arms.F5.stamp.overlayDigest).toBe(POCKET_1_S5A_DIGEST);
-    // F5 plays what `--engine-rules pocket-1.s5a` plays.
-    expect(stableDigest(rulesTunables(POCKET_1_S5A_RULES))).toBe(POCKET_1_S5A_PINS.arms.F5.stamp.tunablesDigest);
     const overlays = ARMS.map((id) => POCKET_1_S5A_PINS.arms[id].stamp.overlayDigest);
     expect(new Set(overlays).size).toBe(ARMS.length);
     // No grid point carries a step-4 arm's dials: each adds the checklist, the floor and the fitted deltas.
@@ -142,7 +142,7 @@ describe("ADR-089 step 5, R-2: the pocket-1.s5a stream pins (F1 to F14)", () => 
     for (const o of overlays) expect(s4Overlays.has(o), o).toBe(false);
   });
 
-  const cases = ARMS.flatMap((id) => GOLDEN_LEAGUES.map((league) => [id, league] as const));
+  const cases = PLAYABLE.flatMap((id) => GOLDEN_LEAGUES.map((league) => [id, league] as const));
   it.each(cases)(
     `%s, %s league: the first ${String(FIRST)} golden games fold to the pins, the picture held`,
     (id, league) => {

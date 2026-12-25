@@ -25,10 +25,13 @@ import { POCKET_1_S2_PINS } from "../src/pocket/s2Pins.js";
 import { POCKET_1_S3_PIN_STRIP, POCKET_1_S3_PINS, S3_PIN_OTHER_RULES, type S3PinArmId } from "../src/pocket/s3Pins.js";
 import { STEP1_CALLER } from "../src/pocket/step1.js";
 import { STEP3_DESIGN_ARM } from "../src/pocket/step3.js";
+import { playsOnBlockClock } from "./blockClockTrees.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 10;
 const ARMS = Object.keys(POCKET_1_S3_PINS.arms) as S3PinArmId[];
+/** The arms this build plays: those on the sudden clock stay records (ADR-089 M.12). */
+const PLAYABLE = ARMS.filter(playsOnBlockClock);
 const DIGEST = /^fnv1a:[0-9a-f]{8}$/;
 
 interface Played {
@@ -109,7 +112,7 @@ describe("ADR-089 step 3, R-2: the pocket-1.s3 stream pins (C1 to C16)", () => {
   });
 
   it("each pinned stamp is the arm this build makes, every one pocket-1.s3 but C13 (pocket-1.s2), and C1's overlay digest is POCKET_1_S3_DIGEST", () => {
-    for (const id of ARMS) {
+    for (const id of PLAYABLE) {
       const arm = armById(id);
       const pin = POCKET_1_S3_PINS.arms[id].stamp;
       expect(pin.arm).toBe(id);
@@ -129,7 +132,7 @@ describe("ADR-089 step 3, R-2: the pocket-1.s3 stream pins (C1 to C16)", () => {
     for (const o of overlays) expect(s2Overlays.has(o), o).toBe(false);
   });
 
-  const cases = ARMS.flatMap((id) => GOLDEN_LEAGUES.map((league) => [id, league] as const));
+  const cases = PLAYABLE.flatMap((id) => GOLDEN_LEAGUES.map((league) => [id, league] as const));
   it.each(cases)(
     `%s, %s league: the first ${String(FIRST)} golden games fold to the pins, the picture held`,
     (id, league) => {

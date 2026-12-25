@@ -32,9 +32,17 @@ function teamOf(save: SaveFile, id: TeamId): Team {
   return t;
 }
 
+/** A team as the screens name it, with its colors and its mark when it has them (ADR-099 D3). */
+export function teamLabel(t: Team): TeamLabel {
+  return {
+    team: t.id, name: t.displayName, city: t.city,
+    ...(t.colors === undefined ? {} : { colors: { ...t.colors } }),
+    ...(t.mark === undefined ? {} : { mark: t.mark }),
+  };
+}
+
 export function labelOf(save: SaveFile, id: TeamId): TeamLabel {
-  const t = teamOf(save, id);
-  return { team: t.id, name: t.displayName, city: t.city };
+  return teamLabel(teamOf(save, id));
 }
 
 /** Every game your team plays this season, regular season then playoffs, in date order. */

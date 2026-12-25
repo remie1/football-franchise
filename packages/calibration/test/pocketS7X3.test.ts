@@ -26,12 +26,10 @@ import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../src/caller/frozenTende
 import { buildFixture, buildFixtures } from "../src/harness/schedule.js";
 import { buildFlatLeague } from "../src/league/flat.js";
 import { indexLeague } from "../src/league/snapshot.js";
-import { buildStep7Arm, STEP7_ARM_DEFS, step7ArmDef } from "../src/pocket/arms.js";
+import { STEP7_ARM_DEFS, step7ArmDef } from "../src/pocket/arms.js";
 import { CLAUSES, PROOFS } from "../src/pocket/bands.js";
-import { genSeason } from "../src/pocket/corpus.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
 import { playersOfSnapshot } from "../src/pocket/m6Contact.js";
-import { RECOMMENDED_FEEL_OPTIONS, type Step7Targets } from "../src/pocket/rules.js";
 import { fromNamedOnRoll, LOOK_CONSTANTS, lookAt, lookClosenessOf, lookModifierOf, lookScheduleInputsOf, lookScheduleOf, type LookFrom, type LookLabel } from "../src/pocket/s7Restated.js";
 import {
   emptyX3Fold,
@@ -54,7 +52,7 @@ import {
 } from "../src/pocket/s7X3.js";
 import { playsOf } from "../src/pocket/throwClass.js";
 import { constructedGame, decision, ev, pursuit, tick, type Body } from "./s6Fixtures.js";
-import { dodge, dodgeLabel, S7, S7_GRANTED, step7TreeOf, threat7, tl } from "./s7Fixtures.js";
+import { dodge, dodgeLabel, S7, step7TreeOf, threat7, tl } from "./s7Fixtures.js";
 
 const J0 = step7TreeOf("J0");
 const J0_ARM = step7ArmDef("J0")!;
@@ -162,8 +160,16 @@ const PURSUIT: readonly Body[] = [
   tick(2.0),
 ];
 
-/** Play 4: a bull rusher registered in his push window, so no look is drawn. */
-const PUSH: readonly Body[] = [tick(0.5), tick(1.0), threat7("p", "TRAVELLING", 2.0, { approach: "PUSH", alignment: "INTERIOR", origin: "WON_REP" }), tick(1.5), tick(2.0)];
+/** Play 4: a bull rusher is looked for like any man on the block clock. */
+const PUSH: readonly Body[] = [
+  tick(0.5),
+  tick(1.0),
+  threat7("p", "TRAVELLING", 2.0, { approach: "PUSH", alignment: "INTERIOR", origin: "WON_REP" }),
+  drawn("p", 1.0, "sense", "FRONT", 10, MISS),
+  tick(1.5),
+  drawn("p", 1.5, "sense", "FRONT", 5, MISS),
+  tick(2.0),
+];
 
 const BODIES: readonly (readonly Body[])[] = [STEP_UP, DODGE, PURSUIT, PUSH];
 
@@ -420,17 +426,17 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
     const f = foldOf(gameOf());
     expect(x3VerdictOf(f)).toEqual({ verdict: "PASS", problems: [] });
     expect(counts(f)).toEqual(CLEAN);
-    expect(f).toMatchObject({ arm: "J0", target: TARGET, games: 1, plays: 4, looks: 16, scheduled: 16 });
-    expect(f.byLabel).toEqual({ sense: 14, return: 2 });
-    expect(f.byFrom).toEqual({ FRONT: 4, SIDE: 6, BEHIND: 6 });
-    expect(f.byCause).toEqual({ SNAP: 2, TICK: 8, BEAT: 4, RETURN: 2 });
+    expect(f).toMatchObject({ arm: "J0", target: TARGET, games: 1, plays: 4, looks: 18, scheduled: 18 });
+    expect(f.byLabel).toEqual({ sense: 16, return: 2 });
+    expect(f.byFrom).toEqual({ FRONT: 6, SIDE: 6, BEHIND: 6 });
+    expect(f.byCause).toEqual({ SNAP: 2, TICK: 9, BEAT: 5, RETURN: 2 });
     // Team A's three plays find another concept and another disguise row in the game; team B's one play finds none and gets made-up ones.
     expect(f.permuted).toEqual({ call: { OTHER: 3, OTHER_PART: 0, SYNTHETIC: 1 }, disguise: { OTHER: 3, OTHER_PART: 0, SYNTHETIC: 1 } });
   });
 
   it("counts each play's permuted call and disguise by tier, and the X3 line prints the counts, with a FAIL's problems after it", () => {
     expect(x3LineOf(foldOf(gameOf()))).toBe(
-      "X3 (s7.x3, J0): PASS; 1 game(s), 4 play(s), 16 look(s), 16 scheduled; permuted calls: another concept 3, another part only 0, made up 1; permuted disguises: another disguise row 3, another part only 0, made up 1",
+      "X3 (s7.x3, J0): PASS; 1 game(s), 4 play(s), 18 look(s), 18 scheduled; permuted calls: another concept 3, another part only 0, made up 1; permuted disguises: another disguise row 3, another part only 0, made up 1",
     );
     // Team A's blocks are CALL_1 twice and SAME_PART, so each of its plays finds another part only.
     const tiers = foldOf(gameOf(BODIES, [CALL_1, SAME_PART, CALL_1, CALL_B]));
@@ -439,7 +445,7 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
     expect(x3LineOf(tiers)).toMatch(/; permuted calls: another concept 0, another part only 3, made up 1; permuted disguises: another disguise row 0, another part only 3, made up 1$/);
     const failing = foldOf(gameOf(playsWith(0, editLook(STEP_UP, "t0.5/r1:sense", (b) => [withPayload(b, { margin: marginOf(b) + 1 })]))));
     const lines = x3LineOf(failing).split("\n");
-    expect(lines[0]).toMatch(/^X3 \(s7\.x3, J0\): FAIL; 1 game\(s\), 4 play\(s\), 16 look\(s\), 16 scheduled; permuted calls: /);
+    expect(lines[0]).toMatch(/^X3 \(s7\.x3, J0\): FAIL; 1 game\(s\), 4 play\(s\), 18 look\(s\), 18 scheduled; permuted calls: /);
     expect(lines.slice(1)).toEqual(x3VerdictOf(failing).problems.map((p) => `  ${p}`));
     expect(lines).toHaveLength(3);
   });
@@ -466,7 +472,7 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
         ? ({ ...e, event: { ...e.event, payload: { ...(e.event.payload as Record<string, unknown>), kind: "RUN_PLAY_V1" } } } as MatchEventEnvelope)
         : e,
     );
-    expect(foldOf(run, { options: { permute: recording } })).toMatchObject({ plays: 4, looks: 16 });
+    expect(foldOf(run, { options: { permute: recording } })).toMatchObject({ plays: 4, looks: 18 });
     expect(seen[1]).toEqual([CALL_3, CALL_B, CALL_1]);
     expect(seen).toEqual(inOrder);
   });
@@ -527,9 +533,9 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
       scheduleOf: lookScheduleOf,
     };
     const f = foldOf(gameOf(), { options: { restate: readsDisguise } });
-    // awareness 55 adds 1 to every margin, and no band turns over at these faces, so every one of the 16 looks fails, the schedule none.
-    expect(counts(f)).toEqual({ margin: 0, schedule: 0, marginPermuted: 16, schedulePermuted: 0 });
-    expect(x3VerdictOf(f).problems.join("\n")).toMatch(/the call and disguise permuted: 16 fault\(s\), first g:play:1 fr@t0\.0:sense: drawn margin 70 EARLY, restated 71 EARLY/);
+    // awareness 55 adds 1 to every margin, and no band turns over at these faces, so every one of the 18 looks fails, the schedule none.
+    expect(counts(f)).toEqual({ margin: 0, schedule: 0, marginPermuted: 18, schedulePermuted: 0 });
+    expect(x3VerdictOf(f).problems.join("\n")).toMatch(/the call and disguise permuted: 18 fault\(s\), first g:play:1 fr@t0\.0:sense: drawn margin 70 EARLY, restated 71 EARLY/);
   });
 
   it("fails only the permuted runs when the restated scheduler reads the call: the schedule, and each drawn look it then gives none for", () => {
@@ -568,43 +574,9 @@ describe("ADR-089 step 7, S-22: the fold on constructed J0 plays", () => {
     const s6 = foldOf(gameOf(BODIES, DEFENSES, "pocket-1.s6"));
     expect(s6).toMatchObject({ games: 1, plays: 0, looks: 0, scheduled: 0 });
     expect(x3VerdictOf(s6)).toEqual({ verdict: "NOT READ", problems: [] });
-    const quiet = foldOf(gameOf([PUSH], [CALL_B]));
+    const quiet = foldOf(gameOf([[tick(0.5), tick(1.0)]], [CALL_B]));
     expect(quiet).toMatchObject({ games: 1, plays: 1, looks: 0, scheduled: 0 });
     expect(counts(quiet)).toEqual(CLEAN);
     expect(x3VerdictOf(quiet)).toEqual({ verdict: "NOT READ", problems: [] });
-  });
-});
-
-/**
- * J0's look target for this test: the grid's own test target (50), a test's seam (`Step7Targets`), not a measurement. The
- * look target is measured at K's run (plan §9's `--look-target`) and no arm reads this one; this file plays one fixture
- * game under J0's overlay at the lifted flags, which is not an arm's play (no arm plays before FL3, plan §10.1 item 11).
- */
-const TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 45 });
-
-/** Thrown by the visitor after the first game, to stop the season there. */
-class FirstGame extends Error {}
-
-describe("ADR-089 step 7, S-22: X3 on a game J0 plays (on since the lift)", () => {
-  it(`seed set 1's first game on the generated league under J0's overlay passes X3, and its defense blocks carry no key X3 leaves unnamed`, () => {
-    const arm = buildStep7Arm(step7ArmDef("J0")!, RECOMMENDED_FEEL_OPTIONS, TEST_TARGETS, S7_GRANTED);
-    const fold = emptyX3Fold(J0_ARM, arm.tunables);
-    let events: readonly MatchEventEnvelope[] = [];
-    try {
-      genSeason(
-        1,
-        (o, snapshot) => {
-          events = o.events as readonly MatchEventEnvelope[];
-          foldX3Game(fold, events, playersOfSnapshot(snapshot), arm.tunables);
-          throw new FirstGame();
-        },
-        { tunables: arm.tunables },
-      );
-    } catch (e) {
-      if (!(e instanceof FirstGame)) throw e;
-    }
-    expect(x3VerdictOf(fold)).toEqual({ verdict: "PASS", problems: [] });
-    expect(fold.looks).toBeGreaterThan(0);
-    expect([...new Set(passBlocks(events).flatMap((b) => Object.keys(b)))].sort()).toEqual(["team", ...X3_CALL_KEYS, ...X3_HELD_KEYS, ...X3_DISGUISE_KEYS].sort());
   });
 });

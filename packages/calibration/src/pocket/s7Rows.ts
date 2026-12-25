@@ -67,6 +67,9 @@
  */
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
+import { releaseBinOf } from "../metrics/collect.js";
+import { releaseSecondsOf } from "./fit5a.js";
+import { RELEASE_BINS } from "./selection.js";
 import { isCleanPickLabel } from "./cleanPick.js";
 import { isMustActPickLabel } from "./m4AlarmMix.js";
 import type { BenchAlignment, NoReceiverRow } from "./noReceiverBench.js";
@@ -261,6 +264,67 @@ export function newCountOf(events: readonly MatchEventEnvelope[], d: Dropback, b
     hitOrSack: d.sacked || (hit && attempt),
     picks,
   };
+}
+
+// --- the new count by release bin (relocated 5b, C7; AM-18 `newCount`, AM-22 O2) ---------------------
+
+/**
+ * One release bin of the new count's curve (AM-18 `selectionBuild`: "the pressured-by-release curve on the new
+ * count"). `attempts` are the throws (binned by `THROW.releaseSeconds`) and the throwaways (on their tick), the
+ * attempts the physical curve counts (`step5.ts`'s `curve`) and AM-10's "throwaways counted as throws on both
+ * sides". `pressured` is the union, read for the whole dropback (AM-22 O2): (a) a reaction before the first clean,
+ * deadline or hemmed-in pick, (b) a `QB_HIT` of any phase, (c) a sack; and since a sack has no release it is in no
+ * bin, so `c` can only count a dropback that was sacked and still has an attempt (a failed scramble scored a sack
+ * is read from the marker, and has none either), which is none today and kept so a change shows. The branches are
+ * kept apart, each counted on its own, so another answer to the Q1 card can be read off the same plays (AM-22 O7).
+ * `bailOnly` are the pressured attempts whose only reaction is a bail (tagged and counted apart, AM-21 `bail`).
+ * `physical` is the physical count's pressured attempts in the same bin, for the cross-tab beside.
+ */
+export interface NewCountBin {
+  attempts: number;
+  pressured: number;
+  a: number;
+  b: number;
+  c: number;
+  bailOnly: number;
+  physical: number;
+}
+
+/** The new count's curve of a league: one `NewCountBin` per release bin (`RELEASE_BINS`' order). */
+export type NewCountCurve = Record<string, NewCountBin>;
+
+export function emptyNewCountCurve(): NewCountCurve {
+  return Object.fromEntries(RELEASE_BINS.map((b) => [b, { attempts: 0, pressured: 0, a: 0, b: 0, c: 0, bailOnly: 0, physical: 0 }]));
+}
+
+/**
+ * One game into the new count's curve, read under the arm's own tunables: each dropback's `newCountOf` (with the
+ * bail tags where the play is a step-7 play) is binned on the raw release of its throw, or the tick of its
+ * throwaway, like the physical curve; a dropback with neither (a sack, a scramble, a run) is in no bin.
+ */
+export function foldNewCountCurve(curve: NewCountCurve, events: readonly MatchEventEnvelope[], tunables: Tunables): void {
+  for (const slice of playsOf(events)) {
+    const d = readDropback(slice);
+    if (d === undefined) continue;
+    const release = d.throwTick !== undefined ? (releaseSecondsOf(slice.events) ?? d.throwTick) : d.throwawayTick;
+    if (release === undefined) continue;
+    const bin = curve[releaseBinOf(release)];
+    if (bin === undefined) continue;
+    const s7 = readS7Play(slice.events, tunables);
+    const n = newCountOf(slice.events, d, s7 !== undefined ? bailsOf(s7, tunables) : undefined);
+    bin.attempts += 1;
+    if (n.pressured) bin.pressured += 1;
+    if (n.reactions.length > 0) bin.a += 1;
+    if (n.hit) bin.b += 1;
+    if (n.sacked) bin.c += 1;
+    if (n.pressured && n.reactions.length > 0 && n.reactions.every((r) => r.bail) && !n.hit && !n.sacked) bin.bailOnly += 1;
+    if (n.physical) bin.physical += 1;
+  }
+}
+
+/** The seven bins as the selection reads a pressured curve (`selection.ts`'s `BinCount`): events are the pressured attempts. */
+export function newCountBinCounts(curve: NewCountCurve): readonly { readonly events: number; readonly attempts: number }[] {
+  return RELEASE_BINS.map((b) => ({ events: curve[b]?.pressured ?? 0, attempts: curve[b]?.attempts ?? 0 }));
 }
 
 /** A rusher's speed third, or `undefined` for a rusher in no third (counted apart). */

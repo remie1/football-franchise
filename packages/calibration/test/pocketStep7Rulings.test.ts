@@ -520,15 +520,6 @@ describe("rulings F and G (FOR CAL-2 (4)(b), (4)(d)): registeredAt, keyed on the
     }
   });
 
-  it("a bull rusher (noLook.PUSH): registered EARLY from his PUSH threat's first publication with no CHECK, under both kinds", () => {
-    const body = [tick(1), threat7("dt1", "TRAVELLING", 3, { approach: "PUSH", alignment: "INTERIOR" }), status("CLEAN")];
-    for (const t of [J10, J0]) {
-      const { play, at } = s7Of(body, t);
-      const pub = at((type) => type === "RUSH_THREAT");
-      expect([registeredAt(play, "dt1", pub - 1), registeredAt(play, "dt1", pub), gradeAt(play, "dt1", END), registeredBy(play, "dt1", END)?.cause]).toEqual([false, true, "EARLY", "PUSH"]);
-    }
-  });
-
   it("FIRST_LOOK and a sight block with no registration: every man counts registered, with no grade", () => {
     const body = [tick(1), threat7("a", "TRAVELLING", 3), status("CLEAN")];
     for (const t of [J2, J3, P18C_TREE]) {

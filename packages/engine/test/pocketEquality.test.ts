@@ -148,7 +148,7 @@ import {
   FEEL_TRUTH,
   GRANTED_S7,
   HEMMED_FILED,
-  J0_TUNABLES,
+  J0L_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
   S7_TUNABLES,
@@ -173,7 +173,7 @@ const JFT_BLOCK: FeelTunables = { guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMM
 const READINGS: readonly GuessTick[] = ["TO_THE_TENTH", "AT_MOST_HALF"];
 /** The two trees the readers are held on, with must act's half second in whole tenths as each tree gives it. */
 const TREES: readonly { readonly name: string; readonly tunables: Tunables; readonly halfTenths: number }[] = [
-  { name: "J0's tree", tunables: J0_TUNABLES, halfTenths: 10 },
+  { name: "J0's tree", tunables: J0L_TUNABLES, halfTenths: 10 },
   { name: "H0's tree", tunables: H0_J0, halfTenths: 5 },
 ];
 /** A zero-miss guess rule: his guess of every man is the truth. */
@@ -412,8 +412,6 @@ describe("ADR-089 step 7, 2.16: his guess at the truth gives the first half's va
           }
 
           const due: AlarmDue[] = registered.map((t) => ({ rusher: t.rusher, threat: t, approach: t.approach ?? "PUSH", alignment: t.alignment }));
-          // A bull rusher with no threat on the list yet sorts after every man with one, as before.
-          due.push({ rusher: id("zz"), threat: undefined, approach: "PUSH", alignment: rng.pick(ALIGNMENTS) });
           const byTruth = [...due].sort(d36Order(priority)).map((d) => String(d.rusher));
           expect([...due].sort(d36Order(priority, { rule, tick })).map((d) => String(d.rusher)), where).toEqual(byTruth);
           if (new Set(registered.map((t) => t.etaTick)).size < registered.length) counts.d36Ties += 1;
@@ -461,7 +459,7 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
       }
     }
     expect(reads).toBe(2 * TREES.length * RATINGS.length * 12);
-    expect(() => boxFeelAt(FEEL_FILED, { tunables: J0_TUNABLES, qb: qbWith(50), tick: 2.5, movementRng: UNTOUCHED })).toThrow("the movement fork was read");
+    expect(() => boxFeelAt(FEEL_FILED, { tunables: J0L_TUNABLES, qb: qbWith(50), tick: 2.5, movementRng: UNTOUCHED })).toThrow("the movement fork was read");
   });
 
   it("the INSIDE list offers no THROWAWAY, and neither does its ranking at the sampled ratings (the ranking orders only the INSIDE list, sim/hemmed.ts), so the pick at the truth never reaches the call; the OUTSIDE list would", () => {
@@ -490,13 +488,13 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 4; i++) {
         const { state, calls } = build();
-        const declared = withDeclaredAlignments(state, calls, J0_TUNABLES);
-        const { events, newState } = simulatePassPlayWith(state, declared, `s7-equality-read-${fixture}-${i}`, J0_TUNABLES, { petitions: GRANTED_S7 });
+        const declared = withDeclaredAlignments(state, calls, J0L_TUNABLES);
+        const { events, newState } = simulatePassPlayWith(state, declared, `s7-equality-read-${fixture}-${i}`, J0L_TUNABLES, { petitions: GRANTED_S7 });
         expect(events.some((e) => typeOf(e) === "FOUL"), fixture).toBe(false);
         for (const [period, snapSeconds] of [[1, 900], [2, 125], [2, 100], [4, 121], [4, 30]] as const) {
           const reading = groundingAfterPlay({
             events,
-            tunables: J0_TUNABLES,
+            tunables: J0L_TUNABLES,
             period,
             snapSeconds,
             secondsLeft: Math.max(0, snapSeconds - 6),
@@ -519,8 +517,8 @@ describe("ADR-089 step 7, 2.16: his feel for the box at the truth, the pick's li
         ];
         const withContext: MatchGameState = { ...state, officials: () => groundingModule.defaultGroundingOfficials(state) };
         for (const outcome of outcomes) {
-          const first = applyPlayOutcome(J0_TUNABLES, state, outcome, 40);
-          expect(applyPlayOutcome(J0_TUNABLES, withContext, outcome, 40)).toEqual(first);
+          const first = applyPlayOutcome(J0L_TUNABLES, state, outcome, 40);
+          expect(applyPlayOutcome(J0L_TUNABLES, withContext, outcome, 40)).toEqual(first);
         }
         expect(newState.officials).toBeUndefined();
       }
@@ -553,7 +551,7 @@ const H0_FIXTURES: readonly Fixture[] = [
   ],
 ];
 const SHAPES: readonly { readonly name: string; readonly j0: Tunables; readonly fixtures: readonly Fixture[] }[] = [
-  { name: "J0's tree", j0: J0_TUNABLES, fixtures: PASS_FIXTURES },
+  { name: "J0's tree", j0: J0L_TUNABLES, fixtures: PASS_FIXTURES },
   { name: "H0's tree", j0: H0_J0, fixtures: H0_FIXTURES },
 ];
 /** Seeds a fixture (test values): enough plays that the hemmed-in pick comes on some of them. */
@@ -648,9 +646,9 @@ describe("ADR-089 step 7, 2.16: JFE and JFT in play (the seam, step 7's petition
 
 describe("ADR-089 step 7, 2.16: JFE and JFT in a game (the play seam, step 7's petitions granted)", () => {
   it("JFE's game is J0's event for event; JFT's is J0's up to its first hemmed-in pick, every play read as nothing by the game loop, with no FOUL and no officials' context built", { timeout: 600_000 }, () => {
-    const GAMES = 4;
-    const jfe = withStep7(J0_TUNABLES, { feel: JFE_BLOCK });
-    const jft = withStep7(J0_TUNABLES, { feel: JFT_BLOCK });
+    const GAMES = 16;
+    const jfe = withStep7(J0L_TUNABLES, { feel: JFE_BLOCK });
+    const jft = withStep7(J0L_TUNABLES, { feel: JFT_BLOCK });
     let parted = 0;
     let readings = 0;
     S.under = { petitions: GRANTED_S7 };
@@ -662,7 +660,7 @@ describe("ADR-089 step 7, 2.16: JFE and JFT in a game (the play seam, step 7's p
           const fixture = buildGameFixture({ seed });
           return simulateGame(fixture.state, fixture.inputs, fixture.seed, tunables).events;
         };
-        const base = recording(() => game(J0_TUNABLES));
+        const base = recording(() => game(J0L_TUNABLES));
         const e = recording(() => game(jfe));
         const f = recording(() => game(jft));
         expect(base.calls, seed).toEqual([]);

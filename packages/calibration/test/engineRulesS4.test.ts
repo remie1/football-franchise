@@ -27,15 +27,12 @@ import { applyTunablePatch, createMatchState, DEFAULT_TUNABLES, simulateGame, ty
 import { describe, expect, it } from "vitest";
 import { frozenCallerPair } from "../src/caller/frozen.js";
 import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../src/caller/frozenTendencies.js";
-import { parseExportArgs } from "../src/export/cli.js";
-import { runOneGame } from "../src/harness/runGame.js";
 import { buildFixture } from "../src/harness/schedule.js";
 import { goldenFixtures } from "../src/pocket/corpus.js";
 import {
   checkStamp,
   CONTACT_ORDERS,
   ENGINE_RULES,
-  engineRulesDigestOf,
   EngineRulesError,
   isTodaysLinePlusContact,
   MOTION_READINGS,
@@ -43,39 +40,27 @@ import {
   P6_IN_CONTRACTS,
   P7_IN_CONTRACTS,
   P8_IN_CONTRACTS,
-  POCKET_1_S1_OVERLAY,
   POCKET_1_S2_FORCING,
   POCKET_1_S2_LEAVES,
   POCKET_1_S3_CLIMB_LANE,
-  POCKET_1_S3_DIGEST,
   POCKET_1_S3_FREE_RUN,
   POCKET_1_S3_LATE_BLOCK,
-  POCKET_1_S3_OVERLAY,
   POCKET_1_S4_CONTACT,
-  POCKET_1_S4_DIGEST,
   POCKET_1_S4_MOTION,
-  POCKET_1_S4_OVERLAY,
   POCKET_1_S4_RULES,
   POCKET_BLOCKS,
-  rulesOfSave,
-  rulesRefusal,
   rulesTunables,
-  saveRulesName,
-  step4Refusal,
   STEP4_BLOCKS,
   withOverlay,
   type PocketContact,
   type PocketMotion,
   type PocketOverlay,
 } from "../src/pocket/rules.js";
-import { seasonRules } from "../src/season/stamp.js";
-
-/** Recorded at this build: `overlayDigestOf(rulesTunables("pocket-1.s4"))`. */
-const RECORDED_POCKET_1_S4_DIGEST = "fnv1a:8edb4bad";
+import { S1_L_OVERLAY, S3_L_OVERLAY, S4_L_OVERLAY } from "./blockClockTrees.js";
 /** Recorded at this build: kind T on `DEFAULT_TUNABLES` with the design's contact block (untouched tilts). */
 const RECORDED_T_DESIGN_CONTACT_DIGEST = "fnv1a:511437ed";
 
-const card = POCKET_1_S1_OVERLAY.approach!;
+const card = S1_L_OVERLAY.approach!;
 /** DEFAULT_TUNABLES with Half and Follows, the base `pocket-1.s2` to `pocket-1.s4` are stamped on. */
 const horizons = (): Tunables => POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES);
 /** The same dials stamped by hand with a right digest. */
@@ -135,14 +120,6 @@ function thrown(run: () => unknown): Error {
   throw new Error("expected a throw");
 }
 
-/** Every step-4 petition withheld: a test's own set, to see the joint gate refuse. */
-const WITHHELD = { P6: false, P7: false, P8: false } as const;
-
-const GATE_BOTH =
-  "pocket.contact and throwExec.motion are refused before any game until petitions P6, P7 and P8 are in contracts (not yet: P6, P7, P8): a contact writes an arrival_contest CHECK and a QB_HIT, the throwing motion a QB_HIT and THROW.releaseSeconds (ADR-089 step 4)";
-const GATE_CONTACT =
-  "pocket.contact is refused before any game until petitions P6, P7 and P8 are in contracts (not yet: P6, P7, P8): a contact writes an arrival_contest CHECK and a QB_HIT, the throwing motion a QB_HIT and THROW.releaseSeconds (ADR-089 step 4)";
-
 describe("pocket-1.s4's blocks (plan §1.1)", () => {
   it("are the design's: b 5, the tilts on at +20, +10, +10, sheds 0.5 s and 1.0 s, the second arrival at 15, the contest after the throw; rho0 0.3, rhoD 400, continuous", () => {
     expect(POCKET_1_S4_RULES).toBe("pocket-1.s4");
@@ -155,10 +132,10 @@ describe("pocket-1.s4's blocks (plan §1.1)", () => {
       order: "CONTEST_AFTER_THROW",
     });
     expect(POCKET_1_S4_MOTION).toEqual({ rho0: 0.3, rhoD: 400, reading: "CONTINUOUS" });
-    expect(POCKET_1_S4_OVERLAY).toEqual({ ...POCKET_1_S3_OVERLAY, pocket: { climbLane: POCKET_1_S3_CLIMB_LANE, contact: POCKET_1_S4_CONTACT }, throwExec: { motion: POCKET_1_S4_MOTION } });
-    for (const [path, node] of nodes(POCKET_1_S4_OVERLAY)) expect(Object.isFrozen(node), path).toBe(true);
+    expect(S4_L_OVERLAY).toEqual({ ...S3_L_OVERLAY, pocket: { climbLane: POCKET_1_S3_CLIMB_LANE, contact: POCKET_1_S4_CONTACT }, throwExec: { motion: POCKET_1_S4_MOTION } });
+    for (const [path, node] of nodes(S4_L_OVERLAY)) expect(Object.isFrozen(node), path).toBe(true);
     // pocket-1.s3's overlay is untouched.
-    expect(POCKET_1_S3_OVERLAY).toEqual({ ...POCKET_1_S1_OVERLAY, blitzPickup: { freeRun: POCKET_1_S3_FREE_RUN, lateBlock: POCKET_1_S3_LATE_BLOCK }, pocket: { climbLane: "FRONT" } });
+    expect(S3_L_OVERLAY).toEqual({ ...S1_L_OVERLAY, blitzPickup: { freeRun: POCKET_1_S3_FREE_RUN, lateBlock: POCKET_1_S3_LATE_BLOCK }, pocket: { climbLane: "FRONT" } });
     expect([...STEP4_BLOCKS]).toEqual(["pocket.contact", "throwExec.motion"]);
     // By name (step 5's block follows step 4's, step 5's plan §1.2).
     expect([...POCKET_BLOCKS].filter((block) => (STEP4_BLOCKS as readonly string[]).includes(block))).toEqual([...STEP4_BLOCKS]);
@@ -168,51 +145,8 @@ describe("pocket-1.s4's blocks (plan §1.1)", () => {
   });
 });
 
-describe("pocket-1.s4, the bundle (plan §1.1)", () => {
-  it("is pocket-1.s3 plus the two blocks, stamped at the recorded literal, built once and frozen", () => {
-    const b = rulesTunables("pocket-1.s4");
-    expect(rulesTunables("pocket-1.s4")).toBe(b);
-    expect(POCKET_1_S4_DIGEST).toBe(RECORDED_POCKET_1_S4_DIGEST);
-    expect(b.engineRules).toEqual({ name: "pocket-1.s4", overlayDigest: RECORDED_POCKET_1_S4_DIGEST });
-    expect(overlayDigestOf(b)).toBe(RECORDED_POCKET_1_S4_DIGEST);
-    expect(engineRulesDigestOf("pocket-1.s4")).toBe(RECORDED_POCKET_1_S4_DIGEST);
-    for (const [path, node] of nodes(b)) expect(Object.isFrozen(node), path).toBe(true);
-    // Every leaf but the two blocks' (and the stamp) is pocket-1.s3's.
-    const s3 = leaves(rulesTunables("pocket-1.s3"));
-    const s4 = leaves(b);
-    const moved = [...s4].filter(([p, v]) => s3.get(p) !== v).map(([p]) => p);
-    expect(moved.every((p) => p.startsWith("pocket.contact.") || p.startsWith("throwExec.motion.") || p === "engineRules.name" || p === "engineRules.overlayDigest"), moved.join(", ")).toBe(true);
-    expect([...s3.keys()].filter((p) => !s4.has(p))).toEqual([]);
-    expect(b.pocket.contact).toEqual(POCKET_1_S4_CONTACT);
-    expect(b.throwExec.motion).toEqual(POCKET_1_S4_MOTION);
-    expect(b.pocket.forcing).toEqual(POCKET_1_S2_FORCING);
-  });
-
-  it("is stamped pocket-1.s4@<digest> in a save, which loads back; the season carries it on and refuses to convert", () => {
-    const save = saveRulesName("pocket-1.s4");
-    expect(save).toBe(`pocket-1.s4@${RECORDED_POCKET_1_S4_DIGEST}`);
-    expect(rulesOfSave({ engineRules: save! })).toBe("pocket-1.s4");
-    expect(() => rulesOfSave({ engineRules: `pocket-1.s4@${POCKET_1_S3_DIGEST}` })).toThrow(
-      `This save was played with engine rules pocket-1.s4 at overlay ${POCKET_1_S3_DIGEST}; this build's pocket-1.s4 is ${RECORDED_POCKET_1_S4_DIGEST}`,
-    );
-    expect(seasonRules(undefined, "pocket-1.s4")).toBe("pocket-1.s4");
-    expect(() => seasonRules({ playedWith: { engineRules: save! } }, "pocket-1.s3")).toThrow(/^This save was played with engine rules pocket-1\.s4; carrying it on under pocket-1\.s3 is refused, not converted/);
-  });
-
-  it("moves no default: DEFAULT_TUNABLES and the s1 to s3 bundles carry neither step-4 key, and their digests stand", () => {
-    for (const t of [DEFAULT_TUNABLES, rulesTunables("pocket-1.s1"), rulesTunables("pocket-1.s2"), rulesTunables("pocket-1.s3")]) {
-      expect("contact" in t.pocket).toBe(false);
-      expect("motion" in t.throwExec).toBe(false);
-    }
-    expect(engineRulesDigestOf("pocket-1.s1")).toBe("fnv1a:69a7cc48");
-    expect(engineRulesDigestOf("pocket-1.s2")).toBe("fnv1a:03754f60");
-    expect(engineRulesDigestOf("pocket-1.s3")).toBe("fnv1a:c4462712");
-    expect(overlayDigestOf(rulesTunables("pocket-1.s3"))).toBe("fnv1a:c4462712");
-  });
-});
-
 describe("the step-4 blocks under each name (plan §1.1)", () => {
-  const s4With = (blocks: Pick<PocketOverlay, "pocket" | "throwExec">, name: "pocket-1.s1" | "pocket-1.s2" | "pocket-1.s3" | "pocket-1.s4", clocks: PocketOverlay = POCKET_1_S1_OVERLAY): Tunables =>
+  const s4With = (blocks: Pick<PocketOverlay, "pocket" | "throwExec">, name: "pocket-1.s1" | "pocket-1.s2" | "pocket-1.s3" | "pocket-1.s4", clocks: PocketOverlay = S1_L_OVERLAY): Tunables =>
     withOverlay(horizons(), name, { ...clocks, ...blocks }, name === "pocket-1.s1" ? undefined : POCKET_1_S2_FORCING);
 
   it("refuses either block under pocket-1.s1, .s2 and .s3, and under legacy", () => {
@@ -232,30 +166,10 @@ describe("the step-4 blocks under each name (plan §1.1)", () => {
     const withMotion = { ...DEFAULT_TUNABLES, throwExec: { ...DEFAULT_TUNABLES.throwExec, motion: POCKET_1_S4_MOTION } } as Tunables;
     expect(() => checkStamp(withMotion, "legacy", "w")).toThrow("w: the run names engine rules legacy, but the tunables carry throwExec.motion with no rules stamp");
     // A base already carrying a step-4 block is refused, as for every block.
-    expect(() => withOverlay(withContact, "pocket-1.s4", POCKET_1_S1_OVERLAY)).toThrow("withOverlay(pocket-1.s4): the base already carries pocket.contact; a bundle's blocks come from its overlay");
-    expect(() => withOverlay(horizons(), "pocket-1.s4", { ...POCKET_1_S1_OVERLAY, throwExec: { lane: {} } } as never)).toThrow(
+    expect(() => withOverlay(withContact, "pocket-1.s4", S1_L_OVERLAY)).toThrow("withOverlay(pocket-1.s4): the base already carries pocket.contact; a bundle's blocks come from its overlay");
+    expect(() => withOverlay(horizons(), "pocket-1.s4", { ...S1_L_OVERLAY, throwExec: { lane: {} } } as never)).toThrow(
       "withOverlay(pocket-1.s4): the overlay names throwExec.lane, which is not a pocket-1 block (motion)",
     );
-  });
-
-  it("under pocket-1.s4, any subset on either clock is a bundle at its own digest (D5: the motion alone; D7: the contact alone; D17: both on L)", () => {
-    const L = { repClock: { fullExpressionSeconds: 8 }, approach: card };
-    const built = [
-      s4With({ throwExec: { motion: POCKET_1_S4_MOTION } }, "pocket-1.s4"),
-      s4With({ pocket: { contact: POCKET_1_S4_CONTACT } }, "pocket-1.s4"),
-      s4With({ pocket: { contact: POCKET_1_S4_CONTACT }, throwExec: { motion: POCKET_1_S4_MOTION } }, "pocket-1.s4", L),
-      s4With({}, "pocket-1.s4"),
-      kindT(),
-      rulesTunables("pocket-1.s4"),
-    ];
-    for (const t of built) expect(t.engineRules?.name).toBe("pocket-1.s4");
-    expect(new Set(built.map((t) => t.engineRules?.overlayDigest)).size).toBe(built.length);
-    // A step-4 bundle checks, but for the gate: checkStamp's only refusal is the gate's.
-    for (const t of built) {
-      const refusal = step4Refusal(t);
-      if (refusal === undefined) expect(checkStamp(t, "pocket-1.s4")).toBe(t);
-      else expect(() => checkStamp(t, "pocket-1.s4", "w")).toThrow(`w: ${refusal}`);
-    }
   });
 });
 
@@ -264,7 +178,6 @@ describe("kind T, today's line plus contact (plan §1.2)", () => {
     const t = kindT();
     expect(t.engineRules).toEqual({ name: "pocket-1.s4", overlayDigest: RECORDED_T_DESIGN_CONTACT_DIGEST });
     expect(isTodaysLinePlusContact(t)).toBe(true);
-    expect(t.passRush.beatClock).toBeUndefined();
     expect(t.passRush.repClock).toBeUndefined();
     expect(t.passRush.approach).toEqual(card);
     expect(t.pocket.contact).toEqual(POCKET_1_S4_CONTACT);
@@ -295,14 +208,14 @@ describe("kind T, today's line plus contact (plan §1.2)", () => {
       ["T with the free-run clock", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", { approach: card, pocket: { contact: POCKET_1_S4_CONTACT }, blitzPickup: { freeRun: POCKET_1_S3_FREE_RUN } }),
         at("today's line plus contact (kind T) carries no step-3 block (blitzPickup.freeRun): each needs a block clock")],
       ["T with the motion", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", { approach: card, pocket: { contact: POCKET_1_S4_CONTACT }, throwExec: { motion: POCKET_1_S4_MOTION } }),
-        at("the throwing motion (throwExec.motion) without a block clock (passRush.beatClock or passRush.repClock); today's line plus contact (kind T) runs the contact alone")],
+        at("the throwing motion (throwExec.motion) without a block clock (passRush.repClock); today's line plus contact (kind T) runs the contact alone")],
       ["the motion alone with no clock", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", { approach: card, throwExec: { motion: POCKET_1_S4_MOTION } }),
-        at("the throwing motion (throwExec.motion) without a block clock (passRush.beatClock or passRush.repClock); today's line plus contact (kind T) runs the contact alone")],
+        at("the throwing motion (throwExec.motion) without a block clock (passRush.repClock); today's line plus contact (kind T) runs the contact alone")],
       ["the contact with no card and no clock", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", { pocket: { contact: POCKET_1_S4_CONTACT } }),
-        at("the contact block (pocket.contact) without a block clock needs the approach card (passRush.approach): today's line plus contact (kind T) labels every threat by shape S's rows")],
-      ["the card alone under pocket-1.s4", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", { approach: card }), at("a pocket-1 bundle needs a block clock (passRush.beatClock or passRush.repClock)")],
+        at("the contact block (pocket.contact) without a block clock needs the approach card (passRush.approach): today's line plus contact (kind T) labels every threat by the card's margin-only PUSH row")],
+      ["the card alone under pocket-1.s4", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", { approach: card }), at("a pocket-1 bundle needs a block clock (passRush.repClock)")],
       ["T under pocket-1.s3", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s3", { approach: card, pocket: { contact: POCKET_1_S4_CONTACT } }),
-        "withOverlay(pocket-1.s3): a pocket-1 bundle needs a block clock (passRush.beatClock or passRush.repClock)"],
+        "withOverlay(pocket-1.s3): a pocket-1 bundle needs a block clock (passRush.repClock)"],
     ];
     for (const [label, run, message] of cases) {
       expect(run, label).toThrow(EngineRulesError);
@@ -320,7 +233,7 @@ describe("kind T, today's line plus contact (plan §1.2)", () => {
 describe("the step-4 dials, as the engine's (plan §1.1)", () => {
   /** pocket-1.s4's whole tree by hand, less the stamp, with the two blocks given. */
   const unstampedS4 = (contact: unknown, motion: unknown): Tunables => {
-    const b = rulesTunables("pocket-1.s4");
+    const b = withOverlay(horizons(), "pocket-1.s4", S4_L_OVERLAY, POCKET_1_S2_FORCING);
     return {
       ...b,
       engineRules: undefined,
@@ -350,20 +263,6 @@ describe("the step-4 dials, as the engine's (plan §1.1)", () => {
     ["rho a whole tick at release 0", POCKET_1_S4_CONTACT, m({ rho0: 0.4, rhoD: 100 }), "the throwing motion (throwExec.motion) runs 1.1 s at release 0: rho must stay below one tick step (0.5 s) over the rating scale"],
   ];
 
-  it("refuses each bad dial before any game, with the engine's words, in withOverlay and checkStamp", () => {
-    for (const [label, contact, motion, message] of cases) {
-      const tree = unstampedS4(contact, motion);
-      const overlay = { ...POCKET_1_S3_OVERLAY, pocket: { climbLane: POCKET_1_S3_CLIMB_LANE, contact }, throwExec: { motion } } as unknown as PocketOverlay;
-      expect(() => withOverlay(horizons(), "pocket-1.s4", overlay, POCKET_1_S2_FORCING), label).toThrow(EngineRulesError);
-      expect(() => withOverlay(horizons(), "pocket-1.s4", overlay, POCKET_1_S2_FORCING), label).toThrow(`withOverlay(pocket-1.s4): ${message}`);
-      expect(() => checkStamp(byHand(tree, "pocket-1.s4"), "pocket-1.s4", "runBatch"), label).toThrow(`runBatch: ${message}`);
-    }
-    // The design's dials pass, and the motion's ends are the plan's (0.2275 s to 0.475 s); with the
-    // petitions withheld the gate is the only refusal.
-    expect(checkStamp(rulesTunables("pocket-1.s4"), "pocket-1.s4", "w")).toBe(rulesTunables("pocket-1.s4"));
-    expect(() => checkStamp(rulesTunables("pocket-1.s4"), "pocket-1.s4", "w", WITHHELD)).toThrow(`w: ${GATE_BOTH}`);
-  });
-
   it("the engine refuses the same hand-stamped trees with the same words (played through its barrel)", () => {
     for (const [label, contact, motion, message] of cases) {
       const e = thrown(() => playThroughEngine(byHand(unstampedS4(contact, motion), "pocket-1.s4")));
@@ -382,52 +281,5 @@ describe("the gates: open since P6, P7 and P8 are in contracts (plan §1.1, §6)
       expect(ours, `calibration's ${name}_IN_CONTRACTS (src/pocket/rules.ts) differs from the engine's (sim/pocketRules.ts)`).toBe(declared[0] === "true");
       expect(ours, name).toBe(true);
     }
-  });
-
-  it("pocket-1.s4 and kind T pass every calibration entry; withheld, they are refused there, and only they (and pocket-1.s5a and pocket-1.s6, which carry s4's blocks)", () => {
-    for (const rules of ENGINE_RULES) expect(rulesRefusal(rules), rules).toBeUndefined();
-    expect(step4Refusal(kindT())).toBeUndefined();
-    expect(checkStamp(rulesTunables("pocket-1.s4"), "pocket-1.s4", "season")).toBe(rulesTunables("pocket-1.s4"));
-    expect(checkStamp(kindT(), "pocket-1.s4", "runBatch")).toEqual(kindT());
-    expect(step4Refusal(rulesTunables("pocket-1.s4"), WITHHELD)).toBe(GATE_BOTH);
-    expect(step4Refusal(kindT(), WITHHELD)).toBe(GATE_CONTACT);
-    expect(() => checkStamp(rulesTunables("pocket-1.s4"), "pocket-1.s4", "season", WITHHELD)).toThrow(`season: ${GATE_BOTH}`);
-    expect(() => checkStamp(kindT(), "pocket-1.s4", "runBatch", WITHHELD)).toThrow(`runBatch: ${GATE_CONTACT}`);
-    for (const rules of ENGINE_RULES.filter((r) => r !== "pocket-1.s4" && r !== "pocket-1.s5a" && r !== "pocket-1.s6" && r !== "pocket-1.s7")) expect(step4Refusal(rulesTunables(rules), WITHHELD), rules).toBeUndefined();
-    // pocket-1.s5a (in ENGINE_RULES since the 5a fit is recorded) is pocket-1.s4 plus step 5's block, so it carries both step-4 blocks and is refused as s4 is.
-    expect(step4Refusal(rulesTunables("pocket-1.s5a"), WITHHELD)).toBe(GATE_BOTH);
-    // pocket-1.s6 (in ENGINE_RULES since step 6's bundle-record commit) is F5's tree plus the outs, so it carries both step-4 blocks too.
-    expect(step4Refusal(rulesTunables("pocket-1.s6"), WITHHELD)).toBe(GATE_BOTH);
-    // pocket-1.s7 (in ENGINE_RULES since step 7's bundle-record commit) is step 6's tree plus sight and feel, so it carries both step-4 blocks too.
-    expect(step4Refusal(rulesTunables("pocket-1.s7"), WITHHELD)).toBe(GATE_BOTH);
-  });
-
-  it("a test's own petitions shut the calibration gate, one at a time", () => {
-    const b = rulesTunables("pocket-1.s4");
-    expect(step4Refusal(b, { P6: true, P7: true, P8: true })).toBeUndefined();
-    expect(step4Refusal(b, {})).toBeUndefined();
-    expect(step4Refusal(b, { P8: false })).toBe(GATE_BOTH.replace("(not yet: P6, P7, P8)", "(not yet: P8)"));
-    expect(step4Refusal(b, { P6: false, P8: false })).toBe(GATE_BOTH.replace("(not yet: P6, P7, P8)", "(not yet: P6, P8)"));
-    expect(step4Refusal(rulesTunables("pocket-1.s3"), WITHHELD)).toBeUndefined();
-    expect(step4Refusal(DEFAULT_TUNABLES, WITHHELD)).toBeUndefined();
-  });
-
-  it("a calibration game under pocket-1.s4 and under kind T plays, and its stream carries the step-4 records", () => {
-    const { index, fixtures, seeds } = goldenFixtures("flat");
-    const built = buildFixture(index, fixtures[0]!);
-    for (const [name, t, motion] of [["pocket-1.s4", rulesTunables("pocket-1.s4"), true], ["kind T", kindT(), false]] as const) {
-      const { observation } = runOneGame({ built, seed: seeds[0]!, tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN, tunables: t });
-      const events = observation.events.map((e) => e.event);
-      expect(events.some((e) => e.type === "CHECK" && e.payload.checkKind === "arrival_contest"), name).toBe(true);
-      expect(events.some((e) => e.type === "QB_HIT"), name).toBe(true);
-      expect(events.some((e) => e.type === "THROW" && e.payload.releaseSeconds !== undefined), name).toBe(motion);
-    }
-  }, 120_000);
-
-  it("the command line offers pocket-1.s4 and never kind T", () => {
-    expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s4"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s4" });
-    // A name always plays its design bundle, never kind T.
-    for (const rules of ENGINE_RULES) expect(isTodaysLinePlusContact(rulesTunables(rules)), rules).toBe(false);
-    for (const bad of ["T", "pocket-1.s4.T", "D3", "D4"]) expect(() => parseExportArgs(["--seed", "a", "--engine-rules", bad]), bad).toThrow(/^--engine-rules must be one of /);
   });
 });

@@ -14,7 +14,7 @@ import { applyS33Replacements, checkStep7Play, emptyStep7LeagueFolds, firstHemme
 import { readS7Play } from "../src/pocket/s7Stream.js";
 import { dropbacksOf, playsOf, readDropback } from "../src/pocket/throwClass.js";
 import { constructedGame, decision, onePlay, status, thrown, tick, type Body, type PlaySpec } from "./s6Fixtures.js";
-import { drillRep, escapeRoll, hemmedDrillRepWhole, hemmedPick, hemmedThrowaway, look, pick, pushLookBody, S7, spentHoldWithAlarmBody, step7TreeOf, threat7 } from "./s7Fixtures.js";
+import { drillRep, escapeRoll, hemmedDrillRepWhole, hemmedPick, hemmedThrowaway, look, pick, S7, spentHoldWithAlarmBody, step7TreeOf, threat7 } from "./s7Fixtures.js";
 
 const J0 = step7TreeOf("J0");
 const JF = step7TreeOf("JF");
@@ -31,19 +31,6 @@ function folds(body: readonly Body[], tunables: Tunables, x5?: Partial<S5Dropbac
   return L;
 }
 const n = (L: ReturnType<typeof emptyStep7LeagueFolds>, id: string): number => L.faults[id]?.n ?? 0;
-
-describe("Orchestrator ruling 2026-12-16 R1: S-21, a look on a PUSH man whose window reports no tick", () => {
-  it("is no fault when his beat tick is below 1.0 (the first tick 0.5), a fault from 1.0 on, and a fault with no tunables read", () => {
-    const early = s7Of(pushLookBody(0, 1), J0).s7;
-    expect(rollAuditProblems(early, J0).join(";")).not.toContain("PUSH");
-    expect(rollAuditProblems(early).join(";")).toContain("a die for a PUSH man");
-    const late = s7Of(pushLookBody(2, 2), J0).s7;
-    expect(rollAuditProblems(late, J0).join(";")).toContain("a die for a PUSH man");
-  });
-  it("the proof reads it as ruled, through checkStep7Play", () => {
-    expect(n(folds(pushLookBody(0, 1).concat([thrown("wr1")]), J0), "S-21")).toBe(0);
-  });
-});
 
 describe("Orchestrator ruling 2026-12-16 R2: S-31's first-hemmed finder reads roll.rngLabel", () => {
   it("finds the first :hemmed CHECK by its rngLabel, and null when a game has none", () => {

@@ -24,15 +24,14 @@ import type { PlayCalls } from "../src/types.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withLineUp, withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, rollsOf } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, onCleanBench, rollsOf } from "./step5Fixtures.js";
 import { OUTS_OFF, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 
 /** The s5a shapes, each with the picture it needs; the clean bench escapes in number. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 const SEEDS = 40;
 
@@ -175,7 +174,7 @@ describe("ADR-089 step 6, 2.2: without the part no scramble run loses yards", ()
     const games = [
       simulateGame(fixture.state, fixture.inputs, fixture.seed, DEFAULT_TUNABLES),
       simulateGame(fixture.state, pictured, fixture.seed, S5_TUNABLES),
-      simulateGame(fixture.state, fixture.inputs, fixture.seed, S5S_TUNABLES),
+      simulateGame(fixture.state, fixture.inputs, fixture.seed, S5L_TUNABLES),
     ];
     for (const { events } of games) {
       for (const e of events) {

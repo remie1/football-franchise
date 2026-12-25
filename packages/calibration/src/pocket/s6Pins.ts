@@ -49,6 +49,10 @@
  * --digests --out <file>` in two processes at the same time, whose outputs are byte-identical (sha256
  * `64a2f794874b6ca0e723705c959b878c1f1c1a1f57077d872797b439cf84928b`), and by the scratch per-game
  * run described above.
+ *
+ * THESE PINS AS RECORDS. An arm here that runs shape S (the sudden block clock, deleted under
+ * ADR-089 M.12) is not built or played at head: its folds stay as records and replay at commit
+ * 29f847ef. The suite plays the pinned arms that run on the block clock.
  */
 import type { CallerVersion } from "../caller/anticipate.js";
 import type { StripEntry } from "./golden.js";

@@ -19,40 +19,30 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { getAttr, type MatchEventEnvelope } from "@ff/contracts";
-import type { GameSnapshot } from "@ff/engine";
+import { type MatchEventEnvelope } from "@ff/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { AMENDMENTS_PATH, amendmentsAtStep, amendmentsDigest, loadAmendments } from "../src/pocket/amendments.js";
-import { armById, STEP1_RUN_IDS, STEP2_RUN_IDS, STEP3_RUN_IDS, STEP4_RUN_IDS } from "../src/pocket/arms.js";
+import { STEP1_RUN_IDS, STEP2_RUN_IDS, STEP3_RUN_IDS, STEP4_RUN_IDS } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
-import { goldenFixtures, goldenGames } from "../src/pocket/corpus.js";
+import { goldenFixtures } from "../src/pocket/corpus.js";
 import { buildFixture } from "../src/harness/schedule.js";
 import { loadFiled } from "../src/pocket/filed.js";
-import { registryAttr } from "../src/pocket/freeRun.js";
-import { fnv1a } from "../src/pocket/golden.js";
-import { applyRatingOverrides, ratingOverridesReach } from "../src/pocket/ratingOverride.js";
-import { POCKET_1_S4_DIGEST, POCKET_1_S4_RULES, STEP4_PETITIONS_GRANTED } from "../src/pocket/rules.js";
+import { ratingOverridesReach } from "../src/pocket/ratingOverride.js";
+import { STEP4_PETITIONS_GRANTED } from "../src/pocket/rules.js";
 import { parsePocketArgs } from "../src/pocket/step0.js";
-import { jsonText, STEP1_CALLER, type Step1Env } from "../src/pocket/step1.js";
+import { jsonText, type Step1Env } from "../src/pocket/step1.js";
 import { gradeStep4, preflightStep4, runStep4Probes, STEP4_DIRTY_REFUSAL, STEP4_GATES_REFUSAL } from "../src/pocket/step4.js";
 import {
-  goldenGamePlayer,
   gradeStep4Probes,
   independentDiff,
   pairedDiff,
-  PLAY_PROBE_RUN,
   playLevelReading,
   playPairOf,
-  playPlayLevelProbe,
-  playProbeRun,
-  probeArmOf,
   probeFileOf,
-  probeStampOf,
   releaseReading,
   STEP4_PROBE_RUN_IDS,
   STEP4_PROBE_RUNS,
   STEP4_PROBE_TARGETS,
-  type GoldenGamePlayer,
   type PlayProbeRecord,
   type ProbeGame,
   type ProbeGamesPlayer,
@@ -108,17 +98,6 @@ describe("the probes are refused by name before anything plays, as every step-4 
     expect(existsSync(parent)).toBe(false);
   });
 
-  it("a probe's own arm builds since the lift, and is refused under a withheld petition before its first die (D6 and D3)", () => {
-    expect(probeArmOf("D6").id).toBe("D6");
-    expect(probeArmOf("D3").id).toBe("D3");
-    expect(() => playProbeRun("PR-REL40", 1, { env: ENV, amendments: "x", playGames: nothing, petitions: { P6: false } })).toThrow(/P6/);
-    expect(() => playProbeRun("PR-QB-STRENGTH", 2, { env: ENV, amendments: "x", playGames: nothing, petitions: { P7: false } })).toThrow(/P7/);
-    const golden: GoldenGamePlayer = () => {
-      throw new Error("nothing plays");
-    };
-    expect(() => playPlayLevelProbe({ env: ENV, amendments: "x", playGolden: golden, petitions: { P8: false } })).toThrow(/P8/);
-  });
-
   it("--probes is step 4's flag and takes --shard, --cache, --report and --out only", () => {
     expect(parsePocketArgs(["--step", "4", "--probes"], "/w")).toEqual({ step: 4, probes: true });
     expect(parsePocketArgs(["--step", "4", "--probes", "--shard", "2/3", "--cache", "c", "--report", "r.md", "--out", "o.json"], "/w")).toEqual({ step: 4, probes: true, shard: { index: 2, count: 3 }, cache: "/w/c", report: "/w/r.md", out: "/w/o.json" });
@@ -141,17 +120,6 @@ describe("the probes' run ids, cache paths and stamps are their own", () => {
     expect(new Set(files).size).toBe(files.length);
     expect(STEP4_PROBE_TARGETS).toHaveLength(STEP4_PROBE_RUNS.length * 2 + 1);
     for (const f of files) expect(f).toMatch(/^\/c\/PR-[A-Z0-9-]+(\.set[12])?\.json$/);
-  });
-
-  it("each run's stamp names its overrides; two runs on one arm never share a stamp", () => {
-    const stamps = STEP4_PROBE_RUNS.map((r) => {
-      const arm = { ...armById("C2"), rules: POCKET_1_S4_RULES } as ReturnType<typeof armById>;
-      return probeStampOf(r.id, 1, ENV, "fnv1a:00000000", { flatFirst: null, genThroughWeek: null }, arm);
-    });
-    expect(new Set(stamps.map((s) => JSON.stringify(s))).size).toBe(stamps.length);
-    expect(stamps.find((s) => s.probe === "PR-REL40")!.ratings).toBe('[{"attr":"release","change":{"op":"SET","value":40},"target":{"kind":"ROLE","role":"ALL","side":"BOTH"}}]');
-    expect(stamps.find((s) => s.probe === "PR-RAT-BASE")!).toMatchObject({ ratings: "none", watches: ["PR-QB-STRENGTH", "PR-QB-AGILITY", "PR-RUSHER-TACKLING", "PR-RUSHER-SPEED"] });
-    expect(stamps.find((s) => s.probe === "PR-REL40")!.watches).toEqual(["PR-REL40"]);
   });
 
   it("the rusher probes raise the men who reach him: every defense's interior linemen and ends (review 2 S1)", () => {
@@ -233,121 +201,7 @@ describe("the readings", () => {
   });
 });
 
-// --- with the gates flipped: the whole harness on a constructed case -----------------------------------------------
-
-const C1 = armById("C1").tunables;
-const RELEASE = registryAttr("release");
-const STRENGTH = registryAttr("strength");
-const AGILITY = registryAttr("agility");
-const TACKLING = registryAttr("tackling");
-const SPEED = registryAttr("speed");
-const GAMES = 3;
-
-const payloadOf = (e: MatchEventEnvelope): Record<string, unknown> => ((e.event as { readonly payload?: unknown }).payload ?? {}) as Record<string, unknown>;
-const like = (e: MatchEventEnvelope, type: string, payload: Record<string, unknown>): MatchEventEnvelope => ({ ...e, event: { ...(e.event as object), type, payload } }) as unknown as MatchEventEnvelope;
-const die = (key: string): number => Number.parseInt(fnv1a(key).slice(6), 16) % 100;
-const attrOf = (s: GameSnapshot, id: string, attr: ReturnType<typeof registryAttr>): number => getAttr((s.home.players[id] ?? s.away.players[id])!.attributes.values, attr);
-
-interface Rules {
-  /** P(THROWING hit) in points, from the passer's release. */
-  readonly hit: (release: number) => number;
-  /** The contest's margin from the two men's ratings. */
-  readonly margin: (r: { tackling: number; speed: number }, q: { strength: number; agility: number }) => number;
-}
-const SOUND: Rules = { hit: (release) => 100 - release, margin: (r, q) => 10 + Math.round(r.tackling / 5) + Math.round(r.speed / 5) - Math.round(q.strength / 5) - Math.round(q.agility / 5) };
-const FLAT_RELEASE: Rules = { ...SOUND, hit: () => 40 };
-const BACKWARD_STRENGTH: Rules = { ...SOUND, margin: (r, q) => 10 + Math.round(r.tackling / 5) + Math.round(r.speed / 5) + Math.round(q.strength / 5) - Math.round(q.agility / 5) };
-
-/** A C1 golden game re-stamped pocket-1.s4 in memory, a THROWING hit before a THROW and a contest at the first ARRIVED threat of each play, their odds read off the overridden snapshot. */
-function construct(events: readonly MatchEventEnvelope[], raised: GameSnapshot, rules: Rules): MatchEventEnvelope[] {
-  const out: MatchEventEnvelope[] = [];
-  let qb = "";
-  let play = "";
-  let contested = false;
-  for (const e of events) {
-    const p = payloadOf(e);
-    const id = (e.event as { readonly playId?: unknown }).playId;
-    if (typeof id === "string" && id !== play) {
-      play = id;
-      contested = false;
-    }
-    if (e.event.type === "PLAY_START") {
-      qb = String((p["offense"] as Record<string, unknown> | undefined)?.["quarterback"] ?? "");
-      out.push(like(e, "PLAY_START", { ...p, rules: { name: POCKET_1_S4_RULES, overlayDigest: POCKET_1_S4_DIGEST } }));
-      continue;
-    }
-    if (e.event.type === "THROW" && qb !== "" && die(`${play}:hit`) < rules.hit(attrOf(raised, qb, RELEASE))) {
-      out.push(like(e, "QB_HIT", { qb, rusher: "p:none", phase: "THROWING", contactSeconds: 2.1, approach: "FREE", from: "FRONT", seen: true }));
-    }
-    out.push(e);
-    if (e.event.type === "RUSH_THREAT" && p["state"] === "ARRIVED" && !contested && qb !== "") {
-      contested = true;
-      const rusher = String(p["rusher"]);
-      const margin = die(`${play}:face`) - 50 + rules.margin({ tackling: attrOf(raised, rusher, TACKLING), speed: attrOf(raised, rusher, SPEED) }, { strength: attrOf(raised, qb, STRENGTH), agility: attrOf(raised, qb, AGILITY) });
-      out.push(like(e, "CHECK", { checkKind: "arrival_contest", actors: [rusher, qb], roll: { die: "d100", raw: 50, modifiers: [], total: 50, rngLabel: `${play}/${rusher}:contest` }, opposedRoll: { die: "d100", raw: 50, modifiers: [], total: 50, rngLabel: `${play}/${qb}:contest:${rusher}` }, tier: "SUCCESS", margin, testsAttrs: [], target: 5, band: margin >= 5 ? "RUSHER_SACKS" : "QB_SHEDS" }));
-    }
-  }
-  return out;
-}
-
-const corpusPlayer = (rules: Rules): ProbeGamesPlayer => (_league, _seedSet, g, _corpus, visit) => {
-  goldenGames("flat", (o, snapshot, meta) => visit({ ...o, events: construct(o.events, applyRatingOverrides(snapshot, g.ratings), rules) }, snapshot, meta), {
-    tunables: C1,
-    callerVersion: STEP1_CALLER,
-    first: GAMES,
-    ...(g.ratings === undefined ? {} : { ratings: g.ratings }),
-  });
-};
-const goldenPlayer = (rules: Rules): GoldenGamePlayer => {
-  const real = goldenGamePlayer();
-  return (_league, i, _tunables, ratings) => {
-    const r = real("flat", i, C1, ratings);
-    return { observation: { ...r.observation, events: construct(r.observation.events, applyRatingOverrides(r.snapshot, ratings), rules) }, snapshot: r.snapshot };
-  };
-};
-
 describe("with the gates flipped, the probes read the direction on a constructed case", () => {
-  const run = (rules: Rules, parent: string) =>
-    runStep4Probes({ cacheParent: parent, filedPath: FILED, amendmentsPath: BOTH.path, env: ENV, preflight: granted, playGames: corpusPlayer(rules), playGolden: goldenPlayer(rules), first: GAMES });
-
-  it("sound ratings: release cuts THROWING hits (measurable), strength and agility never move a contest toward the sack; read again from the cache, the same", () => {
-    const parent = tempDir("sound");
-    const r = run(SOUND, parent);
-    expect(r.remaining).toEqual([]);
-    expect(r.played).toHaveLength(STEP4_PROBE_TARGETS.length);
-    const release = r.grade!.clauses.find((c) => c.id === "s4.falsifier.release")!;
-    const rating = r.grade!.clauses.find((c) => c.id === "s4.falsifier.ratingProbes")!;
-    expect(release.verdict, release.values.join("\n")).toBe("PASS");
-    expect(rating.verdict, rating.values.join("\n")).toBe("PASS");
-    expect(rating.values[0]).toMatch(/^the quarterback's strength \+30: [1-9][0-9]* compared/);
-    expect(r.grade!.structuralFailures).toEqual([]);
-    expect(r.grade!.lines.some((l) => /^PR-RUSHER-SPEED set 1 .*sacks per 100 dropbacks/.test(l))).toBe(true);
-    expect(r.grade!.lines.some((l) => /PR-RUSHER-SPEED set 1, apart: the raised rushers' arrivals/.test(l))).toBe(true);
-    expect(r.grade!.lines.some((l) => /^gen set 1 \(printed beside, never graded\)/.test(l))).toBe(true);
-    // The cache: every target cached, the same grade, and the record files hold no host path.
-    const again = runStep4Probes({ cacheParent: parent, filedPath: FILED, amendmentsPath: BOTH.path, env: ENV, preflight: granted, playGames: () => { throw new Error("cached"); }, playGolden: () => { throw new Error("cached"); }, first: GAMES });
-    expect(again.played).toEqual([]);
-    expect(again.cached).toHaveLength(STEP4_PROBE_TARGETS.length);
-    expect(JSON.stringify(again.grade)).toBe(JSON.stringify(r.grade));
-    expect(readFileSync(probeFileOf(r.cacheDir, { id: PLAY_PROBE_RUN, seedSet: null }), "utf8")).not.toContain(tmpdir());
-  }, 300_000);
-
-  it("the same constructed run twice gives the same records (same seed, same games)", () => {
-    const a = tempDir("det-a");
-    const b = tempDir("det-b");
-    const ra = run(SOUND, a);
-    const rb = run(SOUND, b);
-    for (const t of STEP4_PROBE_TARGETS) expect(readFileSync(probeFileOf(rb.cacheDir, t), "utf8"), t.id).toBe(readFileSync(probeFileOf(ra.cacheDir, t), "utf8"));
-  }, 300_000);
-
-  it("release that changes nothing fails the release falsifier; strength that raises the margin fails the rating falsifier", () => {
-    const flat = run(FLAT_RELEASE, tempDir("flat"));
-    expect(flat.grade!.clauses.find((c) => c.id === "s4.falsifier.release")!.verdict).toBe("FAIL");
-    expect(flat.grade!.structuralFailures.some((f) => f.startsWith("s4.falsifier.release: "))).toBe(true);
-    const backward = run(BACKWARD_STRENGTH, tempDir("backward"));
-    expect(backward.grade!.clauses.find((c) => c.id === "s4.falsifier.ratingProbes")!.verdict).toBe("FAIL");
-    expect(backward.grade!.clauses.find((c) => c.id === "s4.falsifier.release")!.verdict).toBe("PASS");
-  }, 300_000);
 
   it("the step-4 grade reads the probes in place of NOT CHECKED, and waits for them by name without", () => {
     const g = preflightStep4(FILED, BOTH.path, granted).guard;

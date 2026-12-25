@@ -40,7 +40,7 @@ import { makePlayer } from "./fixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import type { Step3FrontOptions } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench } from "./step5Fixtures.js";
 import { OUTS_FILED, outsParts, playS6, withOuts, withoutStep6 } from "./step6Fixtures.js";
 import type { Step6Play } from "./step6Fixtures.js";
 
@@ -56,7 +56,7 @@ afterEach(() => {
 const SIDE_CATCH: SideCatchTunables = OUTS_FILED.sideCatch ?? { perLiveThreat: 10, perUnregistered: 15 };
 const DIRECTION = outsParts({ direction: true });
 const SIDE = outsParts({ direction: true, sideCatch: SIDE_CATCH });
-const T = S5S_TUNABLES;
+const T = S5L_TUNABLES;
 const id = (s: string): PlayerId => playerId(s);
 const clock = (rusher: string, alignment: "EDGE" | "INTERIOR", etaTick: number): ArrivalClock => ({ rusher: id(rusher), alignment, wonAtTick: 1.0, etaTick, rollRef: `test/${rusher}` });
 const man = (rusher: string, side: RunSide | undefined, alignment: "EDGE" | "INTERIOR", blocked: boolean): CatchMan => ({ rusher: id(rusher), side, alignment, blocked });
@@ -183,9 +183,8 @@ describe("ADR-089 step 6, 2.7: the roll", () => {
 /** The s5a shapes, each with the picture it needs. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 
 /** Front fixtures whose cards state sides (the pass fixtures mostly state none). */
@@ -321,7 +320,7 @@ describe("ADR-089 step 6, 2.7: in play", () => {
       for (let i = 0; i < seeds * 8; i++) {
         const { state, calls } = build();
         catcherSpy.mockClear();
-        const { events } = playS6(state, calls, `s6-side-bench-${fixture}-${i}`, withOuts(onCleanBench(S5S_TUNABLES), SIDE));
+        const { events } = playS6(state, calls, `s6-side-bench-${fixture}-${i}`, withOuts(onCleanBench(S5L_TUNABLES), SIDE));
         const ks = scrambleIndexes(events);
         const last = ks[ks.length - 1];
         if (last === undefined || checkOf(events[last] as MatchEventEnvelope)?.band !== "CAUGHT_FROM_BEHIND") continue;

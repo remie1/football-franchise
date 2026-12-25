@@ -21,16 +21,17 @@ import { describe, expect, it } from "vitest";
 import { frozenCallerPair, pictureOptionsOf } from "../src/caller/frozen.js";
 import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../src/caller/frozenTendencies.js";
 import { buildFixture } from "../src/harness/schedule.js";
-import { armById, everyArm } from "../src/pocket/arms.js";
+import { STEP3_ARM_IDS } from "../src/pocket/arms.js";
 import { goldenFixtures, goldenGames } from "../src/pocket/corpus.js";
 import { mirrorCaller } from "../src/pocket/mirror.js";
 import { ENGINE_RULES, rulesTunables } from "../src/pocket/rules.js";
+import { lArm } from "./blockClockTrees.js";
 
 type LineUp = NonNullable<PlayCaller["lineUp"]>;
 
 /** The ruled picture's dial (C1) and the head-only one (C6): the same arm but for the dial. */
-const AS_RULED = armById("C1").tunables;
-const HEAD_ONLY = armById("C6").tunables;
+const AS_RULED = lArm("C1").tunables;
+const HEAD_ONLY = lArm("C6").tunables;
 
 /** Golden flat games played here: enough line-ups to see Mug calls in both directions. */
 const GAMES = 3;
@@ -125,12 +126,14 @@ function harnessStreams(tunables: Tunables, mirror = false): readonly string[] {
 describe("pictureOptionsOf: the picture an arm's tunables ask the pair to draw", () => {
   it("the ruled picture (no options) for every bundle and every arm but C6; the head-only Mug for C6", () => {
     for (const rules of ENGINE_RULES) expect(pictureOptionsOf(rulesTunables(rules)), rules).toBeUndefined();
-    for (const arm of everyArm()) {
+    // Every step-3 arm's recipe, rebuilt on the block clock.
+    const arms = STEP3_ARM_IDS.map((id) => lArm(id));
+    for (const arm of arms) {
       const expected = arm.tunables.blitzPickup.freeRun?.picture === "MUG_HEAD_ONLY" ? { mug: "HEAD_ONLY" } : undefined;
       expect(pictureOptionsOf(arm.tunables), arm.id).toEqual(expected);
     }
     expect(pictureOptionsOf(HEAD_ONLY)).toEqual({ mug: "HEAD_ONLY" });
-    expect(everyArm().filter((a) => pictureOptionsOf(a.tunables) !== undefined).map((a) => a.id)).toEqual(["C6"]);
+    expect(arms.filter((a) => pictureOptionsOf(a.tunables) !== undefined).map((a) => a.id)).toEqual(["C6"]);
   });
 });
 
@@ -166,7 +169,7 @@ describe("ADR-089 step 3 (K5): each arm publishes the picture its physics reads"
     }
   }, 600_000);
 
-  it.each(["legacy", "pocket-1.s1", "pocket-1.s2"] as const)("%s: line-ups unchanged, the ruled picture on every call", (rules) => {
+  it.each(["legacy", "pocket-1.s5b"] as const)("%s: line-ups unchanged, the ruled picture on every call", (rules) => {
     const t = rulesTunables(rules);
     const { streams, drawn } = recorded(t);
     expect(streams).toEqual(harnessStreams(t));

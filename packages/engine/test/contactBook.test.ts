@@ -3,7 +3,7 @@
  * RELEASE ATTRIBUTE (`attrs.ts`).
  *
  * The book is the per-play side map of each rusher's contact time. These tests hold its arithmetic
- * by kind of man (free runner, won rep or late block under shape S, under shape L, the grid reading),
+ * by kind of man (free runner, won rep, late block, the grid reading),
  * the DELAYED waits it adds, a new threat restarting a man's entry, and its engine faults. The play
  * wiring that fills it runs only behind the step-4 gates (`sim/pocketRules.ts`), and is held by
  * `contactWiring.test.ts`.
@@ -18,13 +18,19 @@ import { ATTR } from "../src/attrs.js";
 import { contactSecondsOf, crossingSeconds } from "../src/resolve/motion.js";
 import type { ArrivalClock } from "../src/resolve/rushThreat.js";
 import { winMinMargin } from "../src/resolve/rushThreat.js";
-import { ContactBook, travelOf } from "../src/sim/contactBook.js";
+import { ContactBook } from "../src/sim/contactBook.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 
 function threat(rusher: string, wonAtTick: number, etaTick: number): ArrivalClock {
   return { rusher: playerId(rusher), alignment: "EDGE", wonAtTick, etaTick, rollRef: "x" };
 }
 const id = (s: string): PlayerId => playerId(s);
+
+/** A won rep whose crossing time falls at `crossed`, inside the half second that ends on the tick he won. */
+function wonAt(book: ContactBook, t: ArrivalClock, crossed: number): void {
+  const margin = (15 * 0.5) / (crossed - (t.wonAtTick - 0.5));
+  book.startWonRepL(t, { tickStepSeconds: 0.5, threshold: 15, margin, previousMargin: 0 });
+}
 
 describe("ADR-089 step 4 — the contact book (D21)", () => {
   it("a free runner: his free-run time; on the grid, his etaTick (the same number)", () => {
@@ -37,17 +43,7 @@ describe("ADR-089 step 4 — the contact book (D21)", () => {
     expect(g.clockOf(id("lb1"))).toEqual({ kind: "GRID", etaTick: 1.7 });
   });
 
-  it("a won rep under shape S: the breaking time plus his travel (etaTick - wonAtTick)", () => {
-    const b = new ContactBook("CONTINUOUS");
-    // Won on the 1.5 tick from a beat at 1.23 s, travel 1.0 s: contact 2.23 s, the grid's 2.5 s.
-    const t = threat("de1", 1.5, 2.5);
-    expect(travelOf(t)).toBe(1);
-    b.startWonRepS(t, 1.23);
-    expect(b.contactSeconds(id("de1"))).toBeCloseTo(2.23, 12);
-    expect(b.contactSeconds(id("de1"))).toBeLessThan(t.etaTick);
-  });
-
-  it("a won rep under shape L: the crossing time from the two margins, plus his travel", () => {
+  it("a won rep on the block clock: the crossing time from the two margins, plus his travel", () => {
     const b = new ContactBook("CONTINUOUS");
     const t = threat("de1", 2.0, 3.0);
     const crossing = { tickStepSeconds: 0.5, threshold: winMinMargin(DEFAULT_TUNABLES), margin: 20, previousMargin: 10 };
@@ -59,7 +55,7 @@ describe("ADR-089 step 4 — the contact book (D21)", () => {
     expect(winMinMargin(DEFAULT_TUNABLES)).toBe(15);
   });
 
-  it("shape L on the clock's first tick: no margin before reads m(0) = 0", () => {
+  it("on the clock's first tick: no margin before reads m(0) = 0", () => {
     const b = new ContactBook("CONTINUOUS");
     b.startWonRepL(threat("de1", 0.5, 1.5), { tickStepSeconds: 0.5, threshold: 15, margin: 30, previousMargin: undefined });
     // T_L = 0 + 0.5 * 15 / 30 = 0.25; plus travel 1.0.
@@ -68,7 +64,7 @@ describe("ADR-089 step 4 — the contact book (D21)", () => {
 
   it("on the grid reading (D14, kind T) every man reads his published etaTick", () => {
     const g = new ContactBook("GRID");
-    g.startWonRepS(threat("de1", 1.5, 2.5), 1.23);
+    wonAt(g, threat("de1", 1.5, 2.5), 1.23);
     g.startWonRepL(threat("de2", 2.0, 3.0), { tickStepSeconds: 0.5, threshold: 15, margin: 20, previousMargin: 10 });
     g.startGrid(threat("dt1", 1.0, 2.0));
     expect(g.contactSeconds(id("de1"))).toBe(2.5);
@@ -79,7 +75,7 @@ describe("ADR-089 step 4 — the contact book (D21)", () => {
   it("every DELAYED wait adds what his etaTick moved; a new threat restarts his entry", () => {
     const b = new ContactBook("CONTINUOUS");
     const t = threat("de1", 1.5, 2.5);
-    b.startWonRepS(t, 1.23);
+    wonAt(b, t, 1.23);
     const stepUp = { ...t, etaTick: 3.0 };
     b.delayed(t, stepUp);
     const shed = { ...stepUp, etaTick: 3.5 };
@@ -88,7 +84,7 @@ describe("ADR-089 step 4 — the contact book (D21)", () => {
     // A zero-second wait (delayThreat's identity) adds nothing.
     b.delayed(shed, shed);
     expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.23, 12);
-    b.startWonRepS(threat("de1", 3.0, 3.5), 2.9);
+    wonAt(b, threat("de1", 3.0, 3.5), 2.9);
     expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.4, 12);
   });
 
@@ -116,7 +112,7 @@ describe("ADR-089 step 7: a slide-sooner in the contact book (plan §2.5)", () =
   it("a slide-sooner takes what his etaTick came forward off his contact time; they add up, after a wait too; a new threat restarts his entry", () => {
     const b = new ContactBook("CONTINUOUS");
     const t = threat("de1", 1.5, 3.5);
-    b.startWonRepS(t, 1.23);
+    wonAt(b, t, 1.23);
     expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.23, 12);
     const sooner = { ...t, etaTick: 3.0 };
     b.sooner(t, sooner);
@@ -134,14 +130,14 @@ describe("ADR-089 step 7: a slide-sooner in the contact book (plan §2.5)", () =
     g.sooner(lb, { ...lb, etaTick: 2.0 });
     expect(g.contactSeconds(id("lb1"))).toBeCloseTo(2.0, 12);
     // A new threat for the same man starts his entry again, with nothing taken off.
-    b.startWonRepS(threat("de1", 3.0, 3.5), 2.9);
+    wonAt(b, threat("de1", 3.0, 3.5), 2.9);
     expect(b.contactSeconds(id("de1"))).toBeCloseTo(3.4, 12);
   });
 
   it("with no slide-sooner his contact time is contactSecondsOf's to the last bit, as under every rule set without the slide", () => {
     const b = new ContactBook("CONTINUOUS");
     const t = threat("de1", 1.5, 2.5);
-    b.startWonRepS(t, 1.23);
+    wonAt(b, t, 1.23);
     b.delayed(t, { ...t, etaTick: 3.0 });
     expect(b.contactSeconds(id("de1"))).toBe(contactSecondsOf(b.clockOf(id("de1"))!, 0.5));
   });

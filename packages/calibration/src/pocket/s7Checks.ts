@@ -51,7 +51,7 @@ import { emptyX3Fold, foldX3Game, type X3Arm, type X3Fold } from "./s7X3.js";
 import { escapeBandOutcomeOf, escapeRollSpendsS6, outsOf } from "./s6Stream.js";
 import { emptyStep6LeagueFolds, finishStep6League, foldStep6Game, indexed, startingQuarterbacks, thirdsByMobility, type FaultList, type Step6FoldOptions, type Step6Game, type Step6LeagueFolds } from "./s6Checks.js";
 import type { S5Dropback } from "./s5Stream.js";
-import { feelOf, gradeAt, pushWindowTickOf, readS7Play, registeredAt, registrationKindOf, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
+import { feelOf, gradeAt, readS7Play, registeredAt, retiredAtCreation, registrationKindOf, registeredBy, registrationOf, type S7Play } from "./s7Stream.js";
 import { guessWithinOf } from "./s7Restated.js";
 import { playsOf, readDropback, type Dropback, type ThrowClassifier } from "./throwClass.js";
 
@@ -238,17 +238,32 @@ function threatBefore(s7: S7Play, rusher: string, index: number): S7Play["threat
   return found;
 }
 
+/** The quarterback's moves inside a pick that publish again, after the tick's list was built, the threats they change. */
+const PICK_MOVES: ReadonlySet<string> = new Set(["STEP_UP", "SLIDE_POCKET", "GIVE_GROUND"]);
+
+/**
+ * `rusher`'s record on the list the pick before event `index` of tick `tick` read, which is what S-24's 1.0 s is measured
+ * on (the engine reads SIDESTEP's window on the pick's list: `sim/sight.ts` `sidestepOpen`, `sim/passPlay.ts`
+ * `sidestepTarget`). That list is built at the top of the tick (match-engine 7.2: every input is last tick's), so a
+ * publication the tick's own line battle wrote is not on it, although the stream carries it before the pick. What does
+ * move it: a pick's own move on this tick (`PICK_MOVES`: the men it publishes after its `QB_DECISION` take their new
+ * record), and a shed on this tick (`QB_HIT` SHED: the list is rebuilt from the threats as they then stand). Undefined
+ * when he is not on it (no threat before the tick, or retired or reset).
+ */
+export function threatOnPickList(s7: Pick<S7Play, "threats" | "decisions" | "hits">, rusher: string, index: number, tick: number): S7Play["threats"][number] | undefined {
+  const rebuilt = s7.hits.some((h) => h.phase === "SHED" && h.index < index && same(h.tick, tick));
+  const moved = s7.decisions.find((x) => x.index < index && same(x.tick, tick) && PICK_MOVES.has(x.choice))?.index;
+  let found: S7Play["threats"][number] | undefined;
+  for (const t of s7.threats) {
+    if (t.index >= index) break;
+    if (t.rusher !== rusher) continue;
+    if (rebuilt || t.tick < tick - TOL || (moved !== undefined && t.index > moved)) found = t;
+  }
+  return found?.state === "RESET" ? undefined : found;
+}
+
 /**
  * AM-4's roll audit (S-21), all six items, on one play.
- *
- * Orchestrator ruling 2026-12-16 (R1), a CHOSEN reading of a structural check and not a game rule: a look
- * on a PUSH man is not a fault when his push window reports no tick, because plan §2.1 CHOSEN says "a
- * PUSH man whose window reports no tick is looked for at his creation like any other man". The engine's
- * rule (`resolve/beatClock.ts` `pushWindowTicks`, `sim/sight.ts` `pushRegistrationTick`) is restated by
- * `pushWindowTickOf` (`s7Stream.ts`): the window's gaining and beaten ticks (the beat tick less the
- * window's length, and less one step) each dropped before the play's first tick, so a beat tick below 1.0
- * (the first tick being 0.5) reports none. With `tunables` absent the window is not read and every look
- * on a PUSH man is a fault, as before.
  */
 export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly string[] {
   const out: string[] = [];
@@ -266,6 +281,17 @@ export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly str
     // his `:sense` tick"); plan §2.1's "unless he already had a look on that tick" governs LOOKS
     // registration, not this audit. The exemption is ONE_ROLL only: under LOOKS (and with no tunables read)
     // the key is the man and the tick alone, and two looks a tick stay a fault.
+    // Distance build (P28b): a `:felt` look is drawn at a man still in his block, on its own die and its own
+    // guard, so it may share its tick with his `:sense` look; no threat rule below reads it.
+    if (look.label === "felt") {
+      const felt = `${look.rusher}@${look.tick.toFixed(1)}:felt`;
+      if (perTick.has(felt)) out.push(`${where}: two felt looks a tick`);
+      perTick.add(felt);
+      if (tunables !== undefined && tunables.pocket.places?.pressure === undefined) out.push(`${where}: a felt look on an arm without pressure by distance`);
+      if (registeredAt(s7, look.rusher, look.index - 0.75)) out.push(`${where}: a felt look for a man already registered`);
+      if (s7.pursuitIndex !== undefined && look.index > s7.pursuitIndex) out.push(`${where}: a look while he scrambles`);
+      continue;
+    }
     const key = oneRoll ? `${look.rusher}@${look.tick.toFixed(1)}:${look.label}` : `${look.rusher}@${look.tick.toFixed(1)}`;
     if (perTick.has(key)) out.push(`${where}: two looks a tick`);
     perTick.add(key);
@@ -275,12 +301,37 @@ export function rollAuditProblems(s7: S7Play, tunables?: Tunables): readonly str
     if (t !== undefined && (t.state === "ARRIVED" || look.tick >= t.etaTick - TOL) && t.state !== "DELAYED" && look.tick >= t.etaTick - TOL) out.push(`${where}: a look on or after his arrival (eta ${t.etaTick.toFixed(1)})`);
     if (s7.pursuitIndex !== undefined && look.index > s7.pursuitIndex) out.push(`${where}: a look while he scrambles`);
     if (t?.approach === "BLOCKED") out.push(`${where}: a look for a BLOCKED man`);
-    if (t?.approach === "PUSH") {
-      const first = s7.threats.find((x) => x.rusher === look.rusher);
-      const reportsNoTick = tunables !== undefined && first !== undefined && pushWindowTickOf(first, tunables) === undefined;
-      if (!reportsNoTick) out.push(`${where}: a die for a PUSH man`);
-    }
   }
+  if (tunables?.passRush.repClock !== undefined) out.push(...pushOnLProblems(s7));
+  return out;
+}
+
+/**
+ * Shape L's two faults of the owner's ruling of 2026-12-18 12:40:33Z (a bull rusher gets no early registration there; the
+ * engine owes no slide delay at a creation on L), read with the stream alone:
+ *  - a PUSH man registered on L with no look or roll of his own: a
+ *    PUSH threat created standing (arrival ahead, not retired at once) for a man not registered, with no look of his on its
+ *    tick (a look or the one roll is owed there as for any rusher);
+ *  - a slide-owed DELAYED served at a creation: his threat's DELAYED published at once after the TRAVELLING that created him.
+ */
+export function pushOnLProblems(s7: S7Play): readonly string[] {
+  const out: string[] = [];
+  const registers = s7.registration === "LOOKS" || s7.registration === "ONE_ROLL";
+  const seen = new Set<string>();
+  s7.threats.forEach((t, at) => {
+    const where = `${s7.playId} ${t.rusher} t${t.tick.toFixed(1)}`;
+    const prev = s7.threats[at - 1];
+    if (t.state === "DELAYED" && prev !== undefined && prev.rusher === t.rusher && prev.state === "TRAVELLING" && prev.index === t.index - 1 && !seen.has(`${t.rusher}:delayed:${String(t.index)}`)) {
+      seen.add(`${t.rusher}:delayed:${String(t.index)}`);
+      out.push(`${where}: a slide-owed DELAYED served at a creation on shape L (no slide delay is owed there)`);
+    }
+    if (!registers || t.state !== "TRAVELLING" || t.approach !== "PUSH" || seen.has(t.rusher)) return;
+    seen.add(t.rusher);
+    if (s7.threats.slice(0, at).some((x) => x.rusher === t.rusher)) return;
+    if (retiredAtCreation(s7, t.index) || t.etaTick <= t.tick + 1e-9) return;
+    const withLook = s7.looks.some((l) => l.rusher === t.rusher && Math.abs(l.tick - t.tick) < 1e-9);
+    if (!withLook && !registeredAt(s7, t.rusher, t.index)) out.push(`${where}: a PUSH man not registered at his creation on shape L, with no look or roll of his own on its tick`);
+  });
   return out;
 }
 
@@ -313,7 +364,12 @@ function checkFirstHalf(L: Step7LeagueFolds, tunables: Tunables, d: Dropback, s7
       if (!registeredAt(s7, dodge.rusher, dodge.index)) fault(L, "S-24", where(`${dodge.rusher}: a dodge against a man not registered`));
       const grade = gradeAt(s7, dodge.rusher, dodge.index);
       if (grade !== undefined && grade !== "EARLY") fault(L, "S-24", where(`${dodge.rusher}: a dodge against a ${grade} man`));
-      const t10 = Math.round((t.etaTick - dodge.tick) * 10);
+      const listed = threatOnPickList(s7, dodge.rusher, dodge.index, dodge.tick);
+      if (listed === undefined) {
+        fault(L, "S-24", where(`${dodge.rusher}: a dodge against a man not on the pick's list`));
+        continue;
+      }
+      const t10 = Math.round((listed.etaTick - dodge.tick) * 10);
       const f = feelOf(s7, dodge.rusher);
       const reading = tunables.pocket.feel?.guessTick ?? "TO_THE_TENTH";
       const within = f !== undefined && tunables.pocket.feel?.guess === "POCKET_FEEL" ? guessWithinOf(reading, t10, f.miss, 10) : t10 <= 10;
@@ -399,9 +455,7 @@ function checkSecondHalf(L: Step7LeagueFolds, tunables: Tunables, s7: S7Play, bo
     seen.add(f.rusher);
     if (!registeredAt(s7, f.rusher, f.index)) fault(L, "S-32", where(`${f.rusher}: a :feel for a man not registered`));
     const by = registeredBy(s7, f.rusher, f.index);
-    if (by?.cause === "PUSH") {
-      if (f.rollRef !== undefined) fault(L, "S-32", where(`${f.rusher}: a PUSH man's :feel names ${f.rollRef}`));
-    } else if (by?.look !== undefined && f.rollRef !== by.look.rngLabel) fault(L, "S-32", where(`${f.rusher}: his :feel names ${String(f.rollRef)}, his registering look is ${by.look.rngLabel}`));
+    if (by?.look !== undefined && f.rollRef !== by.look.rngLabel) fault(L, "S-32", where(`${f.rusher}: his :feel names ${String(f.rollRef)}, his registering look is ${by.look.rngLabel}`));
   }
   if (s7.boxes.length > 1) fault(L, "S-32", where(`${String(s7.boxes.length)} :box CHECKs`));
   if (s7.hemmed.length > 1) fault(L, "S-32", where(`${String(s7.hemmed.length)} :hemmed CHECKs`));

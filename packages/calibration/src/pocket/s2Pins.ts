@@ -29,6 +29,10 @@
  * run of the same `goldenGames` folds in a second process, whose 50-game folds and stamps equal the
  * command's and which gives the first 10; a separate 10-game run equals the first 10 games of the
  * 50-game run on every arm and league (`first10`).
+ *
+ * THESE PINS AS RECORDS. An arm here that runs shape S (the sudden block clock, deleted under
+ * ADR-089 M.12) is not built or played at head: its folds stay as records and replay at commit
+ * 29f847ef. The suite plays the pinned arms that run on the block clock.
  */
 import type { CallerVersion } from "../caller/anticipate.js";
 import type { Step2ArmId } from "./arms.js";

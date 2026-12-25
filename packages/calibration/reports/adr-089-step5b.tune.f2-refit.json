@@ -1,0 +1,157 @@
+{
+  "format": "adr-089-step5b-tune-f2-refit/v1",
+  "entry": "AM-24",
+  "amendments": "fnv1a:c671c14b",
+  "fingerprint": "31d93c6501f67e9b",
+  "commit": "aef4fb0096c2666959c650715a5af5d283c333e0",
+  "winner": "T6",
+  "R": 6,
+  "f0TargetAtWinner": {
+    "engagedDistance": 2.4,
+    "target": 2.3
+  },
+  "values": [
+    {
+      "pressureFeltSeconds": 0.5,
+      "newCountLoss": 0.2917493931242791,
+      "physicalLoss": 0.26514943413832,
+      "overlayDigest": "fnv1a:cccf3fba"
+    },
+    {
+      "pressureFeltSeconds": 0.6,
+      "newCountLoss": 0.26422804168944386,
+      "physicalLoss": 0.14527376984028648,
+      "overlayDigest": "fnv1a:9067b091"
+    },
+    {
+      "pressureFeltSeconds": 0.7,
+      "newCountLoss": 0.19829714349738733,
+      "physicalLoss": 0.09533034235372556,
+      "overlayDigest": "fnv1a:ae859054"
+    },
+    {
+      "pressureFeltSeconds": 0.8,
+      "newCountLoss": 0.1035908017212652,
+      "physicalLoss": 0.11805362499246998,
+      "overlayDigest": "fnv1a:2bc846db"
+    },
+    {
+      "pressureFeltSeconds": 0.9,
+      "newCountLoss": 0.008867532576176998,
+      "physicalLoss": 0.16109110092391657,
+      "overlayDigest": "fnv1a:f0954996"
+    },
+    {
+      "pressureFeltSeconds": 1,
+      "newCountLoss": 0.010885053429344498,
+      "physicalLoss": 0.18258729719223252,
+      "overlayDigest": "fnv1a:8d517e88"
+    },
+    {
+      "pressureFeltSeconds": 1.1,
+      "newCountLoss": 0.012855174855702135,
+      "physicalLoss": 0.25785570450411543,
+      "overlayDigest": "fnv1a:7b8dfccf"
+    },
+    {
+      "pressureFeltSeconds": 1.2,
+      "newCountLoss": 0.013412532071900535,
+      "physicalLoss": 0.28987035679476225,
+      "overlayDigest": "fnv1a:1d03a7b4"
+    },
+    {
+      "pressureFeltSeconds": 1.3,
+      "newCountLoss": 0.013739054065268106,
+      "physicalLoss": 0.2904652317638817,
+      "overlayDigest": "fnv1a:31f7cf71"
+    },
+    {
+      "pressureFeltSeconds": 1.4,
+      "newCountLoss": 0.013862230446810236,
+      "physicalLoss": 0.2904909249181148,
+      "overlayDigest": "fnv1a:fbd8a36e"
+    },
+    {
+      "pressureFeltSeconds": 1.5,
+      "newCountLoss": 0.013862230446810236,
+      "physicalLoss": 0.2904909249181148,
+      "overlayDigest": "fnv1a:4871a3b3"
+    }
+  ],
+  "pick": {
+    "pressureFeltSeconds": 0.9,
+    "newCountLoss": 0.008867532576176998
+  },
+  "order": {
+    "before": [
+      {
+        "id": "T6",
+        "loss": 0.008867532576176998
+      },
+      {
+        "id": "T8",
+        "loss": 0.011023018560931904
+      },
+      {
+        "id": "T7",
+        "loss": 0.013765803262229299
+      },
+      {
+        "id": "T5",
+        "loss": 0.01741144132964344
+      },
+      {
+        "id": "T9",
+        "loss": 0.021768732146581177
+      },
+      {
+        "id": "T4",
+        "loss": 0.05008854567663946
+      },
+      {
+        "id": "T3",
+        "loss": 0.0772691446419382
+      },
+      {
+        "id": "T10",
+        "loss": 0.3087284634011951
+      }
+    ],
+    "after": [
+      {
+        "id": "T6",
+        "loss": 0.008867532576176998
+      },
+      {
+        "id": "T8",
+        "loss": 0.011023018560931904
+      },
+      {
+        "id": "T7",
+        "loss": 0.013765803262229299
+      },
+      {
+        "id": "T5",
+        "loss": 0.01741144132964344
+      },
+      {
+        "id": "T9",
+        "loss": 0.021768732146581177
+      },
+      {
+        "id": "T4",
+        "loss": 0.05008854567663946
+      },
+      {
+        "id": "T3",
+        "loss": 0.0772691446419382
+      },
+      {
+        "id": "T10",
+        "loss": 0.3087284634011951
+      }
+    ],
+    "changed": false,
+    "winnerAfter": "T6"
+  }
+}

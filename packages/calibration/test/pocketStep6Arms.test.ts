@@ -29,27 +29,16 @@ import { join } from "node:path";
 import { getAttr } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
-import { stableDigest } from "../src/harness/digest.js";
 import { buildFixture } from "../src/harness/schedule.js";
 import {
-  ALL_ARM_IDS,
-  armById,
-  armRefusal,
-  buildStep6Arm,
-  everyArm,
   isAnyArmId,
-  step5ArmRefusal,
-  step5Arms,
   step6ArmDef,
   step6ArmPetitions,
   step6ArmRefusal,
-  step6ArmsWith,
-  step6HarnessOnly,
   STEP6_ARM_DEFS,
   STEP6_ARM_IDS,
   STEP6_FUNNEL,
   STEP6_PROBE_RATINGS,
-  type Arm,
   type Step6ArmDef,
   type Step6ArmId,
 } from "../src/pocket/arms.js";
@@ -57,20 +46,12 @@ import { FILED_PATH } from "../src/pocket/bands.js";
 import { goldenFixtures } from "../src/pocket/corpus.js";
 import { loadFiled } from "../src/pocket/filed.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
-import { cleanBenchTunablesS6 } from "../src/pocket/oneThreatBench.js";
-import { applyRatingOverrides, checkRatingOverride, ratingOverridesDigest, ratingOverrideTargets } from "../src/pocket/ratingOverride.js";
+import { applyRatingOverrides, checkRatingOverride, ratingOverrideTargets } from "../src/pocket/ratingOverride.js";
 import {
   checkStamp,
-  EngineRulesError,
-  everyOutsOptions,
-  otherScrambleStart,
   OUTS_PARTS,
-  outsBlockOf,
-  overlayDigestOf,
-  POCKET_1_S5A_LEAVES,
   POCKET_1_S6_RULES,
   RECOMMENDED_OUTS_OPTIONS,
-  step6Bundle,
   STEP6_PETITION_NAMES,
   STEP6_PETITIONS_GRANTED,
   type OutsOptions,
@@ -78,6 +59,7 @@ import {
   type Step6Petition,
   type Step6Petitions,
 } from "../src/pocket/rules.js";
+import { step6LTreeOf } from "./blockClockTrees.js";
 
 const ALL: readonly OutsPart[] = OUTS_PARTS;
 const LEAGUE_IDS = STEP6_ARM_IDS.slice(0, 18);
@@ -174,18 +156,6 @@ const WITHHELD: Step6Petitions = { P9: false, P10: false, P11: false, P12: false
 /** The arms whose tree turns on the caught escape as contact (P20; P21 under the unseen answer). */
 const CAUGHT = STEP6_ARM_IDS.filter((id) => PARTS[id].includes("caughtAsContact"));
 
-/** A tree's dials without its stamp. */
-const unstampedOf = (t: Tunables): Tunables => {
-  const { engineRules: _stamp, ...dials } = t;
-  return dials as Tunables;
-};
-/** A tree's dials without its stamp and without the outs block. */
-const withoutOuts = (t: Tunables): unknown => {
-  const { engineRules: _stamp, ...dials } = t;
-  const { outs: _outs, ...pocket } = dials.pocket;
-  return { ...dials, pocket };
-};
-
 /** The petitions' subjects as the refusal names them. */
 const SUBJECTS: Readonly<Record<Step6Petition, string>> = {
   P9: "the OUT_OF_POCKET throwaway cause",
@@ -202,10 +172,9 @@ const refusalWords = (id: string, needed: readonly Step6Petition[], missing: rea
   `its outs block is refused before any game until each is lifted (not yet: ${missing.join(", ")}); ` +
   "nothing plays it before step 6's gate opens (step6.ts, plan §10.3)";
 
-/** The tree an arm's recipe gives, rebuilt here from the public bundle makers (no check). */
+/** The tree an arm's recipe gives, rebuilt on the block clock from the public bundle makers (no check). */
 function treeOf(d: Step6ArmDef, options: OutsOptions): Tunables {
-  const played = d.step6.otherStart === true ? { ...options, scrambleStart: otherScrambleStart(options.scrambleStart) } : options;
-  return d.step6.kind === "league" ? step6Bundle(outsBlockOf(d.step6.parts, played)) : cleanBenchTunablesS6(d.step6.parts, played);
+  return step6LTreeOf(d.id, options);
 }
 
 describe("step 6's arm table (plan §5.1, §5.2)", () => {
@@ -380,27 +349,6 @@ describe("the petitions (plan §1.2): all in since the lift (P21 since step 7's 
     }
   });
 
-  it("armById refuses each as the step-6 harness's; buildStep6Arm and step6ArmsWith build them under the seen answer and refuse a caught arm under the unseen one by name; nothing else builds one", () => {
-    for (const d of STEP6_ARM_DEFS) {
-      expect(() => armById(d.id), d.id).toThrow(EngineRulesError);
-      expect(() => armById(d.id), d.id).toThrow(`arms: ${step6HarnessOnly(d.id)}: nothing plays it`);
-      expect(buildStep6Arm(d).id, d.id).toBe(d.id);
-      expect(buildStep6Arm(d, UNSEEN).id, d.id).toBe(d.id);
-      if (CAUGHT.includes(d.id)) expect(() => buildStep6Arm(d, UNSEEN, { P21: false }), d.id).toThrow(`arms: ${step6ArmRefusal(d.id, { P21: false }, UNSEEN)!}: nothing plays it`);
-      else expect(buildStep6Arm(d, UNSEEN, { P21: false }).id, d.id).toBe(d.id);
-      expect(() => buildStep6Arm(d, RECOMMENDED_OUTS_OPTIONS, WITHHELD), d.id).toThrow(`arms: ${step6ArmRefusal(d.id, WITHHELD)!}: nothing plays it`);
-      expect(armRefusal(d.id), d.id).toBeUndefined();
-      expect(step5ArmRefusal(d.id), d.id).toBeUndefined();
-    }
-    expect([...step6ArmsWith().keys()]).toEqual([...STEP6_ARM_IDS]);
-    expect([...step6ArmsWith(UNSEEN).keys()]).toEqual([...STEP6_ARM_IDS]);
-    expect(() => step6ArmsWith(UNSEEN, { P21: false })).toThrow(`arms: ${step6ArmRefusal("H0", { P21: false }, UNSEEN)!}: nothing plays it`);
-    const built = [...everyArm(), ...step5Arms()].map((a) => a.id);
-    expect(built.filter((id) => (STEP6_ARM_IDS as readonly string[]).includes(id))).toEqual([]);
-    expect(ALL_ARM_IDS.slice(85, 120)).toEqual([...STEP6_ARM_IDS]);
-    expect(step6HarnessOnly("H0")).toBe("H0 is one of step 6's arms, built only by the step-6 harness under the owner's three answers as AM-13 files them (buildStep6Arm), never by armById");
-  });
-
   it("each arm's petition list is exactly what checkStamp refuses its tree on: one needed petition withheld refuses it, any other does not", () => {
     for (const options of [RECOMMENDED_OUTS_OPTIONS, UNSEEN]) {
       for (const d of STEP6_ARM_DEFS) {
@@ -416,83 +364,6 @@ describe("the petitions (plan §1.2): all in since the lift (P21 since step 7's 
           if (needed.includes(p)) expect(run, `${d.id} without ${p}`).toThrow(new RegExp(`\\b${p}\\b`));
           else expect(run, `${d.id} without ${p}`).not.toThrow();
         }
-      }
-    }
-  });
-});
-
-describe("built with a test's petitions (STEP6_PETITIONS_GRANTED): F5's tree or E9's plus the parts", () => {
-  let built: ReturnType<typeof step6ArmsWith> | undefined;
-  /** Every step-6 arm at the recommended options, checked against every arm of steps 1 to 5, built once. */
-  const table = (): ReturnType<typeof step6ArmsWith> => (built ??= step6ArmsWith(RECOMMENDED_OUTS_OPTIONS, GRANTED, [...everyArm(), ...step5Arms()]));
-  const a = (id: Step6ArmId) => table().get(id)!;
-
-  it("builds every arm in the table's order, H0 as step6Bundle() itself, each league arm F5's dials plus its block and each bench arm E9's", () => {
-    const arms = table();
-    expect([...arms.keys()]).toEqual([...STEP6_ARM_IDS]);
-    expect(a("H0").tunables).toEqual(step6Bundle());
-    expect(a("H0").digest).toBe(overlayDigestOf(step6Bundle()));
-    const f5 = unstampedOf(armById("F5").tunables);
-    const e9 = unstampedOf(armById("E9").tunables);
-    for (const arm of arms.values()) {
-      const d = def(arm.id);
-      expect(arm.rules, arm.id).toBe(POCKET_1_S6_RULES);
-      expect(withoutOuts(arm.tunables), arm.id).toEqual(d.step6.kind === "league" ? f5 : e9);
-      expect(arm.tunables.pocket.outs, arm.id).toEqual(outsBlockOf(d.step6.parts, arm.outsOptions));
-      expect(arm.tunables, arm.id).toEqual(treeOf(d, RECOMMENDED_OUTS_OPTIONS));
-      expect(arm.overlayDigest, arm.id).toBe(arm.digest);
-      expect(arm.digest, arm.id).toBe(overlayDigestOf(arm.tunables));
-      expect(arm.tunablesDigest, arm.id).toBe(stableDigest(arm.tunables));
-      expect(arm.patches, arm.id).toEqual(POCKET_1_S5A_LEAVES);
-      expect(arm.base, arm.id).toBe(BASES[arm.id]);
-      expect(arm.graded, arm.id).toEqual(d.graded);
-      expect(Object.isFrozen(arm), arm.id).toBe(true);
-      expect(Object.isFrozen(arm.tunables), arm.id).toBe(true);
-      expect(() => checkStamp(arm.tunables, POCKET_1_S6_RULES, arm.id, GRANTED), arm.id).not.toThrow();
-    }
-    // A bench arm's tree is cleanBenchTunablesS6 with its parts; HB0's is the bench with every part.
-    expect(a("HB0").tunables).toEqual(cleanBenchTunablesS6(OUTS_PARTS));
-  });
-
-  it("the probes and H0M play H0's dials, told apart by their ratings and mirror; every other pair of arms differs in its dials (O28 at step 6)", () => {
-    const arms = table();
-    for (const id of ["H13", "H14", "H15", "H0M"] as const) expect(a(id).digest, id).toBe(a("H0").digest);
-    expect(a("H0").ratingOverridesDigest).toBe("none");
-    for (const id of ["H13", "H14", "H15"] as const) expect(a(id).ratingOverridesDigest, id).toBe(ratingOverridesDigest(STEP6_PROBE_RATINGS[id]));
-    expect(new Set(["H13", "H14", "H15"].map((id) => a(id as Step6ArmId).ratingOverridesDigest)).size).toBe(3);
-    for (const arm of arms.values()) {
-      expect(arm.ratingOverridesDigest === "none", arm.id).toBe(!["H13", "H14", "H15"].includes(arm.id));
-      expect(arm.mirror, arm.id).toBe(arm.id === "H0M");
-    }
-    expect(new Set([...arms.values()].map((x) => x.digest)).size).toBe(35 - 4);
-    // The check is by (rules, dials, ratings, mirror): an arm built twice is refused as a duplicate.
-    const h1: Arm = buildStep6Arm(def("H1"), RECOMMENDED_OUTS_OPTIONS, GRANTED);
-    expect(() => step6ArmsWith(RECOMMENDED_OUTS_OPTIONS, GRANTED, [h1])).toThrow(/^arms: H1 and H1 have the same rules pocket-1\.s6, the same dials fnv1a:[0-9a-f]{8}, the same ratings none and the same mirror; /);
-  });
-
-  it("H2L and HB2L play the other scramble start, every other arm the options it is given", () => {
-    for (const arm of table().values()) {
-      const other = arm.id === "H2L" || arm.id === "HB2L";
-      expect(arm.outsOptions, arm.id).toEqual(other ? { ...RECOMMENDED_OUTS_OPTIONS, scrambleStart: "EVERY_RUN" } : RECOMMENDED_OUTS_OPTIONS);
-    }
-    expect(a("H2L").tunables.pocket.outs?.scrambleStart).toBe("EVERY_RUN");
-    expect(a("H0").tunables.pocket.outs?.scrambleStart).toBe("ZERO_GAIN_ONLY");
-    expect(withoutOuts(a("H2L").tunables)).toEqual(withoutOuts(a("H0").tunables));
-    expect(a("HB2L").tunables.pocket.outs).toEqual({ ...a("HB0").tunables.pocket.outs, scrambleStart: "EVERY_RUN" });
-  });
-
-  it("under every option of the owner's three questions (20), every arm builds and stays distinct, each option reaching only its leaf", () => {
-    for (const options of everyOutsOptions()) {
-      const under = step6ArmsWith(options, GRANTED);
-      expect(under.size).toBe(35);
-      for (const arm of under.values()) {
-        const parts = def(arm.id).step6.parts;
-        const outs = arm.tunables.pocket.outs!;
-        const start = arm.id === "H2L" || arm.id === "HB2L" ? otherScrambleStart(options.scrambleStart) : options.scrambleStart;
-        expect(outs.escapeCap?.whenSpent, arm.id).toBe(parts.includes("escapeCap") ? options.spentChecklist : undefined);
-        expect(outs.scrambleStart, arm.id).toBe(parts.includes("scrambleStart") ? start : undefined);
-        expect(outs.caughtSeen, arm.id).toBe(parts.includes("caughtAsContact") ? options.seen : undefined);
-        expect(arm.outsOptions, arm.id).toEqual({ ...options, scrambleStart: start });
       }
     }
   });

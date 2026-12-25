@@ -4,8 +4,7 @@
  * The engine computes no digest (plan §4): calibration's `withOverlay` stamps a bundle with the
  * digest of the dials it built, and the engine publishes what it was given. So these bundles carry
  * the rules name `pocket-1.s1` and a stand-in `fnv1a:xxxxxxxx` digest of their own, one per rule
- * set, and the dials are step 1's provisional values (ADR-089:414, §4.1.1, :424): theta 11, k 2,
- * beta 0.5; the window 1 to 14 for 1.0 s; the PUSH range 1 to 14; R 5 and 8.
+ * set, and the dials are step 1's provisional values (ADR-089:424): the PUSH range 1 to 14; R 5 and 8.
  */
 import type { MatchEventEnvelope, PlayerState, PocketStatus } from "@ff/contracts";
 import type { PlayCalls } from "../src/index.js";
@@ -28,7 +27,6 @@ import {
 import type { Scenario } from "./fixtures.js";
 import type {
   ApproachTunables,
-  BeatClockTunables,
   ClimbLaneTunables,
   EngineRulesStamp,
   ForcingTunables,
@@ -39,9 +37,6 @@ import type {
   Tunables,
 } from "../src/tunables.js";
 
-export const BEAT_CLOCK: BeatClockTunables = Object.freeze({ thetaSeconds: 11, shape: 2, ratingWeight: 0.5 });
-export const PUSH_WINDOW = Object.freeze({ minMargin: 1, maxMargin: 14, lengthSeconds: 1.0 });
-export const BEAT_CLOCK_WITH_WINDOW: BeatClockTunables = Object.freeze({ ...BEAT_CLOCK, pushWindow: PUSH_WINDOW });
 export const APPROACH_CARD: ApproachTunables = Object.freeze({ pushMinMargin: 1, pushMaxMargin: 14 });
 
 export function stamp(overlayDigest: string, name = "pocket-1.s1"): EngineRulesStamp {
@@ -52,7 +47,6 @@ export function stamp(overlayDigest: string, name = "pocket-1.s1"): EngineRulesS
 export function withBlocks(
   base: Tunables,
   blocks: {
-    readonly beatClock?: BeatClockTunables;
     readonly repClock?: RepClockTunables;
     readonly approach?: ApproachTunables;
   },
@@ -74,14 +68,6 @@ export function withForcing(base: Tunables, forcing: ForcingTunables): Tunables 
   return { ...base, pocket: { ...base.pocket, forcing } };
 }
 
-/** Shape S without the push window (information only). */
-export const S_TUNABLES = withBlocks(DEFAULT_TUNABLES, { beatClock: BEAT_CLOCK, approach: APPROACH_CARD }, stamp("fnv1a:5a000001"));
-/** Shape S with the push window: the design bundle's shape (question 16 Yes). */
-export const SW_TUNABLES = withBlocks(
-  DEFAULT_TUNABLES,
-  { beatClock: BEAT_CLOCK_WITH_WINDOW, approach: APPROACH_CARD },
-  stamp("fnv1a:5b000002"),
-);
 /** Shape L at its provisional R, 5 s. */
 export const L5_TUNABLES = withBlocks(
   DEFAULT_TUNABLES,
@@ -122,20 +108,20 @@ export function withStep2Horizons(base: Tunables): Tunables {
   });
 }
 
-/** SW at step 2's horizons with step 1's forcing rule (no `pocket.forcing`): the per-rusher rule's base. */
-export const SWH_TUNABLES = withBlocks(
+/** L5 at step 2's horizons with step 1's forcing rule (no `pocket.forcing`): the per-rusher rule's base. */
+export const L5H_TUNABLES = withBlocks(
   withStep2Horizons(DEFAULT_TUNABLES),
-  { beatClock: BEAT_CLOCK_WITH_WINDOW, approach: APPROACH_CARD },
+  { repClock: { fullExpressionSeconds: 5 }, approach: APPROACH_CARD },
   stamp("fnv1a:5c000020", "pocket-1.s2"),
 );
-/** SWH with must act per rusher: the step-2 design bundle's shape (`pocket.forcing` PER_RUSHER). */
-export const S2_TUNABLES = withForcing(
-  withBlocks(withStep2Horizons(DEFAULT_TUNABLES), { beatClock: BEAT_CLOCK_WITH_WINDOW, approach: APPROACH_CARD }, stamp("fnv1a:5d000021", "pocket-1.s2")),
+/** L5H with must act per rusher: the step-2 design bundle's shape (`pocket.forcing` PER_RUSHER). */
+export const L5F_TUNABLES = withForcing(
+  withBlocks(withStep2Horizons(DEFAULT_TUNABLES), { repClock: { fullExpressionSeconds: 5 }, approach: APPROACH_CARD }, stamp("fnv1a:5d000021", "pocket-1.s2")),
   { rule: "PER_RUSHER" },
 );
-/** SWH with the narrower counter rule (`pocket.forcing` COUNTER_LESS_SEEN), information only. */
-export const S2N_TUNABLES = withForcing(
-  withBlocks(withStep2Horizons(DEFAULT_TUNABLES), { beatClock: BEAT_CLOCK_WITH_WINDOW, approach: APPROACH_CARD }, stamp("fnv1a:5e000022", "pocket-1.s2")),
+/** L5H with the narrower counter rule (`pocket.forcing` COUNTER_LESS_SEEN), information only. */
+export const L5N_TUNABLES = withForcing(
+  withBlocks(withStep2Horizons(DEFAULT_TUNABLES), { repClock: { fullExpressionSeconds: 5 }, approach: APPROACH_CARD }, stamp("fnv1a:5e000022", "pocket-1.s2")),
   { rule: "COUNTER_LESS_SEEN" },
 );
 
@@ -207,14 +193,14 @@ export function withStep3(
 }
 
 /**
- * The step-3 design bundle's shape on the engine's hand-built dials: S2 (step 2's design) with the
- * free-run clock (reading B, the picture as ruled), the late block (1.0 s, 0.1) and the climb lane
- * FRONT, stamped `pocket-1.s3` with a stand-in digest. In `RULE_SETS` as `S3`; an s3 pass play
+ * The step-3 design bundle's shape on the engine's hand-built dials: the step-2 design (`L5F_TUNABLES`)
+ * with the free-run clock (reading B, the picture as ruled), the late block (1.0 s, 0.1) and the climb
+ * lane FRONT, stamped `pocket-1.s3` with a stand-in digest. In `RULE_SETS` as `L3`; an s3 pass play
  * needs the snap picture on its calls (plan §2.3), which the suites bring (`callsUnder`).
  */
-export const S3_TUNABLES = withStep3(
+export const L3_TUNABLES = withStep3(
   withForcing(
-    withBlocks(withStep2Horizons(DEFAULT_TUNABLES), { beatClock: BEAT_CLOCK_WITH_WINDOW, approach: APPROACH_CARD }, stamp("fnv1a:5f000030", "pocket-1.s3")),
+    withBlocks(withStep2Horizons(DEFAULT_TUNABLES), { repClock: { fullExpressionSeconds: 5 }, approach: APPROACH_CARD }, stamp("fnv1a:5f000030", "pocket-1.s3")),
     { rule: "PER_RUSHER" },
   ),
   { freeRun: FREE_RUN_FILED, lateBlock: LATE_BLOCK_FILED, climbLane: "FRONT" },
@@ -223,8 +209,8 @@ export const S3_TUNABLES = withStep3(
 /**
  * ADR-089 step 3 on shape L: step 2's shape-L basis (L5 at step 2's horizons, must act per rusher)
  * with the free-run block and the FRONT climb lane, stamped `pocket-1.s3`. No late block, so its
- * touched men keep today's times (the free-run block alone on shape L; `S3L8_TUNABLES` below has
- * the late block, which shape L runs since petition P17, E4b).
+ * touched men keep today's times (the free-run block alone; `L3_TUNABLES` above and `S3L8_TUNABLES`
+ * below have the late block, which runs since petition P17, E4b).
  */
 export const S3L_TUNABLES = withStep3(
   withForcing(
@@ -255,40 +241,35 @@ export const S3L8_TUNABLES = withStep3(
 
 /**
  * The rule sets the suites run over, `legacy` first (the same reference as the default). ADR-089
- * step 3 (P-18, critique 3 S4) adds its two: `S3` (the design's shape) and `S3L`. A pass play under
+ * step 3 (P-18, critique 3 S4) adds its two: `L3` (the design's shape) and `S3L`. A pass play under
  * either needs the snap picture on its calls (`snapFixtures.ts`'s `callsUnder`).
  */
 export const RULE_SETS: readonly {
-  readonly name: "legacy" | "S" | "SW" | "L5" | "L8" | "SWH" | "S2" | "S2N" | "S3" | "S3L";
+  readonly name: "legacy" | "L5" | "L8" | "L5H" | "L5F" | "L5N" | "L3" | "S3L";
   readonly tunables: Tunables;
 }[] = [
   { name: "legacy", tunables: DEFAULT_TUNABLES },
-  { name: "S", tunables: S_TUNABLES },
-  { name: "SW", tunables: SW_TUNABLES },
   { name: "L5", tunables: L5_TUNABLES },
   { name: "L8", tunables: L8_TUNABLES },
-  { name: "SWH", tunables: SWH_TUNABLES },
-  { name: "S2", tunables: S2_TUNABLES },
-  { name: "S2N", tunables: S2N_TUNABLES },
-  { name: "S3", tunables: S3_TUNABLES },
+  { name: "L5H", tunables: L5H_TUNABLES },
+  { name: "L5F", tunables: L5F_TUNABLES },
+  { name: "L5N", tunables: L5N_TUNABLES },
+  { name: "L3", tunables: L3_TUNABLES },
   { name: "S3L", tunables: S3L_TUNABLES },
 ];
 
 /** ADR-089 step 3's rule sets in `RULE_SETS`: every bundle with a step-3 block. */
-export const STEP3_RULE_SET_NAMES: readonly string[] = ["S3", "S3L"];
+export const STEP3_RULE_SET_NAMES: readonly string[] = ["L3", "S3L"];
 export const isStep3 = (name: string): boolean => STEP3_RULE_SET_NAMES.includes(name);
 
 /** The step-1 rule sets: every bundle of `RULE_SETS` that carries no `pocket.forcing` before step 2's. */
-export const STEP1_RULE_SET_NAMES: readonly string[] = ["legacy", "S", "SW", "L5", "L8"];
-
-export const isShapeS = (name: string): boolean =>
-  name === "S" || name === "SW" || name === "SWH" || name === "S2" || name === "S2N" || name === "S3";
+export const STEP1_RULE_SET_NAMES: readonly string[] = ["legacy", "L5", "L8"];
 
 /**
  * A POWER 1-14 fixture (critique-1 F26): `buildStalledPocketScenario`'s smothered coverage, so the
  * quarterback holds and plays run long, with both rushers turned into bull rushers (POWER) and
  * both blockers into ordinary linemen a little weaker than them, so a rep's latent margin centres
- * near +6 and lands in the push window's 1 to 14 often (no Brick Wall, which keys on POWER).
+ * near +6 and lands in 1 to 14 often (no Brick Wall, which keys on POWER).
  */
 export function buildBullRushScenario(): Scenario {
   const base = buildStalledPocketScenario();

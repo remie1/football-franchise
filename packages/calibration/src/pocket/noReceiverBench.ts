@@ -76,7 +76,7 @@ import {
   POCKET_1_S5A_LEAVES,
   POCKET_1_S6_RULES,
   POCKET_1_S7_RULES,
-  step7OverlayWith,
+  shapeSRefusal,
   withOverlay,
   type FreeRunOrigin,
   type Step7Blocks,
@@ -113,37 +113,11 @@ const EVIDENCE = "ADR-089 step 7, the never-finds-a-receiver bench (step-7 plan 
 // --- the tunables ----------------------------------------------------------------------------------
 
 /**
- * The bench's tunables on a tree's blocks (see the header): `rules` is `pocket-1.s6` for H0's parts
- * (JBH, JBPH: `blocks` with step 6's outs block and no sight) and `pocket-1.s7` for J0's (JB0, JBP).
- * Refused while the 5a fit is not recorded (the tree's deltas are the fit's). Built through
- * `withOverlay`, never patched after; `checkStamp` refuses a tree whose leaves wait on a petition
- * that is out, before any game.
+ * The bench's tunables on a tree's blocks were step 6's or step 7's tree on the sudden clock (no rusher
+ * wins a rep on the bench, and the block clock has no bench), so none is built in this build.
  */
-export function noReceiverBenchTunables(rules: typeof POCKET_1_S6_RULES | typeof POCKET_1_S7_RULES, blocks: Step7Blocks): Tunables {
-  const fitted = POCKET_1_S5A_LEAVES;
-  if (fitted === undefined) throw new EngineRulesError("noReceiverBenchTunables: the bench is played on step 6's and step 7's trees, whose deltas are the 5a fit's, and the fit is not recorded (POCKET_1_S5A_LEAVES)");
-  if (rules === POCKET_1_S6_RULES && (blocks.sight !== undefined || blocks.feel !== undefined)) {
-    throw new EngineRulesError(`noReceiverBenchTunables: ${POCKET_1_S6_RULES} carries no sight or feel block; a tree with either is ${POCKET_1_S7_RULES}'s`);
-  }
-  let base = oneThreatTunables(NO_RECEIVER_SECONDS, [...POCKET_1_S2_LEAVES, ...fitted].reduce(applyTunablePatch, DEFAULT_TUNABLES));
-  base = applyTunablePatch(base, { tunableId: "route.maxOpenness", currentValue: base.route.maxOpenness, proposedValue: 0, evidence: EVIDENCE, expectedEffect: "no read ever sees a man open" });
-  base = applyTunablePatch(base, { tunableId: "scramble.maxOpenness", currentValue: base.scramble.maxOpenness, proposedValue: 0, evidence: EVIDENCE, expectedEffect: "nobody comes open on the run either" });
-  const overlay = step7OverlayWith(blocks);
-  const freeRun = overlay.blitzPickup?.freeRun;
-  const lateBlock = overlay.blitzPickup?.lateBlock;
-  if (freeRun === undefined || lateBlock === undefined) throw new Error("noReceiverBenchTunables: the tree's overlay carries no free-run clock or late block");
-  return withOverlay(
-    base,
-    rules,
-    {
-      ...overlay,
-      blitzPickup: {
-        freeRun: { ...freeRun, getOffSeconds: CLEAN_BENCH_S3_SECONDS, movingGetOffSeconds: CLEAN_BENCH_S3_SECONDS, origins: [...NO_RECEIVER_CLOCK_ORIGINS] },
-        lateBlock: { ...lateBlock, engageSeconds: CLEAN_BENCH_S3_SECONDS },
-      },
-    },
-    POCKET_1_S2_FORCING,
-  );
+export function noReceiverBenchTunables(rules: typeof POCKET_1_S6_RULES | typeof POCKET_1_S7_RULES, _blocks: Step7Blocks): Tunables {
+  throw new EngineRulesError(shapeSRefusal(`the never-finds-a-receiver bench (${rules})`));
 }
 
 // --- the call and the passer -----------------------------------------------------------------------

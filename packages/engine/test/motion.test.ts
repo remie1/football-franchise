@@ -104,8 +104,6 @@ describe("ADR-089 step 4 — D21's contact time", () => {
     expect(contactSecondsOf({ kind: "FREE_RUN", etaTick: 1.7 }, 0)).toBe(1.7);
     expect(contactSecondsOf({ kind: "FREE_RUN", etaTick: 1.7 }, 0.5)).toBeCloseTo(2.2, 12);
     expect(contactSecondsOf({ kind: "GRID", etaTick: 2.5 }, 1.0)).toBe(3.5);
-    expect(contactSecondsOf({ kind: "BREAKING", breakingSeconds: 1.234, travelSeconds: 0.8 }, 0)).toBeCloseTo(2.034, 12);
-    expect(contactSecondsOf({ kind: "BREAKING", breakingSeconds: 1.234, travelSeconds: 0.8 }, 0.5)).toBeCloseTo(2.534, 12);
     expect(
       contactSecondsOf({ kind: "CROSSING", ...step, tick: 2.0, margin: 20, previousMargin: 10, travelSeconds: 0.6 }, 0.5),
     ).toBeCloseTo(2.85, 12);

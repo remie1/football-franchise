@@ -77,6 +77,23 @@ export function pictureFor(state: Pick<MatchGameState, "players" | "quarterback"
   return { ballX, offense, defense };
 }
 
+/**
+ * `pictureFor` with every man the call's protection scheme names (centre, available, check-release) placed too, so a
+ * blocker the pickups may bring in has a spot (the places put a pile at his x). A new function: `pictureFor`'s own
+ * output, and every picture an earlier suite draws, is as it was.
+ */
+export function pictureWithBlockersFor(state: Pick<MatchGameState, "players" | "quarterback">, calls: PlayCalls, options: PictureOptions = {}): SnapPicture {
+  const picture = pictureFor(state, calls, options);
+  const scheme = calls.offense.protectionScheme;
+  const extra = [...(scheme?.center === undefined ? [] : [scheme.center]), ...(scheme?.available ?? []), ...(scheme?.checkRelease ?? [])];
+  const offense = [...picture.offense];
+  extra.forEach((player, i) => {
+    if (offense.some((o) => o.player === player)) return;
+    offense.push({ player, x: picture.ballX + (i % 2 === 0 ? -1 : 1) * (0.5 + i), y: -1, stance: "DOWN" });
+  });
+  return { ...picture, offense };
+}
+
 /** `calls` with a picture of themselves on them. */
 export function withPicture(state: MatchGameState, calls: PlayCalls, options: PictureOptions = {}): PlayCalls {
   return { ...calls, snap: pictureFor(state, calls, options) };
@@ -131,4 +148,37 @@ export function withLineUp(caller: PlayCaller): PlayCaller {
       return pictureFor(state, { offense: request.offenseCall, defense: request.defenseCall });
     },
   };
+}
+
+/**
+ * How far off the ball `withPileInFront` stands each blocker, yards. A man in his block stands 0.8 yd beyond his blocker's
+ * pile (`pocket.places.pile.rusherOffsetYards`), so his distance to the quarterback is at least that plus the pile's own
+ * sideways distance: to be within the arrival yard the pile must be within 0.2 yd of the quarterback across, so this is 0.1
+ * (it was 0.3 when the man stood at his pile).
+ */
+export const PILE_IN_FRONT_X = 0.1;
+
+/**
+ * ADR-089 distance build: `calls` with the quarterback under center (a spot 1 yard deep) and every blocker the call
+ * names a tenth off the ball, so the men in their blocks have piles directly in front of him (a bull rush driven back
+ * a few tenths of a yard reaches him within a tick or two). A test's picture for the push and giving ground; no other suite uses it.
+ */
+export function withPileInFront(calls: PlayCalls): PlayCalls {
+  const snap = calls.snap;
+  if (snap === undefined) throw new Error("fixture: withPileInFront needs a picture on the calls");
+  const blockers = new Set([
+    ...calls.offense.protection.map((p) => String(p.blocker)),
+    ...(calls.offense.protectionScheme?.center === undefined ? [] : [String(calls.offense.protectionScheme.center)]),
+    ...(calls.offense.protectionScheme?.available ?? []).map(String),
+  ]);
+  let k = 0;
+  const offense = snap.offense.map((o) => {
+    if (blockers.has(String(o.player))) {
+      k += 1;
+      return { ...o, x: snap.ballX + (k % 2 === 0 ? -1 : 1) * PILE_IN_FRONT_X };
+    }
+    return o;
+  });
+  // The quarterback is the picture's first offensive entry (`pictureFor`).
+  return { ...calls, snap: { ...snap, offense: offense.map((o, i) => (i === 0 ? { ...o, y: -1 } : o)) } };
 }

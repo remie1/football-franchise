@@ -45,23 +45,15 @@ import { runOneGame } from "../src/harness/runGame.js";
 import { buildFixture, buildFixtures } from "../src/harness/schedule.js";
 import { buildFlatLeague } from "../src/league/flat.js";
 import { indexLeague } from "../src/league/snapshot.js";
-import { armById } from "../src/pocket/arms.js";
 import { FILED_RUN_MARGIN, smallestRunMargin, urgencyRange } from "../src/pocket/contest.js";
 import { goldenFixtures } from "../src/pocket/corpus.js";
-import { parseExportArgs } from "../src/export/cli.js";
-import { cleanBenchTunablesS6 } from "../src/pocket/oneThreatBench.js";
 import {
   CAUGHT_SEEN,
   checkStamp,
   ENGINE_RULES,
   engineRulesDigestOf,
-  engineRulesNamed,
   EngineRulesError,
   everyOutsOptions,
-  isEngineRules,
-  isStampedRules,
-  isStep5Rules,
-  isStep6Rules,
   isTodaysLinePlusContact,
   otherScrambleStart,
   OUTS_DEADLINE_PICK,
@@ -79,55 +71,34 @@ import {
   P20_IN_CONTRACTS,
   P21_IN_CONTRACTS,
   P9_IN_CONTRACTS,
-  pocketStepOf,
-  POCKET_1_S1_OVERLAY,
   POCKET_1_S2_FORCING,
   POCKET_1_S2_LEAVES,
-  POCKET_1_S3_OVERLAY,
   POCKET_1_S4_CONTACT,
-  POCKET_1_S4_OVERLAY,
-  POCKET_1_S5A_DIGEST,
   POCKET_1_S5A_LEAVES,
-  POCKET_1_S5A_OVERLAY,
-  POCKET_1_S6_DIGEST,
   POCKET_1_S6_OUTS,
-  POCKET_1_S6_OVERLAY,
-  POCKET_1_S6_REFUSAL,
   POCKET_1_S6_RULES,
   POCKET_BLOCKS,
-  readsStep4Facts,
-  readsStep6Facts,
   RECOMMENDED_OUTS_OPTIONS,
-  recordedStep6,
-  rulesOfSave,
   rulesTunables,
-  saveRulesName,
   SCRAMBLE_STARTS,
   SPENT_CHECKLISTS,
-  STAMPED_RULES,
-  stampedRulesNamed,
   step6Bundle,
-  step6OverlayWith,
   step6PetitionsIn,
   step6PetitionsUnder,
-  step6Refusal,
-  step6RulesRefusal,
   STEP5_BLOCKS,
   STEP6_BLOCKS,
   STEP6_PETITION_NAMES,
   STEP6_PETITIONS_GRANTED,
-  STEP6_RULES,
   withOverlay,
-  type OutsOptions,
   type OutsPart,
   type PocketOuts,
   type PocketOverlay,
   type StampedRules,
 } from "../src/pocket/rules.js";
 import { step6PetitionsOut, STEP6_ANSWER_OPTIONS, STEP6_PETITIONS, STEP6_UNSEEN_PETITION } from "../src/pocket/step6.js";
-import { savePlayedWith, seasonRules } from "../src/season/stamp.js";
+import { L6_CLOCK, S1_L_OVERLAY, S3_L_OVERLAY, S4_L_OVERLAY, S5A_L_OVERLAY, S6_L_OVERLAY } from "./blockClockTrees.js";
 
-const card = POCKET_1_S1_OVERLAY.approach!;
+const card = S1_L_OVERLAY.approach!;
 /** DEFAULT_TUNABLES with Half and Follows, the base `pocket-1.s2` to `pocket-1.s6` are stamped on. */
 const horizons = (): Tunables => POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES);
 /** F5's base: Half and Follows and the 5a fit's three deltas. */
@@ -135,7 +106,7 @@ const s6Base = (): Tunables => [...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES!].
 /** The same dials stamped by hand with a right digest. */
 const byHand = (unstamped: Tunables, name: string): Tunables => ({ ...unstamped, engineRules: { name, overlayDigest: overlayDigestOf(unstamped) } });
 /** `pocket-1.s5a`'s overlay with an outs block (any value) in its `pocket`. */
-const s5aWith = (block: unknown): PocketOverlay => ({ ...POCKET_1_S5A_OVERLAY, pocket: { ...POCKET_1_S5A_OVERLAY.pocket, outs: block as PocketOuts } });
+const s5aWith = (block: unknown): PocketOverlay => ({ ...S5A_L_OVERLAY, pocket: { ...S5A_L_OVERLAY.pocket, outs: block as PocketOuts } });
 /** The block with every part off. */
 const ALL_OFF: PocketOuts = { throwawayRule: false, noLateHorizonSack: false, direction: false, caughtAsContact: false, drill: false, drillBySide: false, failedScrambleSack: false };
 /** A tree without its stamp. */
@@ -149,22 +120,10 @@ const withoutOuts = (t: Tunables): unknown => {
   const { outs: _outs, ...pocket } = dials.pocket;
   return { ...dials, pocket };
 };
-
-const OUTS_WORDS =
-  "the outs write an OUT_OF_POCKET throwaway, THROWAWAY.outsideTackleBox, QB_DECISION.direction and a scramble_drill CHECK";
-/** checkStamp's words while P9 to P12 are out (the missing ones named). */
-const gateWords = (missing: string): string =>
-  `the outs block (pocket.outs) is refused before any game until petitions P9, P10, P11 and P12 are in contracts (not yet: ${missing}): ${OUTS_WORDS} (ADR-089 step 6)`;
-const P20_WORDS =
-  "the caught escape as contact (pocket.outs.caughtAsContact) is refused before any game until petition P20 is in contracts: " +
-  "its QB_HIT's contactSeconds is the time the escape caught him, a reading QB_HIT.contactSeconds' doc does not list yet (ADR-089 step 6)";
-const P21_WORDS =
-  "pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused before any game until petition P21 is lifted: " +
-  "its QB_HIT.seen false on a catch from a block is P21's doc text";
 /** The four petitions the block waits on, withheld: a test's own set, to see the joint gate refuse. */
 const WITHHELD = { P9: false, P10: false, P11: false, P12: false } as const;
 /** The bundle at the unseen answer, every other option recommended. */
-const unseenBundle = (): Tunables => step6Bundle(outsBlockOf(OUTS_PARTS, { ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" }));
+const unseenBundle = (): Tunables => step6Bundle(outsBlockOf(OUTS_PARTS, { ...RECOMMENDED_OUTS_OPTIONS, seen: "UNSEEN_IF_UNREGISTERED" }), L6_CLOCK);
 
 /** Golden flat game 0 played straight through the engine's barrel, with no calibration check. */
 function playThroughEngine(tunables: Tunables): unknown {
@@ -190,69 +149,6 @@ function nodes(value: unknown, path = "$"): [string, unknown][] {
   if (typeof value !== "object" || value === null) return [];
   return [[path, value], ...Object.entries(value).flatMap(([k, v]) => nodes(v, `${path}.${k}`))];
 }
-
-describe("step 6's name (plan §1.1): stamped since K1, in ENGINE_RULES since the bundle-record commit recorded it", () => {
-  it("is a stamped name and step 6's; a run, an export or a save may name it", () => {
-    expect(POCKET_1_S6_RULES).toBe("pocket-1.s6");
-    expect([...STEP6_RULES]).toEqual(["pocket-1.s6"]);
-    expect(isStampedRules(POCKET_1_S6_RULES)).toBe(true);
-    expect(isStep6Rules(POCKET_1_S6_RULES)).toBe(true);
-    expect(isEngineRules(POCKET_1_S6_RULES)).toBe(true);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
-    // Step 7's name is stamped since step 7's calibration commit (step-7 plan §3.2, K1) and in ENGINE_RULES since its bundle-record commit; 5b's alone is not.
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES, "pocket-1.s5b"]);
-    for (const name of STAMPED_RULES) expect(isStep6Rules(name), name).toBe(name === POCKET_1_S6_RULES);
-    expect(isStep5Rules(POCKET_1_S6_RULES)).toBe(false);
-    expect(pocketStepOf(POCKET_1_S6_RULES)).toBe(6);
-    expect(readsStep6Facts(POCKET_1_S6_RULES)).toBe(true);
-    expect(readsStep4Facts(POCKET_1_S6_RULES)).toBe(true);
-    for (const name of ENGINE_RULES) expect(readsStep6Facts(name), name).toBe(name === POCKET_1_S6_RULES || name === "pocket-1.s7");
-    expect(stampedRulesNamed(POCKET_1_S6_RULES, "w")).toBe(POCKET_1_S6_RULES);
-    expect(engineRulesNamed(POCKET_1_S6_RULES, "season --engine-rules")).toBe(POCKET_1_S6_RULES);
-    // Step 7's name joined ENGINE_RULES at its own bundle-record commit.
-    expect(engineRulesNamed("pocket-1.s7", "season --engine-rules")).toBe("pocket-1.s7");
-  });
-
-  it("rulesTunables builds it at its recorded digest (K24); on records without it (the seam) the name is refused, as before that commit", () => {
-    expect(POCKET_1_S6_DIGEST).toBe("fnv1a:63141794");
-    expect(recordedStep6()).toEqual({ digest: POCKET_1_S6_DIGEST });
-    for (const name of STAMPED_RULES) expect(step6RulesRefusal(name), name).toBeUndefined();
-    const t = rulesTunables(POCKET_1_S6_RULES);
-    expect(rulesTunables(POCKET_1_S6_RULES)).toBe(t);
-    expect(t).toEqual(step6Bundle());
-    expect(t.engineRules).toEqual({ name: POCKET_1_S6_RULES, overlayDigest: POCKET_1_S6_DIGEST });
-    expect(overlayDigestOf(t)).toBe(POCKET_1_S6_DIGEST);
-    expect(engineRulesDigestOf(POCKET_1_S6_RULES)).toBe(POCKET_1_S6_DIGEST);
-    expect(t.pocket.outs).toEqual(POCKET_1_S6_OUTS);
-    expect(checkStamp(t, POCKET_1_S6_RULES, "w")).toBe(t);
-    // The seam: records without the digest refuse the name before any bundle is built, in the words
-    // `rulesTunables` refused it with until the bundle-record commit.
-    expect(step6RulesRefusal(POCKET_1_S6_RULES, {})).toBe(POCKET_1_S6_REFUSAL);
-    for (const name of STAMPED_RULES.filter((n) => n !== POCKET_1_S6_RULES)) expect(step6RulesRefusal(name, {}), name).toBeUndefined();
-    expect(POCKET_1_S6_REFUSAL.startsWith("pocket-1.s6 is named but not recorded: ")).toBe(true);
-  });
-
-  it("a save is stamped pocket-1.s6@<digest> and loads back; an export and a season may name it", () => {
-    const stamp = `pocket-1.s6@${String(POCKET_1_S6_DIGEST)}`;
-    expect(stamp).toBe("pocket-1.s6@fnv1a:63141794");
-    expect(saveRulesName(POCKET_1_S6_RULES)).toBe(stamp);
-    expect(savePlayedWith("v7", POCKET_1_S6_RULES)).toEqual({ caller: "v7", engineRules: stamp });
-    expect(rulesOfSave({ engineRules: stamp })).toBe(POCKET_1_S6_RULES);
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s6@fnv1a:00000000" })).toThrow(
-      "This save was played with engine rules pocket-1.s6 at overlay fnv1a:00000000; this build's pocket-1.s6 is fnv1a:63141794",
-    );
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s6" })).toThrow(
-      "This save was played with engine rules pocket-1.s6 and carries no overlay digest; a save of non-legacy rules is stamped <name>@<digest>",
-    );
-    expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s6"])).toMatchObject({ seed: "a", engineRules: POCKET_1_S6_RULES });
-    expect(seasonRules(undefined, "pocket-1.s6")).toBe(POCKET_1_S6_RULES);
-    expect(seasonRules({ playedWith: { engineRules: stamp } })).toBe(POCKET_1_S6_RULES);
-    expect(seasonRules({ playedWith: { engineRules: stamp } }, "pocket-1.s6")).toBe(POCKET_1_S6_RULES);
-    expect(() => seasonRules({ playedWith: { engineRules: stamp } }, "pocket-1.s5a")).toThrow(
-      "This save was played with engine rules pocket-1.s6; carrying it on under pocket-1.s5a is refused, not converted (ADR-089 §9). Drop --engine-rules, or name pocket-1.s6",
-    );
-  });
-});
 
 describe("the outs block (plan §1.2): the engine's keys and closed sets, every part and every option behind a leaf", () => {
   it("restates the engine's keys, switches and closed sets in its order, the recommended option first", () => {
@@ -350,32 +246,15 @@ describe("the outs block (plan §1.2): the engine's keys and closed sets, every 
 });
 
 describe("the bundle (plan §1.1): F5's tree plus the outs block, at its own digest, under every option", () => {
-  it("step6Bundle is pocket-1.s5a's recorded bundle (F5's dials) plus POCKET_1_S6_OUTS, stamped pocket-1.s6 at a digest of its own", () => {
-    const s6 = step6Bundle();
-    expect(s6.engineRules?.name).toBe(POCKET_1_S6_RULES);
-    expect(s6.engineRules?.overlayDigest).toBe(overlayDigestOf(s6));
-    expect(s6.pocket.outs).toEqual(POCKET_1_S6_OUTS);
-    for (const [path, node] of nodes(s6)) expect(Object.isFrozen(node), path).toBe(true);
-    // F5's tree: pocket-1.s5a on the league at S theta 11, its digest the recorded fnv1a:972b8b3b.
-    const f5 = armById("F5");
-    expect(f5.digest).toBe(POCKET_1_S5A_DIGEST);
-    expect(withoutOuts(s6)).toEqual(unstampedOf(f5.tunables));
-    expect(stableDigest(withoutOuts(s6))).toBe(POCKET_1_S5A_DIGEST);
-    expect(withoutOuts(s6)).toEqual(unstampedOf(rulesTunables("pocket-1.s5a")));
-    expect(s6.engineRules?.overlayDigest).not.toBe(POCKET_1_S5A_DIGEST);
-    expect(POCKET_1_S6_OVERLAY).toEqual(s5aWith(POCKET_1_S6_OUTS));
-    for (const [path, node] of nodes(POCKET_1_S6_OVERLAY)) expect(Object.isFrozen(node), path).toBe(true);
-    expect("outs" in POCKET_1_S5A_OVERLAY.pocket!).toBe(false);
-  });
 
   it("builds under every option, each at its own digest, and every part off at another", () => {
-    const digests = everyOutsOptions().map((o) => step6Bundle(outsBlockOf(OUTS_PARTS, o)).engineRules!.overlayDigest);
-    expect(digests[0]).toBe(step6Bundle().engineRules!.overlayDigest);
+    const digests = everyOutsOptions().map((o) => step6Bundle(outsBlockOf(OUTS_PARTS, o), L6_CLOCK).engineRules!.overlayDigest);
+    expect(digests[0]).toBe(step6Bundle(undefined, L6_CLOCK).engineRules!.overlayDigest);
     expect(new Set(digests).size).toBe(20);
-    const off = step6Bundle(outsBlockOf([]));
+    const off = step6Bundle(outsBlockOf([]), L6_CLOCK);
     expect(off.pocket.outs).toEqual(ALL_OFF);
     expect(digests.includes(off.engineRules!.overlayDigest)).toBe(false);
-    expect(withoutOuts(off)).toEqual(withoutOuts(step6Bundle()));
+    expect(withoutOuts(off)).toEqual(withoutOuts(step6Bundle(undefined, L6_CLOCK)));
   });
 
   it("switched off means switched off: DEFAULT_TUNABLES carries no outs key and digests as filed; no earlier bundle carries the block", () => {
@@ -384,7 +263,7 @@ describe("the bundle (plan §1.1): F5's tree plus the outs block, at its own dig
     expect(rulesTunables("legacy")).toBe(DEFAULT_TUNABLES);
     for (const name of ENGINE_RULES.filter((n) => n !== "legacy")) {
       const t = rulesTunables(name);
-      expect("outs" in t.pocket, name).toBe(name === POCKET_1_S6_RULES || name === "pocket-1.s7");
+      expect("outs" in t.pocket, name).toBe(["pocket-1.s6", "pocket-1.s6l", "pocket-1.s7", "pocket-1.s7l"].includes(String(name)));
       expect(t.engineRules?.overlayDigest, name).toBe(engineRulesDigestOf(name));
     }
     expect([...STEP6_BLOCKS]).toEqual(["pocket.outs"]);
@@ -399,11 +278,11 @@ describe("the outs block under each name (plan §1.2)", () => {
 
   it("refuses it under pocket-1.s1 to pocket-1.s5b (noStep6), and under legacy", () => {
     const cases: [string, () => unknown, string][] = [
-      ["pocket-1.s1", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s1", { ...POCKET_1_S1_OVERLAY, pocket: { outs: POCKET_1_S6_OUTS } }), `withOverlay(pocket-1.s1): pocket-1.s1 ${step6}`],
-      ["pocket-1.s2", () => withOverlay(horizons(), "pocket-1.s2", { ...POCKET_1_S1_OVERLAY, pocket: { outs: POCKET_1_S6_OUTS } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s2): pocket-1.s2 ${step6}`],
-      ["pocket-1.s3", () => withOverlay(horizons(), "pocket-1.s3", { ...POCKET_1_S3_OVERLAY, pocket: { climbLane: "FRONT", outs: POCKET_1_S6_OUTS } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s3): pocket-1.s3 ${step6}`],
-      ["pocket-1.s4", () => withOverlay(horizons(), "pocket-1.s4", { ...POCKET_1_S4_OVERLAY, pocket: { ...POCKET_1_S4_OVERLAY.pocket, outs: ALL_OFF } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s4): pocket-1.s4 ${step6}`],
-      ["pocket-1.s5a", () => withOverlay(s6Base(), "pocket-1.s5a", POCKET_1_S6_OVERLAY, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s5a): pocket-1.s5a ${step6}`],
+      ["pocket-1.s1", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s1", { ...S1_L_OVERLAY, pocket: { outs: POCKET_1_S6_OUTS } }), `withOverlay(pocket-1.s1): pocket-1.s1 ${step6}`],
+      ["pocket-1.s2", () => withOverlay(horizons(), "pocket-1.s2", { ...S1_L_OVERLAY, pocket: { outs: POCKET_1_S6_OUTS } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s2): pocket-1.s2 ${step6}`],
+      ["pocket-1.s3", () => withOverlay(horizons(), "pocket-1.s3", { ...S3_L_OVERLAY, pocket: { climbLane: "FRONT", outs: POCKET_1_S6_OUTS } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s3): pocket-1.s3 ${step6}`],
+      ["pocket-1.s4", () => withOverlay(horizons(), "pocket-1.s4", { ...S4_L_OVERLAY, pocket: { ...S4_L_OVERLAY.pocket, outs: ALL_OFF } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s4): pocket-1.s4 ${step6}`],
+      ["pocket-1.s5a", () => withOverlay(s6Base(), "pocket-1.s5a", S6_L_OVERLAY, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s5a): pocket-1.s5a ${step6}`],
       ["pocket-1.s5b, which plays after step 6 under the played order and carries no step-6 part", () => withOverlay(s6Base(), "pocket-1.s5b", s5aWith(ALL_OFF), POCKET_1_S2_FORCING), `withOverlay(pocket-1.s5b): pocket-1.s5b ${step6}`],
     ];
     for (const [label, run, message] of cases) {
@@ -411,16 +290,16 @@ describe("the outs block under each name (plan §1.2)", () => {
       expect(run, label).toThrow(message);
     }
     // checkStamp refuses the same tree stamped by hand with a right digest.
-    const unstamped = unstampedOf(step6Bundle());
+    const unstamped = unstampedOf(step6Bundle(undefined, L6_CLOCK));
     expect(() => checkStamp(byHand(unstamped, "pocket-1.s5a"), "pocket-1.s5a", "runBatch", STEP6_PETITIONS_GRANTED)).toThrow(`runBatch: pocket-1.s5a ${step6}`);
     const legacyWith = { ...DEFAULT_TUNABLES, pocket: { ...DEFAULT_TUNABLES.pocket, outs: ALL_OFF } } as Tunables;
     expect(() => checkStamp(legacyWith, "legacy", "w")).toThrow("w: the run names engine rules legacy, but the tunables carry pocket.outs with no rules stamp");
-    expect(() => withOverlay(legacyWith, POCKET_1_S6_RULES, POCKET_1_S5A_OVERLAY)).toThrow("withOverlay(pocket-1.s6): the base already carries pocket.outs; a bundle's blocks come from its overlay");
+    expect(() => withOverlay(legacyWith, POCKET_1_S6_RULES, S5A_L_OVERLAY)).toThrow("withOverlay(pocket-1.s6): the base already carries pocket.outs; a bundle's blocks come from its overlay");
   });
 
   it("refuses it with no block clock (kind T and none), with the engine's words, here and in the engine", () => {
-    const kindTWords = "the outs block (pocket.outs) on today's line plus contact (kind T), which has no block clock; it is read on shapes S and L only";
-    const noClockWords = "the outs block (pocket.outs) without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only";
+    const kindTWords = "the outs block (pocket.outs) on today's line plus contact (kind T), which has no block clock; it is read on the block clock only";
+    const noClockWords = "the outs block (pocket.outs) without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only";
     const t = { approach: card, pocket: { contact: POCKET_1_S4_CONTACT, outs: ALL_OFF } } as PocketOverlay;
     expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", t)).toThrow(`withOverlay(pocket-1.s4): ${kindTWords}`);
     expect(() => withOverlay(DEFAULT_TUNABLES, POCKET_1_S6_RULES, t)).toThrow(`withOverlay(pocket-1.s6): ${kindTWords}`);
@@ -437,25 +316,6 @@ describe("the outs block under each name (plan §1.2)", () => {
     expect(l.name).toBe("PocketRulesError");
     expect(l.message).toBe(`@ff/engine: ${noClockWords}`);
   }, 60_000);
-
-  it("under pocket-1.s6, any subset of the step-3 to step-6 blocks is a bundle at its own digest", () => {
-    const L = { repClock: { fullExpressionSeconds: 5 }, approach: card };
-    const built = [
-      step6Bundle(),
-      withOverlay(s6Base(), POCKET_1_S6_RULES, step6OverlayWith(ALL_OFF), POCKET_1_S2_FORCING),
-      withOverlay(horizons(), POCKET_1_S6_RULES, { ...POCKET_1_S1_OVERLAY, pocket: { outs: POCKET_1_S6_OUTS } }, POCKET_1_S2_FORCING),
-      withOverlay(horizons(), POCKET_1_S6_RULES, { ...L, pocket: { outs: outsBlockOf(["escapeCap"]) } }, POCKET_1_S2_FORCING),
-      withOverlay(horizons(), POCKET_1_S6_RULES, { ...POCKET_1_S1_OVERLAY, pocket: { outs: ALL_OFF } }),
-      withOverlay(s6Base(), POCKET_1_S6_RULES, POCKET_1_S5A_OVERLAY, POCKET_1_S2_FORCING),
-    ];
-    expect(new Set(built.map((t) => t.engineRules?.overlayDigest)).size).toBe(built.length);
-    for (const t of built) expect(t.engineRules?.name).toBe(POCKET_1_S6_RULES);
-    for (const t of built) expect(checkStamp(t, POCKET_1_S6_RULES, "w", STEP6_PETITIONS_GRANTED)).toBe(t);
-    // The one with no outs block is s5a's dials under step 6's name: checkStamp takes it with no petition.
-    const noBlock = built[5]!;
-    expect(noBlock.engineRules?.overlayDigest).toBe(POCKET_1_S5A_DIGEST);
-    expect(checkStamp(noBlock, POCKET_1_S6_RULES, "w")).toBe(noBlock);
-  });
 });
 
 describe("the block's dials (plan §1.2): refused here first, and by the engine, with the same words", () => {
@@ -489,7 +349,7 @@ describe("the block's dials (plan §1.2): refused here first, and by the engine,
     ["the side-aware drill without the drill", outsBlockOf(["direction", "drillBySide"]), "the side-aware drill (pocket.outs.drillBySide) without the drill (pocket.outs.drill): it sizes the drill's burst steps"],
   ];
   const unstamped = (block: unknown): Tunables => {
-    const dials = unstampedOf(step6Bundle());
+    const dials = unstampedOf(step6Bundle(undefined, L6_CLOCK));
     return { ...dials, pocket: { ...dials.pocket, outs: block as PocketOuts } } as Tunables;
   };
 
@@ -525,55 +385,12 @@ describe("the block's dials (plan §1.2): refused here first, and by the engine,
 });
 
 describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and P20 are lifted, and P21 since step 7's lift", () => {
-  it("checkStamp passes every tree carrying the block under the seen answer; withheld, it refuses every one, every part off included, naming the missing ones", () => {
-    for (const t of [step6Bundle(), step6Bundle(outsBlockOf([])), cleanBenchTunablesS6(OUTS_PARTS)]) {
-      expect(checkStamp(t, POCKET_1_S6_RULES, "runBatch"), t.engineRules!.overlayDigest).toBe(t);
-      expect(step6Refusal(t)).toBeUndefined();
-      expect(() => checkStamp(t, POCKET_1_S6_RULES, "runBatch", WITHHELD), t.engineRules!.overlayDigest).toThrow(EngineRulesError);
-      expect(() => checkStamp(t, POCKET_1_S6_RULES, "runBatch", WITHHELD)).toThrow(`runBatch: ${gateWords("P9, P10, P11, P12")}`);
-      expect(step6Refusal(t, WITHHELD)).toBe(gateWords("P9, P10, P11, P12"));
-    }
-    const s6 = step6Bundle();
-    expect(step6Refusal(s6, { P11: false, P12: false })).toBe(gateWords("P11, P12"));
-    expect(step6Refusal(s6, { P12: false })).toBe(gateWords("P12"));
-    expect(() => checkStamp(s6, POCKET_1_S6_RULES, "w", { P10: false })).toThrow(`w: ${gateWords("P10")}`);
-    // With the four in, P20 gates the caught escape as contact alone; without that part P20 is not read.
-    expect(step6Refusal(s6, { P20: false })).toBe(P20_WORDS);
-    expect(() => checkStamp(s6, POCKET_1_S6_RULES, "w", { P20: false })).toThrow(`w: ${P20_WORDS}`);
-    const noContact = step6Bundle(outsBlockOf(OUTS_PARTS.filter((p) => p !== "caughtAsContact")));
-    expect(step6Refusal(noContact, { P20: false })).toBeUndefined();
-    expect(checkStamp(noContact, POCKET_1_S6_RULES, "w", { P20: false })).toBe(noContact);
-    // P21 gates the unseen answer alone; it is in since step 7's lift, so both answers play, and a
-    // test that withholds it sees the unseen answer refused by name.
-    const unseen = unseenBundle();
-    expect(step6Refusal(unseen)).toBeUndefined();
-    expect(step6Refusal(unseen, { P21: false })).toBe(P21_WORDS);
-    expect(() => checkStamp(unseen, POCKET_1_S6_RULES, "w", { P21: false })).toThrow(`w: ${P21_WORDS}`);
-    expect(step6Refusal(s6, { P21: false })).toBeUndefined();
-    expect(checkStamp(unseen, POCKET_1_S6_RULES, "w")).toBe(unseen);
-    expect(checkStamp(unseen, POCKET_1_S6_RULES, "w", STEP6_PETITIONS_GRANTED)).toBe(unseen);
-    // Every option builds and passes, and with P21 withheld every option but the unseen answer passes.
-    for (const o of everyOutsOptions()) {
-      const t = step6Bundle(outsBlockOf(OUTS_PARTS, o));
-      expect(checkStamp(t, POCKET_1_S6_RULES, "w", STEP6_PETITIONS_GRANTED), JSON.stringify(o)).toBe(t);
-      expect(checkStamp(t, POCKET_1_S6_RULES, "w"), JSON.stringify(o)).toBe(t);
-      if (o.seen === "UNSEEN_IF_UNREGISTERED") expect(() => checkStamp(t, POCKET_1_S6_RULES, "w", { P21: false }), JSON.stringify(o)).toThrow(`w: ${P21_WORDS}`);
-      else expect(checkStamp(t, POCKET_1_S6_RULES, "w", { P21: false }), JSON.stringify(o)).toBe(t);
-    }
-    // A tree with no outs block is never read by the gate, under any other name; the recorded
-    // pocket-1.s6 carries the block, so the withheld four shut it, naming them.
-    for (const name of ENGINE_RULES.filter((n) => n !== POCKET_1_S6_RULES && n !== "pocket-1.s7")) expect(step6Refusal(rulesTunables(name), WITHHELD), name).toBeUndefined();
-    // pocket-1.s7 (recorded) carries step 6's outs block too, so the withheld four shut it as they shut pocket-1.s6.
-    expect(step6Refusal(rulesTunables("pocket-1.s7"), WITHHELD)).toBe(gateWords("P9, P10, P11, P12"));
-    expect(step6Refusal(rulesTunables(POCKET_1_S6_RULES), WITHHELD)).toBe(gateWords("P9, P10, P11, P12"));
-    expect(step6Refusal(rulesTunables(POCKET_1_S6_RULES))).toBeUndefined();
-  });
 
   it("a calibration game under the bundle plays, and its stream carries step 6's records", () => {
     const index = indexLeague(buildFlatLeague({ teams: 2 }));
     const [home, away] = index.teamIds();
     const fixture = buildFixtures(index, { kind: "SYNTHETIC_PAIR", home: home!, away: away!, games: 1, season: 2024 })[0]!;
-    const { observation } = runOneGame({ built: buildFixture(index, fixture), seed: "adr-089:s6-stamp", tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN, tunables: step6Bundle() });
+    const { observation } = runOneGame({ built: buildFixture(index, fixture), seed: "adr-089:s6-stamp", tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN, tunables: step6Bundle(undefined, L6_CLOCK) });
     const events = observation.events.map((e) => e.event);
     const throwaways = events.flatMap((e) => (e.type === "THROWAWAY" ? [e.payload] : []));
     expect(throwaways.some((t) => t.cause === "OUT_OF_POCKET" && t.outsideTackleBox === true)).toBe(true);
@@ -585,7 +402,7 @@ describe("the gate (plan §1.2, §10.1; guardian-2.md): open since P9 to P12 and
   }, 60_000);
 
   it("the engine plays the bundle through its barrel at either answer, and so does runOneGame (P21 is in)", () => {
-    expect(() => playThroughEngine(step6Bundle())).not.toThrow();
+    expect(() => playThroughEngine(step6Bundle(undefined, L6_CLOCK))).not.toThrow();
     expect(() => playThroughEngine(unseenBundle())).not.toThrow();
     const index = indexLeague(buildFlatLeague({ teams: 2 }));
     const [home, away] = index.teamIds();
@@ -680,41 +497,7 @@ describe("K9 (plan §1.2; AM-13 runMargin): the deadline pick's run margin is th
     expect(urgencyRange(zero)).toEqual([0, 0]);
     expect(smallestRunMargin({ tunables: zero })).toBe(OUTS_DEADLINE_PICK.runMargin);
     // And the bundle carries the leaf.
-    expect(step6Bundle().pocket.outs?.deadlinePick).toEqual({ runMargin: smallestDelta(0, 0) });
-  });
-});
-
-describe("step 6's clean bench (plan §3.2 K1, §5.2): E9's tree plus the outs block", () => {
-  it("cleanBenchTunablesS6(parts) is E9's tree with the block those parts give, stamped pocket-1.s6 at a digest of its own", () => {
-    const e9 = armById("E9");
-    expect(e9.rules).toBe("pocket-1.s5a");
-    const all = cleanBenchTunablesS6(OUTS_PARTS);
-    expect(all.engineRules?.name).toBe(POCKET_1_S6_RULES);
-    expect(all.engineRules?.overlayDigest).toBe(overlayDigestOf(all));
-    expect(all.pocket.outs).toEqual(POCKET_1_S6_OUTS);
-    expect(withoutOuts(all)).toEqual(unstampedOf(e9.tunables));
-    expect(stableDigest(withoutOuts(all))).toBe(e9.digest);
-    for (const [path, node] of nodes(all)) expect(Object.isFrozen(node), path).toBe(true);
-    // Every part off; one part alone; another option; each at its own digest, none the league's.
-    const off = cleanBenchTunablesS6([]);
-    expect(off.pocket.outs).toEqual(ALL_OFF);
-    expect(withoutOuts(off)).toEqual(unstampedOf(e9.tunables));
-    const cap = cleanBenchTunablesS6(["escapeCap"], { ...RECOMMENDED_OUTS_OPTIONS, spentChecklist: "BELOW_30" });
-    expect(cap.pocket.outs).toEqual({ ...ALL_OFF, escapeCap: { maxPerPlay: 1, whenSpent: "BELOW_30" } });
-    const other: OutsOptions = { ...RECOMMENDED_OUTS_OPTIONS, scrambleStart: "EVERY_RUN" };
-    expect(cleanBenchTunablesS6(OUTS_PARTS, other).pocket.outs?.scrambleStart).toBe("EVERY_RUN");
-    const digests = [all, off, cap, cleanBenchTunablesS6(OUTS_PARTS, other), step6Bundle()].map((t) => t.engineRules!.overlayDigest);
-    expect(new Set(digests).size).toBe(digests.length);
-  });
-
-  it("checkStamp takes it, and refuses it when a test withholds the petitions", () => {
-    const all = cleanBenchTunablesS6(OUTS_PARTS);
-    expect(checkStamp(all, POCKET_1_S6_RULES, "bench")).toBe(all);
-    expect(() => checkStamp(all, POCKET_1_S6_RULES, "bench", WITHHELD)).toThrow(`bench: ${gateWords("P9, P10, P11, P12")}`);
-    expect(checkStamp(all, POCKET_1_S6_RULES, "bench", STEP6_PETITIONS_GRANTED)).toBe(all);
-    expect(() => cleanBenchTunablesS6(["sideCatch"])).toThrow(
-      "withOverlay(pocket-1.s6): the side-aware catch (pocket.outs.sideCatch) without escape direction (pocket.outs.direction): it reads the side he breaks to",
-    );
+    expect(step6Bundle(undefined, L6_CLOCK).pocket.outs?.deadlinePick).toEqual({ runMargin: smallestDelta(0, 0) });
   });
 });
 

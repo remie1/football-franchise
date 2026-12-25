@@ -29,7 +29,7 @@ import { fromOf } from "../src/resolve/approach.js";
 import { climbLaneOpen, resolvePocketMovement } from "../src/resolve/pocketMovement.js";
 import type { ClimbLaneThreat } from "../src/resolve/pocketMovement.js";
 import type { RushAlignment } from "../src/types.js";
-import { S2_TUNABLES, S3_TUNABLES } from "./pocketTunables.js";
+import { L5F_TUNABLES, L3_TUNABLES } from "./pocketTunables.js";
 import { frontWithPicture } from "./snapFixtures.js";
 
 const movement = vi.mocked(resolvePocketMovement);
@@ -128,7 +128,7 @@ describe("ADR-089 step 3, E5: in play, an EDGE looper the line never touched", (
   const options = { stunts: [{ penetrator: DT1, looper: DE1, complexity: "TRIPLE" as const }] };
 
   /** Every movement decision of `seed`'s play under `tunables`, with the threats it read and what it could do. */
-  function decisions(seed: string, tunables: typeof S3_TUNABLES) {
+  function decisions(seed: string, tunables: typeof L3_TUNABLES) {
     movement.mockClear();
     const f = frontWithPicture(options);
     simulatePassPlay(f.scenario.state, f.calls, seed, tunables);
@@ -151,13 +151,13 @@ describe("ADR-089 step 3, E5: in play, an EDGE looper the line never touched", (
     let s3Closed = 0;
     let s2Open = 0;
     for (let i = 0; i < 400 && (s3Closed < 5 || s2Open < 5); i++) {
-      for (const d of decisions(`climb-front-${i}`, S3_TUNABLES)) {
+      for (const d of decisions(`climb-front-${i}`, L3_TUNABLES)) {
         expect(d.args.climbLane).toBe("FRONT");
         if (d.args.stepUpsUsed >= max || !looperOnly(d.args.threats, DE1)) continue;
         expect(d.ranked).not.toContain("STEP_UP");
         s3Closed += 1;
       }
-      for (const d of decisions(`climb-front-${i}`, S2_TUNABLES)) {
+      for (const d of decisions(`climb-front-${i}`, L5F_TUNABLES)) {
         expect(d.args.climbLane).toBe("INTERIOR");
         if (d.args.stepUpsUsed >= max || !looperOnly(d.args.threats, DE1)) continue;
         expect(d.ranked).toContain("STEP_UP");

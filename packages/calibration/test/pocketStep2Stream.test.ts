@@ -17,7 +17,7 @@
 import { attrId, traitId, type MatchEventEnvelope, type PlayerState } from "@ff/contracts";
 import { DEFAULT_TUNABLES, type Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
-import { armById, mechanismsOf, STEP2_RUN_IDS, type ArmId } from "../src/pocket/arms.js";
+import { STEP2_RUN_IDS, type ArmId } from "../src/pocket/arms.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { GOLDEN_LEAGUES } from "../src/pocket/golden.js";
 import { forcingRuleOf, m2StreamSummary } from "../src/pocket/m2ForcingSource.js";
@@ -62,12 +62,13 @@ import {
 } from "../src/pocket/s2Stream.js";
 import { emptyGuardFold, foldGuardGame } from "../src/pocket/step0.js";
 import { step6TreeOf, step7TreeOf } from "./s7Fixtures.js";
+import { lArm } from "./blockClockTrees.js";
 
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 5;
 
-const A1 = armById("A1").tunables;
-const B3 = armById("B3").tunables;
+const A1 = lArm("A1").tunables;
+const B3 = lArm("B3").tunables;
 
 // --- constructed streams ---------------------------------------------------------------------------
 
@@ -457,7 +458,7 @@ describe("must act never fires on the counter alone (PER_RUSHER) and its self-ch
     const events = play([tick(1.0), threat("de1", "TRAVELLING", 4.0), status("COLLAPSING"), movement, ...throwaway("POCKET_DURESS")]);
     const per = fold1(B3, events);
     expect([per.problemCount, per.asPerRusherFailures, per.chances, per.chancesUncounted]).toEqual([2, 2, 1, 1]);
-    const b7 = armById("B7").tunables;
+    const b7 = lArm("B7").tunables;
     expect(forcingRuleOf(b7)).toBe("STEP_1");
     const control = fold1(b7, events);
     expect([control.problemCount, control.asPerRusherFailures, control.chances, control.chancesUncounted]).toEqual([0, 2, 1, 1]);
@@ -597,32 +598,6 @@ describe("foldAffectedGame: step 2's four mechanisms (plan §4.3)", () => {
     };
     expect([at(0.5), at(1.0)]).toEqual([1, 0]);
   });
-
-  it("leaves a step-1 count unchanged, and never reads the step-2 stream when no step-2 mechanism is asked for", () => {
-    const step1 = mechanismsOf(armById("A1"));
-    let compared = 0;
-    for (const league of GOLDEN_LEAGUES) {
-      goldenGames(
-        league,
-        (o) => {
-          const alone = emptyAffectedFold(step1);
-          foldAffectedGame(alone, o.events, A1, step1);
-          const both = emptyAffectedFold([...step1, ...STEP2]);
-          foldAffectedGame(both, o.events, A1, [...step1, ...STEP2]);
-          for (const m of step1) expect(both.byMechanism[m], m).toBe(alone.byMechanism[m]);
-          expect(both.dropbacks).toBe(alone.dropbacks);
-          compared += 1;
-        },
-        { tunables: A1, callerVersion: "v7", first: 2 },
-      );
-    }
-    expect(compared).toBe(4);
-    // A QB_READ with no roll label would stop the step-2 reader; a step-1 count never meets it.
-    const bare = play([tick(0.5), { type: "QB_READ", payload: { target: "wr1", effectiveOpenness: 20 } }, status("COLLAPSING"), ...sack]);
-    const fold = emptyAffectedFold(["HOLD"]);
-    foldAffectedGame(fold, bare, A1, ["HOLD"]);
-    expect(fold.byMechanism).toEqual({ HOLD: 1 });
-  });
 });
 
 // --- CHECKDOWN by trigger (AM-1 §4.5's composition; review FID-F-2) ------------------------------------
@@ -698,7 +673,7 @@ describe("the verdict lines", () => {
 
 /** Every step-2 check and reading on the first `first` golden games of both leagues under one arm. */
 function foldArm(id: ArmId, first: number): S2Folds {
-  const tunables = armById(id).tunables;
+  const tunables = lArm(id).tunables;
   const folds = emptyS2Folds();
   for (const league of GOLDEN_LEAGUES) goldenGames(league, (o, snapshot) => foldS2Game(folds, o.events, tunables, snapshot), { tunables, callerVersion: "v7", first });
   return folds;
@@ -727,7 +702,7 @@ describe(`the step-2 checks on the first ${String(FIRST)} golden games of each l
     expect(f.liveSet.statusTicks).toBe(c.statusTicks);
     expect(f.guardGames.length).toBe(FIRST * GOLDEN_LEAGUES.length);
     expect(f.guardGames.map((g) => g.game)).toEqual(f.guardGames.map((_, i) => i));
-    const rule = forcingRuleOf(armById(id).tunables);
+    const rule = forcingRuleOf(lArm(id).tunables);
     expect(f.mustAct.rule).toBe(rule);
     const self = selfCheckOf(f.mustAct);
     expect(self.passed, "the count part's self-check, both ways").toBe(true);
@@ -742,7 +717,7 @@ describe(`the step-2 checks on the first ${String(FIRST)} golden games of each l
   }, ON ? 900_000 : 300_000);
 
   it("A5's stream read as if PER_RUSHER fails the falsifier: it bites on a real stream", () => {
-    const a5 = armById("A5").tunables;
+    const a5 = lArm("A5").tunables;
     const asPerRusher = { ...a5, pocket: { ...a5.pocket, forcing: { rule: "PER_RUSHER" as const } } } as Tunables;
     const fold = emptyMustActFold();
     for (const league of GOLDEN_LEAGUES) {
@@ -767,7 +742,7 @@ describe(`the step-2 checks on the first ${String(FIRST)} golden games of each l
 
   it("a count part restated 1 s too generous gives witness exceptions on real streams (K2's probe, the other direction)", () => {
     for (const id of ["A1", "B3"] as const) {
-      const tunables = armById(id).tunables;
+      const tunables = lArm(id).tunables;
       const generous = { ...tunables, qb: { ...tunables.qb, timeBudget: { ...tunables.qb.timeBudget, baseSeconds: tunables.qb.timeBudget.baseSeconds - 1 } } } as unknown as Tunables;
       const right = emptyMustActFold();
       const wrong = emptyMustActFold();
@@ -803,7 +778,7 @@ describe(`the step-2 checks on the first ${String(FIRST)} golden games of each l
   }, ON ? 900_000 : 300_000);
 
   it("B3: the per-game guard vectors sum to the league's guard fold, and their DESPERATION halves to the split", () => {
-    const b3 = armById("B3").tunables;
+    const b3 = lArm("B3").tunables;
     const folds = emptyS2Folds();
     const guard = emptyGuardFold();
     for (const league of GOLDEN_LEAGUES) {

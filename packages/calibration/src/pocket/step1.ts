@@ -55,7 +55,7 @@ import { positionsFromSnapshot } from "../knownTruth/pocketChannelShares.js";
 import { emptyAccumulator, foldGame, mergeAccumulators, type SimAccumulator, type SimGameObservation } from "../metrics/collect.js";
 import "../metrics/index.js";
 import { isInapplicable } from "../metrics/types.js";
-import { ARM_DEFS, ARM_IDS, armById, exclusiveMechanisms, STEP2_ARM_DEFS, STEP3_ARM_DEFS, STEP4_ARM_DEFS, STEP5_ARM_DEFS, type Arm, type ArmId, type Mechanism } from "./arms.js";
+import { ARM_DEFS, ARM_IDS, armById, armDefById, exclusiveMechanisms, STEP2_ARM_DEFS, STEP3_ARM_DEFS, STEP4_ARM_DEFS, STEP5_ARM_DEFS, type Arm, type ArmId, type Mechanism } from "./arms.js";
 import { FILED_PATH, intGuard, intGuardByClass, type GuardVerdict, type IntMix } from "./bands.js";
 import { constructById } from "./constructs.js";
 import { flatBaseline, genSeason, goldenGames, type CorpusVisitor, type SeedSet } from "./corpus.js";
@@ -89,6 +89,7 @@ import {
 import { emptyRowsFold, foldRowsGame, pocketRows, type RowsFold } from "./rows.js";
 import { dialsOf, emptyAffectedFold, emptyS1Folds, foldAffectedGame, foldS1Game, type AffectedFold, type S1Folds } from "./s1Stream.js";
 import type { ShapeS } from "./clocks.js";
+import { EngineRulesError, shapeSRefusal } from "./rules.js";
 import { baseArm, emptyGuardFold, foldGuardGame, openFiling, outcomeOn, PR33_STATE, registryBaseRows, reportValue, sanitize, type GuardFold, type Step1Args } from "./step0.js";
 import { dropbacksOf, isAimed, isCleanDropback, throwClassOf, worstStatus, type Dropback } from "./throwClass.js";
 
@@ -337,11 +338,9 @@ interface LeagueFolds {
   games: number;
 }
 
-/** M1's shape-S dials from the arm's own tunables (K14; review M8), never the provisional constants. */
-function m1DialsOf(tunables: Tunables): ShapeS {
-  const s = dialsOf(tunables).s;
-  if (s === undefined) throw new Error("step 1: M1 on an arm's streams reads its shape-S dials, and these tunables carry no passRush.beatClock");
-  return s;
+/** M1 on an arm's streams reads shape S's dials (K14; review M8), and no build at head plays shape S. */
+function m1DialsOf(_tunables: Tunables): ShapeS {
+  throw new EngineRulesError(shapeSRefusal("step 1's M1 on arm A2"));
 }
 
 /** Folds one game of the arm into every fold, with the arm's tunables (K14). */
@@ -548,10 +547,10 @@ export function planStep1(opts: { readonly arms?: readonly ArmId[]; readonly sha
   const ids = opts.arms ?? ARM_IDS;
   if (new Set(ids).size !== ids.length) throw new RangeError(`--arms names an arm twice: ${ids.join(",")}`);
   if (opts.seedSet !== undefined && opts.arms === undefined) throw new RangeError("--seed-set re-plays named arms: give --arms <arm>,<base>");
-  const at = (id: ArmId): SeedSet => opts.seedSet ?? armById(id).seedSet;
+  const at = (id: ArmId): SeedSet => opts.seedSet ?? armDefById(id).seedSet;
   const ordered = ARM_IDS.filter((id) => ids.includes(id));
   const targets = ordered.map((id) => ({ id, seedSet: at(id) }));
-  const complete = opts.seedSet === undefined ? ARM_IDS.map((id) => ({ id, seedSet: armById(id).seedSet })) : targets;
+  const complete = opts.seedSet === undefined ? ARM_IDS.map((id) => ({ id, seedSet: armDefById(id).seedSet })) : targets;
   return {
     targets,
     complete,
@@ -565,7 +564,7 @@ export function planStep1(opts: { readonly arms?: readonly ArmId[]; readonly sha
 export type ArmRecords = ReadonlyMap<ArmId, ArmRecord>;
 
 const LABEL_OF = (id: ArmId): string => {
-  const def = armById(id);
+  const def = armDefById(id);
   if (id === "A15") return "A15 (context only; pricing arm, never a design value)";
   return def.pricing ? `${id} (pricing arm, never a design value)` : id;
 };
@@ -672,10 +671,10 @@ export function structuralProofs(records: ArmRecords, file: FiledFile): readonly
   const sum = (ids: readonly ArmId[], f: (s: S1Folds) => number): number => ids.reduce((acc, id) => acc + LEAGUES.reduce((a, l) => a + f(records.get(id)!.s1[l]), 0), 0);
   const failures = (ids: readonly ArmId[], f: (s: S1Folds) => number): string[] =>
     ids.flatMap((id) => LEAGUES.flatMap((l) => (f(records.get(id)!.s1[l]) > 0 ? [`${id} ${l}`] : [])));
-  const kind = (id: ArmId): string => armById(id).clock.kind;
+  const kind = (id: ArmId): string => armDefById(id).clock.kind;
 
-  const windowOn = present.filter((id) => { const c = armById(id).clock; return c.kind === "S" && c.window; });
-  const windowOff = present.filter((id) => { const c = armById(id).clock; return c.kind === "S" && !c.window; });
+  const windowOn = present.filter((id) => { const c = armDefById(id).clock; return c.kind === "S" && c.window; });
+  const windowOff = present.filter((id) => { const c = armDefById(id).clock; return c.kind === "S" && !c.window; });
   const wFail = failures([...windowOn, ...windowOff], (s) => s.windowTicks.problemCount);
   const offPlayed = sum(windowOff, (s) => s.windowTicks.played.gaining + s.windowTicks.played.beaten);
   const reps = sum(windowOn, (s) => s.windowTicks.reps);
@@ -701,7 +700,7 @@ export function structuralProofs(records: ArmRecords, file: FiledFile): readonly
     detail: `rolls naming the window: ${String(sum(present, (s) => s.beats.windowLabels))} in every arm; jitter rolls under S: ${String(sum(sArms, (s) => s.beats.jitterRolls))}; uniform rolls ${String(sum(sArms, (s) => s.beats.uniformRolls))} = beats ${String(sum(sArms, (s) => s.beats.beats))}`,
   });
 
-  const lArms = present.filter((id) => { const c = armById(id).clock; return c.kind === "L" && c.R <= 6; });
+  const lArms = present.filter((id) => { const c = armDefById(id).clock; return c.kind === "L" && c.R <= 6; });
   const lFail = failures(lArms, (s) => s.lToday.problemCount);
   out.push({
     id: "s1.falsifier.lToday",
@@ -766,7 +765,7 @@ export function guardNoise(base: IntMix, arm: IntMix, v: GuardVerdict): Step1Gua
 export function guardRows(records: ArmRecords): readonly Step1GuardRow[] {
   const out: Step1GuardRow[] = [];
   for (const id of ARM_IDS) {
-    const def = armById(id);
+    const def = armDefById(id);
     if (def.base === undefined) continue;
     const arm = records.get(id);
     const base = records.get(def.base);
@@ -910,7 +909,7 @@ export function gradeStep1(records: ArmRecords, file: FiledFile, replaySeedSet?:
       const m = r.measures[league];
       const v = (key: FigureKey): string => (verdictAt.get(`${id}/${league}/${key}`) ?? []).join("; ");
       headline.push({
-        arm: id, what: armById(id).what, league, figures: figuresOf(r, league), timeToThrow: m.timeToThrow ?? Number.NaN, p2s: m.p2s,
+        arm: id, what: armDefById(id).what, league, figures: figuresOf(r, league), timeToThrow: m.timeToThrow ?? Number.NaN, p2s: m.p2s,
         verdicts: { pressure: v("pressure"), hitOrSack: v("hitOrSack"), sack: v("sack"), release: v("release") },
       });
     }
@@ -976,7 +975,7 @@ export function gradeStep1(records: ArmRecords, file: FiledFile, replaySeedSet?:
       const aff = r.affected;
       const byLabel = Object.entries(s.approach.byLabel).map(([k, v]) => `${k} ${String(v.agree)}/${String(v.agree + v.disagree)}`).join(", ");
       armCounts.push({
-        arm: LABEL_OF(id), role: armById(id).role, league, dropbacks: m.dropbacks, timeToThrow: m.timeToThrow,
+        arm: LABEL_OF(id), role: armDefById(id).role, league, dropbacks: m.dropbacks, timeToThrow: m.timeToThrow,
         ...(aff === undefined ? {} : { affected: { against: aff.against, byMechanism: aff[league].byMechanism as Record<string, number>, windowOnlyDirt: aff[league].windowOnlyDirt, union: aff[league].union, dropbacks: aff[league].dropbacks } }),
         folds: [
           `window: ${s.windowTicks.windowOn === null ? "not S" : s.windowTicks.windowOn ? "on" : "off"}, ${String(s.windowTicks.reps)} 1-14 POWER reps (${String(s.windowTicks.noBeat)} with no beat), cases two ${String(s.windowTicks.cases.two)} / one ${String(s.windowTicks.cases.one)} / none ${String(s.windowTicks.cases.none)}, played gaining ${String(s.windowTicks.played.gaining)} / beaten ${String(s.windowTicks.played.beaten)}, ${String(s.windowTicks.ticksChecked)} ticks checked, failures ${String(s.windowTicks.problemCount)}`,
@@ -986,7 +985,7 @@ export function gradeStep1(records: ArmRecords, file: FiledFile, replaySeedSet?:
           `approach (published agreeing / threatened rushers): ${byLabel === "" ? "legacy plays only" : byLabel}; ${String(s.approach.threats)} threats checked, ${String(s.approach.blocked)} blocked, ${String(s.approach.legacyPlays)} legacy plays, failures ${String(s.approach.problemCount)}`,
         ],
         quickPressure: m.quickPressure, floorCounter: m.floorCounter, cleanWithLiveWonRep: m.cleanWithLiveWonRep,
-        ...(armById(id).clock.kind === "S" ? { passRushWin: m.passRushWin } : {}),
+        ...(armDefById(id).clock.kind === "S" ? { passRushWin: m.passRushWin } : {}),
         missRuleN: m.missRuleN,
       });
     }
@@ -1001,13 +1000,13 @@ export function gradeStep1(records: ArmRecords, file: FiledFile, replaySeedSet?:
   const guardBreaches = breaches.map((g) => `${g.arm} against ${g.base}, ${g.league}: ${g.mix.passes ? "" : `league-wide rise ${g.mix.rise.toFixed(2)} > allowed ${g.mix.allowed.toFixed(2)}`}${!g.mix.passes && !g.byClass.passes ? "; " : ""}${g.byClass.passes ? "" : `by class ${g.byClass.breaches.join(", ")}`}`);
   const next: string[] = [];
   for (const arm of [...new Set(breaches.map((g) => g.arm))]) {
-    const base = armById(arm as ArmId).base!;
+    const base = armDefById(arm as ArmId).base!;
     if (replaySeedSet !== undefined) {
       // The re-play is the second seed set (§9.4, D9): a breach here goes to the owner, not to a third set (review M1).
       next.push(`${arm} against ${base} breaches on seed set ${String(replaySeedSet)} too: the breach holds on both seed sets and goes to the owner with both sets' numbers; nothing is re-played again`);
       continue;
     }
-    const other = armById(arm as ArmId).seedSet === 1 ? 2 : 1;
+    const other = armDefById(arm as ArmId).seedSet === 1 ? 2 : 1;
     next.push(`re-play the breaching arm and its base on seed set ${String(other)}: pnpm --filter @ff/calibration pocket -- --step 1 --arms ${arm},${base} --seed-set ${String(other)}; both sets' numbers go to the owner before any merge card`);
   }
   if (replaySeedSet !== undefined) next.push(`this is a re-play on seed set ${String(replaySeedSet)}: its numbers go to the owner beside the first set's`);

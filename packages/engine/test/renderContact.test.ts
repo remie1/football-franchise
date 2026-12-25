@@ -11,7 +11,7 @@ import type { MatchEventEnvelope, PlayerId } from "@ff/contracts";
 import { renderPlay } from "../src/debug/renderPlay.js";
 import { simulatePassPlay } from "../src/index.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
-import { playStep4, T_TUNABLES, S4S_TUNABLES, withoutStep4 } from "./step4Fixtures.js";
+import { playStep4, T_TUNABLES, S4L_TUNABLES, withoutStep4 } from "./step4Fixtures.js";
 import type { Step4Play } from "./step4Fixtures.js";
 
 const names = (id: PlayerId): string => `#${String(id)}`;
@@ -65,7 +65,7 @@ describe("ADR-089 step 4 — the renderer's CONTACT section and release line", (
   });
 
   it("a THROWING hit and the release under the motion", () => {
-    const p = find(S4S_TUNABLES, (x) => x.records.some((r) => r.kind === "QB_HIT" && r.payload.phase === "THROWING"));
+    const p = find(S4L_TUNABLES, (x) => x.records.some((r) => r.kind === "QB_HIT" && r.payload.phase === "THROWING"));
     const text = renderPlay(lifted(p), names);
     const release = p.records.find((r) => r.kind === "RELEASE");
     if (release?.kind !== "RELEASE") throw new Error("no release");
@@ -74,7 +74,7 @@ describe("ADR-089 step 4 — the renderer's CONTACT section and release line", (
   });
 
   it("a stream without them (legacy to s3, or the records taken off) prints neither", () => {
-    for (const t of [T_TUNABLES, S4S_TUNABLES]) {
+    for (const t of [T_TUNABLES, S4L_TUNABLES]) {
       const p = find(t, (x) => x.records.length > 0);
       const text = renderPlay(unlifted(p), names);
       expect(text).not.toContain("CONTACT (");

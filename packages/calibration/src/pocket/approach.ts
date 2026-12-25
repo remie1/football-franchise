@@ -13,16 +13,15 @@
  *    threat without the field, or a `legacy` one with it, is refused.
  *  - **`deriveApproachesOfPlay`, the derivation**, kept for `legacy` streams and as S-8's
  *    cross-check of the published label (ADR-089:1218: "derived equals published"). At step 1 it
- *    learns shape S's join and shape L's PUSH (below; ADR-089 Appendix F, F1 option (b)).
+ *    learns shape L's PUSH (below; ADR-089 Appendix F, F1 option (b)).
  *
  * The facts, all on the stream:
  *  - the matchup's move and alignment: `PLAY_START.defense.rush[]` (`sim/passPlay.ts:525-546`);
  *  - a twist's penetrator: `PLAY_START.defense.stunts[]`;
  *  - the rep's latent margin: the `pass_rush_rep` CHECK (`resolve/passRush.ts:95-124`), reached
- *    from a won rep's `RUSH_THREAT.rollRef` through ADR-059's `rollRef` chain: under `legacy` and
- *    shape L the threat names the winning `pass_rush_tick`'s roll, whose `rollRef` names the rep;
- *    under shape S it names the rep's `pass_rush_beat` (P2), whose `rollRef` names the rep;
- *  - under shape L (a `pocket-1` play whose won rep is joined through a rolled tick), whether the
+ *    from a won rep's `RUSH_THREAT.rollRef` through ADR-059's `rollRef` chain: the threat names the
+ *    winning `pass_rush_tick`'s roll, whose `rollRef` names the rep;
+ *  - under shape L (a `pocket-1` play), whether the
  *    matchup reported BLOCKER_BEATEN on a tick before the one that won (§4.0: "Under shape L, PUSH
  *    is a POWER rep that reported BLOCKER_BEATEN before it reported RUSHER_WINS_REP", read with
  *    §4.0's row, margin 1 to 14, by ADR-089 Appendix F, F1 option (b); the stream is read in its own
@@ -132,9 +131,9 @@ export interface ApproachFacts {
   /** For WON_REP: the `pass_rush_rep` margin (rusher total − blocker total). */
   readonly latentMargin?: number;
   /**
-   * For WON_REP under shape L only (a `pocket-1` play, the rep joined through a rolled tick):
+   * For WON_REP under shape L only (a `pocket-1` play):
    * whether the matchup reported BLOCKER_BEATEN on a tick before the one that won. Present, row 5
-   * needs it AND the margin in the PUSH range; absent (`legacy`, shape S), the range alone decides.
+   * needs it AND the margin in the PUSH range; absent (`legacy`), the range alone decides.
    */
   readonly beatenBeforeWin?: boolean;
   /** Named as a penetrator by one of the play's stunts. */
@@ -296,13 +295,9 @@ function readPlay(play: readonly MatchEventEnvelope[]): PlayFacts {
       pocket1 = rulesOnPlayStart(event.payload) !== undefined;
     } else if (event.type === "CHECK") {
       const c = event.payload;
-      // ADR-089 P3: a `pass_rush_tick` with no die (shape S) names no roll a threat could join to,
-      // and is skipped; any other kind without a roll is a lost roll.
+      // A CHECK without a roll is a lost roll.
       const kind: string = c.checkKind;
-      if (c.roll === undefined) {
-        if (kind !== "pass_rush_tick") throw new Error(`a ${kind} CHECK without a roll`);
-        continue;
-      }
+      if (c.roll === undefined) throw new Error(`a ${kind} CHECK without a roll`);
       checks.set(c.roll.rngLabel, { checkKind: c.checkKind, band: c.band, margin: c.margin, rollRef: c.rollRef, index });
       const rusher = c.actors[0];
       if (c.checkKind === "pass_rush_tick" && c.band === BEATEN_BAND && rusher !== undefined && !beatenAt.has(String(rusher))) {
@@ -325,9 +320,8 @@ function readPlay(play: readonly MatchEventEnvelope[]): PlayFacts {
  * he never was one. `play` is the play's events in stream order (the joins are by roll label; only
  * shape L's "BLOCKER_BEATEN before the win" reads the order). A play with no PLAY_START rush gives
  * an empty map. Throws if a threat's justifying CHECK is missing from the play: the stream must
- * carry it. A won rep is joined to its rep through the tick (`legacy`, shape L) or the beat
- * (shape S); on a `pocket-1` play joined through a tick (shape L), row 5 reads the PUSH range and
- * BLOCKER_BEATEN before the win. `push` is the card's PUSH range (`pushMarginOf`), default 1 to 14.
+ * carry it. A won rep is joined to its rep through the tick; on a `pocket-1` play, row 5 reads the
+ * PUSH range and BLOCKER_BEATEN before the win. `push` is the card's PUSH range (`pushMarginOf`), default 1 to 14.
  *
  * Under `legacy` this is what consumers read; under `pocket-1` it is S-8's cross-check only.
  */
@@ -358,20 +352,12 @@ function deriveFrom(read: PlayFacts, push: PushMargin): ReadonlyMap<string, Thre
       const band = checkOf(threat.rollRef, kind, r.rusher).band;
       facts = { threat: true, origin: threat.origin, ...(band === undefined ? {} : { band }), ...base };
     } else if (threat.origin === "WON_REP") {
-      const won = checks.get(threat.rollRef);
-      if (won?.checkKind === "pass_rush_beat") {
-        // Shape S: the threat names the beat (P2), and the beat names the rep it times.
-        if (won.rollRef === undefined) throw new Error(`approachesOfPlay: rusher ${r.rusher}'s pass_rush_beat names no rep (rollRef)`);
-        const rep = checkOf(won.rollRef, "pass_rush_rep", r.rusher);
-        facts = { threat: true, origin: "WON_REP", latentMargin: rep.margin, ...base };
-      } else {
-        const tick = checkOf(threat.rollRef, "pass_rush_tick", r.rusher);
-        if (tick.rollRef === undefined) throw new Error(`approachesOfPlay: rusher ${r.rusher}'s winning pass_rush_tick names no rep (ADR-059 rollRef)`);
-        const rep = checkOf(tick.rollRef, "pass_rush_rep", r.rusher);
-        // Shape L (a pocket-1 play on a rolled tick): BLOCKER_BEATEN before the winning tick (row 5 with the range).
-        const beaten = pocket1 ? { beatenBeforeWin: (beatenAt.get(r.rusher) ?? Number.POSITIVE_INFINITY) < tick.index } : {};
-        facts = { threat: true, origin: "WON_REP", latentMargin: rep.margin, ...beaten, ...base };
-      }
+      const tick = checkOf(threat.rollRef, "pass_rush_tick", r.rusher);
+      if (tick.rollRef === undefined) throw new Error(`approachesOfPlay: rusher ${r.rusher}'s winning pass_rush_tick names no rep (ADR-059 rollRef)`);
+      const rep = checkOf(tick.rollRef, "pass_rush_rep", r.rusher);
+      // Shape L (a pocket-1 play): BLOCKER_BEATEN before the winning tick (row 5 with the range).
+      const beaten = pocket1 ? { beatenBeforeWin: (beatenAt.get(r.rusher) ?? Number.POSITIVE_INFINITY) < tick.index } : {};
+      facts = { threat: true, origin: "WON_REP", latentMargin: rep.margin, ...beaten, ...base };
     } else facts = { threat: true, origin: threat.origin, ...base };
     out.set(r.rusher, { rusher: r.rusher, facts, label: approachOf(facts, push) });
   }

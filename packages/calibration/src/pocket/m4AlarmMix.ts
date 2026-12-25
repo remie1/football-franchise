@@ -26,34 +26,24 @@
  * `soundAlarms`): `s7AlarmsOf` reads, man by man, each alarm a step-7 play set and what became of it.
  * A man's alarm is set by his first registration when it is EARLY and he has not come round behind,
  * at the moment of the seam that registered him (`alarmMomentOf`, restated): the snap look's on the
- * first tick, a beat look's on the next tick, a top-of-tick look's on its tick, a bull rusher's push
- * window one tick step after its first report (`s7Stream.ts`'s `pushWindowTickOf`: one step before his
- * threat's creation when he is created at 1.5 s or later, his creation's own tick when at 1.0 s; R14
- * stream-2 and stream-3), and under ONE_ROLL a free runner seen EARLY at the snap on the first tick he
- * is within 1.0 s (D20). A PUSH threat created on the first tick gets no window: under LOOKS his beat
- * look registers him, and under ONE_ROLL his `:sense` with no roll and no CHECK, each at his creation
- * with the moment one step later. Under FIRST_LOOK, and with an alarm and no registration, every man
- * registers with no CHECK at his push window as above, else at the moment of his first threat that
- * stood, EARLY with more than half a second left: the snap, or a creation the clock did not retire at
- * once (one retired at once draws no look, stream-5; a man first looked at the top of a tick, after
- * an arrival at his creation, is not read). Then, in stream order from his registration (a bull
- * rusher's from the TICK of his window's report, before his threat exists), the alarm is FIRED by its
- * own `:alarm` CHECK; FOLDED into must act's pick when must act falls on or after its moment with him
- * on the list, or with a bull rusher's threat on it or not yet published (the engine's `alarmByPush`;
+ * first tick, a beat look's on the next tick, a top-of-tick look's on its tick, and under ONE_ROLL a
+ * free runner seen EARLY at the snap on the first tick he is within 1.0 s (D20). Under FIRST_LOOK,
+ * and with an alarm and no registration, every man registers with no CHECK at the moment of his first
+ * threat that stood, EARLY with more than half a second left: the snap, or a creation the clock did
+ * not retire at once (one retired at once draws no look, stream-5; a man first looked at the top of a
+ * tick, after an arrival at his creation, is not read). Then, in stream order from his registration,
+ * the alarm is FIRED by its own `:alarm` CHECK; FOLDED into must act's pick when must act falls on or
+ * after its moment with him on the list (the engine's `alarmByPush`;
  * D36: counted fired, no `:alarm` CHECK); DROPPED_BEHIND when he came round behind first (a step-up
  * under his ARC, a won dodge); DROPPED_PICK when a pick left the pocket or ended the play first (an
  * escape, a throwaway, a play-ending contest or roll after the pick on its tick; counted apart, plan
- * §2 intro); else NOT_REACHED (the play ended first). A bull rusher's alarm fired or folded before his
- * threat is published is classed by that later threat (PUSH). Under `men: WON_REP` (J2RW) only a man a
+ * §2 intro); else NOT_REACHED (the play ended first). Under `men: WON_REP` (J2RW) only a man a
  * won rep created sets one. Counted: the fired alarms by approach and band and by the response after
  * them, the folded ones by approach, which seam registered each, the share on must act's tick
- * (ADR:3112: folded over fired and folded), and the dropped ones apart. An `:alarm` on a bull rusher
- * with no threat in the play at all (the ball out before his beat) is classed PUSH by his
- * `pass_rush_rep` CHECK under §4.0's row 5 (move POWER, latent margin in the card's PUSH range,
- * `pushMarginOf`), where `approachOf` would call a man with no threat BLOCKED; his seam is PUSH and his
- * moment is not on the stream (his push window's registration is no stream record), so only his fired
- * alarm is read: one that folds or drops leaves no record and is not counted. Reported, never graded;
- * no die is drawn.
+ * (ADR:3112: folded over fired and folded), and the dropped ones apart. An `:alarm` before his first
+ * threat, or on a man with no first registration EARLY, is a fault (a man with no threat at all whose
+ * rep is PUSH by §4.0's row 5 is classed PUSH and counted apart). Reported, never graded; no die is
+ * drawn.
  */
 import type { MatchEventEnvelope, PlayerId, PocketStatus, Position } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
@@ -63,7 +53,7 @@ import { ARM_TODAY, replayPassPlay, type ArmTick, type RusherChannels } from "./
 import { playsOf } from "./throwClass.js";
 import { isCleanPickLabel } from "./cleanPick.js";
 import { isDeadlinePickLabel } from "./s6Stream.js";
-import { perRusherPickOf, pushWindowTickOf, readS7Play, registrationOf, remainingTenthsOf, retiredAtCreation, S7_LATE_WITHIN_TENTHS, type S7Play, type S7Threat } from "./s7Stream.js";
+import { perRusherPickOf, readS7Play, registrationOf, remainingTenthsOf, retiredAtCreation, S7_LATE_WITHIN_TENTHS, type S7Play, type S7Threat } from "./s7Stream.js";
 
 export type CauseKind = "WON_REP" | "UNBLOCKED" | "PICKUP_LOST" | "STUNT_LOOPER" | "BAND" | "COUNTER";
 
@@ -260,19 +250,6 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
   const round1 = (x: number): number => Number(x.toFixed(1));
   const beforeSnap = (index: number): boolean => firstTickIndex < 0 || index < firstTickIndex;
   type AlarmSet = { readonly seam: AlarmSeam; readonly moment: number | undefined; readonly at: number };
-  /**
-   * A bull rusher's alarm (stream-2, stream-3): his push window registered him at its first report
-   * (`pushWindowTickOf`, read back from his first publication after the snap), so it falls one tick
-   * step later, before his threat is on the list when his beat comes later still, and it is read from
-   * the TICK of the report's tick on (a pick there that leaves the pocket drops it).
-   */
-  const pushSetOf = (first: S7Threat | undefined): AlarmSet | undefined => {
-    if (first === undefined || beforeSnap(first.index) || first.state !== "TRAVELLING") return undefined;
-    const w = pushWindowTickOf(first, tunables);
-    if (w === undefined) return undefined;
-    const at = evs.findIndex((e) => e.type === "TICK" && sameTick(Number(recOf(e.payload)["tick"]), w));
-    return { seam: "PUSH", moment: round1(w + step), at: at < 0 ? first.index - 0.5 : at + 0.5 };
-  };
   /** The man's alarm seam and moment, or `undefined` when his first registration sets none. */
   const setOf = (rusher: string): AlarmSet | undefined => {
     if (play.registration === "LOOKS" || play.registration === "ONE_ROLL") {
@@ -282,22 +259,17 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
       if (reg === undefined || reg.grade !== "EARLY") return undefined;
       const behindBefore = registrationOf(play, rusher).some((x) => !x.registered && x.index < reg.index);
       if (behindBefore) return undefined;
-      if (reg.cause === "PUSH") return { seam: "PUSH", moment: round1(reg.tick + step), at: reg.index };
-      // His `:sense` on a PUSH threat the window did not register (ONE_ROLL): no CHECK, the snap's or the creation's seam.
-      const sensed = reg.cause === "PUSH_SENSE" ? { index: reg.index, tick: reg.tick, seam: beforeSnap(reg.index) ? ("SNAP" as const) : ("BEAT" as const) } : undefined;
-      const look = sensed === undefined ? play.looks.find((l) => l.index === reg.look) : undefined;
-      if (sensed === undefined && (look === undefined || look.label === "return")) return undefined;
-      const at = sensed?.index ?? look!.index;
-      const tick = sensed?.tick ?? look!.tick;
-      const seam = sensed?.seam ?? seamOfLook(look!.index);
+      const look = play.looks.find((l) => l.index === reg.look);
+      if (look === undefined || look.label === "return") return undefined;
+      const at = look.index;
+      const tick = look.tick;
+      const seam = seamOfLook(look.index);
       if (seam === "SNAP" && play.registration === "ONE_ROLL" && first !== undefined && threatOrigin(play, first.index) !== "WON_REP") return { seam: "D20", moment: undefined, at };
       return { seam, moment: seam === "SNAP" ? clock.firstTick : seam === "TICK" ? tick : round1(tick + step), at };
     }
-    // FIRST_LOOK, or an alarm with no registration: his push window as above, else the moment of his first
+    // FIRST_LOOK, or an alarm with no registration: the moment of his first
     // threat that stood (a creation the clock retired at once draws no look, stream-5), EARLY with more
     // than half a second left; LATE (or no look, his arrival not ahead) sets none.
-    const pushed = pushSetOf(firstThreatOf(rusher));
-    if (pushed !== undefined) return pushed;
     const stood = play.threats.find((t) => t.rusher === rusher && t.state === "TRAVELLING" && !retiredAtCreation(play, t.index));
     if (stood === undefined) return undefined;
     if (alarmBlock.men === "WON_REP" && stood.approach !== "PUSH" && stood.origin !== "WON_REP") return undefined;
@@ -340,14 +312,12 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
     const fired = play.picks.find((p) => p.kind === "alarm" && p.rusher === rusher);
     if (fired !== undefined) {
       const t = latestBefore(rusher, fired.index);
-      // A bull rusher's alarm falls before his threat is on the list: classed by his later PUSH threat (stream-2).
+      // An alarm before his threat is on the list is classed by his later threat (and faulted below).
       const later = t === undefined ? firstAfter(rusher, fired.index) : undefined;
       const byRep = t === undefined && later === undefined && pushByRep(rusher);
       const approach = t?.approach ?? later?.approach ?? (byRep ? "PUSH" : "UNCLASSED");
       if (approach === "UNCLASSED") problems.push(`${play.playId} t${fired.tick.toFixed(1)}: an :alarm on ${rusher}, who has no threat and whose rep is not PUSH`);
-      else if (later !== undefined && (later.approach !== "PUSH" || set?.seam !== "PUSH")) problems.push(`${play.playId} t${fired.tick.toFixed(1)}: an :alarm on ${rusher} before his first threat, which is no bull rusher's push window (${String(later.approach)})`);
-      // A bull rusher with no threat in the play was registered at his push window's first report, which is
-      // no stream record (AM-4 `noLook.PUSH`): his seam is PUSH and his moment is not on the stream.
+      else if (later !== undefined) problems.push(`${play.playId} t${fired.tick.toFixed(1)}: an :alarm on ${rusher} before his first threat (${String(later.approach)})`);
       if (set === undefined && !byRep) problems.push(`${play.playId} t${fired.tick.toFixed(1)}: an :alarm on ${rusher}, whom the stream shows no first registration EARLY for`);
       else if (set?.moment !== undefined && fired.tick < set.moment - 1e-9) problems.push(`${play.playId} t${fired.tick.toFixed(1)}: an :alarm on ${rusher} before its moment t${set.moment.toFixed(1)}`);
       if (play.picks.filter((p) => p.kind === "alarm" && p.rusher === rusher).length > 1) problems.push(`${play.playId}: two :alarm CHECKs on ${rusher} (one alarm a man a play)`);
@@ -364,8 +334,7 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
       if (m.index <= set.at) continue;
       if (behind !== undefined && behind.index < m.index) break;
       const due = set.moment !== undefined ? m.tick >= set.moment - 1e-9 : d20Due(play, rusher, m.index, m.tick);
-      // A bull rusher's alarm is due on or off the list, his threat published yet or not (the engine's `alarmByPush`).
-      if (isMustActPickLabel(m.rngLabel) && due && (set.seam === "PUSH" || live(rusher, m.index))) {
+      if (isMustActPickLabel(m.rngLabel) && due && live(rusher, m.index)) {
         fate = "FOLDED";
         tick = m.tick;
         approach = latestBefore(rusher, m.index)?.approach ?? firstAfter(rusher, m.index)?.approach ?? "PUSH";

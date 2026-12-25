@@ -14,9 +14,9 @@
 import type { PlayerState } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
-import { buildStep6Arm, STEP6_ARM_DEFS, step6ArmDef, type Step6ArmId } from "../src/pocket/arms.js";
+import { STEP6_ARM_DEFS, type Step6ArmId } from "../src/pocket/arms.js";
 import { dropOfCall } from "../src/pocket/freeRun.js";
-import { OUTS_PARTS, RECOMMENDED_OUTS_OPTIONS, SPENT_CHECKLISTS, STEP6_PETITIONS_GRANTED, type OutsOptions } from "../src/pocket/rules.js";
+import { OUTS_PARTS, RECOMMENDED_OUTS_OPTIONS, SPENT_CHECKLISTS, type OutsOptions } from "../src/pocket/rules.js";
 import type { S5CleanExpiry, S5Dropback, S5Pick } from "../src/pocket/s5Stream.js";
 import {
   checkS6Play,
@@ -57,6 +57,7 @@ import {
   tick,
   type PlaySpec,
 } from "./s6Fixtures.js";
+import { step6LTreeOf } from "./blockClockTrees.js";
 
 // --- the arms' trees (built with every petition granted, never played) ---------------------------------
 
@@ -67,7 +68,7 @@ function treeOf(id: Step6ArmId, options: Partial<OutsOptions> = {}): Tunables {
   const key = `${id} ${o.spentChecklist} ${o.scrambleStart} ${o.seen}`;
   const known = trees.get(key);
   if (known !== undefined) return known;
-  const t = buildStep6Arm(step6ArmDef(id)!, o, STEP6_PETITIONS_GRANTED).tunables;
+  const t = step6LTreeOf(id, o);
   trees.set(key, t);
   return t;
 }

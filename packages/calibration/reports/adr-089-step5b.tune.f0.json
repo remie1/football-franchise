@@ -1,0 +1,105 @@
+{
+  "format": "adr-089-step5b-tune-f0/v1",
+  "entry": "AM-24",
+  "filedDigest": "fnv1a:9a1c90e9",
+  "amendments": "fnv1a:c671c14b",
+  "fingerprint": "31d93c6501f67e9b",
+  "commit": "25d6a3fec42fa347aa2ef5a004bdfd3e0d66af7d",
+  "at": {
+    "R": 8,
+    "league": "gen",
+    "seedSet": 1,
+    "arm": "TF0",
+    "coneFreeBase": 87.5,
+    "pressureFeltSeconds": 0.55
+  },
+  "target": 2.3,
+  "bounds": {
+    "lo": -1,
+    "hi": 2
+  },
+  "steps": [
+    {
+      "k": 1,
+      "extraYards": 0.5,
+      "distance": 0,
+      "freeDistance": 2.9,
+      "engagedShare": 3.527955436352383,
+      "arrivedMoments": 448,
+      "pressurePer100": 17.42522289329882,
+      "firstPressureMedian": 2.5,
+      "underCenterFlag": 0,
+      "overlayDigest": "fnv1a:1cb6e8c1",
+      "tunablesDigest": "fnv1a:36d2a794",
+      "dropbacks": 27816,
+      "pressured": 4847
+    },
+    {
+      "k": 2,
+      "extraYards": -0.25,
+      "distance": 2,
+      "freeDistance": 2.9,
+      "engagedShare": 16.805135951661633,
+      "arrivedMoments": 160,
+      "pressurePer100": 18.84898743638111,
+      "firstPressureMedian": 2.5,
+      "underCenterFlag": 0,
+      "overlayDigest": "fnv1a:02ff11c8",
+      "tunablesDigest": "fnv1a:329869df",
+      "dropbacks": 28097,
+      "pressured": 5296
+    },
+    {
+      "k": 3,
+      "extraYards": -0.625,
+      "distance": 2.4,
+      "freeDistance": 3,
+      "engagedShare": 26.693576693576695,
+      "arrivedMoments": 126,
+      "pressurePer100": 20.203524447753786,
+      "firstPressureMedian": 2.5,
+      "underCenterFlag": 0,
+      "overlayDigest": "fnv1a:debdd166",
+      "tunablesDigest": "fnv1a:bcc481d0",
+      "dropbacks": 28203,
+      "pressured": 5698
+    },
+    {
+      "k": 4,
+      "extraYards": -0.4375,
+      "distance": 2.2,
+      "freeDistance": 3,
+      "engagedShare": 21.64740414602825,
+      "arrivedMoments": 141,
+      "pressurePer100": 19.39029595902106,
+      "firstPressureMedian": 2.5,
+      "underCenterFlag": 0,
+      "overlayDigest": "fnv1a:145e8e90",
+      "tunablesDigest": "fnv1a:c3af50bd",
+      "dropbacks": 28112,
+      "pressured": 5451
+    },
+    {
+      "k": 5,
+      "extraYards": -0.53125,
+      "distance": 2.3,
+      "freeDistance": 3,
+      "engagedShare": 24.304803178042615,
+      "arrivedMoments": 134,
+      "pressurePer100": 19.691366804153038,
+      "firstPressureMedian": 2.5,
+      "underCenterFlag": 0,
+      "overlayDigest": "fnv1a:ac3bd9a7",
+      "tunablesDigest": "fnv1a:4dfad56d",
+      "dropbacks": 28124,
+      "pressured": 5538
+    }
+  ],
+  "fitted": {
+    "extraYards": -0.53125,
+    "step": 5,
+    "distance": 2.3,
+    "gap": 0
+  },
+  "boundReached": null
+}

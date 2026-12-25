@@ -45,8 +45,8 @@ import {
   LATE_BLOCK_FILED,
   RULE_SETS,
   isStep3,
-  S2_TUNABLES,
-  S3_TUNABLES,
+  L5F_TUNABLES,
+  L3_TUNABLES,
   tickOf,
   withStep3,
 } from "./pocketTunables.js";
@@ -187,10 +187,10 @@ describe("ADR-089 step 3, E3: the refusals, before any die", () => {
 
   it("refuses a pass play under any step-3 block whose calls carry no picture", () => {
     const cases: readonly [Tunables, string][] = [
-      [S3_TUNABLES, "the free-run block (blitzPickup.freeRun), the late block (blitzPickup.lateBlock), the climb lane rule (pocket.climbLane)"],
-      [withStep3(S2_TUNABLES, { lateBlock: LATE_BLOCK_FILED }), "the late block (blitzPickup.lateBlock)"],
-      [withStep3(S2_TUNABLES, { climbLane: "FRONT" }), "the climb lane rule (pocket.climbLane)"],
-      [withStep3(S2_TUNABLES, { freeRun: FREE_RUN_FILED }), "the free-run block (blitzPickup.freeRun)"],
+      [L3_TUNABLES, "the free-run block (blitzPickup.freeRun), the late block (blitzPickup.lateBlock), the climb lane rule (pocket.climbLane)"],
+      [withStep3(L5F_TUNABLES, { lateBlock: LATE_BLOCK_FILED }), "the late block (blitzPickup.lateBlock)"],
+      [withStep3(L5F_TUNABLES, { climbLane: "FRONT" }), "the climb lane rule (pocket.climbLane)"],
+      [withStep3(L5F_TUNABLES, { freeRun: FREE_RUN_FILED }), "the free-run block (blitzPickup.freeRun)"],
     ];
     for (const [tunables, blocks] of cases) {
       expect(() => simulatePassPlay(f.scenario.state, plain, "refused", tunables)).toThrow(FreeRunTimingError);
@@ -203,12 +203,12 @@ describe("ADR-089 step 3, E3: the refusals, before any die", () => {
 
   it("refuses a picture with no entry for a played rusher, whoever comes free", () => {
     const calls = { ...plain, snap: pictureFor(f.scenario.state, plain, { omit: [DT1] }) };
-    expect(() => simulatePassPlay(f.scenario.state, calls, "unplaced", S3_TUNABLES)).toThrow(
+    expect(() => simulatePassPlay(f.scenario.state, calls, "unplaced", L3_TUNABLES)).toThrow(
       "@ff/engine: the snap picture (PlayCalls.snap.defense) has no entry for the rusher dt1, whom the free-run clock may have to time; no spot is invented",
     );
     expect(timing).not.toHaveBeenCalled();
     // The late block alone times nobody, so it needs the picture but not every entry.
-    expect(() => simulatePassPlay(f.scenario.state, calls, "unplaced", withStep3(S2_TUNABLES, { lateBlock: LATE_BLOCK_FILED }))).not.toThrow();
+    expect(() => simulatePassPlay(f.scenario.state, calls, "unplaced", withStep3(L5F_TUNABLES, { lateBlock: LATE_BLOCK_FILED }))).not.toThrow();
   });
 
   it("refuses a moving entry other than the creeper's, and plays the creeper", () => {
@@ -216,14 +216,14 @@ describe("ADR-089 step 3, E3: the refusals, before any die", () => {
       ...plain,
       snap: pictureFor(f.scenario.state, plain, { at: { blz1: { x: 2, y: 4.5, moving: { dx, dy, yardsPerSecond } } } }),
     });
-    expect(() => simulatePassPlay(f.scenario.state, moving(1, 0, 3), "stem", S3_TUNABLES)).toThrow(
+    expect(() => simulatePassPlay(f.scenario.state, moving(1, 0, 3), "stem", L3_TUNABLES)).toThrow(
       "@ff/engine: the snap picture's entry for the rusher blz1 moves (1, 0), not straight at the line (0, -1); under the free-run block (blitzPickup.freeRun) only the creeper's entry may move",
     );
-    expect(() => simulatePassPlay(f.scenario.state, moving(0, -1, 2.5), "stem", S3_TUNABLES)).toThrow(
+    expect(() => simulatePassPlay(f.scenario.state, moving(0, -1, 2.5), "stem", L3_TUNABLES)).toThrow(
       "@ff/engine: the snap picture's entry for the rusher blz1 moves at 2.5 yd/s, not the creeper's filed 3 yd/s; under the free-run block (blitzPickup.freeRun) only the creeper's entry may move",
     );
     expect(timing).not.toHaveBeenCalled();
-    expect(() => simulatePassPlay(f.scenario.state, moving(0, -1, 3), "creeper", S3_TUNABLES)).not.toThrow();
+    expect(() => simulatePassPlay(f.scenario.state, moving(0, -1, 3), "creeper", L3_TUNABLES)).not.toThrow();
   });
 
   it("legacy and every step-1 and step-2 rule set need no picture and never run the pass", () => {
@@ -242,8 +242,8 @@ describe("ADR-089 step 3, E3: reading B puts every man nobody touched on the clo
     const seen = new Set<string>();
     for (let i = 0; i < 160; i++) {
       const seed = `reading-b-${i}`;
-      const s3 = play(f, seed, S3_TUNABLES);
-      const s2 = snapThreats(play(f, seed, S2_TUNABLES).events);
+      const s3 = play(f, seed, L3_TUNABLES);
+      const s2 = snapThreats(play(f, seed, L5F_TUNABLES).events);
       const published = snapThreats(s3.events);
       for (const plan of s3.plans ?? []) {
         const free = plan.free;
@@ -278,7 +278,7 @@ describe("ADR-089 step 3, E3: reading B puts every man nobody touched on the clo
     const f = front({ extras: 2 });
     let published = 0;
     for (let i = 0; i < 40; i++) {
-      const p = play(f, `unpublished-${i}`, S3_TUNABLES);
+      const p = play(f, `unpublished-${i}`, L3_TUNABLES);
       for (const [who, { payload }] of snapThreats(p.events)) {
         expect("side" in payload).toBe(false);
         // Every threat at the snap under S3 is a man the clock timed (a touched man is a late block).
@@ -299,7 +299,7 @@ describe("ADR-089 step 3, E3: reading B puts every man nobody touched on the clo
   it("replays byte for byte", () => {
     const f = front({ extras: 2, stunts: [{ penetrator: DT1, looper: DE1, complexity: "TRIPLE" }] });
     for (let i = 0; i < 20; i++) {
-      expect(play(f, `replay-${i}`, S3_TUNABLES).events).toEqual(play(f, `replay-${i}`, S3_TUNABLES).events);
+      expect(play(f, `replay-${i}`, L3_TUNABLES).events).toEqual(play(f, `replay-${i}`, L3_TUNABLES).events);
     }
   });
 });
@@ -307,14 +307,14 @@ describe("ADR-089 step 3, E3: reading B puts every man nobody touched on the clo
 describe("ADR-089 step 3, E3: the hand-off fix", () => {
   // blz1 is unblocked (rb1 takes blz0); the twist hands his record to de1, whom lt1 blocks.
   const f = front({ extras: 2, stunts: [{ penetrator: BLZ1, looper: DE1, complexity: "T_E" }] });
-  const passedOff = (seed: string): boolean => stuntBands(play(f, seed, S3_TUNABLES).events).some((b) => b.startsWith("PASSED_OFF"));
+  const passedOff = (seed: string): boolean => stuntBands(play(f, seed, L3_TUNABLES).events).some((b) => b.startsWith("PASSED_OFF"));
 
   it("a passed-off twist's carried record is timed for its carrier: his spot, his ratings, his bend", () => {
     let carried = 0;
     for (let i = 0; i < 60; i++) {
       const seed = `hand-off-${i}`;
       if (!passedOff(seed)) continue;
-      const s3 = play(f, seed, S3_TUNABLES);
+      const s3 = play(f, seed, L3_TUNABLES);
       const de1 = planOf(s3, DE1);
       const blz1 = planOf(s3, BLZ1);
       expect(blz1.blocker?.bio.id).toBe(LT1);
@@ -330,7 +330,7 @@ describe("ADR-089 step 3, E3: the hand-off fix", () => {
       // The labels stay the earner's: the record still names §5.3's roll.
       expect(free.rollRef).toContain("blitzRecognition");
       // s2 keeps the defect: the carrier publishes the earner's set time.
-      const s2 = snapThreats(play(f, seed, S2_TUNABLES).events);
+      const s2 = snapThreats(play(f, seed, L5F_TUNABLES).events);
       expect(s2.get("de1")?.etaTick).not.toBe(own.etaSeconds);
       carried += 1;
     }
@@ -357,10 +357,10 @@ describe("ADR-089 step 3, E3: the looper's side (D16)", () => {
     let looped = 0;
     for (let i = 0; i < 80; i++) {
       const seed = `side-${i}`;
-      const left = play(f, seed, S3_TUNABLES);
+      const left = play(f, seed, L3_TUNABLES);
       const band = stuntBands(left.events)[0];
       if (band === undefined || !failed(band)) continue;
-      const right = play(mirrored, seed, S3_TUNABLES);
+      const right = play(mirrored, seed, L3_TUNABLES);
       expect(stuntBands(right.events)[0]).toBe(band);
       const a = planOf(left, DE1).free;
       const b = planOf(right, DE1).free;
@@ -388,7 +388,7 @@ describe("ADR-089 step 3, E3: the looper's side (D16)", () => {
     const unsided = front({ extras: 0, stunts: twist, dt1Side: "UNSIDED" });
     let looped = 0;
     for (let i = 0; i < 60; i++) {
-      const p = play(unsided, `unsided-${i}`, S3_TUNABLES);
+      const p = play(unsided, `unsided-${i}`, L3_TUNABLES);
       const band = stuntBands(p.events)[0];
       if (band === undefined || !failed(band)) continue;
       const free = planOf(p, DE1).free;
@@ -406,7 +406,7 @@ describe("ADR-089 step 3, E3: the untouched exchange (AM-2, critique 3 N4)", () 
     const f = front({ extras: 2, extraSides: ["LEFT", "RIGHT"], stunts: [{ penetrator: DT1, looper: BLZ1, complexity: "TRIPLE" }] });
     let found = 0;
     for (let i = 0; i < 200 && found < 8; i++) {
-      const p = play(f, `untouched-${i}`, S3_TUNABLES);
+      const p = play(f, `untouched-${i}`, L3_TUNABLES);
       if (stuntBands(p.events)[0] !== "LATE_EXCHANGE") continue;
       const free = planOf(p, BLZ1).free;
       expect(free?.origin).toBe("STUNT_LOOPER");
@@ -418,7 +418,7 @@ describe("ADR-089 step 3, E3: the untouched exchange (AM-2, critique 3 N4)", () 
       expect(snapThreats(p.events).get("blz1")?.etaTick).toBe(clock.etaSeconds);
       for (const { event } of p.events) {
         if (event.type !== "CHECK") continue;
-        if (event.payload.checkKind === "pass_rush_beat" || event.payload.checkKind === "pass_rush_tick") {
+        if (event.payload.checkKind === "pass_rush_tick") {
           expect(event.payload.actors[0]).not.toBe(BLZ1);
         }
       }
@@ -431,11 +431,11 @@ describe("ADR-089 step 3, E3: the untouched exchange (AM-2, critique 3 N4)", () 
 describe("ADR-089 step 3, E3: the other readings, the narrowing and the late block alone", () => {
   const f = front({ extras: 2 });
   const freeOf = (p: Played, who: PlayerId) => planOf(p, who).free;
-  const ranThrough = findSeed("ran-through", (seed) => pickupBand(play(f, seed, S2_TUNABLES).events) === "RAN_THROUGH");
-  const blownUp = findSeed("blown-up", (seed) => pickupBand(play(f, seed, S2_TUNABLES).events) === "BLOWN_UP");
+  const ranThrough = findSeed("ran-through", (seed) => pickupBand(play(f, seed, L5F_TUNABLES).events) === "RAN_THROUGH");
+  const blownUp = findSeed("blown-up", (seed) => pickupBand(play(f, seed, L5F_TUNABLES).events) === "BLOWN_UP");
 
   it("reading C: every free runner on the clock, a touched man his band's 0.5 s later before the tenth", () => {
-    const c = withStep3(S2_TUNABLES, { freeRun: { ...FREE_RUN_FILED, reading: "C" }, climbLane: "FRONT" });
+    const c = withStep3(L5F_TUNABLES, { freeRun: { ...FREE_RUN_FILED, reading: "C" }, climbLane: "FRONT" });
     const p = play(f, ranThrough, c);
     const free = freeOf(p, BLZ0);
     const clock = clockFor(f, BLZ0, { edge: false });
@@ -453,7 +453,7 @@ describe("ADR-089 step 3, E3: the other readings, the narrowing and the late blo
   });
 
   it("reading A: only a man with nobody's hand on him is on the clock; a BLOWN_UP man names the back", () => {
-    const a = withStep3(S2_TUNABLES, { freeRun: { ...FREE_RUN_FILED, reading: "A" }, lateBlock: LATE_BLOCK_FILED });
+    const a = withStep3(L5F_TUNABLES, { freeRun: { ...FREE_RUN_FILED, reading: "A" }, lateBlock: LATE_BLOCK_FILED });
     const p = play(f, blownUp, a);
     expect(freeOf(p, BLZ0)?.band).toBe("BLOWN_UP");
     expect(freeOf(p, BLZ0)?.onClock).toBe(false);
@@ -463,28 +463,28 @@ describe("ADR-089 step 3, E3: the other readings, the narrowing and the late blo
   });
 
   it("reading B narrowed by origin: a man outside the arm's origins keeps today's time", () => {
-    const only = withStep3(S2_TUNABLES, { freeRun: { ...FREE_RUN_FILED, origins: ["UNBLOCKED"] } });
+    const only = withStep3(L5F_TUNABLES, { freeRun: { ...FREE_RUN_FILED, origins: ["UNBLOCKED"] } });
     const p = play(f, blownUp, only);
-    const today = snapThreats(play(f, blownUp, S2_TUNABLES).events);
+    const today = snapThreats(play(f, blownUp, L5F_TUNABLES).events);
     expect(freeOf(p, BLZ0)?.onClock).toBe(false);
     expect(freeOf(p, BLZ0)?.etaTick).toBe(today.get("blz0")?.etaTick);
     expect(freeOf(p, BLZ1)?.onClock).toBe(true);
   });
 
   it("the late block alone: nobody on the clock, every free time today's, the touched man's toucher named", () => {
-    const late = withStep3(S2_TUNABLES, { lateBlock: LATE_BLOCK_FILED });
+    const late = withStep3(L5F_TUNABLES, { lateBlock: LATE_BLOCK_FILED });
     const p = play(f, ranThrough, late);
     expect(freeOf(p, BLZ0)?.onClock).toBe(false);
     expect(freeOf(p, BLZ0)?.toucher).toBe(RB1);
     expect(freeOf(p, BLZ1)?.onClock).toBe(false);
-    expect(freeOf(p, BLZ1)?.etaTick).toBe(snapThreats(play(f, ranThrough, S2_TUNABLES).events).get("blz1")?.etaTick);
+    expect(freeOf(p, BLZ1)?.etaTick).toBe(snapThreats(play(f, ranThrough, L5F_TUNABLES).events).get("blz1")?.etaTick);
   });
 });
 
 describe("ADR-089 step 3, E3: the clock's inputs", () => {
   it("a held arm substitutes AM-2's references and nothing else", () => {
     const f = front({ extras: 2 });
-    const held = withStep3(S2_TUNABLES, { freeRun: { ...FREE_RUN_FILED, hold: HOLD_REFERENCES } });
+    const held = withStep3(L5F_TUNABLES, { freeRun: { ...FREE_RUN_FILED, hold: HOLD_REFERENCES } });
     const p = play(f, "held", held);
     const blz1 = planOf(p, BLZ1);
     expect(blz1.free?.origin).toBe("UNBLOCKED");
@@ -503,12 +503,12 @@ describe("ADR-089 step 3, E3: the clock's inputs", () => {
 
   it("DELAYED waits 0.5 s for a backer and never for a down lineman; the drop is the call's", () => {
     const delayed = front({ extras: 2, disguise: "DELAYED" as BlitzDisguise });
-    const p = play(delayed, "delayed", S3_TUNABLES);
+    const p = play(delayed, "delayed", L3_TUNABLES);
     const blz1 = planOf(p, BLZ1).free;
     expect(blz1?.etaTick).toBe(clockFor(delayed, BLZ1, { edge: false, delayed: true }).etaSeconds);
     expect(blz1?.etaTick).not.toBe(clockFor(delayed, BLZ1, { edge: false }).etaSeconds);
     const deep = front({ extras: 2, dropDepthYards: 7 });
-    const q = play(deep, "drop", S3_TUNABLES);
+    const q = play(deep, "drop", L3_TUNABLES);
     expect(planOf(q, BLZ1).free?.etaTick).toBe(clockFor(deep, BLZ1, { edge: false }).etaSeconds);
     expect(planOf(q, BLZ1).free?.distanceYards).toBeGreaterThan(clockFor(front({ extras: 2 }), BLZ1, { edge: false }).distanceYards);
   });
@@ -521,7 +521,7 @@ describe("ADR-089 step 3, E3: the clock's inputs", () => {
       offense: { ...base.calls.offense, protection: base.calls.offense.protection.filter((p) => p.rusher !== DT1) },
     };
     const f: Front = { scenario: base.scenario, calls };
-    const p = play(f, "delayed-dl", S3_TUNABLES, calls);
+    const p = play(f, "delayed-dl", L3_TUNABLES, calls);
     const dt1 = planOf(p, DT1).free;
     expect(dt1?.origin).toBe("UNBLOCKED");
     expect(dt1?.etaTick).toBe(clockFor(f, DT1, { edge: false, delayed: false }).etaSeconds);
@@ -541,7 +541,7 @@ describe("ADR-089 step 3, E3: the clock's inputs", () => {
     });
     let carried = 0;
     for (let i = 0; i < 200 && carried < 5; i++) {
-      const p = play(f, `carried-loop-${i}`, S3_TUNABLES);
+      const p = play(f, `carried-loop-${i}`, L3_TUNABLES);
       const bands = stuntBands(p.events);
       if (bands[0] !== "LOOPER_FREE" || !String(bands[1]).startsWith("PASSED_OFF")) continue;
       const free = planOf(p, BLZ0).free;
@@ -558,7 +558,7 @@ describe("ADR-089 step 3, E3: the clock's inputs", () => {
 
   it("the replay refuses plans resolveStunts did not leave (an engine fault, never a chance event)", () => {
     const f = front({ extras: 2 });
-    play(f, "guard", S3_TUNABLES);
+    play(f, "guard", L3_TUNABLES);
     const input = timing.mock.calls.at(-1)?.[0];
     if (input === undefined) throw new Error("the pass did not run");
     expect(() => timeFreeRunners(input)).not.toThrow();

@@ -6,10 +6,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { checkStep7Play, emptyStep7LeagueFolds, eventHashesOf, rollAuditProblems, S33_REPLACES, S7_PROOF_IDS, s7ProofBinds } from "../src/pocket/s7Checks.js";
-import { readS7Play } from "../src/pocket/s7Stream.js";
+import { readS7Play, registeredAt } from "../src/pocket/s7Stream.js";
 import { playsOf, readDropback } from "../src/pocket/throwClass.js";
 import { decision, onePlay, status, thrown, tick, type Body } from "./s6Fixtures.js";
-import { boxCheck, drillRep, escapeRoll, feelCheck, groundingCall, hemmedPick, hemmedThrowaway, look, mustActPick, pick, S7, sidestep, step7TreeOf, threat7 } from "./s7Fixtures.js";
+import { boxCheck, drillRep, escapeRoll, feelCheck, fight, groundingCall, hemmedPick, hemmedThrowaway, look, mustActPick, pick, S7, sidestep, step7TreeOf, threat7 } from "./s7Fixtures.js";
 
 const J0 = step7TreeOf("J0");
 const J1 = step7TreeOf("J1");
@@ -49,15 +49,13 @@ describe("ADR-089 step 7: S-21, the roll audit", () => {
     expect(L.checked["S-21"]).toBe(1);
   });
 
-  it("faults a second look in a tick, a :sense for a registered man, a look for a BLOCKED man and a die for a PUSH man", () => {
+  it("faults a second look in a tick, a :sense for a registered man, and a look for a BLOCKED man", () => {
     const twice = run([threat7("de1", "TRAVELLING", 2.5, { approach: "FREE" }), tick(1), look("de1", 1, "LATE"), look("de1", 1, "EARLY"), status("CLEAN"), thrown("wr1")]);
     expect(faultsOf(twice.L, "S-21")).toBeGreaterThan(0);
     const again = run([threat7("de1", "TRAVELLING", 2.5, { approach: "FREE" }), tick(1), look("de1", 1, "EARLY"), status("CLEAN"), tick(1.5), look("de1", 1.5, "EARLY"), status("CLEAN"), thrown("wr1")]);
     expect(rollAuditProblems(again.s7).join(";")).toContain("already registered");
     const blocked = run([threat7("de1", "TRAVELLING", 2.5, { approach: "BLOCKED" }), tick(1), look("de1", 1, "EARLY"), status("CLEAN"), thrown("wr1")]);
     expect(rollAuditProblems(blocked.s7).join(";")).toContain("BLOCKED");
-    const push = run([threat7("de1", "TRAVELLING", 2.5, { approach: "PUSH" }), tick(1), look("de1", 1, "EARLY"), status("CLEAN"), thrown("wr1")]);
-    expect(rollAuditProblems(push.s7).join(";")).toContain("PUSH");
   });
 
   it("faults a look on or after his arrival", () => {
@@ -84,6 +82,92 @@ describe("ADR-089 step 7: S-23 and S-24", () => {
   it("faults a SIDESTEP with more than 1.0 s left", () => {
     const far = run([threat7("de1", "TRAVELLING", 3, { approach: "FREE" }), tick(1), look("de1", 1, "EARLY"), status("PRESSURE"), pick("alarm", "de1", 1), ...sidestep("de1", 1, true), thrown("wr1")]);
     expect(far.L.faults["S-24"]!.first.join(";")).toContain("beyond 1.0 s");
+  });
+});
+
+describe("ADR-089 M.12: S-24 reads the SIDESTEP window on the pick's list", () => {
+  // The case at T6 (JFW set 2 flat, g:2024:w20:t:25@t:30, play 153): the list holds a man 0.3 s away, the tick's line
+  // battle puts him 1.1 s away, and the pick, on the list built before it, offers the SIDESTEP.
+  const before: Body[] = [tick(0.5), threat7("de1", "TRAVELLING", 1.5, { approach: "ARC" }), look("de1", 0.5, "EARLY"), status("CLEAN"), tick(1)];
+  const delayed = threat7("de1", "DELAYED", 2.1, { approach: "ARC" });
+  const dodged: Body[] = [pick("alarm", "de1", 1), ...sidestep("de1", 1, true, { delayedEta: 3 }), thrown("wr1")];
+  const s24 = (body: Body[]): string => run(body).L.faults["S-24"]?.first.join(";") ?? "";
+
+  it("passes a man the tick's own line battle delayed past 1.0 s", () => {
+    expect(s24([...before, delayed, status("PRESSURE"), ...dodged])).toBe("");
+  });
+
+  it("faults a man far on the list whom the line battle brought sooner", () => {
+    const far: Body[] = [tick(0.5), threat7("de1", "TRAVELLING", 3, { approach: "ARC" }), look("de1", 0.5, "EARLY"), status("CLEAN"), tick(1)];
+    expect(s24([...far, threat7("de1", "TRAVELLING", 1.5, { approach: "ARC" }), status("PRESSURE"), ...dodged])).toContain("2.0 s left, beyond 1.0 s");
+  });
+
+  it("reads the new record after a pick's own move on the tick, and after a shed's rebuild", () => {
+    expect(s24([...before, status("PRESSURE"), decision("STEP_UP"), delayed, ...dodged])).toContain("beyond 1.0 s");
+    expect(s24([...before, delayed, status("PRESSURE"), ...fight("dt1", 1, false), ...dodged])).toContain("beyond 1.0 s");
+  });
+
+  it("faults a man who is not on the list", () => {
+    expect(s24([tick(1), threat7("de1", "TRAVELLING", 1.5, { approach: "ARC" }), look("de1", 1, "EARLY"), status("PRESSURE"), ...dodged])).toContain("not on the pick's list");
+  });
+});
+
+describe("ADR-089 M.12: a step-up's move read once when its :return look comes first", () => {
+  // The case at T6 (J10W set 2 flat, g:2024:w19:t:05@t:21, play 78): the step-up leaves the ARC man where he was, his
+  // `:return` look registers him again, and a later pick's move on the tick publishes him DELAYED.
+  const stepUp: Body[] = [
+    tick(0.5),
+    threat7("de1", "TRAVELLING", 1.5, { approach: "ARC" }),
+    look("de1", 0.5, "EARLY"),
+    status("CLEAN"),
+    tick(1),
+    status("PRESSURE"),
+    decision("STEP_UP"),
+  ];
+  const later: Body[] = [threat7("de1", "DELAYED", 1.6, { approach: "ARC" }), tick(1.5), status("COLLAPSING"), ...fight("de1", 1.5, true)];
+
+  it("keeps him registered through the later DELAYED, so his contact pick is no fault", () => {
+    const { L } = run([...stepUp, look("de1", 1, "EARLY", { label: "return" }), ...later]);
+    expect(faultsOf(L, "S-27")).toBe(0);
+  });
+
+  it("unregisters him at the step-up's own DELAYED with no look after it", () => {
+    const { L } = run([...stepUp, ...later]);
+    expect(L.faults["S-27"]!.first.join(";")).toContain("a :contact pick for a NEVER man");
+  });
+});
+
+describe("ADR-089 M.13 R37 item 3: a step-up unregisters every live ARC man at its decision", () => {
+  // The case at T6 (JFW and J0W, generated league seed set 2): under the places the step-up leaves the ARC
+  // man where he was, so no DELAYED follows, and he had a look on the tick, so no `:return` look either; the
+  // engine still unregisters him (`climb`'s `roundBehind`), and the later hit says `seen: false`.
+  const before = (approach: string, etaTick: number): Body[] => [
+    tick(0.5),
+    threat7("de1", "TRAVELLING", etaTick, { approach }),
+    look("de1", 0.5, "EARLY"),
+    status("CLEAN"),
+    tick(1),
+    status("PRESSURE"),
+  ];
+  const after: Body[] = [tick(1.5), status("COLLAPSING")];
+  const reads = (body: Body[]): { before: boolean; after: boolean } => {
+    const events = onePlay({ rules: S7, body });
+    const s7 = readS7Play(playsOf(events)[0]!.events, J0)!;
+    const at = s7.decisions.find((x) => x.choice === "STEP_UP")!.index;
+    return { before: registeredAt(s7, "de1", at), after: registeredAt(s7, "de1", events.length) };
+  };
+
+  it("unregisters him with no DELAYED and no :return look", () => {
+    expect(reads([...before("ARC", 2), decision("STEP_UP"), ...after])).toEqual({ before: true, after: false });
+  });
+
+  it("registers him again only at a later look", () => {
+    expect(reads([...before("ARC", 2), decision("STEP_UP"), look("de1", 1, "EARLY", { label: "return" }), ...after]).after).toBe(true);
+  });
+
+  it("leaves a man who is not ARC, and one whose arrival is not after the tick, registered", () => {
+    expect(reads([...before("THROUGH", 2), decision("STEP_UP"), ...after]).after).toBe(true);
+    expect(reads([...before("ARC", 1), decision("STEP_UP"), ...after]).after).toBe(true);
   });
 });
 

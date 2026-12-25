@@ -1,15 +1,15 @@
 /**
  * ADR-089 step 1 — under `legacy` no new branch runs (plan §4's proof, items 1, 2 and 5; S8).
  *
- * The block-clock and approach modules are wrapped in counting pass-throughs: a legacy play and a
- * legacy game call neither (no beat is drawn, no approach is computed, `withApproach` never adds a
- * key), and the same plays under `pocket-1` call both, so the spies are proven to be wired.
+ * The approach module is wrapped in counting pass-throughs: a legacy play and a legacy game compute
+ * no approach (`withApproach` never adds a key), and the same plays under `pocket-1` do, so the spies
+ * are proven to be wired.
  *
  * ADR-089 step 2 (plan §1.1, §1.5): `resolve/pocket.js` is wrapped the same way, for must act's
  * `mustActThreat` and the narrower counter's `counterExcludes`. Neither is called under any rule
- * set without `pocket.forcing` (legacy, S, SW, L5, L8 and SWH, step 1's rule at step 2's
- * horizons); `mustActThreat` is called under S2 (`PER_RUSHER`) only and `counterExcludes` under
- * S2N (`COUNTER_LESS_SEEN`) only.
+ * set without `pocket.forcing` (legacy, L5, L8 and L5H, step 1's rule at step 2's
+ * horizons); `mustActThreat` is called under L5F (`PER_RUSHER`) only and `counterExcludes` under
+ * L5N (`COUNTER_LESS_SEEN`) only.
  *
  * ADR-089 step 3 (P-18): the free-run clock, the timing pass, the picture check, the late block's
  * entry points, `threatSideOf` and `fromOf` are wrapped the same way; no set before s3 calls any.
@@ -35,19 +35,17 @@
  *
  * ADR-089 step 7 (P-18; step-7 plan §8.1; the half-checks stage's dice-3): every function export of
  * `sim/sight.ts` is wrapped the same way but the refusal's error class (`Step7PartNotBuiltError`, kept as it is
- * so the gate's refusal stays one of its instances). The pass play reads twenty-five of them
- * (`assertStep7Built`, `SightBook`, `pushRegistrationTick`, 2.2's `sightReadsOf`, 2.3's `rankApproachTable`,
+ * so the gate's refusal stays one of its instances). The pass play reads twenty-three of them
+ * (`assertStep7Built`, `SightBook`, 2.2's `sightReadsOf`, 2.3's `rankApproachTable`,
  * `mustActSetter` and `afterMoves`, 2.4's `sidestepOpen`, `dodgeDelaySeconds` and `rankWithSidestep`, 2.5's
- * `slideOpen`, `slideDelaySeconds`, `slideOwedAtCreation`, `rankWithSlide`, `rankCleanSlide`, `slideSooner` and
+ * `slideOpen`, `slideDelaySeconds`, `rankWithSlide`, `rankCleanSlide`, `slideSooner` and
  * `routeSideOf`, 2.6's
  * `stepUpDelaySeconds`, `stepUpWalkOf`, `stepUpDelayed` and `stepUpNextTick`, 2.7's `rankContactChoice`,
  * `contactThrowawayOpen` and `contactSidestepAppeal`, and 2.8's `holdAppealUnderSigns`); legacy, every set of
  * steps 1 to 6 and kind T call none of the module's function exports, play (with and without a picture) and
  * game; the all-off block (an empty sight block, the feel at the truth) calls none and plays the step-6 stream;
- * arm J1's block calls 2.1's and 2.2's four, arm J2's the alarm's three, arm J3's the sidestep's, arm J4's block
- * with the slide's trees the slide's six (the seventh, the owed rule, is read only at a slide off a man with no
- * live threat: at none of J4's, every one at must act or clean, and at the bull rusher's alarm before his beat
- * on J2RW's block), arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the
+ * arm J1's block calls 2.1's and 2.2's three, arm J2's the alarm's three, arm J3's the sidestep's, arm J4's block
+ * with the slide's trees the slide's six, arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the
  * contact choice's two
  * (SIDESTEP's appeal at contact beside the sidestep), and arm J7's the signs' one (today's STAND_IN at must act;
  * a table's HOLD row under the signs is ranked inside the module, so it is not counted). 2.9's one roll adds no
@@ -82,7 +80,7 @@
  * is counted from the play: each `:feel` record's margin is `missAt`'s for his pocketFeel and its face, its band
  * `feelBand`'s. Legacy, every set of steps 1 to 6, kind T, the all-off block and the whole first half (J0 and J10 on
  * both trees, J1 to J7, J0 with the feel at the truth) call none of the twenty-seven, play (with and without a picture)
- * and game; his guess on both trees, at both tick readings, calls the nine, but on the shape-S test tree, whose must
+ * and game; his guess on both trees, at both tick readings, calls the nine, but on the step-7 test tree, whose must
  * act is step 1's status, never must act's part, and none of 2.13's seven.
  *
  * ADR-089 step 7, 2.14 (P-18): every function export of `sim/hemmed.ts`, the hemmed-in pick's module, is wrapped the
@@ -114,10 +112,6 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/resolve/beatClock.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../src/resolve/beatClock.js")>();
-  return { ...real, drawBeat: vi.fn(real.drawBeat), resolveBeatTick: vi.fn(real.resolveBeatTick) };
-});
 vi.mock("../src/resolve/approach.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/resolve/approach.js")>();
   return {
@@ -147,8 +141,6 @@ vi.mock("../src/resolve/lateBlock.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/resolve/lateBlock.js")>();
   return {
     ...real,
-    drawLateBeat: vi.fn(real.drawLateBeat),
-    resolveLateBeatTick: vi.fn(real.resolveLateBeatTick),
     resolveLateTickL: vi.fn(real.resolveLateTickL),
     lateThreatOf: vi.fn(real.lateThreatOf),
   };
@@ -223,7 +215,6 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     ...real,
     SightBook,
     assertStep7Built: vi.fn(real.assertStep7Built),
-    pushRegistrationTick: vi.fn(real.pushRegistrationTick),
     sightReadsOf: vi.fn(real.sightReadsOf),
     rankApproachTable: vi.fn(real.rankApproachTable),
     mustActSetter: vi.fn(real.mustActSetter),
@@ -233,7 +224,6 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     rankWithSidestep: vi.fn(real.rankWithSidestep),
     slideOpen: vi.fn(real.slideOpen),
     slideDelaySeconds: vi.fn(real.slideDelaySeconds),
-    slideOwedAtCreation: vi.fn(real.slideOwedAtCreation),
     rankWithSlide: vi.fn(real.rankWithSlide),
     rankCleanSlide: vi.fn(real.rankCleanSlide),
     slideSooner: vi.fn(real.slideSooner),
@@ -356,7 +346,6 @@ import {
   mustActSetter,
   oneRollBand,
   oneRollMarginAt,
-  pushRegistrationTick,
   rankApproachTable,
   rankCleanSlide,
   rankContactChoice,
@@ -368,7 +357,6 @@ import {
   sightReadsOf,
   slideDelaySeconds,
   slideOpen,
-  slideOwedAtCreation,
   slideSooner,
   stepUpDelaySeconds,
   stepUpDelayed,
@@ -384,11 +372,11 @@ import { ContactBook } from "../src/sim/contactBook.js";
 import { arrivedInGridOrder, onFreeRunClockAtSnap, rebuiltTick } from "../src/sim/contactTick.js";
 import { playsLegacyRules, playsTodaysLine } from "../src/sim/pocketRules.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
-import { S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
-import { CLEAN_POCKET_OFF, S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench, withCleanPocket } from "./step5Fixtures.js";
-import { OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, outsParts, playS6, withOuts } from "./step6Fixtures.js";
+import { S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4_TUNABLES, T_TUNABLES, playStep4 } from "./step4Fixtures.js";
+import { CLEAN_POCKET_OFF, S5L_TUNABLES, S5_TUNABLES, onCleanBench, withCleanPocket } from "./step5Fixtures.js";
+import { OUTS_FILED, OUTS_OFF, S6L_TUNABLES, S6_TUNABLES, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import {
-  ALL_OFF_S7_TUNABLES,
+  ALL_OFF_S7L_TUNABLES,
   CONTACT_CHOICE_FILED,
   FEEL_CURVE,
   FEEL_GUESS,
@@ -396,22 +384,21 @@ import {
   FEEL_TRUTH,
   GRANTED_S7,
   HEMMED_FILED,
-  J0_TUNABLES,
-  J1_TUNABLES,
+  J0L_TUNABLES,
+  J1L_TUNABLES,
   J2_TUNABLES,
-  J2RWW_TUNABLES,
   J3_TUNABLES,
   J4_TUNABLES,
   J5_TUNABLES,
   J6_TUNABLES,
   J7_TUNABLES,
   J10_H0_TUNABLES,
-  J10_TUNABLES,
-  JF1_TUNABLES,
-  JF_TUNABLES,
+  J10L_TUNABLES,
+  JF1L_TUNABLES,
+  JFL_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_FILED,
@@ -424,17 +411,16 @@ import {
   withStep7,
   withTraitSecondsBack,
 } from "./step7Fixtures.js";
-import { drawBeat, resolveBeatTick } from "../src/resolve/beatClock.js";
 import { fromOf, threatApproachOf, threatSideOf, withApproach } from "../src/resolve/approach.js";
 import { freeRunClock } from "../src/resolve/freeRun.js";
-import { drawLateBeat, lateThreatOf, resolveLateBeatTick, resolveLateTickL } from "../src/resolve/lateBlock.js";
+import { lateThreatOf, resolveLateTickL } from "../src/resolve/lateBlock.js";
 import { counterExcludes, mustActThreat } from "../src/resolve/pocket.js";
 import { assertSnapPictureFor, loopPartnersAtSnap, timeFreeRunners } from "../src/sim/freeRunTiming.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { BoxRating, FeelTunables, OneRollRegistration, Tunables } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { buildFrontScenario, buildLopsidedRushScenario, buildScenario, buildScramblerScenario } from "./fixtures.js";
-import { L5_TUNABLES, RULE_SETS, S2N_TUNABLES, S2_TUNABLES, S3L8_TUNABLES, S3L_TUNABLES, S3_TUNABLES, SW_TUNABLES, buildBullRushScenario, isStep3 } from "./pocketTunables.js";
+import { L5_TUNABLES, RULE_SETS, L5N_TUNABLES, L5F_TUNABLES, S3L8_TUNABLES, S3L_TUNABLES, L3_TUNABLES, buildBullRushScenario, isStep3 } from "./pocketTunables.js";
 import { frontWithPicture, withLineUp, withPicture } from "./snapFixtures.js";
 
 const FIXTURES = [buildScenario, buildLopsidedRushScenario, buildScramblerScenario, () => buildFrontScenario({ extras: 2 })];
@@ -444,8 +430,6 @@ const STEP3_SPY_TABLE = [
   ["freeRunClock", freeRunClock],
   ["timeFreeRunners", timeFreeRunners],
   ["assertSnapPictureFor", assertSnapPictureFor],
-  ["drawLateBeat", drawLateBeat],
-  ["resolveLateBeatTick", resolveLateBeatTick],
   ["resolveLateTickL", resolveLateTickL],
   ["lateThreatOf", lateThreatOf],
   ["threatSideOf", threatSideOf],
@@ -485,7 +469,6 @@ const STEP6_SPIES = STEP6_SPY_TABLE.map(([, f]) => vi.mocked(f));
 const STEP7_SPY_TABLE = [
   ["assertStep7Built", assertStep7Built],
   ["SightBook", SightBook],
-  ["pushRegistrationTick", pushRegistrationTick],
   ["sightReadsOf", sightReadsOf],
   ["rankApproachTable", rankApproachTable],
   ["mustActSetter", mustActSetter],
@@ -496,7 +479,6 @@ const STEP7_SPY_TABLE = [
   ["dodgeContest", dodgeContest],
   ["slideOpen", slideOpen],
   ["slideDelaySeconds", slideDelaySeconds],
-  ["slideOwedAtCreation", slideOwedAtCreation],
   ["rankWithSlide", rankWithSlide],
   ["rankCleanSlide", rankCleanSlide],
   ["slideSooner", slideSooner],
@@ -510,6 +492,12 @@ const STEP7_SPY_TABLE = [
   ["contactSidestepAppeal", contactSidestepAppeal],
   ["holdAppealUnderSigns", holdAppealUnderSigns],
 ] as const;
+/**
+ * ADR-089 step 7 on shape L: no function of the sight module is L's alone any more (the owner's ruling of
+ * 2026-12-18 took out the early registration of a bull rusher and the slide owed before his first win), so the
+ * table is empty; it stays for the counts below.
+ */
+const STEP7_L_SPY_TABLE: readonly (readonly [string, unknown])[] = [];
 const STEP7_SPIES = STEP7_SPY_TABLE.map(([, f]) => vi.mocked(f as unknown as (...args: never[]) => unknown));
 /**
  * ADR-089 step 7 (P-18, dice-3): the module's other function exports, by name: reached only inside the module (the
@@ -587,8 +575,6 @@ const enforcedIn = (events: readonly import("@ff/contracts").MatchEventEnvelope[
   events.flatMap((e) => (e.event.type === "PENALTY" && e.event.payload.outcome === "ENFORCED" ? [e.event.payload.enforcement] : []));
 
 afterEach(() => {
-  vi.mocked(drawBeat).mockClear();
-  vi.mocked(resolveBeatTick).mockClear();
   vi.mocked(threatApproachOf).mockClear();
   vi.mocked(withApproach).mockClear();
   vi.mocked(mustActThreat).mockClear();
@@ -599,6 +585,7 @@ afterEach(() => {
   for (const spy of STEP6_SPIES) spy.mockClear();
   for (const spy of STEP7_SPIES) spy.mockClear();
   for (const spy of STEP7_INNER_SPIES) spy.mockClear();
+  for (const [, f] of STEP7_L_SPY_TABLE) vi.mocked(f as unknown as (...args: never[]) => unknown).mockClear();
   for (const spy of FEEL_SPIES) spy.mockClear();
   for (const spy of HEMMED_SPIES) spy.mockClear();
   for (const spy of GROUNDING_SPIES) spy.mockClear();
@@ -608,7 +595,7 @@ afterEach(() => {
 });
 
 describe("ADR-089 step 1 — legacy runs no new branch", () => {
-  it("a legacy play draws no beat, resolves no dieless tick and labels no threat", () => {
+  it("a legacy play labels no threat", () => {
     for (const build of FIXTURES) {
       for (let i = 0; i < 40; i++) {
         const { state, calls } = build();
@@ -616,8 +603,6 @@ describe("ADR-089 step 1 — legacy runs no new branch", () => {
         simulatePassPlay(state, calls, `isolation-${i}`, DEFAULT_TUNABLES);
       }
     }
-    expect(vi.mocked(drawBeat)).not.toHaveBeenCalled();
-    expect(vi.mocked(resolveBeatTick)).not.toHaveBeenCalled();
     expect(vi.mocked(threatApproachOf)).not.toHaveBeenCalled();
     // `withApproach` is the one writer of the key; under legacy every call passes no label and
     // so returns the threat it was given.
@@ -631,8 +616,6 @@ describe("ADR-089 step 1 — legacy runs no new branch", () => {
   it("a legacy game does the same, on every pass play of it", () => {
     const fixture = buildGameFixture({ seed: "isolation-game" });
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    expect(vi.mocked(drawBeat)).not.toHaveBeenCalled();
-    expect(vi.mocked(resolveBeatTick)).not.toHaveBeenCalled();
     expect(vi.mocked(threatApproachOf)).not.toHaveBeenCalled();
     for (const call of vi.mocked(withApproach).mock.calls) expect(call[1]).toBeUndefined();
   });
@@ -641,24 +624,9 @@ describe("ADR-089 step 1 — legacy runs no new branch", () => {
     for (const build of FIXTURES) {
       for (let i = 0; i < 40; i++) {
         const { state, calls } = build();
-        simulatePassPlay(state, calls, `isolation-${i}`, SW_TUNABLES);
-      }
-    }
-    expect(vi.mocked(drawBeat)).toHaveBeenCalled();
-    expect(vi.mocked(resolveBeatTick)).toHaveBeenCalled();
-    expect(vi.mocked(threatApproachOf)).toHaveBeenCalled();
-    vi.mocked(drawBeat).mockClear();
-    vi.mocked(resolveBeatTick).mockClear();
-    vi.mocked(threatApproachOf).mockClear();
-    for (const build of FIXTURES) {
-      for (let i = 0; i < 40; i++) {
-        const { state, calls } = build();
         simulatePassPlay(state, calls, `isolation-${i}`, L5_TUNABLES);
       }
     }
-    // Shape L draws no beat and resolves no dieless tick; it labels its threats.
-    expect(vi.mocked(drawBeat)).not.toHaveBeenCalled();
-    expect(vi.mocked(resolveBeatTick)).not.toHaveBeenCalled();
     expect(vi.mocked(threatApproachOf)).toHaveBeenCalled();
   });
 });
@@ -666,9 +634,9 @@ describe("ADR-089 step 1 — legacy runs no new branch", () => {
 describe("ADR-089 step 2 — no rule set without pocket.forcing runs must act or the narrower counter", () => {
   const STEP2_FIXTURES = [...FIXTURES, buildBullRushScenario];
 
-  it("legacy, S, SW, L5, L8 and SWH never call mustActThreat or counterExcludes, play or game", () => {
+  it("legacy, L5, L8 and L5H never call mustActThreat or counterExcludes, play or game", () => {
     const without = RULE_SETS.filter((r) => !("forcing" in r.tunables.pocket));
-    expect(without.map((r) => r.name)).toEqual(["legacy", "S", "SW", "L5", "L8", "SWH"]);
+    expect(without.map((r) => r.name)).toEqual(["legacy", "L5", "L8", "L5H"]);
     for (const { tunables } of without) {
       for (const build of STEP2_FIXTURES) {
         for (let i = 0; i < 40; i++) {
@@ -679,7 +647,7 @@ describe("ADR-089 step 2 — no rule set without pocket.forcing runs must act or
     }
     const fixture = buildGameFixture({ seed: "isolation-s2-game" });
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    simulateGame(fixture.state, fixture.inputs, fixture.seed, SW_TUNABLES);
+    simulateGame(fixture.state, fixture.inputs, fixture.seed, L5_TUNABLES);
     expect(vi.mocked(mustActThreat)).not.toHaveBeenCalled();
     expect(vi.mocked(counterExcludes)).not.toHaveBeenCalled();
   });
@@ -698,12 +666,12 @@ describe("ADR-089 step 2 — no rule set without pocket.forcing runs must act or
     }
   });
 
-  it("the spy is wired: S2 calls mustActThreat, once a pocket tick, with both minima equal (every threat registered)", () => {
+  it("the spy is wired: L5F calls mustActThreat, once a pocket tick, with both minima equal (every threat registered)", () => {
     let pocketTicks = 0;
     for (const build of STEP2_FIXTURES) {
       for (let i = 0; i < 40; i++) {
         const { state, calls } = build();
-        const { events } = simulatePassPlay(state, calls, `isolation-s2-${i}`, S2_TUNABLES);
+        const { events } = simulatePassPlay(state, calls, `isolation-s2-${i}`, L5F_TUNABLES);
         pocketTicks += events.filter((e) => e.event.type === "POCKET_STATUS").length;
       }
     }
@@ -711,18 +679,18 @@ describe("ADR-089 step 2 — no rule set without pocket.forcing runs must act or
     expect(spy).toHaveBeenCalled();
     expect(spy.mock.calls.length).toBe(pocketTicks);
     for (const [tunables, registered, all] of spy.mock.calls) {
-      expect(tunables).toBe(S2_TUNABLES);
+      expect(tunables).toBe(L5F_TUNABLES);
       expect(registered).toBe(all);
     }
-    // S2 runs the old counter: the narrower rule is S2N's alone.
+    // L5F runs the old counter: the narrower rule is L5N's alone.
     expect(vi.mocked(counterExcludes)).not.toHaveBeenCalled();
   });
 
-  it("the spy is wired: S2N calls counterExcludes, and never mustActThreat (its forcing is the status's)", () => {
+  it("the spy is wired: L5N calls counterExcludes, and never mustActThreat (its forcing is the status's)", () => {
     for (const build of STEP2_FIXTURES) {
       for (let i = 0; i < 40; i++) {
         const { state, calls } = build();
-        simulatePassPlay(state, calls, `isolation-s2n-${i}`, S2N_TUNABLES);
+        simulatePassPlay(state, calls, `isolation-s2n-${i}`, L5N_TUNABLES);
       }
     }
     expect(vi.mocked(counterExcludes)).toHaveBeenCalled();
@@ -732,13 +700,10 @@ describe("ADR-089 step 2 — no rule set without pocket.forcing runs must act or
 
 /**
  * ADR-089 step 3 — P-18 (plan §6.1, critique 3 S4): every new s3 entry point (the free-run clock,
- * the timing pass and the picture check, the late beat, the late ticks of both shapes and the
+ * the timing pass and the picture check, the late ticks and the
  * beaten late threat, D16's side and the FRONT climb lane's `fromOf`) is called by no rule set
  * before step 3, play or game, with or without a picture on the calls; and the spies are wired:
- * the s3 sets call them. `resolveLateTickL` stays at zero under `RULE_SETS`' s3 sets as well, since
- * neither runs a late block on shape L (S3 is shape S; S3L has no late block); C14's shape
- * (`S3L8_TUNABLES`, shape L with the late block, P17 in contracts since c340520 and lifted in
- * E4b) calls it.
+ * the s3 sets call them.
  */
 describe("ADR-089 step 3 — no rule set before step 3 runs a step-3 entry point (P-18)", () => {
   const STEP3_FIXTURES = [
@@ -749,9 +714,9 @@ describe("ADR-089 step 3 — no rule set before step 3 runs a step-3 entry point
   ];
   const named = (): Record<string, number> => Object.fromEntries(STEP3_SPY_TABLE.map(([name, f]) => [name, vi.mocked(f as (...args: never[]) => unknown).mock.calls.length]));
 
-  it("legacy, S, SW, L5, L8, SWH, S2 and S2N call none of them, play (with and without a picture) and game", () => {
+  it("legacy, L5, L8, L5H, L5F and L5N call none of them, play (with and without a picture) and game", () => {
     const before = RULE_SETS.filter((r) => !isStep3(r.name));
-    expect(before.map((r) => r.name)).toEqual(["legacy", "S", "SW", "L5", "L8", "SWH", "S2", "S2N"]);
+    expect(before.map((r) => r.name)).toEqual(["legacy", "L5", "L8", "L5H", "L5F", "L5N"]);
     for (const { tunables } of before) {
       for (const build of STEP3_FIXTURES) {
         for (let i = 0; i < 25; i++) {
@@ -764,13 +729,13 @@ describe("ADR-089 step 3 — no rule set before step 3 runs a step-3 entry point
     const fixture = buildGameFixture({ seed: "isolation-s3-game" });
     const pictured = { ...fixture.inputs, callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) } };
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    simulateGame(fixture.state, pictured, fixture.seed, SW_TUNABLES);
-    simulateGame(fixture.state, pictured, fixture.seed, S2_TUNABLES);
+    simulateGame(fixture.state, pictured, fixture.seed, L5_TUNABLES);
+    simulateGame(fixture.state, pictured, fixture.seed, L5F_TUNABLES);
     expect(named()).toEqual(Object.fromEntries(STEP3_SPY_TABLE.map(([name]) => [name, 0])));
   });
 
-  it("the spies are wired: the s3 sets call every one but shape L's late tick, play and game", () => {
-    for (const tunables of [S3_TUNABLES, S3L_TUNABLES]) {
+  it("the spies are wired: the s3 sets call every one, play and game", () => {
+    for (const tunables of [L3_TUNABLES, S3L_TUNABLES]) {
       for (const build of STEP3_FIXTURES) {
         for (let i = 0; i < 25; i++) {
           const { state, calls } = build();
@@ -782,21 +747,19 @@ describe("ADR-089 step 3 — no rule set before step 3 runs a step-3 entry point
     // twisting front on until one is beaten inside the play.
     for (let i = 0; i < 400 && vi.mocked(lateThreatOf).mock.calls.length === 0; i++) {
       const f = frontWithPicture({ extras: 2, stunts: [{ penetrator: playerId("dt1"), looper: playerId("de1"), complexity: "TRIPLE" }] });
-      simulatePassPlay(f.scenario.state, f.calls, `isolation-s3-beaten-${i}`, S3_TUNABLES);
+      simulatePassPlay(f.scenario.state, f.calls, `isolation-s3-beaten-${i}`, L3_TUNABLES);
     }
     const plays = named();
     for (const [name] of STEP3_SPY_TABLE) {
-      if (name === "resolveLateTickL") expect(plays[name], name).toBe(0);
-      else expect(plays[name], name).toBeGreaterThan(0);
+      expect(plays[name], name).toBeGreaterThan(0);
     }
     for (const spy of STEP3_SPIES) spy.mockClear();
     const fixture = buildGameFixture({ seed: "isolation-s3-game" });
     const pictured = { ...fixture.inputs, callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) } };
-    simulateGame(fixture.state, pictured, fixture.seed, S3_TUNABLES);
+    simulateGame(fixture.state, pictured, fixture.seed, L3_TUNABLES);
     const game = named();
     for (const name of ["freeRunClock", "timeFreeRunners", "assertSnapPictureFor", "threatSideOf"]) expect(game[name], name).toBeGreaterThan(0);
-    expect(game["resolveLateTickL"]).toBe(0);
-    // C14's shape runs shape L's late block (P17, E4b), and only through resolveLateTickL.
+    // C14's tree (R 8) runs the late block through resolveLateTickL too (P17, E4b).
     for (const spy of STEP3_SPIES) spy.mockClear();
     for (let i = 0; i < 400 && vi.mocked(resolveLateTickL).mock.calls.length === 0; i++) {
       const f = frontWithPicture({ extras: 2, stunts: [{ penetrator: playerId("dt1"), looper: playerId("de1"), complexity: "TRIPLE" }] });
@@ -804,8 +767,6 @@ describe("ADR-089 step 3 — no rule set before step 3 runs a step-3 entry point
     }
     const onL = named();
     expect(onL["resolveLateTickL"]).toBeGreaterThan(0);
-    expect(onL["drawLateBeat"]).toBe(0);
-    expect(onL["resolveLateBeatTick"]).toBe(0);
   });
 });
 
@@ -828,8 +789,8 @@ describe("ADR-089 step 4 — no rule set before step 4 runs a step-4 entry point
     throwBall: vi.spyOn(PlayEventLog.prototype, "throwBall"),
   });
 
-  it("legacy, S, SW, L5, L8, SWH, S2, S2N, S3 and S3L call none of them, play (with and without a picture) and game", () => {
-    expect(RULE_SETS.map((r) => r.name)).toEqual(["legacy", "S", "SW", "L5", "L8", "SWH", "S2", "S2N", "S3", "S3L"]);
+  it("legacy, L5, L8, L5H, L5F, L5N, L3 and S3L call none of them, play (with and without a picture) and game", () => {
+    expect(RULE_SETS.map((r) => r.name)).toEqual(["legacy", "L5", "L8", "L5H", "L5F", "L5N", "L3", "S3L"]);
     const log = logSpies();
     for (const { name, tunables } of RULE_SETS) {
       for (const [, build] of PASS_FIXTURES) {
@@ -843,8 +804,8 @@ describe("ADR-089 step 4 — no rule set before step 4 runs a step-4 entry point
     const fixture = buildGameFixture({ seed: "isolation-s4-game" });
     const pictured = { ...fixture.inputs, callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) } };
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    simulateGame(fixture.state, pictured, fixture.seed, S2_TUNABLES);
-    simulateGame(fixture.state, pictured, fixture.seed, S3_TUNABLES);
+    simulateGame(fixture.state, pictured, fixture.seed, L5F_TUNABLES);
+    simulateGame(fixture.state, pictured, fixture.seed, L3_TUNABLES);
     expect(named()).toEqual(zero);
     expect(log.qbHit).not.toHaveBeenCalled();
     expect(log.arrivalContest).not.toHaveBeenCalled();
@@ -859,13 +820,13 @@ describe("ADR-089 step 4 — no rule set before step 4 runs a step-4 entry point
     }
     expect(playsTodaysLine(T_TUNABLES)).toBe(true);
     expect(playsLegacyRules(T_TUNABLES)).toBe(false);
-    for (const t of [S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES]) expect(playsTodaysLine(t)).toBe(false);
+    for (const t of [S4_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES]) expect(playsTodaysLine(t)).toBe(false);
   });
 
   it("the spies are wired: the step-4 sets call every one; kind T and contact alone never run the race or rho", () => {
     const log = logSpies();
     let shedTicks = 0;
-    for (const [tunables, pictured] of [[S4_TUNABLES, true], [S4S_TUNABLES, false], [S4L_TUNABLES, false]] as const) {
+    for (const [tunables, pictured] of [[S4_TUNABLES, true], [S4L_TUNABLES, false]] as const) {
       for (const [, build] of PASS_FIXTURES) {
         for (let i = 0; i < 30; i++) {
           const { state, calls } = build();
@@ -929,7 +890,7 @@ describe("ADR-089 step 5a: no rule set before step 5 runs a clean-pocket functio
   });
 
   it("legacy, every s1 to s3 set, S4, S4S, S4L, S4C, S4M and T call none of them, play (with and without a picture) and game", () => {
-    const step4 = [S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES];
+    const step4 = [S4_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES];
     for (const { name, tunables } of [{ name: "default", tunables: DEFAULT_TUNABLES }, ...RULE_SETS, ...step4.map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t }))]) {
       expect("cleanPocket" in tunables.pocket, name).toBe(false);
       for (const [, build] of PASS_FIXTURES) {
@@ -942,12 +903,12 @@ describe("ADR-089 step 5a: no rule set before step 5 runs a clean-pocket functio
     }
     const fixture = buildGameFixture({ seed: "isolation-s5-game" });
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, S4S_TUNABLES, T_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    for (const t of [L5F_TUNABLES, L3_TUNABLES, S4_TUNABLES, S4L_TUNABLES, T_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
     expect(named()).toEqual(zero());
   });
 
   it("the spies are wired: the s5 sets call every one, play and game", () => {
-    for (const [tunables, picture] of [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const) {
+    for (const [tunables, picture] of [[S5_TUNABLES, true], [S5L_TUNABLES, false], [onCleanBench(S5L_TUNABLES), false]] as const) {
       for (const [, build] of PASS_FIXTURES) {
         for (let i = 0; i < 15; i++) {
           const { state, calls } = build();
@@ -965,7 +926,7 @@ describe("ADR-089 step 5a: no rule set before step 5 runs a clean-pocket functio
   });
 
   it("P-18b (engine): an s4 bundle with the all-off block, same stamp, gives the s4 stream, play and game", () => {
-    for (const [base, picture] of [[S4_TUNABLES, true], [S4S_TUNABLES, false], [S4L_TUNABLES, false]] as const) {
+    for (const [base, picture] of [[S4_TUNABLES, true], [S4L_TUNABLES, false]] as const) {
       const off = withCleanPocket(base, CLEAN_POCKET_OFF);
       expect(off.engineRules).toEqual(base.engineRules);
       for (const [fixture, build] of PASS_FIXTURES) {
@@ -1004,7 +965,7 @@ describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
   /** The s5a shapes, each with the picture it needs. */
-  const S5_SETS = [[S5_TUNABLES, true], [S5S_TUNABLES, false], [S5L_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const;
+  const S5_SETS = [[S5_TUNABLES, true], [S5L_TUNABLES, false], [onCleanBench(S5L_TUNABLES), false]] as const;
   /** Blocks that between them reach every export: each part built so far, alone. */
   const PARTS = [
     outsParts({ throwawayRule: true }),
@@ -1052,7 +1013,7 @@ describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)
   });
 
   it("legacy, every s1 to s4 set, T and the s5a sets call none of them, play (with and without a picture) and game", () => {
-    const step4 = [S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES];
+    const step4 = [S4_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES];
     const sets = [
       { name: "default", tunables: DEFAULT_TUNABLES },
       ...RULE_SETS,
@@ -1071,7 +1032,7 @@ describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)
     }
     const fixture = buildGameFixture({ seed: "isolation-s6-game" });
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S5S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    for (const t of [L5F_TUNABLES, L3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S5L_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
     expect(named()).toEqual(zero());
     expect(vi.mocked(loopPartnersAtSnap)).not.toHaveBeenCalled();
   });
@@ -1138,7 +1099,7 @@ describe("ADR-089 step 6: no rule set before step 6 runs an outs function (P-18)
  * ADR-089 step 7 (P-18; step-7 plan §8.1): no rule set before step 7 reaches the sight module.
  */
 describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)", () => {
-  const ALL = [...STEP7_SPY_TABLE, ...STEP7_INNER_SPY_TABLE];
+  const ALL = [...STEP7_SPY_TABLE, ...STEP7_INNER_SPY_TABLE, ...STEP7_L_SPY_TABLE];
   const named = (): Record<string, number> => Object.fromEntries(ALL.map(([name, f]) => [name, vi.mocked(f as unknown as (...args: never[]) => unknown).mock.calls.length]));
   const zero = (): Record<string, number> => Object.fromEntries(ALL.map(([name]) => [name, 0]));
   const pictured = (fixture: ReturnType<typeof buildGameFixture>) => ({
@@ -1146,7 +1107,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     callers: { home: withLineUp(fixture.inputs.callers.home), away: withLineUp(fixture.inputs.callers.away) },
   });
 
-  it("the module's function exports are plans 2.1's to 2.9's, and the pass play reads twenty-five of them, with the dodge's contest beside them; every one but the refusal's error class is wrapped (dice-3)", () => {
+  it("the module's function exports are plans 2.1's to 2.9's, and the pass play reads twenty-three of them, with the dodge's contest beside them; every one but the refusal's error class is wrapped (dice-3)", () => {
     const fns = Object.entries(sightModule as Record<string, unknown>).flatMap(([name, f]) => (typeof f === "function" ? [name] : [])).sort((a, b) => a.localeCompare(b));
     expect(fns).toEqual([
       "afterMoves",
@@ -1167,7 +1128,6 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "mustActSetter",
       "oneRollBand",
       "oneRollMarginAt",
-      "pushRegistrationTick",
       "rankApproachTable",
       "rankCleanSlide",
       "rankContactChoice",
@@ -1180,7 +1140,6 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "sightReadsOf",
       "slideDelaySeconds",
       "slideOpen",
-      "slideOwedAtCreation",
       "slideSooner",
       "Step7PartNotBuiltError",
       "stepUpDelayed",
@@ -1197,7 +1156,6 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "dodgeDelaySeconds",
       "holdAppealUnderSigns",
       "mustActSetter",
-      "pushRegistrationTick",
       "rankApproachTable",
       "rankCleanSlide",
       "rankContactChoice",
@@ -1209,14 +1167,13 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
       "sightReadsOf",
       "slideDelaySeconds",
       "slideOpen",
-      "slideOwedAtCreation",
       "slideSooner",
       "stepUpDelayed",
       "stepUpDelaySeconds",
       "stepUpNextTick",
       "stepUpWalkOf",
     ]);
-    const wrapped = [...STEP7_SPY_TABLE.map(([name]) => name).filter((name) => name !== "dodgeContest"), ...STEP7_INNER_SPY_TABLE.map(([name]) => name)];
+    const wrapped = [...STEP7_SPY_TABLE.map(([name]) => name).filter((name) => name !== "dodgeContest"), ...STEP7_INNER_SPY_TABLE.map(([name]) => name), ...STEP7_L_SPY_TABLE.map(([name]) => name)];
     expect(wrapped.sort((a, b) => a.localeCompare(b))).toEqual(fns.filter((name) => name !== "Step7PartNotBuiltError"));
   });
 
@@ -1224,9 +1181,9 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     const sets = [
       { name: "default", tunables: DEFAULT_TUNABLES },
       ...RULE_SETS,
-      ...[S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t })),
-      ...[S5_TUNABLES, S5S_TUNABLES, S5L_TUNABLES, onCleanBench(S5S_TUNABLES)].map((t) => ({ name: t.engineRules?.name ?? "s5", tunables: t })),
-      ...[S6_TUNABLES, S6S_TUNABLES, S6L_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "s6", tunables: t })),
+      ...[S4_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t })),
+      ...[S5_TUNABLES, S5L_TUNABLES, onCleanBench(S5L_TUNABLES)].map((t) => ({ name: t.engineRules?.name ?? "s5", tunables: t })),
+      ...[S6_TUNABLES, S6L_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "s6", tunables: t })),
     ];
     for (const { name, tunables } of sets) {
       expect("sight" in tunables.pocket || "feel" in tunables.pocket, name).toBe(false);
@@ -1240,7 +1197,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const fixture = buildGameFixture({ seed: "isolation-s7-game" });
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    for (const t of [L5F_TUNABLES, L3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6L_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
     expect(named()).toEqual(zero());
   });
 
@@ -1251,8 +1208,8 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
         const a = build();
         const b = build();
         const seed = `p18c-s7-${fixture}-${i}`;
-        const without = simulatePassPlay(a.state, a.calls, seed, S7W_TUNABLES);
-        const withOff = simulatePassPlay(b.state, b.calls, seed, ALL_OFF_S7_TUNABLES);
+        const without = simulatePassPlay(a.state, a.calls, seed, S7LW_TUNABLES);
+        const withOff = simulatePassPlay(b.state, b.calls, seed, ALL_OFF_S7L_TUNABLES);
         expect(JSON.stringify(withOff.events), seed).toBe(JSON.stringify(without.events));
         plays += 1;
       }
@@ -1261,20 +1218,20 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(named()).toEqual(zero());
   });
 
-  it("the spies are wired: arm J1's block calls 2.1's and 2.2's four (the bull rusher's registration reads his window; the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six (and the owed rule at none of its slides; J2RW's block reads it at the bull rusher's alarm before his beat), arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the contact choice's two (and SIDESTEP's appeal at contact beside the sidestep), arm J7's the signs' one (today's STAND_IN at must act), arm J10's block one book a play, its readers and its parts", () => {
+  it("the spies are wired: arm J1's block calls 2.1's and 2.2's three (the readers read his sight each tick in the pocket), arm J2's the alarm's three, arm J3's the sidestep's four, arm J4's block with the slide's trees the slide's six , arm J5's the step-up's four (the next tick under the looks at a hard target), arm J6's the contact choice's two (and SIDESTEP's appeal at contact beside the sidestep), arm J7's the signs' one (today's STAND_IN at must act), arm J10's block one book a play, its readers and its parts", () => {
     for (const [, build] of PASS_FIXTURES) {
       for (let i = 0; i < 30; i++) {
         const { state, calls } = build();
-        playS7(state, withDeclaredAlignments(state, calls, J1_TUNABLES), `isolation-s7-on-${i}`, J1_TUNABLES);
+        playS7(state, withDeclaredAlignments(state, calls, J1L_TUNABLES), `isolation-s7-on-${i}`, J1L_TUNABLES);
       }
     }
     const SIDESTEP = ["sidestepOpen", "dodgeDelaySeconds", "rankWithSidestep", "dodgeContest"];
-    const SLIDE = ["slideOpen", "slideDelaySeconds", "slideOwedAtCreation", "rankWithSlide", "rankCleanSlide", "slideSooner", "routeSideOf"];
+    const SLIDE = ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide", "slideSooner", "routeSideOf"];
     const STEP_UP = ["stepUpDelaySeconds", "stepUpWalkOf", "stepUpDelayed", "stepUpNextTick"];
     const CONTACT = ["rankContactChoice", "contactThrowawayOpen", "contactSidestepAppeal"];
     const SIGNS = ["holdAppealUnderSigns"];
     const looks = named();
-    for (const name of ["assertStep7Built", "SightBook", "pushRegistrationTick", "sightReadsOf"]) expect(looks[name], name).toBeGreaterThan(0);
+    for (const name of ["assertStep7Built", "SightBook", "sightReadsOf"]) expect(looks[name], name).toBeGreaterThan(0);
     // J1 carries no alarm, no sidestep, no slide and no sizing: no table, no setter's table, no list after an alarm's
     // moves, no dodge, no slide, no sized walk.
     for (const name of ["rankApproachTable", "mustActSetter", "afterMoves", ...SIDESTEP, ...SLIDE, ...STEP_UP, ...CONTACT, ...SIGNS]) expect(looks[name], name).toBe(0);
@@ -1289,7 +1246,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     const plays = named();
     for (const [name] of STEP7_SPY_TABLE) {
       if (SIDESTEP.includes(name) || SLIDE.includes(name) || STEP_UP.includes(name) || CONTACT.includes(name) || SIGNS.includes(name)) expect(plays[name], name).toBe(0);
-      else expect(plays[name], name).toBeGreaterThan(name === "pushRegistrationTick" || name === "sightReadsOf" ? 0 : looks[name]!);
+      else expect(plays[name], name).toBeGreaterThan(name === "sightReadsOf" ? 0 : looks[name]!);
     }
     // J3 on H0's tree: the window at must act, must act's list with SIDESTEP, the contest, and a won dodge's delay.
     for (const [, build] of PASS_FIXTURES) {
@@ -1321,9 +1278,6 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     }
     const slid = named();
     for (const name of ["slideOpen", "slideDelaySeconds", "rankWithSlide", "rankCleanSlide"]) expect(slid[name], name).toBeGreaterThan(0);
-    // R10's slide-1: the owed rule is read only at a slide off a man with no live threat; J4 has no alarm, so each of
-    // its slides is at must act, off the setter, whose threat is live, or clean, off no man.
-    expect(slid["slideOwedAtCreation"]).toBe(0);
     for (const name of ["slideSooner", "routeSideOf", ...SIDESTEP, ...STEP_UP, ...CONTACT, ...SIGNS]) expect(slid[name], name).toBe(dodged[name]);
     // The tie block (the alarm, the sidestep and the slide with D15's tie) reads his first read's side once a play.
     for (const [, build] of PASS_FIXTURES) {
@@ -1342,7 +1296,7 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     // slide-sooner-82, MEASURED). The trait's half second goes back on the base seconds
     // (`withTraitSecondsBack`, a test value), as in pocketSlide.test.ts: 2.8 leaves the trait's budget
     // term out under the looks, and without it none of these 300 seeds brings a man sooner (MEASURED, part-2.8.md).
-    const hard = withTraitSecondsBack(noClimbs(withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_SLIDE, registration: { ...LOOKS_FILED, target: 100 } } })));
+    const hard = withTraitSecondsBack(noClimbs(withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_SLIDE, registration: { ...LOOKS_FILED, target: 100 } } })));
     const sided = PASS_FIXTURES.filter(([name]) => name.startsWith("front") || name.startsWith("lopsided rush"));
     for (let i = 0; i < 300 && vi.mocked(slideSooner).mock.calls.length === 0; i++) {
       for (const [, build] of sided) {
@@ -1369,11 +1323,11 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     for (const name of ["stepUpWalkOf", "stepUpDelayed"]) expect(sized[name], name).toBeGreaterThan(0);
     expect(sized["stepUpNextTick"]).toBe(0);
     for (const name of [...SIDESTEP, ...SLIDE, ...CONTACT, ...SIGNS]) expect(sized[name], name).toBe(sooner[name]);
-    // The looks at a hard target with the sizing on the shape-S test tree, S7W, which reads the INTERIOR lane (its
+    // The looks at a hard target with the sizing on the step-7 test tree, S7LW, which reads the INTERIOR lane (its
     // climb lane by alignment): a THROUGH man no look has registered comes to the next tick (seeds until one does:
     // with pocketStepUp.test.ts's seeds the first is the scrambler's step-up-18, and on H0's tree none in 40 seeds a
     // fixture, MEASURED).
-    const hardStepUp = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_STEP_UP, registration: { ...LOOKS_FILED, target: 100 } } });
+    const hardStepUp = withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_LOOKS_STEP_UP, registration: { ...LOOKS_FILED, target: 100 } } });
     for (let i = 0; i < 300 && vi.mocked(stepUpNextTick).mock.calls.length === 0; i++) {
       for (const [, build] of PASS_FIXTURES) {
         const { state, calls } = build();
@@ -1397,10 +1351,10 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     expect(chosen["contactThrowawayOpen"]).toBe(chosen["rankContactChoice"]);
     expect(chosen["contactSidestepAppeal"]).toBe(0);
     for (const name of [...SIDESTEP, ...SLIDE, ...STEP_UP, ...SIGNS]) expect(chosen[name], name).toBe(stepped[name]);
-    // The choice beside the sidestep on the shape-S test tree: SIDESTEP's appeal at contact where 2.4's eligibility
+    // The choice beside the sidestep on the step-7 test tree: SIDESTEP's appeal at contact where 2.4's eligibility
     // holds (seeds until one does: a man is mostly dodged at must act before he arrives; with
     // pocketContactChoice.test.ts's seeds the first is contact-20, MEASURED).
-    const besideSidestep = withStep7(S7W_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } });
+    const besideSidestep = withStep7(S7LW_TUNABLES, { sight: { sidestep: SIDESTEP_FILED, contactChoice: CONTACT_CHOICE_FILED } });
     for (let i = 0; i < 300 && vi.mocked(contactSidestepAppeal).mock.calls.length === 0; i++) {
       for (const [, build] of PASS_FIXTURES) {
         const { state, calls } = build();
@@ -1440,15 +1394,6 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     for (const name of ["sightReadsOf", "rankApproachTable", "mustActSetter", "stepUpDelaySeconds", "rankContactChoice"]) {
       expect(rolled[name], name).toBeGreaterThan(signed[name]!);
     }
-    // R10's slide-1: J2RW's block on the bull rush (no picture) sounds his alarm at his push window, before his beat,
-    // so a slide there is off a man with no threat yet and reads the owed rule (seeds until one does: on
-    // pocketSlide.test.ts's bull seeds the first is slide-bull-86, and J10's block above met one too, each owed;
-    // MEASURED 2026-12-03, logs/part-half-checks-again/third/p18-a3.log).
-    for (let i = 0; i < 400 && vi.mocked(slideOwedAtCreation).mock.calls.length === rolled["slideOwedAtCreation"]; i++) {
-      const { state, calls } = buildBullRushScenario();
-      playS7(state, withDeclaredAlignments(state, calls, J2RWW_TUNABLES), `slide-bull-${i}`, J2RWW_TUNABLES);
-    }
-    expect(named()["slideOwedAtCreation"]).toBeGreaterThan(rolled["slideOwedAtCreation"]!);
   });
 
   it("twelve function exports the pass play never calls (dice-3, walled-1): the nine the book calls are reached through it and their work is counted from the play (each look record one drawLook, each one-roll record one drawOneRoll with oneRollBand's band for its margin, each :alarm CHECK an alarm the book timed and listed); the three restatements (lookMarginAt, lookPointOf, oneRollMarginAt) are called by no source", () => {
@@ -1456,10 +1401,10 @@ describe("ADR-089 step 7: no rule set before step 7 runs a sight function (P-18)
     let rolls = 0;
     let alarms = 0;
     const oneRolls: { readonly registration: OneRollRegistration; readonly margin: number; readonly band: string }[] = [];
-    // J1 (the looks, on the shape-S test tree), J2 (the alarm under FIRST_LOOK, on H0's tree) and J10 on H0's tree (the
+    // J1 (the looks, on the step-7 test tree), J2 (the alarm under FIRST_LOOK, on H0's tree) and J10 on H0's tree (the
     // one roll).
     const trees = [
-      [J1_TUNABLES, false],
+      [J1L_TUNABLES, false],
       [J2_TUNABLES, true],
       [J10_H0_TUNABLES, true],
     ] as const;
@@ -1550,9 +1495,9 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     const sets = [
       { name: "default", tunables: DEFAULT_TUNABLES },
       ...RULE_SETS,
-      ...[S4_TUNABLES, S4S_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t })),
-      ...[S5_TUNABLES, S5S_TUNABLES, S5L_TUNABLES, onCleanBench(S5S_TUNABLES)].map((t) => ({ name: t.engineRules?.name ?? "s5", tunables: t })),
-      ...[S6_TUNABLES, S6S_TUNABLES, S6L_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "s6", tunables: t })),
+      ...[S4_TUNABLES, S4L_TUNABLES, S4C_TUNABLES, S4M_TUNABLES, T_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "T", tunables: t })),
+      ...[S5_TUNABLES, S5L_TUNABLES, onCleanBench(S5L_TUNABLES)].map((t) => ({ name: t.engineRules?.name ?? "s5", tunables: t })),
+      ...[S6_TUNABLES, S6L_TUNABLES].map((t) => ({ name: t.engineRules?.name ?? "s6", tunables: t })),
     ];
     for (const { name, tunables } of sets) {
       expect("feel" in tunables.pocket, name).toBe(false);
@@ -1566,7 +1511,7 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     }
     const fixture = buildGameFixture({ seed: "isolation-feel-game" });
     simulateGame(fixture.state, fixture.inputs, fixture.seed);
-    for (const t of [S2_TUNABLES, S3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6S_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
+    for (const t of [L5F_TUNABLES, L3_TUNABLES, S4_TUNABLES, T_TUNABLES, S5_TUNABLES, S6_TUNABLES, S6L_TUNABLES]) simulateGame(fixture.state, pictured(fixture), fixture.seed, t);
     expect(named()).toEqual(zero());
     expect(hemmedNamed()).toEqual(hemmedZero());
     expect(groundingNamed()).toEqual(groundingZero());
@@ -1576,18 +1521,18 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     expect(handedBefore.filter((x) => x !== undefined)).toEqual([]);
     // The all-off block and the whole first half, each through the seam with step 7's petitions (H0's tree needs the picture).
     const firstHalf: readonly (readonly [Tunables, boolean])[] = [
-      [ALL_OFF_S7_TUNABLES, false],
-      [J0_TUNABLES, false],
-      [withStep7(J0_TUNABLES, { feel: FEEL_TRUTH }), false],
+      [ALL_OFF_S7L_TUNABLES, false],
+      [J0L_TUNABLES, false],
+      [withStep7(J0L_TUNABLES, { feel: FEEL_TRUTH }), false],
       [H0_J0, true],
-      [J1_TUNABLES, false],
+      [J1L_TUNABLES, false],
       [J2_TUNABLES, true],
       [J3_TUNABLES, true],
       [J4_TUNABLES, true],
       [J5_TUNABLES, true],
       [J6_TUNABLES, true],
       [J7_TUNABLES, true],
-      [J10_TUNABLES, false],
+      [J10L_TUNABLES, false],
       [J10_H0_TUNABLES, true],
     ];
     let plays = 0;
@@ -1612,10 +1557,10 @@ describe("ADR-089 step 7, 2.12: no rule set without his guess runs a feel functi
     expect(handedFirstHalf.filter((x) => x !== undefined)).toEqual([]);
   });
 
-  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the shape-S test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven and the hemmed-in module's three by no play, nor is applyPlayOutcome handed an enforcement", () => {
+  it("the spies are wired: his guess on both trees, at both tick readings, reads the nine (the dials and the book's rule once a play, one draw a :feel record, must act's setter, the window and its bound, D36's order, D15's NEAREST, and must act's part on H0's tree only, the step-7 test tree's must act being step 1's status); the other eleven are reached only inside the module, their work counted from the play, and 2.13's seven and the hemmed-in module's three by no play, nor is applyPlayOutcome handed an enforcement", () => {
     const arms = [
-      { name: "JF1 on the shape-S test tree", tunables: JF1_TUNABLES, picture: false, mustActPart: false },
-      { name: "JF1 on the shape-S test tree, AT_MOST_HALF", tunables: withStep7(J0_TUNABLES, { feel: FEEL_GUESS_HALF }), picture: false, mustActPart: false },
+      { name: "JF1 on the step-7 test tree", tunables: JF1L_TUNABLES, picture: false, mustActPart: false },
+      { name: "JF1 on the step-7 test tree, AT_MOST_HALF", tunables: withStep7(J0L_TUNABLES, { feel: FEEL_GUESS_HALF }), picture: false, mustActPart: false },
       { name: "J0's block with his guess on H0's tree", tunables: withStep7(H0_J0, { feel: FEEL_GUESS }), picture: true, mustActPart: true },
       { name: "J0's block with his guess on H0's tree, AT_MOST_HALF", tunables: withStep7(H0_J0, { feel: FEEL_GUESS_HALF }), picture: true, mustActPart: true },
     ];
@@ -1690,7 +1635,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
     for (const [fixture, build] of PASS_FIXTURES) {
       for (let i = 0; i < 8; i++) {
         const { state, calls } = build();
-        const { events } = playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-box-${fixture}-${i}`, JF_TUNABLES);
+        const { events } = playS7(state, withDeclaredAlignments(state, calls, JFL_TUNABLES), `isolation-box-${fixture}-${i}`, JFL_TUNABLES);
         called += events.filter((e) => e.event.type === "FOUL").length;
         enforced.push(...enforcedIn(events));
         plays += 1;
@@ -1739,7 +1684,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
           armed = false;
           const { state, calls } = build();
           const from = vi.mocked(applyPlayOutcome).mock.calls.length;
-          const { events } = playS7(state, withDeclaredAlignments(state, calls, JF_TUNABLES), `isolation-call-${fixture}-${i}`, JF_TUNABLES);
+          const { events } = playS7(state, withDeclaredAlignments(state, calls, JFL_TUNABLES), `isolation-call-${fixture}-${i}`, JFL_TUNABLES);
           playFouls += events.filter((e) => e.event.type === "FOUL").length;
           // One call of the enforcement's owner a play, handed the enforcement of the PENALTY enforced, or none.
           const handed = enforcementsHanded(from);
@@ -1768,7 +1713,7 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
         const before = groundingNamed();
         const from = vi.mocked(applyPlayOutcome).mock.calls.length;
         const fixture = buildGameFixture({ seed: `isolation-call-game-${g}` });
-        const { events } = simulateGame(fixture.state, fixture.inputs, fixture.seed, JF_TUNABLES);
+        const { events } = simulateGame(fixture.state, fixture.inputs, fixture.seed, JFL_TUNABLES);
         const after = groundingNamed();
         const fouls = events.filter((e) => e.event.type === "FOUL").length;
         // The enforcement's owner once a scrimmage play (run and pass), handed the enforcement of each PENALTY enforced,
@@ -1809,11 +1754,11 @@ describe("ADR-089 step 7, 2.13 and 2.14: his feel for the box and the hemmed-in 
   it("the spies are wired: on each hemmed-in tree boxFeelAt, hemmedRanking and hemmedRng are called once a pick and the box feel's inner six never, each box_feel record's target, band and rating being boxLineTwentieths', boxBand's and boxRatingAttr's; laneRunOpen only on a play whose pick took LANE, and on some of the plays rated to take it", { timeout: 300_000 }, () => {
     const SEEDS = 40;
     const trees: readonly { readonly name: string; readonly tunables: Tunables; readonly picture: boolean; readonly box: BoxRating | undefined; readonly ratings?: typeof LANE_FIRST }[] = [
-      { name: "JF2 without the call, One rating, on the shape-S test tree", tunables: withStep7(J0_TUNABLES, { feel: jf2("POCKET_FEEL") }), picture: false, box: "POCKET_FEEL" },
-      { name: "JF2 without the call, Two judgments, on the shape-S test tree", tunables: withStep7(J0_TUNABLES, { feel: jf2("AWARENESS") }), picture: false, box: "AWARENESS" },
-      { name: "JFT without the call on the shape-S test tree", tunables: withStep7(J0_TUNABLES, { feel: JFT_NO_CALL }), picture: false, box: undefined },
+      { name: "JF2 without the call, One rating, on the step-7 test tree", tunables: withStep7(J0L_TUNABLES, { feel: jf2("POCKET_FEEL") }), picture: false, box: "POCKET_FEEL" },
+      { name: "JF2 without the call, Two judgments, on the step-7 test tree", tunables: withStep7(J0L_TUNABLES, { feel: jf2("AWARENESS") }), picture: false, box: "AWARENESS" },
+      { name: "JFT without the call on the step-7 test tree", tunables: withStep7(J0L_TUNABLES, { feel: JFT_NO_CALL }), picture: false, box: undefined },
       { name: "JF2 without the call, One rating, on H0's tree", tunables: withStep7(H0_J0, { feel: jf2("POCKET_FEEL") }), picture: true, box: "POCKET_FEEL" },
-      { name: "JF2 without the call, One rating, on the shape-S test tree, rated LANE first", tunables: withStep7(J0_TUNABLES, { feel: jf2("POCKET_FEEL") }), picture: false, box: "POCKET_FEEL", ratings: LANE_FIRST },
+      { name: "JF2 without the call, One rating, on the step-7 test tree, rated LANE first", tunables: withStep7(J0L_TUNABLES, { feel: jf2("POCKET_FEEL") }), picture: false, box: "POCKET_FEEL", ratings: LANE_FIRST },
     ];
     const LANE_TREE = trees[4]!.name;
     const boxes: { readonly box: BoxRating; readonly values: Record<string, number | undefined>; readonly face: number; readonly target: number; readonly band: string; readonly attrs: readonly unknown[] }[] = [];

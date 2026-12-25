@@ -28,7 +28,7 @@ import type { CleanExpiryFacts, MustDecideFacts } from "../src/sim/cleanPocket.j
 import { buildCleanPocketScenario, baseReceivers } from "./fixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5S_TUNABLES, S5_TUNABLES, checkOf, cleanPicksOf, floorOfPlay, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, cleanPicksOf, floorOfPlay, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 
 const mustSpy = vi.mocked(mustDecideNow);
 const cleanSpy = vi.mocked(cleanExpiry);
@@ -101,7 +101,7 @@ describe("ADR-089 step 5a: the clean expiry in play", () => {
     let picks = 0;
     let byCount = 0;
     let byReads = 0;
-    for (const [tunables, picture] of [[S5_TUNABLES, true], [S5S_TUNABLES, false], [onCleanBench(S5S_TUNABLES), false]] as const) {
+    for (const [tunables, picture] of [[S5_TUNABLES, true], [S5L_TUNABLES, false], [onCleanBench(S5L_TUNABLES), false]] as const) {
       for (const [fixture, build] of PASS_FIXTURES) {
         for (let i = 0; i < 50; i++) {
           mustSpy.mockClear();
@@ -155,7 +155,7 @@ describe("ADR-089 step 5a: the clean expiry in play", () => {
       const order = [quick, intermediate, ...base.calls.offense.readOrder.filter((r) => r !== quick && r !== intermediate)];
       const routes = base.calls.offense.routes.map((r) => (r.receiver === intermediate ? { ...r, depthClass: "QUICK" as const, airYards: 4 } : r));
       const calls = { ...base.calls, offense: { ...base.calls.offense, readSystem: "CONCEPT" as const, readOrder: order, routes } };
-      const { events } = simulatePassPlay(base.state, calls, `concept-floor-${i}`, onCleanBench(S5S_TUNABLES));
+      const { events } = simulatePassPlay(base.state, calls, `concept-floor-${i}`, onCleanBench(S5L_TUNABLES));
       expect(floorOfPlay(events)).toBe(1.0);
       const spentEarly = mustSpy.mock.calls.map((c) => c[0]).filter((f) => f.tick < 1.0 && f.readsUsed >= f.maxReads);
       if (spentEarly.length === 0) continue;

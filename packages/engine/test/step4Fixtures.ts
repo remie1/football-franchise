@@ -15,7 +15,7 @@ import type { CheckPayload, QbHitRecord } from "../src/events.js";
 import type { ContractPetitions } from "../src/sim/pocketRules.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { ContactTunables, MotionTunables, Tunables } from "../src/tunables.js";
-import { APPROACH_CARD, S3_TUNABLES, S_TUNABLES, L5_TUNABLES, stamp } from "./pocketTunables.js";
+import { APPROACH_CARD, L3_TUNABLES, L5_TUNABLES, stamp } from "./pocketTunables.js";
 
 /** The filed contact block (plan §1.1): b 5, every tilt on, the 0.5 s and 1.0 s sheds, `:contest2` at 15. */
 export const CONTACT_FILED: ContactTunables = Object.freeze({
@@ -59,15 +59,13 @@ export function todaysLine(contact: unknown = CONTACT_FILED, digest = "fnv1a:7e0
 const restamped = (t: Tunables, digest: string): Tunables => ({ ...t, engineRules: stamp(digest, "pocket-1.s4") });
 
 /** The design (D1's shape): the s3 bundle with both blocks. Its plays need the snap picture. */
-export const S4_TUNABLES: Tunables = withStep4(restamped(S3_TUNABLES, "fnv1a:7e000001"), { contact: CONTACT_FILED, motion: MOTION_FILED });
-/** Shape S of step 1 with both blocks (no step-2 or step-3 part): no picture needed. */
-export const S4S_TUNABLES: Tunables = withStep4(restamped(S_TUNABLES, "fnv1a:7e000002"), { contact: CONTACT_FILED, motion: MOTION_FILED });
+export const S4_TUNABLES: Tunables = withStep4(restamped(L3_TUNABLES, "fnv1a:7e000001"), { contact: CONTACT_FILED, motion: MOTION_FILED });
 /** Shape L (R 5) with both blocks. */
 export const S4L_TUNABLES: Tunables = withStep4(restamped(L5_TUNABLES, "fnv1a:7e000003"), { contact: CONTACT_FILED, motion: MOTION_FILED });
-/** Contact alone on step 1's shape S (no motion). */
-export const S4C_TUNABLES: Tunables = withStep4(restamped(S_TUNABLES, "fnv1a:7e000005"), { contact: CONTACT_FILED });
-/** The motion alone on step 1's shape S (no contact: today's sack, the stale list). */
-export const S4M_TUNABLES: Tunables = withStep4(restamped(S_TUNABLES, "fnv1a:7e000006"), { motion: MOTION_FILED });
+/** Contact alone on step 1's shape L (no motion). */
+export const S4C_TUNABLES: Tunables = withStep4(restamped(L5_TUNABLES, "fnv1a:7e000005"), { contact: CONTACT_FILED });
+/** The motion alone on step 1's shape L (no contact: today's sack, the stale list). */
+export const S4M_TUNABLES: Tunables = withStep4(restamped(L5_TUNABLES, "fnv1a:7e000006"), { motion: MOTION_FILED });
 /** Kind T with the filed contact block. */
 export const T_TUNABLES: Tunables = todaysLine();
 

@@ -4,19 +4,18 @@
  * `pocket.sight` with the alarm (arm J2: FIRST_LOOK and J2's tables; J2RW's `men`).
  *
  * 1. The moment (`alarmMomentOf` and the book): the snap look's on his first tick, a beat look's one
- *    step after its tick, a top-of-tick look's on its tick, a bull rusher's one step after his push
- *    window's first report (t_b - 0.5 from 1.5 s on, else t_b), none for a LATE man, none after a
+ *    step after its tick, a top-of-tick look's on its tick, none for a LATE man, none after a
  *    return; FIRST_LOOK's grade by the look's moment, with no die and no CHECK.
  * 2. The book's alarms: one a rusher a play; an alarm due while his man is off the list waits for his
  *    next threat; fold, fire and drop; `men: WON_REP` (J2RW's test at the book: no FREE man, and each
- *    ARC, THROUGH and PUSH man's alarm at the moment J2's falls).
+ *    ARC and THROUGH man's alarm at the moment J2's falls).
  * 3. The picks' parts: the tables by approach (`rankApproachTable`) at urgency 0 and at must act's,
  *    their declared order at a tie, THROWAWAY last, the climb lane and `noClimbLaneBonus`, the spent
  *    escape; must act's setter (`mustActSetter`); D36's order (`d36Order`); the list after the moves
  *    (`afterMoves`); the side at an alarm (`breakSide` with `setOffBy`), a nearer man nobody has
  *    registered not deciding it.
  * 4. In play, read off the stream and through pass-through spies (arm J2 on H0's tree; its block on
- *    shape S with the push window for the bull rusher; the alarm under the looks): each `:alarm` one
+ *    the pass fixtures for the bull rusher; the alarm under the looks): each `:alarm` one
  *    d100 on the movement fork, its `pocket_movement` CHECK and then the decision it picked; each
  *    moment; at most one a rusher a play and none on must act's tick (AM-4's roll audit items 5 and
  *    6); D36's fold and order; the alarm after the throw checks, and any alarm pick, a HOLD among
@@ -45,9 +44,9 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     /** Every man a seam set an alarm for (the "set" records). */
     const alarmed = new Set<string>();
     const alarmsDue = book.alarmsDue.bind(book);
-    book.alarmsDue = (tick, list, alignmentOf) => {
+    book.alarmsDue = (tick, list) => {
       const before = new Map([...alarmed].map((m) => [m, book.alarmDueAt(m as never)] as const));
-      const due = alarmsDue(tick, list, alignmentOf);
+      const due = alarmsDue(tick, list);
       // H1: whether his book has registered each man on the list as the alarms are read (`soundAlarms` reads the same).
       H.seq.push({ kind: "due", tick, due, list: list.map((t) => String(t.rusher)), registered: list.map((t) => book.isRegistered(t.rusher)) });
       // Each man due by now and not in the list returned: he waits for his next threat, or (his threat
@@ -114,8 +113,6 @@ vi.mock("../src/sim/sight.js", async (importOriginal) => {
     };
     const beatLooks = book.beatLooks.bind(book);
     book.beatLooks = (tick) => moments("BEAT", tick, created.splice(0), () => beatLooks(tick));
-    const registerPush = book.registerPush.bind(book);
-    book.registerPush = (rusher, tick) => moments("PUSH", tick, [String(rusher)], () => registerPush(rusher, tick));
     const cameRoundBehind = book.cameRoundBehind.bind(book);
     book.cameRoundBehind = (tick, men) => {
       H.seq.push({ kind: "return", tick, men: men.map((m) => String(m.rusher)) });
@@ -188,19 +185,19 @@ import type { RushThreat } from "../src/resolve/rushThreat.js";
 import { simulatePassPlayWith } from "../src/sim/passPlay.js";
 import { breakSide } from "../src/sim/outs.js";
 import type { BreakSideFacts } from "../src/sim/outs.js";
-import { SightBook, afterMoves, alarmMomentOf, d36Order, mustActSetter, pushRegistrationTick, rankApproachTable } from "../src/sim/sight.js";
+import { SightBook, afterMoves, alarmMomentOf, d36Order, mustActSetter, rankApproachTable } from "../src/sim/sight.js";
 import type { AlarmDue, AlarmState, ApproachTableArgs, SightResponseAppeal } from "../src/sim/sight.js";
 import type { AlarmTableEntry, AlarmTunables, ApproachTables, Tunables } from "../src/tunables.js";
 import type { DefensivePlayCall, MatchGameState, PlayCalls, RushAlignment, RunSide } from "../src/types.js";
 import { buildScenario } from "./fixtures.js";
-import { PASS_FIXTURES, PUSH_WINDOW } from "./pocketTunables.js";
+import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { withOuts } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_J2,
   FIRST_LOOK,
   GRANTED_S7,
-  J2W_TUNABLES,
+  J2L_TUNABLES,
   J2_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
@@ -329,8 +326,8 @@ const H0_FIXTURES: readonly (readonly [string, () => { readonly state: MatchGame
     },
   ],
 ];
-/** Shape S with the push window (no picture): the pass fixtures, which end with the bull rusher. */
-const S_FIXTURES: readonly (readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }])[] = PASS_FIXTURES;
+/** The fixtures with no picture: the pass fixtures, which end with the bull rusher. */
+const L_FIXTURES: readonly (readonly [string, () => { readonly state: MatchGameState; readonly calls: PlayCalls }])[] = PASS_FIXTURES;
 /** The alarm under the looks (their readers on) on H0's tree, at `target`: the stand-in target, or 1000, where no look registers. */
 const laTunables = (target: number): Tunables =>
   withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: { registration: { ...LOOKS_FILED, target }, alarm: { tables: ALARM_TABLES_J2 } } });
@@ -374,33 +371,17 @@ const MEN = [
 ] as const;
 const id = (s: string): PlayerId => playerId(s);
 const J2_ALARM: AlarmTunables = { tables: ALARM_TABLES_J2 };
-const ALIGN = (rusher: PlayerId): RushAlignment => (MEN.find(([m]) => m === String(rusher))?.[1] ?? "EDGE");
 
 // --- 1. the moment --------------------------------------------------------------------------------------
 
 describe("ADR-089 step 7, plan §2.3: the moment (AM-4's alarm)", () => {
-  it("each look's moment: the snap look's on his first tick, a beat look's one step on, a top-of-tick look's on its tick, a push's one step after its report, none after a return", () => {
+  it("each look's moment: the snap look's on his first tick, a beat look's one step on, a top-of-tick look's on its tick, none after a return", () => {
     expect(alarmMomentOf("SNAP", 0, CLOCK)).toBe(0.5);
     for (const t of [0.5, 1.0, 1.5, 2.5]) {
       expect(alarmMomentOf("BEAT", t, CLOCK)).toBe(Number((t + 0.5).toFixed(1)));
-      expect(alarmMomentOf("PUSH", t, CLOCK)).toBe(Number((t + 0.5).toFixed(1)));
       expect(alarmMomentOf("TICK", t, CLOCK)).toBe(t);
       expect(alarmMomentOf("RETURN", t, CLOCK)).toBeUndefined();
     }
-  });
-
-  it("a bull rusher's falls on the first status tick after his window's first report (w + 0.5, so t_b - 0.5 when t_b is 1.5 s or later, else t_b; at t_b 0.5 the window reports nothing, so a beat look's moment, 1.0, applies) (ADR:3013)", () => {
-    const bands = { winMargin: 15, beatenFloor: 5, gainingCap: 4 };
-    const grid = { firstTick: 0.5, tickStepSeconds: 0.5, maxTick: 6.0 };
-    for (const tb of [1.0, 1.5, 2.0, 2.5, 3.0, 4.0]) {
-      const w = pushRegistrationTick(PUSH_WINDOW, tb, { margin: 7, move: "POWER" }, bands, grid);
-      expect(w, String(tb)).toBeDefined();
-      expect(alarmMomentOf("PUSH", w!, CLOCK), String(tb)).toBe(tb >= 1.5 ? tb - 0.5 : tb);
-    }
-    // Both window ticks before the play's first: no report, so he is looked for at his creation like anyone, and
-    // his alarm falls at a beat look's moment (plan 2.1's reading for this case, CHOSEN).
-    expect(pushRegistrationTick(PUSH_WINDOW, 0.5, { margin: 7, move: "POWER" }, bands, grid)).toBeUndefined();
-    expect(alarmMomentOf("BEAT", 0.5, CLOCK)).toBe(1.0);
   });
 
   it("the book sets each EARLY man's alarm at his look's moment; a LATE man has none; FIRST_LOOK grades by the moment with no die and no CHECK", () => {
@@ -420,10 +401,6 @@ describe("ADR-089 step 7, plan §2.3: the moment (AM-4's alarm)", () => {
     book.noteCreation(threat("t", 2.5, "THROUGH", "INTERIOR"), 1.0);
     book.beatLooks(1.0);
     expect(book.alarmDueAt(id("t"))).toBe(1.5);
-    // A push at his window's first report, 1.0: on 1.5, with no look.
-    book.registerPush(id("p"), 1.0);
-    expect(book.gradeOf(id("p"))).toBe("EARLY");
-    expect(book.alarmDueAt(id("p"))).toBe(1.5);
     // A beat look with half a second left: LATE, no alarm.
     book.noteCreation(threat("u", 2.0, "ARC"), 1.5);
     book.beatLooks(1.5);
@@ -460,38 +437,33 @@ describe("ADR-089 step 7, plan §2.3: the moment (AM-4's alarm)", () => {
 // --- 2. the book's alarms --------------------------------------------------------------------------------
 
 describe("ADR-089 step 7, plan §2.3: the book's alarms", () => {
-  it("one alarm a rusher a play: fired once, never set again (a push after his registration, a return's look)", () => {
+  it("one alarm a rusher a play: fired once, never set again (a return's look after it)", () => {
     const book = alarmBook(J2_ALARM, MEN);
     book.snapLooks([threat("a", 2.0, "FREE", "EDGE", "UNBLOCKED")]);
-    const due = book.alarmsDue(0.5, [threat("a", 2.0, "FREE", "EDGE", "UNBLOCKED")], ALIGN);
+    const due = book.alarmsDue(0.5, [threat("a", 2.0, "FREE", "EDGE", "UNBLOCKED")]);
     expect(due.map((d) => [String(d.rusher), d.approach])).toEqual([["a", "FREE"]]);
     book.fire(id("a"));
     expect(book.alarmOf(id("a"))).toBe<AlarmState>("FIRED");
     expect(() => book.fire(id("a"))).toThrow("no alarm pending for a");
-    book.registerPush(id("a"), 1.0);
     book.cameRoundBehind(1.5, [{ rusher: id("a"), threat: threat("a", 3.0, "ARC") }]);
     expect(book.alarmOf(id("a"))).toBe<AlarmState>("FIRED");
-    expect(book.alarmsDue(3.0, [threat("a", 3.5, "ARC")], ALIGN)).toEqual([]);
+    expect(book.alarmsDue(3.0, [threat("a", 3.5, "ARC")])).toEqual([]);
   });
 
-  it("an alarm due while his man is off the list waits for his next threat and falls the tick after the line battle creates it; a push's falls with no threat on the list", () => {
+  it("an alarm due while his man is off the list waits for his next threat and falls the tick after the line battle creates it", () => {
     const book = alarmBook(J2_ALARM, MEN);
     book.topOfTickLooks(1.0, [threat("a", 3.0, "ARC")]);
     // Due on 1.0, but his threat reset before the picks: he waits, and is not due again on a later tick.
-    expect(book.alarmsDue(1.0, [], ALIGN)).toEqual([]);
+    expect(book.alarmsDue(1.0, [])).toEqual([]);
     expect(book.alarmDueAt(id("a"))).toBeUndefined();
     expect(book.alarmOf(id("a"))).toBe<AlarmState>("PENDING");
-    expect(book.alarmsDue(1.5, [threat("a", 3.0, "ARC")], ALIGN)).toEqual([]);
+    expect(book.alarmsDue(1.5, [threat("a", 3.0, "ARC")])).toEqual([]);
     // The line battle of 2.0 creates his next threat: no beat look (he is registered), the alarm falls on 2.5.
     book.noteCreation(threat("a", 3.5, "THROUGH"), 2.0);
     book.beatLooks(2.0);
     expect(book.alarmDueAt(id("a"))).toBe(2.5);
-    expect(book.alarmsDue(2.0, [threat("a", 3.5, "THROUGH")], ALIGN)).toEqual([]);
-    expect(book.alarmsDue(2.5, [threat("a", 3.5, "THROUGH")], ALIGN).map((d) => d.approach)).toEqual(["THROUGH"]);
-    // A bull rusher's: PUSH's table and his matchup's alignment when his threat is not on the list yet.
-    book.registerPush(id("d"), 1.0);
-    const push = book.alarmsDue(1.5, [], ALIGN);
-    expect(push.map((d) => [String(d.rusher), d.approach, d.alignment, d.threat])).toEqual([["d", "PUSH", "INTERIOR", undefined]]);
+    expect(book.alarmsDue(2.0, [threat("a", 3.5, "THROUGH")])).toEqual([]);
+    expect(book.alarmsDue(2.5, [threat("a", 3.5, "THROUGH")]).map((d) => d.approach)).toEqual(["THROUGH"]);
   });
 
   it("an alarm due on the tick whose line battle creates his threat again falls on the next tick, never lost; with the new record on the list already it falls on time (the side review of 2.3, moments-1)", () => {
@@ -503,21 +475,21 @@ describe("ADR-089 step 7, plan §2.3: the book's alarms", () => {
     // His threat is gone by 1.5, and the line battle of 1.5 creates his next one after the tick's list was built.
     book.noteCreation(threat("t", 3.5, "THROUGH", "INTERIOR"), 1.5);
     book.beatLooks(1.5);
-    expect(book.alarmsDue(1.5, [], ALIGN)).toEqual([]);
+    expect(book.alarmsDue(1.5, [])).toEqual([]);
     expect(book.alarmDueAt(id("t"))).toBe(2.0);
-    expect(book.alarmsDue(2.0, [threat("t", 3.5, "THROUGH", "INTERIOR")], ALIGN).map((d) => [String(d.rusher), d.approach])).toEqual([["t", "THROUGH"]]);
+    expect(book.alarmsDue(2.0, [threat("t", 3.5, "THROUGH", "INTERIOR")]).map((d) => [String(d.rusher), d.approach])).toEqual([["t", "THROUGH"]]);
     // A list that holds the record created on 1.5 already (a shed's list, rebuilt from the live threats): due on 1.5.
     const shed = alarmBook(J2_ALARM, MEN);
     shed.noteCreation(threat("t", 3.0, "THROUGH", "INTERIOR"), 1.0);
     shed.beatLooks(1.0);
     shed.noteCreation(threat("t", 3.5, "THROUGH", "INTERIOR"), 1.5);
     shed.beatLooks(1.5);
-    expect(shed.alarmsDue(1.5, [threat("t", 3.5, "THROUGH", "INTERIOR")], ALIGN).map((d) => [String(d.rusher), d.approach])).toEqual([["t", "THROUGH"]]);
+    expect(shed.alarmsDue(1.5, [threat("t", 3.5, "THROUGH", "INTERIOR")]).map((d) => [String(d.rusher), d.approach])).toEqual([["t", "THROUGH"]]);
     // A creation on an earlier tick changes nothing: off the list on 1.5, he waits for his next threat, as before.
     const earlier = alarmBook(J2_ALARM, MEN);
     earlier.noteCreation(threat("t", 3.0, "THROUGH", "INTERIOR"), 1.0);
     earlier.beatLooks(1.0);
-    expect(earlier.alarmsDue(1.5, [], ALIGN)).toEqual([]);
+    expect(earlier.alarmsDue(1.5, [])).toEqual([]);
     expect(earlier.alarmDueAt(id("t"))).toBeUndefined();
     expect(earlier.alarmOf(id("t"))).toBe<AlarmState>("PENDING");
   });
@@ -534,7 +506,7 @@ describe("ADR-089 step 7, plan §2.3: the book's alarms", () => {
     expect(book.alarmOf(id("a"))).toBe<AlarmState>("FOLDED");
   });
 
-  it("men WON_REP (J2RW's test at the book): no FREE man and no man the line never beat has one; each ARC, THROUGH and PUSH man's falls at J2's moment", () => {
+  it("men WON_REP (J2RW's test at the book): no FREE man and no man the line never beat has one; each ARC and THROUGH man's falls at J2's moment", () => {
     const seams = (book: SightBook): void => {
       // At the snap: a free runner (FREE) and a looper the line never touched (THROUGH), neither created by a won rep.
       book.snapLooks([threat("f", 2.0, "FREE", "EDGE", "UNBLOCKED"), threat("t", 2.5, "THROUGH", "INTERIOR", "STUNT_LOOPER")]);
@@ -542,8 +514,6 @@ describe("ADR-089 step 7, plan §2.3: the book's alarms", () => {
       book.noteCreation(threat("a", 3.0, "ARC"), 1.0);
       book.noteCreation(threat("b", 3.0, "THROUGH", "INTERIOR", "PICKUP_LOST"), 1.0);
       book.beatLooks(1.0);
-      // A bull rusher's window.
-      book.registerPush(id("p"), 1.0);
       // A man on the list no line battle created, looked at the top of 1.5: a blitzer the pickup touched and lost
       // (RAN_THROUGH), ARC on the edge by the card's row 3 (an UNBLOCKED man is always FREE, approach.ts).
       book.topOfTickLooks(1.5, [threat("u", 3.0, "ARC", "EDGE", "PICKUP_LOST")]);
@@ -552,11 +522,11 @@ describe("ADR-089 step 7, plan §2.3: the book's alarms", () => {
     const rw = alarmBook({ tables: ALARM_TABLES_J2, men: "WON_REP" }, MEN);
     seams(j2);
     seams(rw);
-    const at = (book: SightBook): (number | undefined)[] => ["f", "t", "a", "b", "p", "u"].map((m) => book.alarmDueAt(id(m)));
-    expect(at(j2)).toEqual([0.5, 0.5, 1.5, 1.5, 1.5, 1.5]);
-    expect(at(rw)).toEqual([undefined, undefined, 1.5, 1.5, 1.5, undefined]);
+    const at = (book: SightBook): (number | undefined)[] => ["f", "t", "a", "b", "u"].map((m) => book.alarmDueAt(id(m)));
+    expect(at(j2)).toEqual([0.5, 0.5, 1.5, 1.5, 1.5]);
+    expect(at(rw)).toEqual([undefined, undefined, 1.5, 1.5, undefined]);
     // Every man is registered either way: the leaf narrows the alarm, not the sight.
-    for (const m of ["f", "t", "a", "b", "p", "u"]) expect(rw.isRegistered(id(m)), m).toBe(true);
+    for (const m of ["f", "t", "a", "b", "u"]) expect(rw.isRegistered(id(m)), m).toBe(true);
   });
 });
 
@@ -656,16 +626,16 @@ describe("ADR-089 step 7, plan §2.3: the tables, must act's setter, D36's order
     expect(mustActSetter(T, [], 1.0)).toBeUndefined();
   });
 
-  it("D36's order: the nearest etaTick first, then EDGE, then the rusher's id; a bull rusher with no threat on the list after every man with one", () => {
-    const due = (rusher: string, eta: number | undefined, alignment: RushAlignment): AlarmDue => ({
+  it("D36's order: the nearest etaTick first, then EDGE, then the rusher's id", () => {
+    const due = (rusher: string, eta: number, alignment: RushAlignment): AlarmDue => ({
       rusher: id(rusher),
-      threat: eta === undefined ? undefined : threat(rusher, eta, "ARC", alignment),
-      approach: eta === undefined ? "PUSH" : "ARC",
+      threat: threat(rusher, eta, "ARC", alignment),
+      approach: "ARC",
       alignment,
     });
-    const list = [due("b", 2.0, "INTERIOR"), due("c", 1.5, "INTERIOR"), due("d", 1.5, "EDGE"), due("a", undefined, "EDGE"), due("aa", 1.5, "EDGE")];
-    expect([...list].sort(d36Order("EDGE")).map((d) => String(d.rusher))).toEqual(["aa", "d", "c", "b", "a"]);
-    expect([...list].sort(d36Order("INTERIOR")).map((d) => String(d.rusher))).toEqual(["c", "aa", "d", "b", "a"]);
+    const list = [due("b", 2.0, "INTERIOR"), due("c", 1.5, "INTERIOR"), due("d", 1.5, "EDGE"), due("aa", 1.5, "EDGE")];
+    expect([...list].sort(d36Order("EDGE")).map((d) => String(d.rusher))).toEqual(["aa", "d", "c", "b"]);
+    expect([...list].sort(d36Order("INTERIOR")).map((d) => String(d.rusher))).toEqual(["c", "aa", "d", "b"]);
   });
 
   it("the list after a pick's moves: each man's record as the move left it, none when it retired him, no man added", () => {
@@ -769,12 +739,12 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
     for (const k of ["alarm ESCAPE", "alarm STAND_IN", "alarm STEP_UP"]) expect(counts[k] ?? 0, `${k}: ${JSON.stringify(counts)}`).toBeGreaterThan(0);
   });
 
-  it("each moment in play: every alarm a seam sets falls at its moment, an EARLY man's only; a fired one on that tick, or later only after it waited for his next threat (never a push's), after a re-arm to the next tick (his threat created on its due tick, off that tick's list) or after a carry (earlier ticks' alarm picks ended by an ESCAPE or a SIDESTEP in the pocket); none is lost", () => {
+  it("each moment in play: every alarm a seam sets falls at its moment, an EARLY man's only; a fired one on that tick, or later only after it waited for his next threat, after a re-arm to the next tick (his threat created on its due tick, off that tick's list) or after a carry (earlier ticks' alarm picks ended by an ESCAPE or a SIDESTEP in the pocket); none is lost", () => {
     const counts: Record<string, number> = {};
     const bump = (k: string): void => void (counts[k] = (counts[k] ?? 0) + 1);
     const arms: readonly (readonly [string, Tunables, typeof H0_FIXTURES])[] = [
       ["j2", J2_TUNABLES, H0_FIXTURES],
-      ["j2 on shape S", J2W_TUNABLES, S_FIXTURES],
+      ["j2 on shape L", J2L_TUNABLES, L_FIXTURES],
     ];
     for (const [tag, tunables, fixtures] of arms) {
       for (const { where, p, rolls } of plays(tunables, fixtures, SEEDS, tag)) {
@@ -799,7 +769,6 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
             const carried = carriedTo(p.seq, s.rusher, t);
             expect(waited || rearmed || carried, `${where}: ${s.rusher} at ${t}`).toBe(true);
             if (waited) {
-              expect(s.by, where).not.toBe("PUSH");
               bump("fired after waiting");
             } else if (rearmed) bump("fired after a re-arm");
             else bump(`fired after a carry, set by ${s.by}`);
@@ -815,10 +784,7 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
       }
     }
     console.log(`2.3 moments: ${JSON.stringify(counts)}`);
-    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/h-counts/alarm.log; the same as
-    // 2026-12-03's step7/fix410/build/logs/eng-a/measure/e4-final.log, its line 6): set by SNAP 179, by BEAT 116 and by
-    // PUSH 11; fired at its moment by SNAP 96, by BEAT 17 and by PUSH 8.
-    for (const k of ["set by SNAP", "set by BEAT", "set by PUSH", "fired at its moment by SNAP", "fired at its moment by BEAT", "fired at its moment by PUSH"]) {
+    for (const k of ["set by SNAP", "set by BEAT", "fired at its moment by SNAP", "fired at its moment by BEAT"]) {
       expect(counts[k] ?? 0, `${k}: ${JSON.stringify(counts)}`).toBeGreaterThan(0);
     }
     // Carries are counted apart from waits and re-arms. MEASURED on these seeds (2026-12-03,
@@ -992,7 +958,7 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
     const bump = (k: string): void => void (counts[k] = (counts[k] ?? 0) + 1);
     const arms: readonly (readonly [string, Tunables, typeof H0_FIXTURES, ApproachTables])[] = [
       ["j2", J2_TUNABLES, H0_FIXTURES, ALARM_TABLES_J2],
-      ["j2 on shape S", J2W_TUNABLES, S_FIXTURES, ALARM_TABLES_J2],
+      ["j2 on shape L", J2L_TUNABLES, L_FIXTURES, ALARM_TABLES_J2],
       ["the alarm under the looks", LA_TUNABLES, H0_FIXTURES, ALARM_TABLES_J2],
       ["the alarm under the looks, no look registers", LA_NONE_TUNABLES, H0_FIXTURES, ALARM_TABLES_J2],
     ];
@@ -1029,7 +995,7 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
           }
           if (s.kind === "today") {
             // Under the alarm today's pick runs only at a must act no registered man set (his arrival
-            // unregistered, or the status's count on shape S): its setter was asked on this tick and found none.
+            // unregistered, or the status's count): its setter was asked on this tick and found none.
             expect(setter?.tick, `${where}: today's pick at ${s.tick}`).toBe(s.tick);
             expect(setter?.result, where).toBeUndefined();
             bump(`today's at must act (${tag})`);
@@ -1037,17 +1003,10 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
         }
       }
     }
-    // With no look registering anyone, the only men registered are bull rushers at their window (no look, AM-4's
-    // PUSH): every other must act is today's pick, and no other man has an alarm.
+    // With no look registering anyone, no man could have a table pick.
     expect(counts["a table pick for a man only a look registers"], JSON.stringify(counts)).toBeUndefined();
-    // Today's pick at must act comes on shape S, where the status's count forces the pick with no man inside the half
-    // second (STEP_1); under PER_RUSHER an unregistered arrival meets the contest first, and on these fixtures no
-    // move branch followed one with no registered man inside the half second.
     console.log(`2.3 tables: ${JSON.stringify(counts)}`);
-    // MEASURED on these seeds (2026-12-06, step7/build/logs/part-feel-checks/measure/h-counts/alarm.log; the same as
-    // 2026-12-03's step7/fix410/build/logs/eng-a/measure/after-e2.log, its line 588): alarm FREE 202, ARC 22, THROUGH 1
-    // and PUSH 14; must act FREE 108, ARC 29, THROUGH 28 and PUSH 7; today's at must act (j2 on shape S) 7.
-    for (const k of ["alarm FREE", "alarm ARC", "alarm THROUGH", "alarm PUSH", "must act FREE", "must act ARC", "must act THROUGH", "today's at must act (j2 on shape S)"]) {
+    for (const k of ["alarm FREE", "alarm ARC", "alarm THROUGH", "must act FREE", "must act ARC", "must act THROUGH", "today's at must act (j2 on shape L)"]) {
       expect(counts[k] ?? 0, `${k}: ${JSON.stringify(counts)}`).toBeGreaterThan(0);
     }
   });
@@ -1145,7 +1104,7 @@ describe("ADR-089 step 7, plan §2.3: the alarm in play (arm J2)", () => {
           continue;
         }
         // Where they part, J2 sounds an alarm J2RW does not hold: a FREE man's, or a man no won rep created. So J2
-        // set it at a look, not at his push window, with no creation of his before it in the sequence (a won rep's
+        // set it at a look, with no creation of his before it in the sequence (a won rep's
         // creation comes before the beat look it brings; the side review of 2.3, readings-2).
         const x = alarmOf(a[k]!.label);
         expect(x, `${where}: ${a[k]!.label} against ${b[k]?.label ?? "-"}`).toBeDefined();

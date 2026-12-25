@@ -3,10 +3,11 @@
  * one run gives for the same seed (Iron Rule 4), and carries on from its own save.
  */
 import { describe, expect, it } from "vitest";
-import type { HostReply, NewFranchise, SaveFile } from "@ff/contracts";
+import type { CalendarStamp, HostReply, NewFranchise, SaveFile } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, officiatingFor, runRealSeason, seasonToPlay } from "@ff/calibration/host";
 import { buildLeague } from "@ff/franchise";
 import { createHost, nextStop, startingDuties, type Host } from "../src/index.js";
+import { hubView } from "../src/views.js";
 
 const SEED = "host-s1";
 const team = buildLeague(SEED).teams[2]!.id;
@@ -60,6 +61,43 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     expect(saveOf(loaded).world.season!.results).toEqual(save.world.season!.results);
   }, 120_000);
 
+  it("on the first day the schedule, the squad and the depth chart are there, and nothing is played", () => {
+    const h = play(0);
+    const first = saveOf(h);
+    expect(first.calendar).toMatchObject({ phase: "PRESEASON", week: 1, day: 1 });
+    expect(first.world.season!.results).toEqual([]);
+    const s = h.handle({ kind: "VIEW", window: "SCHEDULE" });
+    if (s.kind !== "VIEW" || s.view.window !== "SCHEDULE") throw new Error(JSON.stringify(s));
+    expect(s.view.view.games).toHaveLength(17);
+    expect(s.view.view.games.every((g) => g.result === undefined)).toBe(true);
+    const hub = h.handle({ kind: "VIEW", window: "HUB" });
+    if (hub.kind !== "VIEW" || hub.view.window !== "HUB") throw new Error(JSON.stringify(hub));
+    expect(hub.view.view.nextGame).toEqual(s.view.view.games[0]);
+    expect(hub.view.view.lastGame).toBeUndefined();
+    const roster = h.handle({ kind: "VIEW", window: "ROSTER" });
+    if (roster.kind !== "VIEW" || roster.view.window !== "ROSTER") throw new Error("no roster");
+    expect(roster.view.view.players.length).toBeGreaterThanOrEqual(45);
+    const depth = h.handle({ kind: "VIEW", window: "DEPTH_CHART" });
+    if (depth.kind !== "VIEW" || depth.view.window !== "DEPTH_CHART") throw new Error("no depth chart");
+    expect(depth.view.view.positions.find((p) => p.position === "QB")?.players.length).toBeGreaterThan(0);
+    // The season it opens is the one the later weeks carry on.
+    expect(first.world.season!.schedule).toEqual(save.world.season!.schedule);
+  }, 60_000);
+
+  it("every team a view names has its colors and its mark (ADR-099 D3)", () => {
+    const label = { colors: { primary: expect.stringMatching(/^#[0-9a-f]{6}$/), secondary: expect.stringMatching(/^#[0-9a-f]{6}$/) }, mark: expect.stringMatching(/^[a-z0-9-]+\.png$/) };
+    const list = createHost().handle({ kind: "LIST_TEAMS", seed: SEED });
+    if (list.kind !== "TEAMS") throw new Error(JSON.stringify(list));
+    for (const t of list.teams) expect(t).toMatchObject(label);
+    const s = host.handle({ kind: "VIEW", window: "SCHEDULE" });
+    if (s.kind !== "VIEW" || s.view.window !== "SCHEDULE") throw new Error(JSON.stringify(s));
+    expect(s.view.view.team).toMatchObject(label);
+    for (const g of s.view.view.games) expect(g.opponent).toMatchObject(label);
+    const table = host.handle({ kind: "VIEW", window: "STANDINGS" });
+    if (table.kind !== "VIEW" || table.view.window !== "STANDINGS") throw new Error(JSON.stringify(table));
+    for (const d of table.view.view.divisions) for (const r of d.rows) expect(r.team).toMatchObject(label);
+  });
+
   it("the save keeps the coach and his duties (H4)", () => {
     expect(save.campaign).toMatchObject({ mode: "HEAD_COACH", team, coachName: "Pat Doe", seats: ["COACH", "GM"] });
     expect(save.playedWith?.caller).toBe(DEFAULT_CALLER_VERSION);
@@ -86,6 +124,51 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     for (const d of r.view.view.divisions) expect(d.rows.map((x) => x.rank)).toEqual([1, 2, 3, 4]);
   });
 
+  /** The same franchise at the end of week 17: weeks 4 to 17 get made-up scores, so that no test has to play them, and no crews. */
+  function beforeTheLastWeek(): Host {
+    const at = saveOf(host);
+    const known = at.world.season!;
+    const one = known.results[0]!;
+    const madeUp = known.schedule.games.filter((g) => g.at.week > 3 && g.at.week < 18).map((g, i) => ({
+      gameId: g.gameId, home: g.home, away: g.away, homeScore: 10 + ((i * 7) % 23), awayScore: 10 + ((i * 11) % 19), reason: "REGULATION" as const,
+      seed: one.seed.replace(String(one.gameId), String(g.gameId)),
+    }));
+    const { run } = runRealSeason({
+      seed: SEED, season: known.season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: buildLeague(SEED),
+      resumeFrom: { ...known, results: [...known.results, ...madeUp] }, stopAfter: { season: known.season, phase: "REGULAR_SEASON", week: 17, day: 7 },
+    });
+    at.calendar = run.calendar;
+    at.world.season = run.state;
+    delete at.world.officiating;
+    const h = createHost();
+    ok(h.handle({ kind: "LOAD", saveText: JSON.stringify(at) }));
+    return h;
+  }
+
+  it("after the last week every team knows whether it is in and whom it plays; a division winner without a game is a top seed", () => {
+    const hubs = (of: SaveFile) => of.world.teams.map((t) => hubView({ ...of, campaign: { ...of.campaign!, team: t.id } }));
+    const h = beforeTheLastWeek();
+    ok(h.handle({ kind: "ADVANCE" }));
+    const set = saveOf(h);
+    expect(set.calendar).toMatchObject({ phase: "PLAYOFFS", week: 1, day: 1 });
+    expect(set.world.season!.results).toHaveLength(272);
+    const { seeds } = set.world.season!.bracket!;
+    const top = seeds.map((s) => s.teams[0]!);
+    const playing = seeds.flatMap((s) => s.teams.slice(1));
+    const winners = new Set(set.world.season!.standings.filter((r) => r.divisionRank === 1).map((r) => r.team));
+    for (const hub of hubs(set)) {
+      const { team } = hub.you.team;
+      expect(hub.nextGame?.kind, String(team)).toBe(playing.includes(team) ? "WILD_CARD" : undefined);
+      expect(winners.has(team) && hub.nextGame === undefined, String(team)).toBe(top.includes(team));
+    }
+
+    // The next Advance plays that round, and then the top seeds know whom they play too.
+    ok(h.handle({ kind: "ADVANCE" }));
+    const after = saveOf(h);
+    expect(after.calendar).toMatchObject({ phase: "PLAYOFFS", week: 1, day: 7 });
+    for (const hub of hubs(after).filter((x) => top.includes(x.you.team.team))) expect(hub.nextGame).toMatchObject({ kind: "DIVISIONAL", home: true });
+  }, 60_000);
+
   it("no view carries a player rating (ADR-098 §4)", () => {
     for (const window of ["HUB", "SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART"] as const) {
       const r = host.handle({ kind: "VIEW", window });
@@ -99,6 +182,16 @@ describe("the game host plays a season (ADR-098 S1)", () => {
 });
 
 describe("the host's plain answers", () => {
+  it("lists a seed's 32 teams before any franchise exists (H5), the same each time", () => {
+    const r = createHost().handle({ kind: "LIST_TEAMS", seed: SEED });
+    if (r.kind !== "TEAMS") throw new Error(JSON.stringify(r));
+    expect(r.teams).toHaveLength(32);
+    expect(new Set(r.teams.map((t) => t.team)).size).toBe(32);
+    expect(r.teams.map((t) => t.team)).toContain(team);
+    expect(createHost().handle({ kind: "LIST_TEAMS", seed: SEED })).toEqual(r);
+    expect(r.teams.every((t) => t.division !== "" && t.conference !== "")).toBe(true);
+  });
+
   it("asks for a franchise before anything else", () => {
     expect(createHost().handle({ kind: "ADVANCE" })).toEqual({ kind: "ERROR", message: "Start a new franchise or load a save first." });
   });
@@ -127,11 +220,13 @@ describe("the host's plain answers", () => {
 });
 
 describe("the calendar and the duties", () => {
-  it("advances a week at a time, into the playoffs after the last regular week", () => {
-    expect(nextStop({ season: 2027, phase: "PRESEASON", week: 1, day: 1 }, 18)).toEqual({ season: 2027, phase: "REGULAR_SEASON", week: 1, day: 7 });
-    expect(nextStop({ season: 2027, phase: "REGULAR_SEASON", week: 17, day: 7 }, 18)).toEqual({ season: 2027, phase: "REGULAR_SEASON", week: 18, day: 7 });
-    expect(nextStop({ season: 2027, phase: "REGULAR_SEASON", week: 18, day: 7 }, 18)).toEqual({ season: 2027, phase: "PLAYOFFS", week: 1, day: 7 });
-    expect(nextStop({ season: 2027, phase: "PLAYOFFS", week: 2, day: 7 }, 18)).toEqual({ season: 2027, phase: "PLAYOFFS", week: 3, day: 7 });
+  it("advances a week at a time; the last regular week runs on to the day the playoff field is set", () => {
+    const on = (phase: CalendarStamp["phase"], week: number, day: number): CalendarStamp => ({ season: 2027, phase, week, day });
+    expect(nextStop(on("PRESEASON", 1, 1), 18)).toEqual(on("REGULAR_SEASON", 1, 7));
+    expect(nextStop(on("REGULAR_SEASON", 16, 7), 18)).toEqual(on("REGULAR_SEASON", 17, 7));
+    expect(nextStop(on("REGULAR_SEASON", 17, 7), 18)).toEqual(on("PLAYOFFS", 1, 1));
+    expect(nextStop(on("PLAYOFFS", 1, 1), 18)).toEqual(on("PLAYOFFS", 1, 7));
+    expect(nextStop(on("PLAYOFFS", 1, 7), 18)).toEqual(on("PLAYOFFS", 2, 7));
   });
 
   it("the training season opens only play-calling in week 1 (Spec #13, ruled 2026-12-03); head coach opens all", () => {

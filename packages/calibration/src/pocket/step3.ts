@@ -71,7 +71,7 @@ import { positionsFromSnapshot } from "../knownTruth/pocketChannelShares.js";
 import { TWO_SECOND_BIN, type SimAccumulator } from "../metrics/collect.js";
 import { missSplitFigures, type MissSplitFigures } from "../metrics/pocketRows.js";
 import { AMENDMENTS_PATH, amendmentsDigest, entryOf, guardFor, openAmendmentsAtStep, STEP3_AMENDMENTS_DIGEST, type AmendmentsFile, type BaseMap } from "./amendments.js";
-import { armById, armRefusal, STEP2_ARM_IDS, STEP3_ARM_DEFS, STEP3_ARM_IDS, STEP3_RUN_IDS, type Arm, type ArmId } from "./arms.js";
+import { armById, armDefById, armRefusal, STEP2_ARM_IDS, STEP3_ARM_DEFS, STEP3_ARM_IDS, STEP3_RUN_IDS, type Arm, type ArmId } from "./arms.js";
 import { FILED_PATH, GUARD_CLASSES, type GuardClock, type IntMix } from "./bands.js";
 import type { ThrowClass } from "./constructs.js";
 import { flatBaseline, genSeason, goldenGames, type SeedSet } from "./corpus.js";
@@ -224,7 +224,7 @@ export const STAND_IN_DELTAS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /** Whether an arm plays `pocket-1.s3` (every C arm but C13). */
-export const isS3Arm = (id: ArmId): boolean => armById(id).rules === POCKET_1_S3_RULES;
+export const isS3Arm = (id: ArmId): boolean => armDefById(id).rules === POCKET_1_S3_RULES;
 
 /** How the step-3 report names each arm (plan §5.1's roles). */
 const BASE_LABELS: Readonly<Record<string, string>> = {
@@ -381,8 +381,8 @@ export function preflightStep3(filedPath: string, amendmentsPath: string, pin: s
   if (foreign.length > 0) refuse(`names ${foreign.join(", ")}, which step 3 does not grade (its arms are C1 to C16)`);
   const refused = ids.filter((id) => armRefusal(id) !== undefined);
   if (refused.length > 0) refuse(`grades ${refused.join(", ")}, which this build does not play: ${refused.map((id) => armRefusal(id)).join("; ")}`);
-  const differ = ids.filter((id) => bases[id] !== armById(id).base);
-  if (differ.length > 0) refuse(`reads ${differ.map((id) => `${id} against ${String(bases[id])}, and this build's arm against ${String(armById(id).base)}`).join("; ")}`);
+  const differ = ids.filter((id) => bases[id] !== armDefById(id).base);
+  if (differ.length > 0) refuse(`reads ${differ.map((id) => `${id} against ${String(bases[id])}, and this build's arm against ${String(armDefById(id).base)}`).join("; ")}`);
   const raw = (rule as unknown as Record<string, unknown>)["acceptedState"] as { readonly design?: unknown; readonly pricing?: unknown } | undefined;
   // The accepted state's arms are read off the run's records: each must be an arm a step-3 run plays,
   // or the grading would print it as not played instead of refusing the typo (review MEAS-N3).
@@ -885,13 +885,13 @@ export function planStep3(opts: { readonly arms?: readonly ArmId[]; readonly sha
 
 /** `--part1`'s run list: the playable `pocket-1.s3` arms (C13 plays pocket-1.s2 and has no part 1). */
 /** An arm times free runners from the picture (a free-run block): part 1 has untouched men to check on every corpus. */
-export const timesFromPicture = (id: ArmId): boolean => armById(id).tunables.blitzPickup.freeRun !== undefined;
+export const timesFromPicture = (id: ArmId): boolean => armDefById(id).step3?.freeRun !== undefined;
 
 /** An arm's reading can make a late block: the bundle carries one and the reading is not C (which runs none). */
 export function makesLateBlocks(id: ArmId): boolean {
-  const t = armById(id).tunables;
-  if (t.blitzPickup.lateBlock === undefined) return false;
-  const key = clockKeyOf(t);
+  const blocks = armDefById(id).step3;
+  if (blocks?.lateBlock === undefined) return false;
+  const key = clockKeyOf({ blitzPickup: blocks.freeRun === undefined ? {} : { freeRun: blocks.freeRun } } as Tunables);
   return key.d19 || key.reading !== "C";
 }
 
@@ -1106,7 +1106,7 @@ function figuresOf(r: Step3Record | undefined, league: League): Step1Figures {
 
 /** The step's groups for `renderStepReport`: each base with the C arms that read it, then the bases no C arm reads. */
 export function step3Groups(): readonly { readonly base: ArmId; readonly arms: readonly ArmId[] }[] {
-  return STEP3_BASE_IDS.map((base) => ({ base, arms: STEP3_PLAYABLE.filter((id) => armById(id).base === base) }));
+  return STEP3_BASE_IDS.map((base) => ({ base, arms: STEP3_PLAYABLE.filter((id) => armDefById(id).base === base) }));
 }
 
 /** Grades the records present against the filing as AM-2 amends part 1 and AM-3 maps the guard (pure). */
@@ -1230,7 +1230,7 @@ export function gradeStep3(records: Step3Records, file: FiledFile, guard: Step3G
   });
 
   // The step-2 stream checks, on every arm (M2 STREAM's rebuild on the arms that do not play pocket-1.s3).
-  const isPerRusher = (id: ArmId): boolean => armById(id).forcing === "PER_RUSHER";
+  const isPerRusher = (id: ArmId): boolean => armDefById(id).forcing === "PER_RUSHER";
   const selfExceptions = present.flatMap((x) => LEAGUES.flatMap((l) => {
     const f = x.r.s2[l].mustAct;
     const c = selfCheckOf(f);
@@ -1382,7 +1382,7 @@ export function gradeStep3(records: Step3Records, file: FiledFile, guard: Step3G
     }
   }
   for (const id of STEP3_PLAYABLE.filter((x) => !mapped.includes(x))) {
-    const base = armById(id).base;
+    const base = armDefById(id).base;
     if (base === undefined || !bothPresent(id, base)) continue;
     for (const league of LEAGUES) guardRows.push(guardRow(id, base, league, "information"));
   }
@@ -1437,7 +1437,7 @@ export function gradeStep3(records: Step3Records, file: FiledFile, guard: Step3G
   };
   const missingOf = (ids: readonly ArmId[], s: SeedSet = gradedSet): ArmId[] => ids.filter((id) => at(id, s) === undefined);
   const design = STEP3_DESIGN_ARM;
-  const designBase = armById(design).base!;
+  const designBase = armDefById(design).base!;
   const fromProof = (p: Step2Proof | undefined): Step2Verdict => (p === undefined ? "NOT PLAYED" : p.verdict);
   const unresolved: string[] = [];
   // A one-set run grades nothing (every verdict REPORTED): the graded clauses that read outside their
@@ -1651,7 +1651,7 @@ export function gradeStep3(records: Step3Records, file: FiledFile, guard: Step3G
       const resolvedOf = (g: { readonly gap: number | null; readonly se: number | null }): boolean => g.gap !== null && g.se !== null && g.se > 0 && Math.abs(g.gap) >= 2 * g.se;
       const g = pairedEtaGap(pairs);
       const c = pairedEtaGap(clockPairs);
-      alone.push({ arm: id, role: armById(id).role, league, ...g, resolved: resolvedOf(g), clock: { ...c, resolved: resolvedOf(c) } });
+      alone.push({ arm: id, role: armDefById(id).role, league, ...g, resolved: resolvedOf(g), clock: { ...c, resolved: resolvedOf(c) } });
     }
   }
 
@@ -1661,8 +1661,8 @@ export function gradeStep3(records: Step3Records, file: FiledFile, guard: Step3G
       ? []
       : [{ arm, against, league, seedSet: s, figures: figuresOf(at(arm, s), league), againstFigures: figuresOf(at(against, s), league), timeToThrow: ttt(arm, s, league), againstTimeToThrow: ttt(against, s, league), ...(label === undefined ? {} : { label }) }];
   const each = <T>(f: (league: League, s: SeedSet) => T[]): T[] => LEAGUES.flatMap((l) => sets.flatMap((s) => f(l, s)));
-  const headline = each((l, s) => [...comparison(design, designBase, l, s, "the design"), ...comparison(STEP3_PRICING_ARM, armById(STEP3_PRICING_ARM).base!, l, s, "pricing arm, never a design value")]);
-  const information = each((l, s) => STEP3_PLAYABLE.filter((id) => id !== design && id !== STEP3_PRICING_ARM).flatMap((id) => comparison(id, armById(id).base!, l, s, armById(id).role)));
+  const headline = each((l, s) => [...comparison(design, designBase, l, s, "the design"), ...comparison(STEP3_PRICING_ARM, armDefById(STEP3_PRICING_ARM).base!, l, s, "pricing arm, never a design value")]);
+  const information = each((l, s) => STEP3_PLAYABLE.filter((id) => id !== design && id !== STEP3_PRICING_ARM).flatMap((id) => comparison(id, armDefById(id).base!, l, s, armDefById(id).role)));
 
   // --- each arm ---
   const arms: Step3ArmCounts[] = [];
@@ -1685,7 +1685,7 @@ export function gradeStep3(records: Step3Records, file: FiledFile, guard: Step3G
           s3Problems: L.lateBlock === null || L.census === null ? [] : s3Problems({ lateBlock: L.lateBlock, census: L.census }),
         }];
       });
-      arms.push({ arm: labelOf(id), role: STEP3_BASE_IDS.includes(id) ? "re-played base" : armById(id).role, league, bySet });
+      arms.push({ arm: labelOf(id), role: STEP3_BASE_IDS.includes(id) ? "re-played base" : armDefById(id).role, league, bySet });
     }
   }
 
