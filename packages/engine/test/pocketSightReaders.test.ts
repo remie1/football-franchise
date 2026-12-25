@@ -18,8 +18,7 @@
  *    not registered now among them, and the catcher the roll's own terms), and none of it runs under
  *    `pocket-1.s6`, the all-off block or a part played alone (P-18c); the check refuses a ONE_ROLL tree, whose
  *    readers read the book with revision 2's readings (held in `pocketOneRoll.test.ts`).
- * 7. In play, what the stream shows: a NEVER contact is unseen and tilts BEHIND_NEVER; a bull rusher's
- *    hit is seen; a tree with no registration that rolls (LOOKS or ONE_ROLL) keeps every live man's
+ * 7. In play, what the stream shows: a NEVER contact is unseen and tilts BEHIND_NEVER; a tree with no registration that rolls (LOOKS or ONE_ROLL) keeps every live man's
  *    hit seen; J8 and J9 move the stream only from a tick on which their reading differs.
  *
  * The refused pairs of `sight.seen` and `caughtSeen` are held in `pocketRulesStep7.test.ts` (E1, the
@@ -160,16 +159,16 @@ import type { RebuiltTick } from "../src/sim/contactTick.js";
 import { caughtFactsOf, sideCatchOf, sideCatcherOf } from "../src/sim/outs.js";
 import type { CatchMan, SideCatchTerms } from "../src/sim/outs.js";
 import type { PocketForcing } from "../src/sim/pocketRules.js";
-import { SightBook, sightReadsOf } from "../src/sim/sight.js";
+import { sightReadsOf } from "../src/sim/sight.js";
 import type { SightGrade, SightReads, SightReadsArgs, SightView } from "../src/sim/sight.js";
 import type { LooksRegistration, Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls, RunSide } from "../src/types.js";
 import { makePlayer } from "./fixtures.js";
-import { BEAT_CLOCK_WITH_WINDOW, PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
+import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import { S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 import {
-  ALL_OFF_S7_TUNABLES,
+  ALL_OFF_S7L_TUNABLES,
   J2_TUNABLES,
   J3_TUNABLES,
   J4_TUNABLES,
@@ -177,10 +176,10 @@ import {
   J6_TUNABLES,
   J7_TUNABLES,
   J10_H0_TUNABLES,
-  J10_TUNABLES,
+  J10L_TUNABLES,
   LOOKS_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
+  S7LW_TUNABLES,
   S7_TUNABLES,
   SIGHT_FILED,
   playS7,
@@ -188,7 +187,6 @@ import {
   withStep7,
 } from "./step7Fixtures.js";
 import type { Step7Play } from "./step7Fixtures.js";
-import type { BeatClockTunables } from "../src/tunables.js";
 
 afterEach(() => {
   H.log.length = 0;
@@ -205,11 +203,10 @@ const h0With = (registration: LooksRegistration): Tunables => withStep7(withOuts
 const J1_H0 = h0With(LOOKS_FILED);
 const J8_H0 = h0With(looksAt(LOOKS_FILED.target, { readPenalty: "REGISTERED_ONLY" }));
 const J9_H0 = h0With(looksAt(LOOKS_FILED.target, { never: "LITERAL" }));
-/** Shape S with the push window (must act by the status), J1's looks at `target`. */
-const s7wAt = (target: number): Tunables => withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(target) } });
-/** J0's whole block on shape S, its own tree, with J1's looks at `target`. */
-const j0At = (target: number): Tunables => withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_FILED, registration: looksAt(target) } });
-const withFastBeat = (t: Tunables): Tunables => ({ ...t, passRush: { ...t.passRush, beatClock: { ...BEAT_CLOCK_WITH_WINDOW, thetaSeconds: 1 } as BeatClockTunables } });
+/** The step-7 test tree (must act by the status), J1's looks at `target`. */
+const s7At = (target: number): Tunables => withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { registration: looksAt(target) } });
+/** J0's whole block on the step-7 test tree, its own tree, with J1's looks at `target`. */
+const j0At = (target: number): Tunables => withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: { ...SIGHT_FILED, registration: looksAt(target) } });
 /**
  * The quarterback at decisionMaking 95: one read over the half-field rate a tick, so a read penalty
  * costs him a read (the fixtures' passers read at the rate, where `qb.minReadsPerTick` floors any
@@ -754,12 +751,13 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
       ["J8 on H0's tree, no look registers", h0With(looksAt(NEVER_REGISTERS, { readPenalty: "REGISTERED_ONLY" })), 6],
       ["J9 on H0's tree", J9_H0, 4],
       ["J9 on H0's tree, no look registers", h0With(looksAt(NEVER_REGISTERS, { never: "LITERAL" })), 6],
-      ["J1 on shape S", s7wAt(LOOKS_FILED.target), 4],
-      ["J1 on H0's tree, a hard target, a concept read at decisionMaking 95", h0With(looksAt(70)), 16, sharpConcept],
+      ["J1 on shape L", s7At(LOOKS_FILED.target), 4],
+      // 200 seeds: 60 reach no escape roll with a live man he has not registered on his side (MEASURED 2026-12-25).
+      ["J1 on H0's tree, a hard target, a concept read at decisionMaking 95", h0With(looksAt(70)), 200, sharpConcept],
       // R11's readers-1: under the alarm a STEP_UP pick sends a live ARC man round behind, his :return look can
       // miss at a hard target, and the next alarm's pick on the same tick can be an ESCAPE, so an escape roll
       // meets a man he graded and has not registered now (no J1 arm above meets one).
-      ["J0 on shape S, a hard target", j0At(70), 20],
+      ["J0 on shape L, a hard target", j0At(70), 20],
     ];
     for (const [name, tunables, seeds, passer] of arms) {
       for (const [fixture, build] of H0_FIXTURES) {
@@ -813,7 +811,7 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
 
   it("checkReaders has no ONE_ROLL case: J10's trees, whose readers read the book with revision 2's readings, are refused, not read as trees with no book", () => {
     for (const [name, tunables] of [
-      ["J10", J10_TUNABLES],
+      ["J10", J10L_TUNABLES],
       ["J10 on H0's tree", J10_H0_TUNABLES],
     ] as const) {
       expect(tunables.pocket.sight?.registration?.kind, name).toBe("ONE_ROLL");
@@ -825,7 +823,7 @@ describe("ADR-089 step 7, plan §2.2: in play, each reader reads what the rule g
     const reached: Record<string, number> = {};
     for (const [name, tunables, fixtures] of [
       ["pocket-1.s6", S6_TUNABLES, H0_FIXTURES],
-      ["the all-off block", ALL_OFF_S7_TUNABLES, PASS_FIXTURES],
+      ["the all-off block", ALL_OFF_S7L_TUNABLES, PASS_FIXTURES],
     ] as const) {
       for (const [fixture, build] of fixtures) {
         for (let i = 0; i < 6; i++) {
@@ -852,7 +850,7 @@ const contestOf = (play: Step7Play, rollRef: string | undefined) =>
   play.events.find((e) => e.event.type === "CHECK" && e.event.payload.checkKind === "arrival_contest" && e.event.payload.roll?.rngLabel === rollRef);
 
 describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
-  it("a NEVER contact: where no look registers, a live man's QB_HIT is unseen (a bull rusher's window aside) and his rated contest tilts BEHIND_NEVER, the quarterback's agility dropped", () => {
+  it("a NEVER contact: where no look registers, a live man's QB_HIT is unseen and his rated contest tilts BEHIND_NEVER, the quarterback's agility dropped", () => {
     const tunables = h0With(looksAt(NEVER_REGISTERS));
     expect(tunables.pocket.contact?.tilts.behindNever.on).toBe(true);
     let unseen = 0;
@@ -860,14 +858,10 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
     for (const [fixture, build] of H0_FIXTURES) {
       for (let i = 0; i < 24; i++) {
         const { state, calls } = build();
-        const spy = vi.spyOn(SightBook.prototype, "registerPush");
         const play = playS7(state, withDeclaredAlignments(state, calls, tunables), `never-${fixture}-${i}`, tunables);
-        const pushed = new Set(spy.mock.calls.map(([r]) => String(r)));
-        spy.mockRestore();
         for (const { hit } of hitsOf(play)) {
           if (hit.approach === "BLOCKED") continue;
-          expect(hit.seen, `${fixture} ${i} ${String(hit.rusher)}`).toBe(pushed.has(String(hit.rusher)));
-          if (hit.seen) continue;
+          expect(hit.seen, `${fixture} ${i} ${String(hit.rusher)}`).toBe(false);
           unseen += 1;
           const c = contestOf(play, hit.rollRef);
           if (c?.event.type !== "CHECK" || c.event.payload.opposedRoll === undefined) continue;
@@ -903,31 +897,12 @@ describe("ADR-089 step 7, plan §2.2: in play, what the stream shows", () => {
     expect(checked).toBeGreaterThan(20);
   });
 
-  it("a bull rusher's QB_HIT is seen: registered at his push window's first report with no look, even where no look registers", () => {
-    const tunables = withFastBeat(s7wAt(NEVER_REGISTERS));
-    let seen = 0;
-    for (let i = 0; i < 200; i++) {
-      const { state, calls } = buildBullRushScenario();
-      const spy = vi.spyOn(SightBook.prototype, "registerPush");
-      const play = playS7(state, withDeclaredAlignments(state, calls, tunables), `bull-${i}`, tunables);
-      const pushed = new Set(spy.mock.calls.map(([r]) => String(r)));
-      spy.mockRestore();
-      for (const { hit } of hitsOf(play)) {
-        if (hit.approach === "BLOCKED") continue;
-        expect(hit.seen, `bull-${i} ${String(hit.rusher)}`).toBe(pushed.has(String(hit.rusher)));
-        if (hit.approach === "PUSH" && hit.seen) seen += 1;
-      }
-    }
-    // MEASURED on these seeds: see the stage note.
-    expect(seen).toBeGreaterThan(10);
-  });
-
-  it("a tree with no registration that rolls (LOOKS or ONE_ROLL) keeps every live man's hit seen: the all-off block, pocket-1.s6, shape S without the sight block, and each part played alone on H0's tree (J2's alarm with FIRST_LOOK, J3 to J7), whose blocked catchers are seen too (step 6's SEEN), and on each part's plays no reader reads his sight", () => {
+  it("a tree with no registration that rolls (LOOKS or ONE_ROLL) keeps every live man's hit seen: the all-off block, pocket-1.s6, the step-7 tree without the sight block, and each part played alone on H0's tree (J2's alarm with FIRST_LOOK, J3 to J7), whose blocked catchers are seen too (step 6's SEEN), and on each part's plays no reader reads his sight", () => {
     let hits = 0;
     for (const [tunables, fixtures] of [
-      [ALL_OFF_S7_TUNABLES, PASS_FIXTURES],
+      [ALL_OFF_S7L_TUNABLES, PASS_FIXTURES],
       [S6_TUNABLES, H0_FIXTURES],
-      [withOuts(S7W_TUNABLES, OUTS_UNSEEN), PASS_FIXTURES],
+      [withOuts(S7LW_TUNABLES, OUTS_UNSEEN), PASS_FIXTURES],
     ] as const) {
       for (const [fixture, build] of fixtures) {
         for (let i = 0; i < 12; i++) {

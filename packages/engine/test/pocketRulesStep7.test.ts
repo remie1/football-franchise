@@ -10,8 +10,8 @@
  *    P21r (ruling F), all false, each declared once as a literal; a set that leaves them out reads them
  *    as those constants.
  * 3. The refusals by kind, each named: under legacy (`playsLegacyRules` false for a tree carrying
- *    either block), on kind T (`playsTodaysLine` false too), on shape L, on shape S without the push
- *    window, without the stamp; the feel block without the sight block; either without the outs
+ *    either block), on kind T (`playsTodaysLine` false too), on shape L with STEP7_ON_L withheld,
+ *    without the stamp; the feel block without the sight block; either without the outs
  *    block. A play handed a refused tree throws before any event.
  * 4. The gate (`step7Gate`), per leaf: each gated leaf refused by its own petition, every other
  *    granted, before the first die; the ungated leaves read under the build's own petitions (P-18c's
@@ -81,14 +81,14 @@ import { STEP7_ON_L_BUILT } from "../src/sim/pocketRules.js";
 import { DEFAULT_TUNABLES } from "../src/tunables.js";
 import type { FeelTunables, SightTunables, Tunables } from "../src/tunables.js";
 import { buildScenario } from "./fixtures.js";
-import { APPROACH_CARD, BEAT_CLOCK_WITH_WINDOW, L5_TUNABLES, RULE_SETS, SW_TUNABLES, S_TUNABLES, buildBullRushScenario, stamp, withBlocks } from "./pocketTunables.js";
-import { CONTACT_FILED, GRANTED, S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4S_TUNABLES, S4_TUNABLES, T_TUNABLES, withStep4 } from "./step4Fixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, restampS5 } from "./step5Fixtures.js";
-import { GRANTED_S6, OUTS_FILED, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
+import { APPROACH_CARD, L5_TUNABLES, RULE_SETS, buildBullRushScenario, stamp, withBlocks } from "./pocketTunables.js";
+import { CONTACT_FILED, GRANTED, S4C_TUNABLES, S4L_TUNABLES, S4M_TUNABLES, S4_TUNABLES, T_TUNABLES, withStep4 } from "./step4Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, restampS5 } from "./step5Fixtures.js";
+import { GRANTED_S6, OUTS_FILED, S6L_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 import {
   ALARM_TABLES_FILED,
   ALARM_TABLES_J2,
-  ALL_OFF_S7_TUNABLES,
+  ALL_OFF_S7L_TUNABLES,
   CONTACT_CHOICE_FILED,
   FEEL_CURVE,
   FEEL_FILED,
@@ -96,21 +96,17 @@ import {
   FIRST_LOOK,
   GRANTED_S7,
   HEMMED_FILED,
-  J0_TUNABLES,
-  J10_H0_TUNABLES,
-  ALL_OFF_S7L_TUNABLES,
-  GRANTED_S7_L,
   J0L_TUNABLES,
+  J10_H0_TUNABLES,
+  GRANTED_S7_L,
   JFL_TUNABLES,
-  J10_TUNABLES,
+  J10L_TUNABLES,
   S7LW_TUNABLES,
-  J1_TUNABLES,
-  JF1_TUNABLES,
-  JF_TUNABLES,
+  J1L_TUNABLES,
+  JF1L_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
   OUTS_UNSEEN,
-  S7W_TUNABLES,
   S7_TUNABLES,
   SIDESTEP_FILED,
   SIGHT_FILED,
@@ -119,7 +115,6 @@ import {
   appeal,
   playS7,
   withDeclaredAlignments,
-  withPushWindow,
   withStep7,
   withoutTraitBudget,
 } from "./step7Fixtures.js";
@@ -128,22 +123,22 @@ import type { QbDecisionRecordS7, Step7Choice } from "./step7Fixtures.js";
 const OLDER_SETS: readonly { readonly name: string; readonly tunables: Tunables }[] = [
   ...RULE_SETS,
   { name: "S4", tunables: S4_TUNABLES },
-  { name: "S4S", tunables: S4S_TUNABLES },
+  { name: "S4S", tunables: S4L_TUNABLES },
   { name: "S4L", tunables: S4L_TUNABLES },
   { name: "S4C", tunables: S4C_TUNABLES },
   { name: "S4M", tunables: S4M_TUNABLES },
   { name: "T", tunables: T_TUNABLES },
   { name: "S5", tunables: S5_TUNABLES },
-  { name: "S5S", tunables: S5S_TUNABLES },
+  { name: "S5S", tunables: S5L_TUNABLES },
   { name: "S5L", tunables: S5L_TUNABLES },
   { name: "S6", tunables: S6_TUNABLES },
-  { name: "S6S", tunables: S6S_TUNABLES },
+  { name: "S6S", tunables: S6L_TUNABLES },
   { name: "S6L", tunables: S6L_TUNABLES },
 ];
 
 const SIGHT_BLOCK = "the sight block (pocket.sight)";
 const FEEL_BLOCK = "the feel block (pocket.feel)";
-const ON_SHAPE_S_ONLY = "it is read on shape S with its push window only";
+const ON_CLOCK_ONLY = "it is read on the block clock only";
 
 /** A step-7 gate refusal, as `step7Gate` words it. */
 const gate = (what: string, petition: string, why: string): string => `@ff/engine: ${what} is refused until petition ${petition} is lifted: ${why}`;
@@ -193,22 +188,22 @@ function gateRefusal(sight: SightTunables | undefined, feel: FeelTunables | unde
 /** Step 6's granted set with every one of step 7's granted petitions given false: the build before the lift. */
 const WITHHELD_S7: ContractPetitions = Object.freeze({ ...GRANTED_S6, P13: false, P14: false, P15: false, P22: false, P23: false, P24: false });
 
-/** Shape S with its push window: the rules a granted tree reads. */
-function shapeS(tunables: Tunables, petitions: ContractPetitions = GRANTED_S7): Extract<PocketRules, { readonly kind: "S" }> {
+/** The rules a granted tree reads on the block clock. */
+function onClock(tunables: Tunables, petitions: ContractPetitions = GRANTED_S7): Extract<PocketRules, { readonly kind: "L" }> {
   const r = pocketRulesUnder(tunables, petitions);
-  if (r.kind !== "S") throw new Error(`not S: ${r.kind}`);
+  if (r.kind !== "L") throw new Error(`not L: ${r.kind}`);
   return r;
 }
 
-/** `S7W_TUNABLES` with step 6's blocked catcher unseen when unregistered, as a tree with a registration that rolls (LOOKS or ONE_ROLL) needs (ruling G). */
-const S7W_UNSEEN = withOuts(S7W_TUNABLES, OUTS_UNSEEN);
-/** A sight block on `S7W_TUNABLES`, the outs block's `caughtSeen` the one its registration needs. */
+/** `S7LW_TUNABLES` with step 6's blocked catcher unseen when unregistered, as a tree with a registration that rolls (LOOKS or ONE_ROLL) needs (ruling G). */
+const S7LW_UNSEEN = withOuts(S7LW_TUNABLES, OUTS_UNSEEN);
+/** A sight block on `S7LW_TUNABLES`, the outs block's `caughtSeen` the one its registration needs. */
 const sightTree = (sight: unknown): Tunables => {
   const kind = (sight as SightTunables | undefined)?.registration?.kind;
-  return withStep7(kind === "LOOKS" || kind === "ONE_ROLL" ? S7W_UNSEEN : S7W_TUNABLES, { sight });
+  return withStep7(kind === "LOOKS" || kind === "ONE_ROLL" ? S7LW_UNSEEN : S7LW_TUNABLES, { sight });
 };
-/** A feel block on `S7W_TUNABLES` beside an empty sight block. */
-const feelTree = (feel: unknown): Tunables => withStep7(S7W_TUNABLES, { sight: {}, feel });
+/** A feel block on `S7LW_TUNABLES` beside an empty sight block. */
+const feelTree = (feel: unknown): Tunables => withStep7(S7LW_TUNABLES, { sight: {}, feel });
 
 describe("ADR-089 step 7: the sight and feel blocks are absent by default", () => {
   it("DEFAULT_TUNABLES has no pocket.sight or pocket.feel, not even as an undefined key, and legacy stays the bare LEGACY", () => {
@@ -279,43 +274,43 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
     // Left out, each reads as its constant (true since the lift): the tree is read; given false it is refused, in the same order.
     const { P13r: _p13r, ...withoutP13r } = GRANTED_S7;
     const { P21r: _p21r, ...withoutP21r } = GRANTED_S7;
-    expect(shapeS(tree, withoutP13r).sight?.registration).toBe(ONE_ROLL_FILED);
-    expect(shapeS(tree, withoutP21r).sight?.registration).toBe(ONE_ROLL_FILED);
+    expect(onClock(tree, withoutP13r).sight?.registration).toBe(ONE_ROLL_FILED);
+    expect(onClock(tree, withoutP21r).sight?.registration).toBe(ONE_ROLL_FILED);
     // The order: P13 out, P13's words; P13 in and P13r out, P13r's; both in and P21r out, P21r's.
     expect(refusalUnder(tree, { ...GRANTED_S7, P13: false, P13r: false, P21r: false })).toBe(ONE_ROLL_GATE);
     expect(refusalUnder(tree, { ...GRANTED_S7, P13r: false, P21r: false })).toBe(P13R_GATE);
     // Right after P13's check, before the later leaves: on J10's whole block, with the slide's and the sidestep's petitions out too, P13r's words, then P21r's.
-    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S7, P13r: false, P14: false, P15: false })).toBe(P13R_GATE);
-    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S7, P21r: false, P14: false, P15: false })).toBe(P21R_GATE);
+    expect(refusalUnder(J10L_TUNABLES, { ...GRANTED_S7, P13r: false, P14: false, P15: false })).toBe(P13R_GATE);
+    expect(refusalUnder(J10L_TUNABLES, { ...GRANTED_S7, P21r: false, P14: false, P15: false })).toBe(P21R_GATE);
     // Under the build's own petitions every one is lifted (P13r and P21r with the owner's yes of 2026-12-16): the tree is read and played.
-    expect(shapeS(tree).sight?.registration).toBe(ONE_ROLL_FILED);
-    expect(pocketRulesOf(J10_TUNABLES).kind).toBe("S");
+    expect(onClock(tree).sight?.registration).toBe(ONE_ROLL_FILED);
+    expect(pocketRulesOf(J10L_TUNABLES).kind).toBe("L");
     {
       const { state, calls } = buildScenario();
-      expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "one-roll-build", J10_TUNABLES)).not.toThrow();
+      expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10L_TUNABLES), "one-roll-build", J10L_TUNABLES)).not.toThrow();
     }
     // LOOKS and FIRST_LOOK reach neither: with both out they are read.
     for (const registration of [LOOKS_FILED, FIRST_LOOK]) {
-      expect(shapeS(sightTree({ registration }), { ...GRANTED_S7, P13r: false, P21r: false }).sight?.registration).toBe(registration);
+      expect(onClock(sightTree({ registration }), { ...GRANTED_S7, P13r: false, P21r: false }).sight?.registration).toBe(registration);
     }
     // A play withholding P13r alone is refused before any event, its recorder untouched.
     const { state, calls } = buildScenario();
     expect(() =>
-      simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "one-roll-p13r", J10_TUNABLES, { petitions: { ...GRANTED_S7, P13r: false } }),
+      simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J10L_TUNABLES), "one-roll-p13r", J10L_TUNABLES, { petitions: { ...GRANTED_S7, P13r: false } }),
     ).toThrow(P13R_GATE.slice("@ff/engine: ".length));
   });
 
   it("a set that leaves step 7's petitions out reads them as their constants (true): step 6's granted set reads every gated leaf but ONE_ROLL's; one that gives them false refuses each by its own petition", () => {
     // GRANTED_S6 grants P21 and leaves P13 to P24 out: they read as true, so JF is read.
-    expect(shapeS(JF_TUNABLES, GRANTED_S6).feel).toBe(FEEL_FILED);
-    expect(shapeS(feelTree(FEEL_FILED), GRANTED_S6).feel).toBe(FEEL_FILED);
+    expect(onClock(JFL_TUNABLES, GRANTED_S6).feel).toBe(FEEL_FILED);
+    expect(onClock(feelTree(FEEL_FILED), GRANTED_S6).feel).toBe(FEEL_FILED);
     // Given false, the first refusal is the registration's.
-    expect(refusalUnder(JF_TUNABLES, WITHHELD_S7)).toBe(LOOKS_GATE);
+    expect(refusalUnder(JFL_TUNABLES, WITHHELD_S7)).toBe(LOOKS_GATE);
     expect(refusalUnder(feelTree(FEEL_FILED), WITHHELD_S7)).toBe(GUESS_GATE);
     // The one roll's two read as their constants (true) when a set leaves them out, so ONE_ROLL is read under step 6's set; given false it is refused by name.
-    expect(shapeS(J10_TUNABLES, GRANTED_S6).sight).toBe(J10_TUNABLES.pocket.sight);
-    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S6, P13r: false })).toMatch(/petition P13r is lifted/);
-    expect(refusalUnder(J10_TUNABLES, { ...GRANTED_S6, P13r: true, P21r: false })).toMatch(/petition P21r is lifted/);
+    expect(onClock(J10L_TUNABLES, GRANTED_S6).sight).toBe(J10L_TUNABLES.pocket.sight);
+    expect(refusalUnder(J10L_TUNABLES, { ...GRANTED_S6, P13r: false })).toMatch(/petition P13r is lifted/);
+    expect(refusalUnder(J10L_TUNABLES, { ...GRANTED_S6, P13r: true, P21r: false })).toMatch(/petition P21r is lifted/);
     for (const petition of ["P13", "P14", "P15", "P22", "P23", "P24"] as const) {
       const { [petition]: _left, ...without } = GRANTED_S7;
       expect(Object.keys(without), petition).not.toContain(petition);
@@ -323,11 +318,11 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
   });
 
   it("under the build's petitions J0 and JF are read; with step 7's withheld they name step 7's petitions in the gate's order as each is granted", () => {
-    expect(shapeS(J0_TUNABLES, GRANTED_S6).sight).toBe(SIGHT_FILED);
-    expect(pocketRulesOf(J0_TUNABLES).kind).toBe("S");
-    expect(pocketRulesOf(JF_TUNABLES).kind).toBe("S");
+    expect(onClock(J0L_TUNABLES, GRANTED_S6).sight).toBe(SIGHT_FILED);
+    expect(pocketRulesOf(J0L_TUNABLES).kind).toBe("L");
+    expect(pocketRulesOf(JFL_TUNABLES).kind).toBe("L");
     // Step 6's P21 is still read first when it alone is withheld.
-    expect(refusalUnder(J0_TUNABLES, { ...GRANTED_S6, P21: false })).toBe(P21_GATE);
+    expect(refusalUnder(J0L_TUNABLES, { ...GRANTED_S6, P21: false })).toBe(P21_GATE);
     const order: readonly (readonly [Partial<Record<"P13" | "P14" | "P15" | "P22" | "P23" | "P24", true>>, string])[] = [
       [{}, LOOKS_GATE],
       [{ P13: true }, SLIDE_GATE],
@@ -336,10 +331,10 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
       [{ P13: true, P14: true, P15: true, P22: true }, HEMMED_GATE],
       [{ P13: true, P14: true, P15: true, P22: true, P24: true }, GROUNDING_GATE],
     ];
-    for (const [granted, message] of order) expect(refusalUnder(JF_TUNABLES, { ...WITHHELD_S7, ...granted }), message).toBe(message);
-    expect(shapeS(JF_TUNABLES, { ...WITHHELD_S7, P13: true, P14: true, P15: true, P22: true, P24: true, P23: true }).feel).toBe(FEEL_FILED);
+    for (const [granted, message] of order) expect(refusalUnder(JFL_TUNABLES, { ...WITHHELD_S7, ...granted }), message).toBe(message);
+    expect(onClock(JFL_TUNABLES, { ...WITHHELD_S7, P13: true, P14: true, P15: true, P22: true, P24: true, P23: true }).feel).toBe(FEEL_FILED);
     // J0 needs the first half's three alone (and P21).
-    expect(shapeS(J0_TUNABLES, { ...WITHHELD_S7, P13: true, P14: true, P15: true }).sight).toBe(SIGHT_FILED);
+    expect(onClock(J0L_TUNABLES, { ...WITHHELD_S7, P13: true, P14: true, P15: true }).sight).toBe(SIGHT_FILED);
     // P13's leaves in order: the registration, the alarm, the contact choice.
     const { registration: _r, ...noRegistration } = SIGHT_FILED;
     const { alarm: _a, ...noAlarm } = noRegistration;
@@ -350,10 +345,10 @@ describe("ADR-089 step 7: the granted petitions are lifted and the one roll's ar
 
 const GRANTED_S7_NOT_L: ContractPetitions = Object.freeze({ ...GRANTED_S7, STEP7_ON_L: false });
 
-describe("ADR-089 step 7: refused on every shape but S with its push window, and without the stamp, never ignored", () => {
+describe("ADR-089 step 7: refused on every shape it is not read on, and without the stamp, never ignored", () => {
   it("under legacy: playsLegacyRules is false for a tree carrying either block, and pocketRulesOf refuses it by name", () => {
     const noClock = (block: string): string =>
-      `@ff/engine: ${block} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shape S with its push window only`;
+      `@ff/engine: ${block} without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only`;
     for (const [blocks, named] of [
       [{ sight: SIGHT_FILED }, SIGHT_BLOCK],
       [{ sight: {} }, SIGHT_BLOCK],
@@ -379,7 +374,7 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
       expect(playsTodaysLine(t)).toBe(false);
       expect(playsLegacyRules(t)).toBe(false);
       for (const petitions of [undefined, GRANTED_S7]) {
-        expect(refusalUnder(t, petitions)).toBe(`@ff/engine: ${named} on today's line plus contact (kind T), which has no block clock; ${ON_SHAPE_S_ONLY}`);
+        expect(refusalUnder(t, petitions)).toBe(`@ff/engine: ${named} on today's line plus contact (kind T), which has no block clock; ${ON_CLOCK_ONLY}`);
       }
     }
     const plain = pocketRulesUnder(T_TUNABLES, GRANTED_S7);
@@ -387,9 +382,9 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
     expect([plain.sight, plain.feel]).toEqual([undefined, undefined]);
   });
 
-  it("on shape L: refused by name (no push window there, and a PUSH rusher is a rep that reported BEATEN before it won)", () => {
+  it("on shape L with STEP7_ON_L withheld: refused by name", () => {
     const onL = (block: string): string =>
-      `@ff/engine: ${block} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; ${ON_SHAPE_S_ONLY}`;
+      `@ff/engine: ${block} on shape L (passRush.repClock) is refused while STEP7_ON_L is withheld: the doc text of a bull rusher's registration there is not in contracts`;
     for (const base of [S6L_TUNABLES, withOuts(S6L_TUNABLES, OUTS_UNSEEN), L5_TUNABLES, S5L_TUNABLES]) {
       // L is refused only when the seam says so: STEP7_ON_L is true when left out (P25r, contracts 01d74c8).
       for (const petitions of [GRANTED_S7_NOT_L]) {
@@ -403,28 +398,15 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
     expect([l.sight, l.feel]).toEqual([undefined, undefined]);
   });
 
-  it("on shape S without the push window: refused by name", () => {
-    const noWindow = (block: string): string => `@ff/engine: ${block} on shape S without the push window (passRush.beatClock.pushWindow); ${ON_SHAPE_S_ONLY}`;
-    for (const base of [S6S_TUNABLES, withOuts(S6S_TUNABLES, OUTS_UNSEEN), S_TUNABLES, S5S_TUNABLES]) {
-      expect(base.passRush.beatClock?.pushWindow).toBeUndefined();
-      for (const petitions of [undefined, GRANTED_S7]) {
-        expect(refusalUnder(withStep7(base, { sight: SIGHT_FILED }), petitions)).toBe(noWindow(SIGHT_BLOCK));
-        expect(refusalUnder(withStep7(base, { feel: FEEL_TRUTH }), petitions)).toBe(noWindow(FEEL_BLOCK));
-      }
-    }
-    // The same tree with the window is read.
-    expect(shapeS(withStep7(withPushWindow(S6S_TUNABLES), { sight: {} })).sight).toEqual({});
-  });
-
   it("without its stamp: refused by name", () => {
     for (const [blocks, named] of [
       [{ sight: {} }, SIGHT_BLOCK],
       [{ feel: FEEL_TRUTH }, FEEL_BLOCK],
     ] as const) {
-      const bare = withBlocks(withStep7(DEFAULT_TUNABLES, blocks), { beatClock: BEAT_CLOCK_WITH_WINDOW, approach: APPROACH_CARD });
+      const bare = withBlocks(withStep7(DEFAULT_TUNABLES, blocks), { repClock: { fullExpressionSeconds: 5 }, approach: APPROACH_CARD });
       expect(refusalUnder(bare, GRANTED_S7)).toBe(`@ff/engine: ${named} without its rules stamp (engineRules { name, overlayDigest })`);
     }
-    for (const base of [J0_TUNABLES, JF_TUNABLES, ALL_OFF_S7_TUNABLES]) {
+    for (const base of [J0L_TUNABLES, JFL_TUNABLES, ALL_OFF_S7L_TUNABLES]) {
       const unstamped: Tunables = { ...base };
       delete (unstamped as { engineRules?: unknown }).engineRules;
       expect(refusalUnder(unstamped, GRANTED_S7)).toMatch(/without its rules stamp \(engineRules \{ name, overlayDigest \}\)/);
@@ -433,7 +415,7 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
 
   it("the feel block without the sight block is refused by name: his guess is of a man he has registered", () => {
     const message = `@ff/engine: ${FEEL_BLOCK} without ${SIGHT_BLOCK}: his guess is of a man he has registered, so the second half builds on the first`;
-    for (const base of [S7W_TUNABLES, S7_TUNABLES]) {
+    for (const base of [S7LW_TUNABLES, S7_TUNABLES]) {
       for (const feel of [FEEL_TRUTH, FEEL_FILED]) {
         for (const petitions of [undefined, GRANTED_S7]) expect(refusalUnder(withStep7(base, { feel }), petitions)).toBe(message);
       }
@@ -443,9 +425,9 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
   it("either block without the outs block is refused by name: step 7 builds on step 6", () => {
     const message = (blocks: string): string =>
       `@ff/engine: ${blocks} without the outs block (pocket.outs): step 7 builds on step 6 (the contact choice reads the in-pocket throwaway rule, the slide the side he breaks to, and the hemmed-in pick takes the spent case's place)`;
-    const noOuts = restampS5(withPushWindow(S5S_TUNABLES), "fnv1a:7f700004", "pocket-1.s7");
+    const noOuts = restampS5(S5L_TUNABLES, "fnv1a:7f700004", "pocket-1.s7");
     expect(noOuts.pocket.outs).toBeUndefined();
-    for (const base of [SW_TUNABLES, noOuts]) {
+    for (const base of [L5_TUNABLES, noOuts]) {
       for (const petitions of [undefined, GRANTED_S7]) {
         expect(refusalUnder(withStep7(base, { sight: {} }), petitions)).toBe(message(SIGHT_BLOCK));
         expect(refusalUnder(withStep7(base, { sight: SIGHT_FILED }), petitions)).toBe(message(SIGHT_BLOCK));
@@ -456,7 +438,7 @@ describe("ADR-089 step 7: refused on every shape but S with its push window, and
 
   it("a play handed a refused tree throws before any event, and the recorder takes nothing", () => {
     const { state, calls } = buildScenario();
-    for (const t of [withStep7(DEFAULT_TUNABLES, { sight: {} }), withStep7(S6L_TUNABLES, { sight: {} }), withStep7(S6S_TUNABLES, { sight: {} }), withStep7(S7W_TUNABLES, { feel: FEEL_TRUTH })]) {
+    for (const t of [withStep7(DEFAULT_TUNABLES, { sight: {} }), withStep7(S6L_TUNABLES, { sight: {} }), withStep7(S7LW_TUNABLES, { feel: FEEL_TRUTH })]) {
       // Shape L is read by default now; its refusal is kept by naming STEP7_ON_L: false.
       if (t.passRush.repClock === undefined) expect(() => simulatePassPlay(state, calls, "s7-refused", t)).toThrow(PocketRulesError);
       expect(() => simulatePassPlayWith(state, calls, "s7-refused", t, { petitions: GRANTED_S7_NOT_L })).toThrow(PocketRulesError);
@@ -493,10 +475,10 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
       expect(refusalUnder(tunables, { ...GRANTED_S7, [petition]: false }), leaf).toBe(message);
       const { [petition]: _left, ...without } = GRANTED_S7;
       // Left out, the petition reads as its constant: true since the lift, so the leaf is read.
-      expect(shapeS(tunables, without).sight, leaf).toBe(tunables.pocket.sight);
+      expect(onClock(tunables, without).sight, leaf).toBe(tunables.pocket.sight);
       // The build lifts every one of them, the one roll's (P13r, P21r) too: each leaf is read under the build's own petitions.
-      expect(pocketRulesOf(tunables).kind, leaf).toBe("S");
-      const r = shapeS(tunables);
+      expect(pocketRulesOf(tunables).kind, leaf).toBe("L");
+      const r = onClock(tunables);
       expect(r.sight, leaf).toBe(tunables.pocket.sight);
       expect(r.feel, leaf).toBe(tunables.pocket.feel);
     }
@@ -504,8 +486,8 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
 
   it("a play under a tree the build refuses throws the gate's refusal before any event, its recorder untouched", () => {
     const { state, calls } = buildScenario();
-    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "s7-gate", J10_TUNABLES)).not.toThrow();
-    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "s7-gate", J10_TUNABLES, { petitions: { ...GRANTED_S7, P13r: false } })).toThrow("until petition P13r is lifted");
+    expect(() => simulatePassPlay(state, withDeclaredAlignments(state, calls, J10L_TUNABLES), "s7-gate", J10L_TUNABLES)).not.toThrow();
+    expect(() => simulatePassPlayWith(state, withDeclaredAlignments(state, calls, J10L_TUNABLES), "s7-gate", J10L_TUNABLES, { petitions: { ...GRANTED_S7, P13r: false } })).toThrow("until petition P13r is lifted");
     for (const { leaf, tunables, petition, message } of GATED) {
       expect(() => simulatePassPlayWith(state, calls, "s7-gate", tunables, { petitions: { ...GRANTED_S7, [petition]: false } }), leaf).toThrow(
         message.slice("@ff/engine: ".length),
@@ -514,10 +496,10 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
   });
 
   it("the ungated leaves are read under the build's own petitions: FIRST_LOOK alone, D15's tie, the step-up sizing, the signs and the feel at the truth (P-18c's tree among them)", () => {
-    const allOff = pocketRulesOf(ALL_OFF_S7_TUNABLES);
-    if (allOff.kind !== "S") throw new Error("not S");
+    const allOff = pocketRulesOf(ALL_OFF_S7L_TUNABLES);
+    if (allOff.kind !== "L") throw new Error("not L");
     expect(allOff.sight).toEqual({});
-    expect(allOff.sight).toBe(ALL_OFF_S7_TUNABLES.pocket.sight);
+    expect(allOff.sight).toBe(ALL_OFF_S7L_TUNABLES.pocket.sight);
     expect(allOff.feel).toBe(FEEL_TRUTH);
     expect(allOff.outs?.caughtSeen).toBe("SEEN");
     const ungated: readonly SightTunables[] = [
@@ -529,15 +511,15 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
       { registration: FIRST_LOOK, tieBreak: "SLIDE_SIDE_THEN_FIRST_READ", stepUpSizing: { yardsPerSecond: 7, walk: "ARC_OR_EDGE_NOT_THROUGH" }, signs: { poiseOffHold: true } },
     ];
     for (const sight of ungated) {
-      const r = pocketRulesOf(withStep7(S7W_TUNABLES, { sight }));
-      if (r.kind !== "S") throw new Error("not S");
+      const r = pocketRulesOf(withStep7(S7LW_TUNABLES, { sight }));
+      if (r.kind !== "L") throw new Error("not L");
       expect(r.sight).toBe(sight);
-      expect(pocketRulesOf(withStep7(S7W_TUNABLES, { sight, feel: FEEL_TRUTH })).kind).toBe("S");
+      expect(pocketRulesOf(withStep7(S7LW_TUNABLES, { sight, feel: FEEL_TRUTH })).kind).toBe("L");
     }
     // The grounding count needs no P23: with the hemmed-in pick granted (P24), COUNT is read and CALL refused.
     const count = feelTree({ guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "COUNT" });
-    expect(shapeS(count, { ...GRANTED_S7, P23: false }).feel?.grounding).toBe("COUNT");
-    expect(shapeS(count, { ...GRANTED_S6, P24: true, P23: false }).feel?.grounding).toBe("COUNT");
+    expect(onClock(count, { ...GRANTED_S7, P23: false }).feel?.grounding).toBe("COUNT");
+    expect(onClock(count, { ...GRANTED_S6, P24: true, P23: false }).feel?.grounding).toBe("COUNT");
     const call = feelTree({ guess: "TRUTH", boxFeel: "TRUTH", hemmed: HEMMED_FILED, grounding: "CALL" });
     expect(refusalUnder(call, { ...GRANTED_S6, P24: true, P23: false })).toBe(GROUNDING_GATE);
   });
@@ -583,24 +565,24 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
     }
   });
 
-  it("granted, shape S with its push window reads both blocks, the tunables' own objects, in frozen rules; the stamp's name decides nothing", () => {
-    const r = shapeS(JF_TUNABLES);
+  it("granted, the block clock reads both blocks, the tunables' own objects, in frozen rules; the stamp's name decides nothing", () => {
+    const r = onClock(JFL_TUNABLES);
     expect(r.sight).toBe(SIGHT_FILED);
     expect(r.feel).toBe(FEEL_FILED);
     expect(r.outs).toBe(OUTS_UNSEEN);
     expect(Object.isFrozen(r)).toBe(true);
-    expect(r.rules).toEqual({ name: "pocket-1.s7", overlayDigest: "fnv1a:7f700002" });
-    expect(playsLegacyRules(JF_TUNABLES)).toBe(false);
-    expect(playsTodaysLine(JF_TUNABLES)).toBe(false);
+    expect(r.rules).toEqual({ name: "pocket-1.s7", overlayDigest: "fnv1a:7f700003" });
+    expect(playsLegacyRules(JFL_TUNABLES)).toBe(false);
+    expect(playsTodaysLine(JFL_TUNABLES)).toBe(false);
     // The design's shape (the s3 bundle with every later block) reads them too.
     const design = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED, feel: FEEL_FILED });
-    expect(shapeS(design).sight).toBe(SIGHT_FILED);
-    expect(shapeS(design).feel).toBe(FEEL_FILED);
+    expect(onClock(design).sight).toBe(SIGHT_FILED);
+    expect(onClock(design).feel).toBe(FEEL_FILED);
     // Read under any pocket-1 name: the leaves decide, never the stamp's name.
     for (const name of ["pocket-1.s1", "pocket-1.s6", "pocket-1.s7"]) {
-      const renamed = restampS5(JF_TUNABLES, "fnv1a:7f700005", name);
-      expect(shapeS(renamed).sight, name).toBe(SIGHT_FILED);
-      expect(shapeS(renamed).rules, name).toEqual({ name, overlayDigest: "fnv1a:7f700005" });
+      const renamed = restampS5(JFL_TUNABLES, "fnv1a:7f700005", name);
+      expect(onClock(renamed).sight, name).toBe(SIGHT_FILED);
+      expect(onClock(renamed).rules, name).toEqual({ name, overlayDigest: "fnv1a:7f700005" });
     }
   });
 });
@@ -608,8 +590,8 @@ describe("ADR-089 step 7: the gate, per leaf, before the first die", () => {
 describe("ADR-089 step 7: the blocks' dials", () => {
   const sightRefusal = (sight: unknown): string => refusalUnder(sightTree(sight), GRANTED_S7);
   const feelRefusal = (feel: unknown): string => refusalUnder(feelTree(feel), GRANTED_S7);
-  const sightRead = (sight: unknown): SightTunables | undefined => shapeS(sightTree(sight)).sight;
-  const feelRead = (feel: unknown): FeelTunables | undefined => shapeS(feelTree(feel)).feel;
+  const sightRead = (sight: unknown): SightTunables | undefined => onClock(sightTree(sight)).sight;
+  const feelRead = (feel: unknown): FeelTunables | undefined => onClock(feelTree(feel)).feel;
 
   it("each block is an object, and a key it does not have is refused by name", () => {
     expect(sightRefusal("on")).toBe(`@ff/engine: ${SIGHT_BLOCK} must be an object, got on`);
@@ -912,10 +894,10 @@ describe("ADR-089 step 7: the blocks' dials", () => {
 
   it("a bad dial is named before any gate, with every petition or none", () => {
     for (const petitions of [undefined, GRANTED_S6, GRANTED_S7]) {
-      expect(refusalUnder(withStep7(J0_TUNABLES, { sight: { ...SIGHT_FILED, tieBreak: "PARITY" } }), petitions)).toBe(
+      expect(refusalUnder(withStep7(J0L_TUNABLES, { sight: { ...SIGHT_FILED, tieBreak: "PARITY" } }), petitions)).toBe(
         "@ff/engine: D15's tie (pocket.sight.tieBreak) is PARITY, which is not one of SLIDE_SIDE_THEN_FIRST_READ",
       );
-      expect(refusalUnder(withStep7(JF_TUNABLES, { feel: { ...FEEL_FILED, grounding: "FLAG" } }), petitions)).toMatch(/the grounding answer \(pocket\.feel\.grounding\) is FLAG/);
+      expect(refusalUnder(withStep7(JFL_TUNABLES, { feel: { ...FEEL_FILED, grounding: "FLAG" } }), petitions)).toMatch(/the grounding answer \(pocket\.feel\.grounding\) is FLAG/);
     }
   });
 });
@@ -929,39 +911,39 @@ describe("ADR-089 step 7: the refusals across blocks", () => {
     const unseenWithout =
       "@ff/engine: pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED on a tree carrying the sight block without its seen (a registration that rolls, LOOKS or ONE_ROLL): a blocked catcher he has not registered is unseen only where a live man he has not registered is too";
     for (const petitions of [undefined, GRANTED_S7]) {
-      expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: SIGHT_FILED }), petitions)).toBe(seenWithSeen);
-      expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: { registration: LOOKS_FILED } }), petitions)).toBe(seenWithSeen);
-      expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: SIGHT_J10 }), petitions)).toBe(oneRollWithSeen);
-      expect(refusalUnder(withStep7(S7W_TUNABLES, { sight: { registration: ONE_ROLL_FILED } }), petitions)).toBe(oneRollWithSeen);
+      expect(refusalUnder(withStep7(S7LW_TUNABLES, { sight: SIGHT_FILED }), petitions)).toBe(seenWithSeen);
+      expect(refusalUnder(withStep7(S7LW_TUNABLES, { sight: { registration: LOOKS_FILED } }), petitions)).toBe(seenWithSeen);
+      expect(refusalUnder(withStep7(S7LW_TUNABLES, { sight: SIGHT_J10 }), petitions)).toBe(oneRollWithSeen);
+      expect(refusalUnder(withStep7(S7LW_TUNABLES, { sight: { registration: ONE_ROLL_FILED } }), petitions)).toBe(oneRollWithSeen);
       for (const sight of [{}, { registration: FIRST_LOOK }, { signs: { poiseOffHold: true } }]) {
-        expect(refusalUnder(withStep7(S7W_UNSEEN, { sight }), petitions)).toBe(unseenWithout);
+        expect(refusalUnder(withStep7(S7LW_UNSEEN, { sight }), petitions)).toBe(unseenWithout);
       }
     }
     // Each answer with its own registration is read: a registration that rolls with UNSEEN (J1, J0, J10), the rest
     // with SEEN (J2 to J7, P-18c).
     for (const registration of [LOOKS_FILED, ONE_ROLL_FILED]) {
-      expect(shapeS(withStep7(S7W_UNSEEN, { sight: { registration } })).outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+      expect(onClock(withStep7(S7LW_UNSEEN, { sight: { registration } })).outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
     }
     // ONE_ROLL on UNSEEN passes the pair rule: with P21 granted and P13 out it reaches the gate, and under step 7's
     // petitions J10's tree plays.
-    expect(refusalUnder(withStep7(S7W_UNSEEN, { sight: { registration: ONE_ROLL_FILED } }), { ...GRANTED_S6, P13: false })).toBe(ONE_ROLL_GATE);
+    expect(refusalUnder(withStep7(S7LW_UNSEEN, { sight: { registration: ONE_ROLL_FILED } }), { ...GRANTED_S6, P13: false })).toBe(ONE_ROLL_GATE);
     const { state, calls } = buildScenario();
-    expect(() => playS7(state, withDeclaredAlignments(state, calls, J10_TUNABLES), "pair-one-roll", J10_TUNABLES)).not.toThrow();
+    expect(() => playS7(state, withDeclaredAlignments(state, calls, J10L_TUNABLES), "pair-one-roll", J10L_TUNABLES)).not.toThrow();
     for (const sight of [{}, { registration: FIRST_LOOK }]) {
-      expect(shapeS(withStep7(S7W_TUNABLES, { sight })).outs?.caughtSeen).toBe("SEEN");
+      expect(onClock(withStep7(S7LW_TUNABLES, { sight })).outs?.caughtSeen).toBe("SEEN");
     }
     // A tree with no sight block keeps step 6's answers both ways (P21 gates the unseen one).
-    expect(shapeS(S7W_UNSEEN, GRANTED_S6).outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
-    expect(shapeS(S7W_TUNABLES, GRANTED_S6).outs?.caughtSeen).toBe("SEEN");
+    expect(onClock(S7LW_UNSEEN, GRANTED_S6).outs?.caughtSeen).toBe("UNSEEN_IF_UNREGISTERED");
+    expect(onClock(S7LW_TUNABLES, GRANTED_S6).outs?.caughtSeen).toBe("SEEN");
     // With the caught escape as contact off there is no blocked catcher's seen to agree with.
     const noCaught: Record<string, unknown> = { ...OUTS_FILED, caughtAsContact: false };
     delete noCaught["caughtSeen"];
-    expect(shapeS(withStep7(withOuts(S7W_TUNABLES, noCaught), { sight: { registration: LOOKS_FILED } })).sight?.registration).toBe(LOOKS_FILED);
+    expect(onClock(withStep7(withOuts(S7LW_TUNABLES, noCaught), { sight: { registration: LOOKS_FILED } })).sight?.registration).toBe(LOOKS_FILED);
   });
 
-  it("ruling G: J10 is J0 with ONE_ROLL_FILED in LOOKS_FILED's place and nothing else, J0's outs block included, on the shape-S test tree, S7W, which reads the INTERIOR lane, and on H0's", () => {
-    expect(J0_TUNABLES.pocket.sight?.registration).toBe(LOOKS_FILED);
-    expect(J10_TUNABLES).toEqual(withStep7(J0_TUNABLES, { sight: { ...J0_TUNABLES.pocket.sight!, registration: ONE_ROLL_FILED } }));
+  it("ruling G: J10 is J0 with ONE_ROLL_FILED in LOOKS_FILED's place and nothing else, J0's outs block included, on the step-7 test tree, S7LW, which reads the INTERIOR lane, and on H0's", () => {
+    expect(J0L_TUNABLES.pocket.sight?.registration).toBe(LOOKS_FILED);
+    expect(J10L_TUNABLES).toEqual(withStep7(J0L_TUNABLES, { sight: { ...J0L_TUNABLES.pocket.sight!, registration: ONE_ROLL_FILED } }));
     const j0OnH0 = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
     expect(J10_H0_TUNABLES).toEqual(withStep7(j0OnH0, { sight: { ...SIGHT_FILED, registration: ONE_ROLL_FILED } }));
   });
@@ -969,7 +951,7 @@ describe("ADR-089 step 7: the refusals across blocks", () => {
   it("the contact choice is a pick at step 4's contact: refused without the contact block, and under the contact order CONTEST_BEFORE_THROW", () => {
     const noCaught: Record<string, unknown> = { ...OUTS_FILED, caughtAsContact: false };
     delete noCaught["caughtSeen"];
-    const noContact = withOuts(restampS5(SW_TUNABLES, "fnv1a:7f700006", "pocket-1.s7"), noCaught);
+    const noContact = withOuts(restampS5(L5_TUNABLES, "fnv1a:7f700006", "pocket-1.s7"), noCaught);
     expect(noContact.pocket.contact).toBeUndefined();
     for (const petitions of [undefined, GRANTED_S7]) {
       expect(refusalUnder(withStep7(noContact, { sight: { contactChoice: CONTACT_CHOICE_FILED } }), petitions)).toBe(
@@ -977,14 +959,14 @@ describe("ADR-089 step 7: the refusals across blocks", () => {
       );
     }
     // Nothing else in the sight block needs the contact block.
-    expect(shapeS(withStep7(noContact, { sight: { tieBreak: "SLIDE_SIDE_THEN_FIRST_READ", slide: SLIDE_FILED } })).sight?.tieBreak).toBe("SLIDE_SIDE_THEN_FIRST_READ");
-    const before = withStep4(S7W_TUNABLES, { contact: { ...CONTACT_FILED, order: "CONTEST_BEFORE_THROW" } });
+    expect(onClock(withStep7(noContact, { sight: { tieBreak: "SLIDE_SIDE_THEN_FIRST_READ", slide: SLIDE_FILED } })).sight?.tieBreak).toBe("SLIDE_SIDE_THEN_FIRST_READ");
+    const before = withStep4(S7LW_TUNABLES, { contact: { ...CONTACT_FILED, order: "CONTEST_BEFORE_THROW" } });
     for (const petitions of [undefined, GRANTED_S7]) {
       expect(refusalUnder(withStep7(before, { sight: { contactChoice: CONTACT_CHOICE_FILED } }), petitions)).toBe(
         "@ff/engine: the contact choice (pocket.sight.contactChoice) with the contact order CONTEST_BEFORE_THROW (pocket.contact.order, information only): the choice comes after the throw checks and before the contest, which that order runs before the throw checks",
       );
     }
-    expect(shapeS(withStep7(before, { sight: { signs: { poiseOffHold: true } } })).contact?.order).toBe("CONTEST_BEFORE_THROW");
+    expect(onClock(withStep7(before, { sight: { signs: { poiseOffHold: true } } })).contact?.order).toBe("CONTEST_BEFORE_THROW");
   });
 });
 
@@ -1107,13 +1089,13 @@ describe("ADR-089 step 7: since the lift the log writes what P13, P14, P15 and P
       ["bull rush", buildBullRushScenario],
     ] as const) {
       const { state, calls } = build();
-      const declared = withDeclaredAlignments(state, calls, J1_TUNABLES);
+      const declared = withDeclaredAlignments(state, calls, J1L_TUNABLES);
       for (const seed of ["s7-e1-a", "s7-e1-b", "s7-e1-c", "s7-e1-d"]) {
         // The base leaves the pocketAwareness trait's budget term out, as the looks do since 2.8 (qb1 holds the trait).
-        const without = JSON.stringify(simulatePassPlayWith(state, declared, seed, withoutTraitBudget(S7W_UNSEEN), { petitions: GRANTED_S7 }).events);
+        const without = JSON.stringify(simulatePassPlayWith(state, declared, seed, withoutTraitBudget(S7LW_UNSEEN), { petitions: GRANTED_S7 }).events);
         // 2.1 and 2.2 built: J1's looks are records, and they move the stream only through a man he has not
         // registered or registered LATE (the readers); a play whose every look registers him EARLY is unmoved.
-        const j1 = playS7(state, declared, seed, J1_TUNABLES);
+        const j1 = playS7(state, declared, seed, J1L_TUNABLES);
         expect(j1.records.every((r) => r.kind === "pocketSense"), `${fixture} ${seed}`).toBe(true);
         if (j1.records.every((r) => r.kind === "pocketSense" && r.payload.band === "EARLY")) {
           expect(JSON.stringify(j1.events), `${fixture} ${seed}`).toBe(without);
@@ -1124,18 +1106,18 @@ describe("ADR-089 step 7: since the lift the log writes what P13, P14, P15 and P
         // guess) plays too, its `:feel` CHECKs beside the looks. JF carries the feel, whose feel for the tackle box (built
         // since 2.13) is read only at the hemmed-in pick (built since 2.14), and the grounding call (built since 2.15,
         // `pocketGrounding.test.ts`): it plays too, granted, the same play twice.
-        const j0 = playS7(state, withDeclaredAlignments(state, calls, J0_TUNABLES), seed, J0_TUNABLES);
+        const j0 = playS7(state, withDeclaredAlignments(state, calls, J0L_TUNABLES), seed, J0L_TUNABLES);
         j0Records += j0.records.length;
-        const jf1 = playS7(state, withDeclaredAlignments(state, calls, JF1_TUNABLES), seed, JF1_TUNABLES);
+        const jf1 = playS7(state, withDeclaredAlignments(state, calls, JF1L_TUNABLES), seed, JF1L_TUNABLES);
         expect(jf1.records.some((r) => r.kind === "boxFeel"), `${fixture} ${seed}`).toBe(false);
         jf1Feels += jf1.records.filter((r) => r.kind === "pocketFeel").length;
-        const jf = (): string => JSON.stringify(simulatePassPlayWith(state, declared, seed, JF_TUNABLES, { petitions: GRANTED_S7 }));
+        const jf = (): string => JSON.stringify(simulatePassPlayWith(state, declared, seed, JFL_TUNABLES, { petitions: GRANTED_S7 }));
         expect(jf(), `${fixture} ${seed}`).toBe(jf());
         // P-18c's tree under the build's own petitions is the step-6 tree under the same stamp.
-        expect(JSON.stringify(simulatePassPlay(state, calls, seed, ALL_OFF_S7_TUNABLES)), `${fixture} ${seed}`).toBe(
-          JSON.stringify(simulatePassPlay(state, calls, seed, S7W_TUNABLES)),
+        expect(JSON.stringify(simulatePassPlay(state, calls, seed, ALL_OFF_S7L_TUNABLES)), `${fixture} ${seed}`).toBe(
+          JSON.stringify(simulatePassPlay(state, calls, seed, S7LW_TUNABLES)),
         );
-        expect(playS7(state, calls, seed, ALL_OFF_S7_TUNABLES).records).toEqual([]);
+        expect(playS7(state, calls, seed, ALL_OFF_S7L_TUNABLES).records).toEqual([]);
       }
     }
     expect(looks).toBeGreaterThan(0);
@@ -1232,7 +1214,7 @@ describe("ADR-089 step 7: the emission types are the petitions' text, over contr
  */
 describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT", () => {
   const onL = (block: string): string =>
-    `@ff/engine: ${block} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; ${ON_SHAPE_S_ONLY}`;
+    `@ff/engine: ${block} on shape L (passRush.repClock) is refused while STEP7_ON_L is withheld: the doc text of a bull rusher's registration there is not in contracts`;
   const withR = (base: Tunables, R: number): Tunables => ({ ...base, passRush: { ...base.passRush, repClock: { fullExpressionSeconds: R } } });
   /** Fourteen values of R, 3 s to 9.5 s in half seconds (CHOSEN: a stand-in for the grid's L points; the engine reads only a positive R). */
   const R_POINTS = Array.from({ length: 14 }, (_, k) => 3 + 0.5 * k);
@@ -1272,19 +1254,15 @@ describe("ADR-089 step 7 on shape L: the refusal lifts behind STEP7_ON_L_BUILT",
     const noOuts: Tunables = { ...J0L_TUNABLES, pocket: { ...J0L_TUNABLES.pocket } };
     delete (noOuts.pocket as { outs?: unknown }).outs;
     expect(refusalUnder(noOuts, grant)).toContain(`${SIGHT_BLOCK} without the outs block`);
-    // Under legacy, on kind T, and on shape S without its push window the words are the old ones, the grant or not.
+    // Under legacy and on kind T the words are the old ones, the grant or not.
     expect(refusalUnder(withStep7(DEFAULT_TUNABLES, { sight: {} }), grant)).toContain("without a block clock");
     expect(refusalUnder(withStep7(T_TUNABLES, { sight: {} }), grant)).toContain("kind T");
-    expect(refusalUnder(withStep7(S6S_TUNABLES, { sight: SIGHT_FILED }), grant)).toContain("on shape S without the push window");
-    // A bundle carrying both block clocks is still refused.
-    const both: Tunables = { ...J0L_TUNABLES, passRush: { ...J0L_TUNABLES.passRush, beatClock: BEAT_CLOCK_WITH_WINDOW } };
-    expect(refusalUnder(both, grant)).toContain("both block clocks");
   });
 
-  it("the grant changes nothing for shape S, and no tree of steps 1 to 6 on L reads a block", () => {
-    const s = pocketRulesUnder(J0_TUNABLES, GRANTED_S7_L);
-    if (s.kind !== "S") throw new Error("not S");
-    expect(s).toEqual(pocketRulesUnder(J0_TUNABLES, GRANTED_S7));
+  it("the L grant changes nothing where the build already holds it, and no tree of steps 1 to 6 on L reads a block", () => {
+    const s = pocketRulesUnder(J0L_TUNABLES, GRANTED_S7_L);
+    if (s.kind !== "L") throw new Error("not L");
+    expect(s).toEqual(pocketRulesUnder(J0L_TUNABLES, GRANTED_S7));
     for (const base of [S6L_TUNABLES, S5L_TUNABLES, S4L_TUNABLES, L5_TUNABLES]) {
       const l = pocketRulesUnder(base, GRANTED_S7_L);
       if (l.kind !== "L") throw new Error("not L");

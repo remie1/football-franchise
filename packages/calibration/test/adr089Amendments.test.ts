@@ -71,7 +71,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { stableDigest } from "../src/harness/digest.js";
-import { armById, isAnyArmId, OTHER_PICTURE, STEP2_ARM_DEFS, STEP2_ARM_IDS, STEP7_ARM_DEFS, STEP7_SECOND_GRADING_BASES, step5ArmDef, type ArmId } from "../src/pocket/arms.js";
+import { armDefById, isAnyArmId, OTHER_PICTURE, STEP2_ARM_DEFS, STEP2_ARM_IDS, STEP7_ARM_DEFS, STEP7_SECOND_GRADING_BASES, step5ArmDef, type ArmId } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
 import { loadFiled, STEP0_FILED_DIGEST, type FiledFile } from "../src/pocket/filed.js";
 import {
@@ -116,6 +116,7 @@ import { STEP7_AMENDMENTS_PIN, STEP7_FIRST_HALF_ANSWERS, STEP7_SECOND_HALF_ANSWE
 import { S7_FL3_FILED } from "../src/pocket/s7Grade.js";
 import { BOX_RATING_OF, FEEL_PARTS, feelBlockOf, RECOMMENDED_FEEL_OPTIONS, type FeelOptions } from "../src/pocket/rules.js";
 import { OUTS_PARTS, outsBlockOf, POCKET_1_S6_OUTS, RECOMMENDED_OUTS_OPTIONS, step6Bundle, type OutsOptions } from "../src/pocket/rules.js";
+import { L6_CLOCK } from "./blockClockTrees.js";
 
 const PKG = join(import.meta.dirname, "..");
 const PATH = join(PKG, AMENDMENTS_PATH);
@@ -336,7 +337,7 @@ describe("AM-3: the guard at step 3 (ADR-089 Appendix G, G.9; step-3 plan §4.2)
     const g = guardFor(committed(), "3");
     expect(g.entry.id).toBe("AM-3");
     expect(g.bases).toEqual({ C1: "B3", C2: "B6", C11: "B3" });
-    for (const [id, base] of Object.entries(g.bases)) expect(armById(id as ArmId).base, id).toBe(base);
+    for (const [id, base] of Object.entries(g.bases)) expect(armDefById(id as ArmId).base, id).toBe(base);
     expect({ zLeague: g.rule.zLeague, zClass: g.rule.zClass, zSetSE0: g.rule.zSetSE0 }).toEqual(AM1_LINES);
     expect(g.rule.cumulative).toEqual({ design: "A0", pricing: "A14", graded: false });
     expect(guardFor(committed(), "2").entry.id).toBe("AM-1");
@@ -1454,7 +1455,7 @@ describe("AM-13: step 6's readings with the owner's three answers (ADR-089 Appen
     const answers = am13Of().ownersWord["answers"] as OutsOptions;
     expect(RECOMMENDED_OUTS_OPTIONS).toEqual(answers);
     expect(outsBlockOf(OUTS_PARTS)).toEqual(outsBlockOf(OUTS_PARTS, answers));
-    for (const outs of [POCKET_1_S6_OUTS, step6Bundle().pocket.outs!]) {
+    for (const outs of [POCKET_1_S6_OUTS, step6Bundle(undefined, L6_CLOCK).pocket.outs!]) {
       expect(outs.escapeCap?.whenSpent, "pocket.outs.escapeCap.whenSpent").toBe(answers.spentChecklist);
       expect(outs.scrambleStart, "pocket.outs.scrambleStart").toBe(answers.scrambleStart);
       expect(outs.caughtSeen, "pocket.outs.caughtSeen").toBe(answers.seen);

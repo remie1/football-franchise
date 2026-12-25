@@ -59,18 +59,6 @@
  *    publications and its status; none while he scrambles); MISSED leaves him unregistered unless a
  *    later roll of his registers him. Under ONE_ROLL a registration after a return sets his grade anew
  *    (late-1); under LOOKS his first registering band is kept.
- *  - **A bull rusher, on shape S only** (AM-4 `noLook.PUSH`; R14 stream-3; on L he is looked for like anyone, ruling of 2026-12-18 12:40:33Z): his push window registers him EARLY with no
- *    look and no CHECK at the window's first report, under both kinds, when the overlay carries the
- *    window (`passRush.beatClock.pushWindow`) and his first publication after the snap is a PUSH threat
- *    from a won rep created at least one tick step after the play's first tick (`pushWindowTickOf`: the
- *    earlier of the window's gaining and beaten ticks that falls in the play, as
- *    `engine/src/resolve/beatClock.ts`'s `pushWindowTicks` keeps them, one step or more before his
- *    creation). The stream carries no record of that report, so the registration is read back from
- *    his threat and stands just after the TICK of the report's tick (the line battle that registers
- *    him comes later on it; no reader asks of a man with no threat). A PUSH threat created on the first
- *    tick gets no window: under LOOKS his beat look registers him as any look does; under ONE_ROLL his
- *    `:sense` on a PUSH threat (the snap's or a creation's not retired at once, his arrival ahead) draws
- *    no roll and no CHECK and registers him EARLY there (`PUSH_SENSE`).
  *  - **FIRST_LOOK** (J2) and a sight block with no registration (J3 to J7 alone, P-18c's tree): every
  *    man counts registered, with no die and no CHECK; the reader draws no grade there.
  *
@@ -85,7 +73,6 @@
 import type { MatchEventEnvelope } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { isPushRep, pushMarginOf } from "./approach.js";
-import { beatTickOf, clockOf, shapeSBreakingTime } from "./clocks.js";
 import { readsStep7Facts, rulesOnPlayStart } from "./rules.js";
 import { escapeBandOutcomeOf } from "./s6Stream.js";
 import { fromNamedOnRoll, fromReadOnRoll, guessWithinOf, type GuessReading } from "./s7Restated.js";
@@ -403,11 +390,9 @@ export interface S7Decision {
 
 /**
  * How a registration step came about: a look or one roll that registered him; a LATE roll's waiting
- * registration at the top of a tick (ONE_ROLL); his push window (`PUSH`, `pushWindowTickOf`); under
- * ONE_ROLL his `:sense` on a PUSH threat the window did not register, which draws no roll and no CHECK
- * (`PUSH_SENSE`, the snap's or a creation's seam); a move that brought him round behind (`MOVE`).
+ * registration at the top of a tick (ONE_ROLL); a move that brought him round behind (`MOVE`).
  */
-export type RegistrationCause = "LOOK" | "ROLL" | "PENDING_LATE" | "PUSH" | "PUSH_SENSE" | "MOVE";
+export type RegistrationCause = "LOOK" | "ROLL" | "PENDING_LATE" | "MOVE";
 
 /** One change of his registration: registered (with a grade) or not, from `index` on. */
 export interface RegistrationStep {
@@ -739,24 +724,6 @@ type PlayFacts = Omit<S7Play, "steps">;
 const round1 = (x: number): number => Number(x.toFixed(1));
 
 /**
- * The tick a bull rusher's push window registers him on (AM-4 `noLook.PUSH`; R14 stream-3), read back
- * from `threat`, his first publication after the snap: when the overlay carries the window
- * (`passRush.beatClock.pushWindow`) and the threat is PUSH from a won rep, the earlier of the window's
- * two ticks that falls in the play, the gaining tick (his creation's tick, the rep's beat, less the
- * window's length) and the beaten tick (less one tick step), as `engine/src/resolve/beatClock.ts`'s
- * `pushWindowTicks` keeps them; the engine's `pushRegistrationTick` takes the same. `undefined` when
- * the window is off, the threat is not a won rep's PUSH, or neither tick falls in the play (a threat
- * created on the play's first tick, or published at the snap): he is then looked for at his creation.
- */
-export function pushWindowTickOf(threat: Pick<S7Threat, "tick" | "approach" | "origin">, tunables: Tunables): number | undefined {
-  const window = tunables.passRush.beatClock?.pushWindow;
-  if (window === undefined || threat.approach !== "PUSH" || threat.origin !== "WON_REP") return undefined;
-  const { firstTick, tickStepSeconds } = tunables.clock;
-  const kept = [round1(threat.tick - window.lengthSeconds), round1(threat.tick - tickStepSeconds)].filter((t) => t >= firstTick - TOL);
-  return kept.length === 0 ? undefined : Math.min(...kept);
-}
-
-/**
  * Whether the creation published at event `index` was retired at once: a RESET of his among the
  * `RUSH_THREAT` records of his that follow it straight after in the stream (the clock's retirement of a
  * threat beyond the play's last tick, after the DELAYED a slide owed him), so it never stood on the list:
@@ -772,51 +739,6 @@ export function retiredAtCreation(play: Pick<S7Play, "threats">, index: number):
     if (next.state === "RESET") return true;
   }
   return false;
-}
-
-/** The index of the TICK event of tick `t` in one play's `events`, or `undefined`. */
-function tickIndexIn(events: readonly MatchEventEnvelope[], t: number): number | undefined {
-  const i = events.findIndex((e) => e.event.type === "TICK" && Math.abs(e.event.payload.tick - t) < TOL);
-  return i < 0 ? undefined : i;
-}
-
-/**
- * Orchestrator ruling R8 (ADR-089 step 7; AM-4 `noLook.PUSH`; plan §2.12, "for a PUSH, at the push window's
- * first report"): the bull rushers the play published NO `RUSH_THREAT` for, by the tick their push window
- * registers them on. The engine registers a PUSH man at the window's first report whether or not his threat is
- * ever created (the ball may leave first), and draws his `:feel` there with no `rollRef`; the stream carries a
- * threat only for a man whose rep was won in the play, so such a man is read back from his `pass_rush_rep`
- * CHECK: the move the play's `PLAY_START.defense.rush` names is POWER and the rep's margin is in the card's PUSH
- * range (`approach.ts`'s `isPushRep`, the class `m4AlarmMix.ts`'s `pushByRep` reads), and the beat his
- * `pass_rush_beat` CHECK names (the breaking time of its uniform, `clocks.ts`, on the bundle's own dials) falls
- * in the play. His window's first tick is `pushWindowTickOf`'s, from that beat tick. Empty where the arm has no
- * push window. A man with a threat is read from it, as before.
- */
-function pushWindowsWithoutThreat(events: readonly MatchEventEnvelope[], play: PlayFacts, tunables: Tunables): ReadonlyMap<string, number> {
-  const out = new Map<string, number>();
-  const beat = tunables.passRush.beatClock;
-  if (beat?.pushWindow === undefined) return out;
-  const start = events.find((e) => e.event.type === "PLAY_START");
-  const rush = obj(start === undefined ? undefined : (start.event as { readonly payload?: unknown }).payload)?.["defense"];
-  const rushers = Array.isArray(obj(rush)?.["rush"]) ? (obj(rush)!["rush"] as readonly unknown[]) : [];
-  const moveOf = (r: string): string | undefined => str(obj(rushers.find((x) => str(obj(x)?.["rusher"]) === r))?.["move"]);
-  const clock = clockOf(tunables);
-  const shape = { theta: beat.thetaSeconds, k: beat.shape, beta: beat.ratingWeight };
-  const push = pushMarginOf(tunables);
-  const checks = events.flatMap(({ event }) => (event.type === "CHECK" ? [obj((event as { readonly payload?: unknown }).payload) ?? {}] : []));
-  for (const rep of checks) {
-    if (rep["checkKind"] !== "pass_rush_rep" || !Array.isArray(rep["actors"])) continue;
-    const rusher = String((rep["actors"] as readonly unknown[])[0]);
-    if (out.has(rusher) || play.threats.some((x) => x.rusher === rusher) || !isPushRep(moveOf(rusher), num(rep["margin"]), push)) continue;
-    const label = str(obj(rep["roll"])?.["rngLabel"]);
-    const beatCheck = checks.find((c) => c["checkKind"] === "pass_rush_beat" && c["rollRef"] === label && Array.isArray(c["actors"]) && String((c["actors"] as readonly unknown[])[0]) === rusher);
-    const u = num(obj(beatCheck?.["roll"])?.["raw"]);
-    if (beatCheck === undefined || u === undefined) continue;
-    const beatTick = beatTickOf(shapeSBreakingTime(num(rep["margin"])!, u, shape, 0), clock);
-    const window = beatTick === undefined ? undefined : pushWindowTickOf({ tick: beatTick, approach: "PUSH", origin: "WON_REP" }, tunables);
-    if (window !== undefined) out.set(rusher, window);
-  }
-  return out;
 }
 
 function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFacts, kind: "LOOKS" | "ONE_ROLL", tunables: Tunables): ReadonlyMap<string, readonly RegistrationStep[]> {
@@ -838,8 +760,6 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
   const lookAt = new Map(play.looks.map((l) => [l.index, l]));
   const threatAt = new Map(play.threats.map((x) => [x.index, x]));
   const stepUps = new Set(play.decisions.filter((x) => x.choice === "STEP_UP").map((x) => x.index));
-  // R8: the bull rushers with no threat in the play, registered at their push window's first tick.
-  const noThreatWindows = pushWindowsWithoutThreat(events, play, tunables);
   // R9: men unregistered at their move (a STEP_UP decision, or a dodge's DELAYED), their `:return` look to come (or not).
   const movedEarly = new Set<string>();
   /** The move that brought him round behind with no `:return` (a STEP_UP decision, or his DELAYED naming a `:dodge`) after `from`, before `to`. */
@@ -865,17 +785,11 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
       push(r, { index, tick: t, registered: true, grade: "LATE", cause: "PENDING_LATE", look: undefined });
     }
   };
-  // Shape L (owner ruling of 2026-12-18 12:40:33Z): a bull rusher gets no early registration there; the window and the no-roll
-  // :sense below are shape S rules, and on L he is registered by a look or a roll like any rusher.
-  const shapeS = tunables.passRush.repClock === undefined;
   events.forEach(({ event }, index) => {
     const t = play.ticks[index] ?? 0;
     const type = event.type as string;
     if (type === "QB_PURSUIT") pursued = true;
     if (type === "TICK") {
-      for (const [r, w] of [...noThreatWindows].sort()) {
-        if (Math.abs(w - t) < TOL && !isRegistered(r)) push(r, { index: index + 0.5, tick: t, registered: true, grade: "EARLY", cause: "PUSH", look: undefined });
-      }
       topOfTick(index + 0.5, t);
       return;
     }
@@ -911,21 +825,6 @@ function registrationSteps(events: readonly MatchEventEnvelope[], play: PlayFact
           push(r, { index: dodge.index + 0.25, tick: t, registered: false, grade: undefined, cause: "MOVE", look: undefined });
           return;
         }
-      }
-      // A bull rusher (AM-4 `noLook.PUSH`): his push window registers him EARLY with no CHECK at its first
-      // report, read back from his first publication after the snap (stream-3).
-      const window = before === undefined && threat.state === "TRAVELLING" ? pushWindowTickOf(threat, tunables) : undefined;
-      if (window !== undefined) {
-        const at = tickIndexIn(events, window);
-        push(r, { index: at === undefined ? index - 0.5 : at + 0.5, tick: window, registered: true, grade: "EARLY", cause: "PUSH", look: undefined });
-        return;
-      }
-      // Under ONE_ROLL his `:sense` on a PUSH threat draws no roll and no CHECK and registers him EARLY
-      // there: at the snap, or at a creation that stood (not retired at once), his arrival still ahead.
-      const sense = before === undefined || before.state === "RESET";
-      if (shapeS && kind === "ONE_ROLL" && sense && threat.state === "TRAVELLING" && threat.approach === "PUSH" && !isRegistered(r) && threat.etaTick > t + TOL && !retiredAtCreation(play, index)) {
-        pending.delete(r);
-        push(r, { index: index + 0.5, tick: t, registered: true, grade: "EARLY", cause: "PUSH_SENSE", look: undefined });
       }
       return;
     }
@@ -1047,7 +946,7 @@ export function gradeAt(play: S7Play, rusher: string, index: number): S7Grade | 
   return registrationOf(play, rusher).find((s) => s.registered && s.index < index)?.grade;
 }
 
-/** The look or roll that registered him for the registration in force just before `index` (PUSH and a pending LATE name their cause). */
+/** The look or roll that registered him for the registration in force just before `index` (a pending LATE names its cause). */
 export function registeredBy(play: S7Play, rusher: string, index: number): { readonly cause: RegistrationCause; readonly look: S7Look | undefined } | undefined {
   const now = stepBefore(play, rusher, index);
   if (now?.registered !== true) return undefined;

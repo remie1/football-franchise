@@ -24,14 +24,13 @@ import type { Tunables } from "../src/tunables.js";
 import { buildGameFixture } from "./gameFixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, onCleanBench } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, onCleanBench } from "./step5Fixtures.js";
 import { OUTS_OFF, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 const SEEDS = 40;
 const MARKED = outsParts({ failedScrambleSack: true });

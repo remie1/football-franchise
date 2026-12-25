@@ -21,43 +21,32 @@ const p = "p1" as PlayerId;
 const tier: ResultTier = "TIE";
 const d100: RollDetail = { die: "d100", raw: 50, modifiers: [], total: 50, rngLabel: "g/rush/t0.5/p1:jitter" };
 
-describe("ADR-089 P2: the pass_rush_beat CHECK and its uniform", () => {
-  it("records one uniform in (0, 1] as raw and total, with no modifiers", () => {
+describe("ADR-089 P2r: the pass_rush_beat CHECK and its uniform are gone with shape S", () => {
+  it("a pass_rush_beat CHECK no longer compiles, nor a uniform roll", () => {
+    // @ts-expect-error P2r removed the kind
+    const beat: CheckPayload = { checkKind: "pass_rush_beat", actors: [p], roll: d100, tier, margin: 7, testsAttrs: [], rollRef: "g/rush/p1:rep" };
+    // @ts-expect-error the uniform die, written only on that kind, went with it
     const u: RollDetail = { die: "uniform", raw: 0.734, modifiers: [], total: 0.734, rngLabel: "g/rush/beat/g/rush/p1:rep" };
-    const beat: CheckPayload = { checkKind: "pass_rush_beat", actors: [p], roll: u, tier, margin: 7, testsAttrs: [], rollRef: "g/rush/p1:rep" };
-    expect(beat.checkKind).toBe("pass_rush_beat");
-    expect(u.raw).toBe(u.total);
+    expect([beat, u].length).toBe(2);
   });
 });
 
-describe("ADR-089 P3: CHECK.roll is optional for pass_rush_tick only", () => {
-  it("a pass_rush_tick may carry no roll (shape S), and today's tick still carries both", () => {
+describe("ADR-089 P3r: every CHECK needs its roll again, pass_rush_tick included", () => {
+  it("a pass_rush_tick without a roll no longer compiles; today's tick carries both dice", () => {
+    // @ts-expect-error P3r removed the dieless tick
     const dieless: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], tier, margin: 0, testsAttrs: [], band: "STALEMATE", rollRef: "g/rush/beat/g/rush/p1:rep" };
     const today: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], roll: d100, opposedRoll: d100, tier, margin: 3, testsAttrs: [], band: "RUSHER_GAINING", rollRef: "g/rush/p1:rep" };
-    expect("roll" in dieless).toBe(false);
-    expect("roll" in today).toBe(true);
+    const label = (c: CheckPayload): string => c.roll.rngLabel; // compiles only while every arm carries its roll
+    expect(dieless.checkKind).toBe("pass_rush_tick");
+    expect(label(today)).toBe(d100.rngLabel);
   });
 
-  it("every other kind still needs its roll, written or read", () => {
+  it("every other kind still needs its roll", () => {
     // @ts-expect-error a blitz_pickup CHECK without a roll does not compile
     const pickup: CheckPayload = { checkKind: "blitz_pickup", actors: [p], tier, margin: 0, testsAttrs: [] };
     // @ts-expect-error nor does a pass_rush_rep without one
     const rep: CheckPayload = { checkKind: "pass_rush_rep", actors: [p], tier, margin: 0, testsAttrs: [] };
-    const read = (c: CheckPayload): string => (c.checkKind === "blitz_pickup" ? c.roll.rngLabel : "");
     expect([pickup, rep].length).toBe(2);
-    expect(read({ checkKind: "blitz_pickup", actors: [p], roll: d100, tier, margin: 0, testsAttrs: [] })).toBe(d100.rngLabel);
-  });
-
-  it("a dieless tick carries no opposedRoll and always names its beat", () => {
-    // @ts-expect-error a pass_rush_tick with an opposedRoll but no roll does not compile
-    const half: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], opposedRoll: d100, tier, margin: 0, testsAttrs: [], rollRef: "g/rush/beat/g/rush/p1:rep" };
-    // @ts-expect-error nor does a dieless tick that names no beat
-    const orphan: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], tier, margin: 0, testsAttrs: [] };
-    // @ts-expect-error exactOptionalPropertyTypes: roll: undefined is refused, so a legacy tick can never carry the key with no value
-    const undef: CheckPayload = { checkKind: "pass_rush_tick", actors: [p], roll: undefined, tier, margin: 0, testsAttrs: [], rollRef: "g/rush/beat/g/rush/p1:rep" };
-    const ref = (c: CheckPayload): string => (c.roll === undefined ? c.rollRef : c.roll.rngLabel);
-    expect([half, orphan, undef].length).toBe(3);
-    expect(ref({ checkKind: "pass_rush_tick", actors: [p], tier, margin: 0, testsAttrs: [], rollRef: "beat" })).toBe("beat");
   });
 });
 

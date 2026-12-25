@@ -8,7 +8,7 @@
  *   PASS2_DRY_DIR=/tmp/dry PASS2_DRY_SHARD=1/4 npx vitest run test/pocketStep5bSecondGrade.test.ts -t "dry run"   (and 2/4 to 4/4)
  *   PASS2_DRY_DIR=/tmp/dry npx vitest run test/pocketStep5bSecondGrade.test.ts -t "dry run"
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -18,7 +18,7 @@ import { FILED_PATH } from "../src/pocket/bands.js";
 import { parsePocketArgs } from "../src/pocket/step0.js";
 import { armFileOf, jsonText, writeAtomic } from "../src/pocket/step1.js";
 import { preflightStep5b } from "../src/pocket/step5b.js";
-import { buildPass2Arms, PASS2_DIRTY_REFUSAL, PASS2_IDS, PASS2_SHORT_CORPUS_REFUSAL, pass2FreshFileOf, pass2PathOf, pass2SideOf, planPass2, playPass2Fresh, runPass2 } from "../src/pocket/step5bPass2.js";
+import { buildPass2Arms, PASS2_IDS, pass2FreshFileOf, pass2PathOf, pass2SideOf, planPass2, playPass2Fresh, runPass2 } from "../src/pocket/step5bPass2.js";
 import { compareVerdicts, loadSecondReferences, NEW_MISS, pass2GradeCommand, runSecondGrade, secondFaults, secondRecordFiles, STEP6_TWINS, STEP7_TWINS, type Pass2Records, type SecondReferences } from "../src/pocket/step5bSecondGrade.js";
 
 const PKG = join(import.meta.dirname, "..");
@@ -109,8 +109,6 @@ describe("the interim replays read one league at a time (AM-25)", () => {
 });
 
 describe("the second grade's refusals", () => {
-  const out = (name: string): { report: string; out: string } => ({ report: join(tmp, name, "adr-089-step5b.md"), out: join(tmp, name, "adr-089-step5b.json") });
-  const run = { ...PATHS, cacheParent: join(tmp, "cache"), env: ENV };
 
   it("names the at-winner pairs beside the two asked", () => {
     const f = secondRecordFiles("/a/r.md", "/b/o.json");
@@ -121,26 +119,6 @@ describe("the second grade's refusals", () => {
     expect(parsePocketArgs(["--step", "5b", "--pass", "2", "--report", "r.md", "--out", "o.json"], "/")).toEqual({ step: "5b", pass: 2, report: "/r.md", out: "/o.json" });
     expect(() => pass2GradeCommand({ step: "5b", pass: 2, out: "/x.json" }, () => undefined)).toThrow(/both --report and --out/);
     expect(() => pass2GradeCommand({ step: "5b", pass: 2, out: "/x.json", report: "/x.md", shard: { index: 1, count: 2 } }, () => undefined)).toThrow(/no --shard/);
-  });
-
-  it("refuses a record already there, a dirty tree, a short corpus in the package, and a cache with arms or bases missing", () => {
-    mkdirSync(join(tmp, "there"), { recursive: true });
-    writeFileSync(join(tmp, "there", "adr-089-step7-at-winner.json"), "{}");
-    expect(() => runSecondGrade({ ...run, ...out("there") })).toThrow(/adr-089-step7-at-winner\.json is there already/);
-    expect(() => runSecondGrade({ ...run, ...out("dirty"), env: { ...ENV, dirty: true } })).toThrow(PASS2_DIRTY_REFUSAL);
-    expect(() => runSecondGrade({ ...run, cacheParent: join(PKG, "data-cache", "x"), ...out("pkg"), testCorpus: SHORT })).toThrow(PASS2_SHORT_CORPUS_REFUSAL);
-    const gate = { testCorpus: SHORT };
-    let message = "";
-    try {
-      runSecondGrade({ ...run, ...gate, ...out("empty") });
-    } catch (e) {
-      message = e instanceof Error ? e.message : String(e);
-    }
-    expect(message).toContain("108 arm-set(s) are not cached");
-    expect(message).toContain("pnpm --filter @ff/calibration pocket -- --step 5b --pass 2 --arms T3,");
-    expect(message).toContain("--fresh-base F0 --seed-set 1 --out ");
-    expect(message).toContain("--fresh-base H0W --seed-set 2 --out ");
-    expect(existsSync(join(tmp, "empty"))).toBe(false);
   });
 });
 

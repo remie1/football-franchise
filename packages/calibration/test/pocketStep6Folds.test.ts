@@ -18,7 +18,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { FLAT_RATING, buildFlatLeague } from "../src/league/flat.js";
 import { indexLeague, type LeagueIndex } from "../src/league/snapshot.js";
 import { emptyAccumulator, foldGame } from "../src/metrics/collect.js";
-import { armById, buildStep6Arm, step6ArmDef, STEP6_PROBE_RATINGS } from "../src/pocket/arms.js";
+import { STEP6_PROBE_RATINGS } from "../src/pocket/arms.js";
 import { CORPORA, goldenGames } from "../src/pocket/corpus.js";
 import { gameDigest } from "../src/pocket/golden.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
@@ -49,11 +49,11 @@ import { throwClassOfS5 } from "../src/pocket/throwClass.js";
 import { buildGeneratedLeague } from "../src/season/generatedLeague.js";
 import { deadlinePlay, editDecisions, mapBody, onTheRunThrow, scramblePlay } from "./s6EngineShaped.js";
 import { BLOCKED_CATCH_SACK, constructedGame, DEADLINE_THROWAWAY, SHED_THEN_SACK, throwaway, type PlaySpec } from "./s6Fixtures.js";
+import { step6LTreeOf } from "./blockClockTrees.js";
 
-/** A step-6 arm's tree under the recommended answers, built with the build's flags (since the lift). */
-const tree = (id: string) => buildStep6Arm(step6ArmDef(id)!).tunables;
+/** A step-6 arm's tree under the recommended answers, on the block clock. */
+const tree = (id: Parameters<typeof step6LTreeOf>[0]) => step6LTreeOf(id);
 const H0 = tree("H0");
-const H2 = tree("H2");
 
 const faulted = (L: Step6LeagueFolds): Readonly<Record<string, number>> => Object.fromEntries(Object.entries(L.faults).filter(([, f]) => f.n > 0).map(([p, f]) => [p, f.n]));
 const why = (L: Step6LeagueFolds, proof: string): string => (L.faults[proof]?.first ?? []).join(" | ");
@@ -126,27 +126,6 @@ describe("the step-6 folds on constructed games, with a golden game's rosters", 
     expect(L.agree).toEqual({ games: 1, sacks: 3, failedScrambleSacks: 1, nobody: 0, fallbacks: 0 });
     expect(L.checked["S-14"]).toBe(5);
     expect(faulted(L)["S-14"] ?? 0).toBe(0);
-  });
-
-  it("S-14 faults a statline that counts other sacks, credits another man, or is missing, and a rescored sack on a tree without the marker", () => {
-    const fewer = STATLINES().map((x) => (x.player === qb ? { ...x, passing: { sacked: 2 } } : x));
-    expect(why(fold(plays(), { statlines: fewer }).L, "S-14")).toBe("g: the statline's 2 sacks, the readers' 3");
-    const other = STATLINES().map((x) => (x.player === "de1" ? { ...x, player: "de2" } : x));
-    expect(why(fold(plays(), { statlines: other }).L, "S-14")).toBe("g: the sack credit differs from the statline's for de1, de2");
-    expect(why(fold(plays(), { statlines: null }).L, "S-14")).toBe("g: the game came with no statlines");
-    // H2 (the start alone) carries no marker: a rescored sack on its stream is a reader fault.
-    const rescored = fold([scramblePlay(-5, { quarterback: qb, drills: [], direction: null })], { tunables: H2, statlines: [{ player: qb, passing: { sacked: 1 }, defense: { sacks: 0 } }, { player: "lb1", passing: { sacked: 0 }, defense: { sacks: 1 } }] });
-    expect(why(rescored.L, "S-14")).toBe("g g:play:1: a rescored sack without the marker");
-    // A dropback the step-6 reading does not read (a play stamped before step 6) on an agreement arm.
-    const early = fold([{ ...withQb(DEADLINE_THROWAWAY), rules: "pocket-1.s5a" }], { statlines: [] });
-    expect(why(early.L, "S-14")).toBe("g g:play:1: a dropback with no step-6 reading on an agreement arm");
-    // A failed-scramble sack (the marker on PLAY_START) on a play stamped before step 6, on a tree with no outs block (F5's).
-    const before = fold([{ ...scramblePlay(-5, { quarterback: qb }), rules: "pocket-1.s5a" }], { tunables: armById("F5").tunables, statlines: [{ player: qb, passing: { sacked: 1 }, defense: { sacks: 0 } }] });
-    expect(why(before.L, "S-14")).toBe("g g:play:1: a failed-scramble sack on a play before step 6");
-    // Off an agreement arm S-14 reads nothing.
-    const off = fold(plays(), { statlines: null, options: { agree: false } });
-    expect(off.L.checked["S-14"]).toBe(0);
-    expect(off.L.agree).toBeNull();
   });
 
   it("finishStep6League: the metrics fold's counts, and S-14's league totals against the readers'", () => {

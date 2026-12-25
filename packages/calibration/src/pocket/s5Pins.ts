@@ -3,8 +3,8 @@
  *
  * `POCKET_1_S5A_DIGEST` pins the dials of `pocket-1.s5a`, not the code that plays them. These pins
  * hold the code: the golden 50 games a league (`goldenGames`, caller v7) played under every arm
- * stamped `pocket-1.s5a` on the league, the 5b grid F1 to F14 (plan §5.2: F1 to F9 shape S at theta
- * 7 to 15, F5 being `pocket-1.s5a` itself at theta 11; F10 to F14 shape L), folded as the step-4
+ * stamped `pocket-1.s5a` on the league, the 5b grid F1 to F14 (plan §5.2: F1 to F9 on the sudden clock at
+ * theta 7 to 15, F5 being `pocket-1.s5a` itself at theta 11; F10 to F14 the block clock), folded as the step-4
  * pins fold them (`golden.ts`: `foldDigests` of each game's `gameDigest`, the canonical form, and of
  * its `gameBytesDigest`, which also holds key order), with the same folds over the first 10 games.
  * Every grid point carries the 5a fit's three read-system deltas (`POCKET_1_S5A_LEAVES`) and the
@@ -41,6 +41,10 @@
  * processes at the same time, whose outputs are byte-identical (sha256
  * `055d9c9c868deaa3f5adb04d4852e6130afa81ba6e17f8415c4a347037cbfbb6`), and by the scratch per-game
  * run in a third process described above.
+ *
+ * THESE PINS AS RECORDS. An arm here that runs shape S (the sudden block clock, deleted under
+ * ADR-089 M.12) is not built or played at head: its folds stay as records and replay at commit
+ * 29f847ef. The suite plays the pinned arms that run on the block clock.
  */
 import type { CallerVersion } from "../caller/anticipate.js";
 import type { StripEntry } from "./golden.js";

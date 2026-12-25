@@ -4,7 +4,7 @@
  *
  * Every function here is called by `sim/passPlay.ts` only behind `rules.outs !== undefined` (the
  * `pocket.outs` block, `sim/pocketRules.ts`), and each only behind its own part's leaf. Only a
- * `pocket-1` bundle of shape S or L can carry the block. P9 to P12 have been in contracts since
+ * `pocket-1` bundle on the block clock can carry the block. P9 to P12 have been in contracts since
  * `d9596ce` and P20 since `ce6abaf`, so from the lift (`3ae42a2`) on no petition refuses a tree
  * carrying it but one with the unseen answer's leaf (`caughtSeen` `UNSEEN_IF_UNREGISTERED`), which
  * `step6Gate` refuses before the first die until P21 is lifted. A test reaches that leaf, or

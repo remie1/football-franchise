@@ -83,27 +83,12 @@ export interface CheckEmission {
   /**
    * ADR-059 — the `RollDetail.rngLabel` of a PRIOR roll in the SAME play this
    * check derives from. Under `legacy` the one producer is `pass_rush_tick`, pointing at the
-   * `pass_rush_rep` CHECK whose latent margin it jitters around. ADR-089 step 1 (`pocket-1`
-   * only) adds `pass_rush_beat`, pointing at the rep whose block it times; shape S's dieless
-   * tick (`BeatTickEmission`) points at the beat instead. Mirrors the
+   * `pass_rush_rep` CHECK whose latent margin it jitters around. Mirrors the
    * contracts field of the same name (`events.ts`'s `CHECK.payload.rollRef`)
    * exactly, so `checkPayload` below is a pass-through, not a translation.
    */
   readonly rollRef?: string;
 }
-
-/**
- * ADR-089 P3 — a `pass_rush_tick` that draws no die: shape S of the block clock (`pocket-1`
- * only, never `legacy`). Its margin, tier and band are set by the block's breaking time, drawn
- * once on the `pass_rush_beat` CHECK its `rollRef` names, so it carries no `roll` and no
- * `opposedRoll` and its `rollRef` is required. An engine-internal shape of its own rather than a
- * `CheckEmission` union, so the resolvers that read `.check.roll` keep a required roll
- * (`resolve/beatClock.ts`'s `resolveBeatTick` is its one producer).
- */
-export type BeatTickEmission = Omit<CheckEmission, "checkKind" | "roll" | "opposedRoll"> & {
-  readonly checkKind: "pass_rush_tick";
-  readonly rollRef: string;
-};
 
 /**
  * ADR-093 F4: the officials' two rolls, `official_sees` on a foul and `phantom_flag` on a near-foul.
@@ -450,29 +435,13 @@ export interface PresnapEmission {
  * (`PlayEventLog` here, `GameEventLog` in `game/events.ts`) so a check emitted
  * for a field goal is byte-identical in shape to one emitted for a pass rush.
  *
- * ADR-089 P3: a `BeatTickEmission` (no `roll` key at all) takes the dieless branch, keyed on the
- * key's absence, and keeps today's key order less `roll` and `opposedRoll`. Every legacy emission
- * carries `roll`, so the branch below it is today's body, untouched.
- *
  * ADR-093 step 1: an `OfficialsCheckEmission` takes its own branch, keyed on its two kinds, in the
  * general branch's key order with `opposedRoll` and `band` absent. No other emission can carry those
  * kinds (`CheckEmission` excludes them), so no existing CHECK moves a byte.
  */
 export function checkPayload(
-  c: CheckEmission | BeatTickEmission | OfficialsCheckEmission,
+  c: CheckEmission | OfficialsCheckEmission,
 ): Extract<MatchEvent, { type: "CHECK" }>["payload"] {
-  if (!("roll" in c)) {
-    return {
-      checkKind: c.checkKind,
-      actors: [...c.actors],
-      tier: c.tier,
-      margin: c.margin,
-      testsAttrs: [...c.testsAttrs],
-      ...(c.target === undefined ? {} : { target: c.target }),
-      ...(c.band === undefined ? {} : { band: c.band }),
-      rollRef: c.rollRef,
-    };
-  }
   switch (c.checkKind) {
     case "official_sees":
     case "phantom_flag":
@@ -587,7 +556,7 @@ export class PlayEventLog {
     this.push({ type: "TICK", payload: { tick }, ...this.base() });
   }
 
-  check(c: CheckEmission | BeatTickEmission): void {
+  check(c: CheckEmission): void {
     this.push({ type: "CHECK", payload: checkPayload(c), ...this.base() });
   }
 

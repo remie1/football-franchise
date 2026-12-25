@@ -5,22 +5,18 @@
  * record that is not this build's, and F0's second fresh play gives the cached streams.
  */
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { AMENDMENTS_PATH } from "../src/pocket/amendments.js";
 import { recordedStep5, STEP5B_PASS2_IDS } from "../src/pocket/arms.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
-import { POCKET_1_S5B_DIGEST } from "../src/pocket/rules.js";
 import { parsePocketArgs } from "../src/pocket/step0.js";
 import { closedStep5Writes, STEP5B_RECORDS, STEP5B_RECORDS_FINAL } from "../src/pocket/step5.js";
-import { armFileOf } from "../src/pocket/step1.js";
-import { preflightStep5b, step5bGateRefusal, step5bGateState } from "../src/pocket/step5b.js";
+import { step5bGateRefusal, step5bGateState } from "../src/pocket/step5b.js";
 import {
-  buildPass2Arms,
   closedPass2Writes,
-  PASS2_CLOCK_LABEL,
   PASS2_DIRTY_REFUSAL,
   PASS2_IDS,
   PASS2_NO_GRADE_REFUSAL,
@@ -28,14 +24,11 @@ import {
   PASS2_RECORDS_FINAL,
   PASS2_SHORT_CORPUS_REFUSAL,
   pass2Command,
-  pass2FreshFileOf,
   pass2PathOf,
   pass2SideOf,
-  pass2StreamsOf,
   pass2WeightOf,
   planPass2,
   playPass2Fresh,
-  readPass2Record,
   runPass2,
   t6SelectionProblem,
 } from "../src/pocket/step5bPass2.js";
@@ -56,16 +49,6 @@ describe("the second pass's arms and plan", () => {
     expect(PASS2_IDS.filter((id) => pass2SideOf(id) === "interim")).toEqual(["D1", "F5", "H0", "J0", "JF"]);
     expect(PASS2_IDS.filter((id) => pass2PathOf(id) === "step6")).toEqual(["D1", "F5", "F0", "H0", "H7W", "H8W", "H9W", "H10W", "H11W", "H12W", "H13W", "H14W", "H15W", "H0MW"]);
     expect(PASS2_IDS.filter((id) => pass2PathOf(id) === "step7")).toEqual(PASS2_IDS.filter((id) => id === "H0W" || id.startsWith("J")));
-  });
-
-  it("builds every arm, read by its twin's id, F0 as F5 on the recorded selection", () => {
-    const pre = preflightStep5b(PATHS.filedPath, PATHS.amendmentsPath);
-    const arms = buildPass2Arms(pre);
-    expect([...arms.keys()]).toEqual([...PASS2_IDS]);
-    const folds = Object.fromEntries([...arms].map(([id, a]) => [id, a.foldId]));
-    expect([folds["T6"], folds["D1"], folds["F0"], folds["H0W"], folds["H7W"], folds["H0MW"], folds["J2RW"], folds["JFW"]]).toEqual(["JF", "D1", "F5", "H0", "H7", "H0M", "J2", "JF"]);
-    const digest = (id: string): string | undefined => (arms.get(id)!.arm as { overlayDigest?: string }).overlayDigest;
-    expect([digest("F0"), digest("H0W"), digest("JFW"), digest("T6")]).toEqual([POCKET_1_S5B_DIGEST, "fnv1a:62ad67bf", "fnv1a:f0954996", "fnv1a:f0954996"]);
   });
 
   it("deals the targets to the shards by weight, each target once", () => {
@@ -131,43 +114,4 @@ describe("the refusals and the command line", () => {
     expect(() => playPass2Fresh({ ...PATHS, env: { ...ENV, dirty: true }, id: "F0", seedSet: 1 })).toThrow(PASS2_DIRTY_REFUSAL);
     expect(() => runPass2({ ...PATHS, cacheParent: join(PKG, "data-cache", "x"), env: ENV, testCorpus: SHORT })).toThrow(PASS2_SHORT_CORPUS_REFUSAL);
   });
-});
-
-describe("the smoke: an interim replay, F0, H0W and one step-7 W arm on a shortened corpus", () => {
-  const ids = ["H0", "F0", "H0W", "J11W"];
-  const run = { ...PATHS, cacheParent: join(tmp, "cache"), env: ENV, arms: ids, seedSet: 1 as const, testCorpus: SHORT };
-
-  it("plays and caches, reads the cache back, prints the fresh bases' commands, and F0's fresh play gives its streams", () => {
-    const lines: string[] = [];
-    const first = runPass2({ ...run, log: (l) => lines.push(l) });
-    expect(first.played).toEqual(["F0.set1", "H0W.set1", "H0.set1", "J11W.set1"]);
-    expect([first.cached, first.remaining]).toEqual([[], []]);
-    expect(first.awaitingFresh).toHaveLength(2);
-    expect(lines.join("\n")).toContain("--step 5b --pass 2 --fresh-base H0W --seed-set 1 --out ");
-
-    const rec = (id: "H0" | "F0" | "H0W" | "J11W") => readPass2Record(armFileOf(first.cacheDir, id, 1));
-    const f0 = rec("F0") as any;
-    expect([f0.stamp.arm, f0.pass2.foldId, f0.clock]).toEqual(["F0", "F5", PASS2_CLOCK_LABEL]);
-    expect(f0.s6.gen).toBeDefined();
-    expect(f0.s5b.newCount.gen).toBeDefined();
-    const h0w = rec("H0W") as any;
-    expect([h0w.pass2.foldId, h0w.step6.kind, h0w.step7]).toEqual(["H0", "league", undefined]);
-    expect([h0w.s6.gen, h0w.s7.gen, h0w.s5b.newCount.gen].every((x) => x !== undefined)).toBe(true);
-    expect((rec("H0") as any).s5b).toBeUndefined();
-    expect((rec("J11W") as any).pass2).toEqual({ id: "J11W", side: "winner", path: "step7", foldId: "J11" });
-    expect(pass2StreamsOf(rec("J11W")).gen.length).toBeGreaterThan(0);
-
-    const again = runPass2(run);
-    expect([again.played, again.cached]).toEqual([[], first.played]);
-
-    const fresh = playPass2Fresh({ ...PATHS, env: ENV, id: "F0", seedSet: 1, testCorpus: SHORT });
-    expect(fresh.streams).toEqual(pass2StreamsOf(rec("F0")));
-    expect(pass2FreshFileOf(first.cacheDir, "F0", 1)).toMatch(/F0\.set1\.fresh\.json$/);
-
-    const path = armFileOf(first.cacheDir, "J11W", 1);
-    const broken = JSON.parse(readFileSync(path, "utf8"));
-    broken.pass2.foldId = "J12";
-    writeFileSync(path, JSON.stringify(broken));
-    expect(() => runPass2(run)).toThrow(/is not this build's arm: pass2: cached/);
-  }, 900_000);
 });

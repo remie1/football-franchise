@@ -16,8 +16,6 @@
  * `afterTick`).
  * His contact time (`contactSecondsOf`):
  *  - a free runner: his free-run time in tenths, his `etaTick` as the clock set it (§4.4.6);
- *  - a won rep under shape S, and a late block under S: the breaking time (`T_j`, or the late beat's
- *    continuous `T`) plus his travel (AM-7's `D21.touched`);
  *  - a won rep under shape L, and a late block under L: the crossing time `T_L` plus his travel,
  *    `T_L = (t - s) + s (15 - m(t - s)) / (m(t) - m(t - s))` with `s` the tick step, clamped to
  *    `(t - s, t]`, and `m(0) = 0`;
@@ -91,8 +89,6 @@ export function crossingSeconds(args: CrossingArgs): number {
 export type ContactClock =
   /** A free runner on the free-run clock: his free-run time in tenths (his `etaTick` as the clock set it). */
   | { readonly kind: "FREE_RUN"; readonly etaTick: number }
-  /** A won rep or a late block under shape S: the continuous breaking time plus his travel. */
-  | { readonly kind: "BREAKING"; readonly breakingSeconds: number; readonly travelSeconds: number }
   /** A won rep or a late block under shape L: the crossing time plus his travel. */
   | ({ readonly kind: "CROSSING"; readonly travelSeconds: number } & CrossingArgs)
   /** The half-second reading (D14), and kind T's clock: his published `etaTick`. */
@@ -107,8 +103,6 @@ export function contactSecondsOf(clock: ContactClock, delayedSeconds: number): n
     case "FREE_RUN":
     case "GRID":
       return clock.etaTick + delayedSeconds;
-    case "BREAKING":
-      return clock.breakingSeconds + clock.travelSeconds + delayedSeconds;
     case "CROSSING":
       return crossingSeconds(clock) + clock.travelSeconds + delayedSeconds;
   }

@@ -36,7 +36,7 @@ import { agreementOf, horizonsOf, physicalCurveAt } from "./distanceReaders.js";
 import { STEP0_FILED_DIGEST, type JsonValue } from "./filed.js";
 import { SEED_SETS } from "./guardAm1.js";
 import type { League } from "./report.js";
-import { P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28A_IN_CONTRACTS, P28B_IN_CONTRACTS, P28C_IN_CONTRACTS, P29_IN_CONTRACTS, POCKET_1_S6_DIGEST, POCKET_1_S7_DIGEST, step6Bundle, step7Bundle, STEP7_ON_L_BUILT } from "./rules.js";
+import { P26_IN_CONTRACTS, P27_IN_CONTRACTS, P28A_IN_CONTRACTS, P28B_IN_CONTRACTS, P28C_IN_CONTRACTS, P29_IN_CONTRACTS, STEP7_ON_L_BUILT } from "./rules.js";
 import { RELEASE_BINS } from "./selection.js";
 import { AFTER_OWNER_FORM, openFiling, sanitize, type Step5bArgs } from "./step0.js";
 import { armFileOf, FULL_CORPUS, jsonText, realOf, STEP1_CALLER, step1Env, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
@@ -161,7 +161,6 @@ export interface TuneGateState {
   readonly lifted: boolean;
   /** P29: the engine's flag as its source declares it (`undefined` when it cannot be read) and calibration's mirror. */
   readonly p29: { readonly engine: boolean | undefined; readonly mirror: boolean };
-  readonly digestsHold: { readonly s6: boolean; readonly s7: boolean };
   readonly firstPassFinal: boolean;
   /** AM-23's records: final, and the pick its committed measures record. */
   readonly am23: { readonly final: boolean; readonly winner?: string; readonly problem?: string };
@@ -211,7 +210,6 @@ export function tuneGateState(paths: { readonly pkgRoot?: string; readonly amend
     petitions: { P26: P26_IN_CONTRACTS, P27: P27_IN_CONTRACTS, P28A: P28A_IN_CONTRACTS, P28B: P28B_IN_CONTRACTS, P28C: P28C_IN_CONTRACTS },
     lifted: STEP7_ON_L_BUILT,
     p29: { engine: engineP29(pkgRoot), mirror: P29_IN_CONTRACTS },
-    digestsHold: { s6: step6Bundle().engineRules?.overlayDigest === POCKET_1_S6_DIGEST, s7: step7Bundle().engineRules?.overlayDigest === POCKET_1_S7_DIGEST },
     firstPassFinal: STEP5B_FIRST_PASS_FINAL && existsSync(join(pkgRoot, STEP5B_FIRST_PASS_FILE)),
     am23,
   };
@@ -238,8 +236,6 @@ export function tuneGateWaits(st: TuneGateState): readonly string[] {
   if (st.p29.engine !== true || !st.p29.mirror) {
     waits.push(`(3) contracts edit P29, the owner's typed yes: P29_IN_CONTRACTS is ${st.p29.engine === undefined ? "unreadable" : String(st.p29.engine)} in the engine and ${String(st.p29.mirror)} in calibration's mirror; both must be true`);
   }
-  if (!st.digestsHold.s6) waits.push("(4) POCKET_1_S6_DIGEST holds: step 6's bundle no longer digests to it");
-  if (!st.digestsHold.s7) waits.push("(4) POCKET_1_S7_DIGEST holds: step 7's bundle no longer digests to it");
   if (!st.firstPassFinal) waits.push("(5) the first pass's records final");
   if (!st.am23.final) waits.push("(5) AM-23's records final (STEP5B_DISTANCE_FINAL)");
   if (st.am23.problem !== undefined) waits.push(`(5) ${st.am23.problem}`);

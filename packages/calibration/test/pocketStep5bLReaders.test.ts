@@ -14,7 +14,6 @@ import { look, S7, threat7 } from "./s7Fixtures.js";
 
 const blocks = step7DesignBlocks();
 const L: Tunables = step7Bundle(blocks, { repClock: { fullExpressionSeconds: 6 } }, { STEP7_ON_L: true });
-const S: Tunables = step7Bundle(blocks);
 
 const rep = (rusher: string, margin: number): Body => check("pass_rush_rep", `rush/${rusher}:rep`, { actors: [rusher, "ol1"], margin });
 const beaten = (rusher: string, band = "BLOCKER_BEATEN"): Body => check("pass_rush_tick", `rush/${rusher}:tick`, { actors: [rusher, "ol1"], band, margin: 3 });
@@ -46,11 +45,6 @@ describe("relocated 5b: the stream readers on shape L (a bull rusher is looked f
     expect(steps.map((x) => [x.registered, x.grade, x.cause])).toEqual([[true, "EARLY", "LOOK"]]);
     expect(rollAuditProblems(s7, L)).toEqual([]);
     expect(pushOnLProblems(s7)).toEqual([]);
-  });
-  it("the same look on a tree on shape S is still a die for a PUSH man whose window reports a tick", () => {
-    const s7 = readS7Play(play([tick(0.5), tick(1), tick(1.5), rep("dt1", 8), threat7("dt1", "TRAVELLING", 4, { approach: "PUSH" }), look("dt1", 1.5, "EARLY")]), S)!;
-    expect(s7.threats.find((t) => t.rusher === "dt1")?.approach).toBe("PUSH");
-    expect(rollAuditProblems(s7, S).join(";")).toContain("a die for a PUSH man");
   });
   it("faults a PUSH man standing at his creation with no look or roll of his own, and a slide-owed DELAYED served at a creation", () => {
     const bare = readS7Play(play(PUSH_THREAT), L)!;

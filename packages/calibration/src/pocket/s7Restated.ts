@@ -74,10 +74,6 @@
  *    DELAYED a slide before his beat owed him, and a RESET when the clock retires it), unless the clock
  *    retired it at once or he is registered; drawn before anything later on the tick, nearest first by
  *    his threat as created;
- *  - **a bull rusher's push window** (AM-4 `noLook.PUSH`; shape S only): he is registered EARLY with no look before his
- *    first threat is created, when the overlay carries the window, that threat is PUSH from a won rep,
- *    and it is created at least one tick step after the play's first tick (its beat tick, so the
- *    window's beaten tick falls in the play, as `resolve/beatClock.ts`'s `pushWindowTicks` keeps it);
  *  - **the returns** (AM-4 `rule.looks.return`): at a STEP_UP decision, each man whose live threat is ARC
  *    with his arrival still ahead of the tick, read before the step-up's walk; at a won dodge (the
  *    `arrival_contest` on `:dodge`, QB_DODGES), that man. Each is unregistered, comes from BEHIND from
@@ -90,7 +86,7 @@
  *
  * The scheduler reads the play's TICKs, its RUSH_THREATs, its STEP_UP decisions, its dodges and its
  * QB_PURSUIT, the quarterback's awareness and trait (through the registry, Iron Rule 5), and the
- * overlay's clock, push window and look target (`lookScheduleInputsOf`). It never reads
+ * overlay's clock and look target (`lookScheduleInputsOf`). It never reads
  * `PLAY_START.defense`, the call as played with its disguise and the rush the call shows, which no look
  * reads (X3, A46); `test/pocketS7Restated.test.ts` holds that. The one thing it takes from a drawn look is
  * the die's face, which only the engine's PRNG draws: whether a look registers him, and so whether he is
@@ -243,8 +239,6 @@ export interface LookScheduleInputs {
   readonly target: number | undefined;
   readonly firstTick: number;
   readonly tickStepSeconds: number;
-  /** The overlay carries the push window (`passRush.beatClock.pushWindow`). */
-  readonly pushWindow: boolean;
   readonly facts: readonly LookFact[];
   /**
    * Distance build only (absent on every other tree). What the scheduler takes as published by a drawn look, as it takes
@@ -366,7 +360,6 @@ export function lookScheduleInputsOf(events: readonly MatchEventEnvelope[], play
     target: registration?.kind === "LOOKS" ? registration.target : undefined,
     firstTick: tunables.clock.firstTick,
     tickStepSeconds: tunables.clock.tickStepSeconds,
-    pushWindow: tunables.passRush.beatClock?.pushWindow !== undefined,
     facts,
     ...(feltOn || coneRules !== undefined ? { drawn } : {}),
     ...(feltOn ? { felt: true } : {}),
@@ -417,7 +410,7 @@ interface ManSight {
   registered: boolean;
   behind: boolean;
   lastLookTick: number | undefined;
-  /** His first threat has been published (his push window, if any, is read there). */
+  /** His first threat has been published. */
   published: boolean;
 }
 
@@ -539,13 +532,6 @@ export function lookScheduleOf(inputs: LookScheduleInputs, faceOf: FaceOf): Sche
         i = applyFollowing(i, f.rusher);
         if (!s.published) {
           s.published = true;
-          // Shape S's push window (`inputs.pushWindow`); on shape L there is none (ruling of 2026-12-18 12:40:33Z): he is looked for like any rusher.
-          const pushed =
-            inputs.pushWindow &&
-            f.approach === "PUSH" &&
-            f.origin === "WON_REP" &&
-            f.tick - inputs.tickStepSeconds >= inputs.firstTick - TICK_EPSILON;
-          if (pushed) s.registered = true;
         }
         if (s.live === undefined || s.registered) break;
         if (beatTick !== undefined && Math.abs(beatTick - f.tick) >= TICK_EPSILON) flushBeat();

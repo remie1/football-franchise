@@ -13,10 +13,10 @@
  * the arms' (CHOSEN in AM-20 and AM-21), which the engine checks for shape, not value.
  *
  * `S7_TUNABLES` is the step-6 test bundle on the design's shape (it needs the snap picture),
- * restamped `pocket-1.s7`: H0's tree. `S7W_TUNABLES` is shape S with the push window and no step-3
- * block, restamped `pocket-1.s7`, which plays the fixtures with no picture. `J0_TUNABLES` adds the
- * sight block and `caughtSeen` UNSEEN_IF_UNREGISTERED to `S7W_TUNABLES`, `JF_TUNABLES` the feel block,
- * and `ALL_OFF_S7_TUNABLES` is P-18c's tree (an empty sight block, the feel at the truth, SEEN kept).
+ * restamped `pocket-1.s7`: H0's tree. `S7LW_TUNABLES` is shape L with no step-3
+ * block, restamped `pocket-1.s7`, which plays the fixtures with no picture. `J0L_TUNABLES` adds the
+ * sight block and `caughtSeen` UNSEEN_IF_UNREGISTERED to `S7LW_TUNABLES`, `JFL_TUNABLES` the feel block,
+ * and `ALL_OFF_S7L_TUNABLES` is P-18c's tree (an empty sight block, the feel at the truth, SEEN kept).
  * `withStep7` adds a key to `pocket` only when given, never as `undefined`, as `withOuts` does.
  *
  * P13, P14, P15, P21, P22, P23 and P24 are lifted (granted, flags true); the one roll's P13r and P21r are
@@ -26,31 +26,31 @@
  * CHECK) are on the stream; `playS7` splits a stream into the play without them and the records beside it
  * (`Step7Play`), the shape the tests were written to before the lift, and `liftedS7` gives the stream.
  *
- * `SIGHT_LOOKS` is the registration by looks alone (arm J1's block) and `J1_TUNABLES` carries it on
- * `S7W_TUNABLES`; `SIGHT_J2` is arm J2's (FIRST_LOOK and the alarm at J2's tables), `J2_TUNABLES` on
- * H0's tree and `J2W_TUNABLES` on `S7W_TUNABLES`, and `SIGHT_J2_WON_REP` adds J2RW's `men`. `SIGHT_J3`
- * is arm J3's (SIDESTEP alone), `J3_TUNABLES` on H0's tree and `J3W_TUNABLES` on `S7W_TUNABLES`;
+ * `SIGHT_LOOKS` is the registration by looks alone (arm J1's block) and `J1L_TUNABLES` carries it on
+ * `S7LW_TUNABLES`; `SIGHT_J2` is arm J2's (FIRST_LOOK and the alarm at J2's tables), `J2_TUNABLES` on
+ * H0's tree and `J2L_TUNABLES` on `S7LW_TUNABLES`, and `SIGHT_J2_WON_REP` adds J2RW's `men`. `SIGHT_J3`
+ * is arm J3's (SIDESTEP alone), `J3_TUNABLES` on H0's tree and `J3L_TUNABLES` on `S7LW_TUNABLES`;
  * `SIGHT_J2S` is a test block with no arm (J2's with the tables' SIDESTEP rows and the sidestep), so the
  * alarm's SIDESTEP plays with no slide. `SIGHT_J4` is arm J4's (the slide alone), `J4_TUNABLES` on H0's
- * tree and `J4W_TUNABLES` on `S7W_TUNABLES`; `SIGHT_J2RW` is J2RW's own block (FIRST_LOOK, the alarm at
+ * tree and `J4L_TUNABLES` on `S7LW_TUNABLES`; `SIGHT_J2RW` is J2RW's own block (FIRST_LOOK, the alarm at
  * the filed tables with its men, the slide and the sidestep they name), on H0's tree and on
- * `S7W_TUNABLES`; `SIGHT_SLIDE_TIE` is a test block with no arm (the filed tables for every man, the
+ * `S7LW_TUNABLES`; `SIGHT_SLIDE_TIE` is a test block with no arm (the filed tables for every man, the
  * slide, the sidestep and D15's tie), and `SIGHT_LOOKS_SLIDE` the looks with the slide (slide-sooner
  * arises only under a registration that rolls, LOOKS or ONE_ROLL). `SIGHT_J5` is arm J5's (the step-up
  * sized by the drop alone,
- * `STEP_UP_SIZING_FILED`), `J5_TUNABLES` on H0's tree and `J5W_TUNABLES` on `S7W_TUNABLES`;
+ * `STEP_UP_SIZING_FILED`), `J5_TUNABLES` on H0's tree and `J5L_TUNABLES` on `S7LW_TUNABLES`;
  * `SIGHT_LOOKS_STEP_UP` is a test block with no arm, the looks with the step-up sizing (a step-up
  * brings an unregistered THROUGH man to the next tick only under a registration that rolls, LOOKS or
  * ONE_ROLL). `SIGHT_J7` is arm J7's
- * (the rating signs alone), `J7_TUNABLES` on H0's tree and `J7W_TUNABLES` on `S7W_TUNABLES`;
+ * (the rating signs alone), `J7_TUNABLES` on H0's tree and `J7L_TUNABLES` on `S7LW_TUNABLES`;
  * `SIGHT_J0_BUILT` is J0's block without the signs, the tree the signs are paired against.
  * `SIGHT_ONE_ROLL` is revision 2's one roll alone (a test block, no arm) and `SIGHT_J10` arm J10's block
- * (J0's parts with the registration ONE_ROLL, plan §2.9), `J10_TUNABLES` on `S7W_TUNABLES` and
+ * (J0's parts with the registration ONE_ROLL, plan §2.9), `J10L_TUNABLES` on `S7LW_TUNABLES` and
  * `J10_H0_TUNABLES` on H0's tree, each with the blocked catcher unseen when unregistered, as J0 (ruling
  * G: J10 is J0 with ONE_ROLL, and a registration that rolls takes only the unseen answer), at the
  * stand-in target `TEST_LOOK_TARGET`. `FEEL_GUESS` is arm JF1's feel block (his guess from pocketFeel
  * alone, at AM-21's filed tick reading TO_THE_TENTH and its miss sizes, the box feel at the truth; plan
- * §2.12), `FEEL_GUESS_HALF` the same at the other tick reading (AT_MOST_HALF), and `JF1_TUNABLES` J0 with
+ * §2.12), `FEEL_GUESS_HALF` the same at the other tick reading (AT_MOST_HALF), and `JF1L_TUNABLES` J0 with
  * `FEEL_GUESS` ("J0 plus the guess alone"). A look
  * asserts that the card declared the alignment it reads (step-7 plan §2.1), and the hand-built
  * fixtures leave it out, so `withDeclaredAlignments` declares on each rusher the alignment the engine
@@ -85,10 +85,10 @@ import type {
   StepUpSizingTunables,
   Tunables,
 } from "../src/tunables.js";
-import { BEAT_CLOCK_WITH_WINDOW, S3L_TUNABLES } from "./pocketTunables.js";
+import { S3L_TUNABLES } from "./pocketTunables.js";
 import { CONTACT_FILED, MOTION_FILED, withStep4 } from "./step4Fixtures.js";
 import { CLEAN_POCKET_FILED, restampS5, withCleanPocket } from "./step5Fixtures.js";
-import { GRANTED_S6, OUTS_FILED, S6L_TUNABLES, S6S_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
+import { GRANTED_S6, OUTS_FILED, S6L_TUNABLES, S6_TUNABLES, withOuts } from "./step6Fixtures.js";
 
 /** An `appealFrom` spec: `base`, each `[attr, divisor]` term, then `perUrgencyStep` times the urgency. */
 export function appeal(base: number, terms: readonly (readonly [string, number])[], perUrgencyStep: number): AppealSpecTunables {
@@ -276,33 +276,20 @@ export function withQbRatings(state: MatchGameState, values: Partial<Readonly<Re
   return { ...state, players };
 }
 
-/** `base` with its beat clock given the push window (step 1's, PUSH 1 to 14 for 1.0 s). */
-export function withPushWindow(base: Tunables): Tunables {
-  return { ...base, passRush: { ...base.passRush, beatClock: BEAT_CLOCK_WITH_WINDOW } };
-}
-
 /** H0's tree on the design's shape (the s3 bundle with every later block, the filed outs block), restamped `pocket-1.s7`. Needs the picture. */
 export const S7_TUNABLES: Tunables = restampS5(S6_TUNABLES, "fnv1a:7f700001", "pocket-1.s7");
-/** Shape S with the push window, both step-4 blocks, the clean-pocket block and the filed outs block, restamped `pocket-1.s7` (no picture needed). */
-export const S7W_TUNABLES: Tunables = restampS5(withPushWindow(S6S_TUNABLES), "fnv1a:7f700002", "pocket-1.s7");
+/** Shape L (R 5) with both step-4 blocks, the clean-pocket block and the filed outs block, restamped `pocket-1.s7` (no picture needed). */
+export const S7LW_TUNABLES: Tunables = restampS5(S6L_TUNABLES, "fnv1a:7f700003", "pocket-1.s7");
 /** Arm J1's block: the registration by looks, every reader leaf at its recommended reading, and no other part. */
 export const SIGHT_LOOKS: SightTunables = Object.freeze({ registration: LOOKS_FILED });
-/** J1 on `S7W_TUNABLES`: the looks alone, and the blocked catcher unseen when unregistered (a tree with looks needs it). */
-export const J1_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS });
-/** J0 on `S7W_TUNABLES`: the sight block, every part on, and the blocked catcher unseen when unregistered. */
-export const J0_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
-/** JF on `S7W_TUNABLES`: J0 plus the feel block, every part on. */
-export const JF_TUNABLES: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_FILED });
-/** JF1 on `S7W_TUNABLES` (plan §2.12): J0 plus his guess alone (`FEEL_GUESS`). */
-export const JF1_TUNABLES: Tunables = withStep7(J0_TUNABLES, { feel: FEEL_GUESS });
-/** P-18c's tree: an empty sight block, the feel at the truth, step 6's SEEN kept. */
-export const ALL_OFF_S7_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: {}, feel: FEEL_TRUTH });
+/** J1 on `S7LW_TUNABLES`: the looks alone, and the blocked catcher unseen when unregistered (a tree with looks needs it). */
+export const J1L_TUNABLES: Tunables = withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_LOOKS });
 /** Arm J2's block ("alarm alone", plan §2.3): FIRST_LOOK and the alarm at J2's tables, every man and no other part. */
 export const SIGHT_J2: SightTunables = Object.freeze({ registration: FIRST_LOOK, alarm: Object.freeze({ tables: ALARM_TABLES_J2 }) });
 /** J2 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J2 carries no registration that rolls. */
 export const J2_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2 });
-/** J2's block on `S7W_TUNABLES` (shape S with the push window, no picture): the bull rusher's alarm at his window. */
-export const J2W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2 });
+/** J2's block on `S7LW_TUNABLES` (no picture). */
+export const J2L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J2 });
 /**
  * J2's block with J2RW's leaf, `men: WON_REP`, at J2's tables (plan §2.3, "Its test"): its men tested on
  * J2's tables, as they were before the slide landed; J2RW's own block is `SIGHT_J2RW` (2.5).
@@ -315,20 +302,20 @@ export const SIGHT_J2_WON_REP: SightTunables = Object.freeze({ registration: FIR
 export const SIGHT_J3: SightTunables = Object.freeze({ sidestep: SIDESTEP_FILED });
 /** J3 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J3 carries no registration that rolls. */
 export const J3_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J3 });
-/** J3's block on `S7W_TUNABLES` (shape S with the push window, no picture). */
-export const J3W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J3 });
+/** J3's block on `S7LW_TUNABLES` (no picture). */
+export const J3L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J3 });
 /** A test block, no arm: J2's registration and alarm at `ALARM_TABLES_J2S`, with the sidestep their SIDESTEP rows need. */
 export const SIGHT_J2S: SightTunables = Object.freeze({ registration: FIRST_LOOK, alarm: Object.freeze({ tables: ALARM_TABLES_J2S }), sidestep: SIDESTEP_FILED });
 /** `SIGHT_J2S` on H0's tree (needs the picture). */
 export const J2S_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2S });
-/** `SIGHT_J2S` on `S7W_TUNABLES` (no picture). */
-export const J2SW_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2S });
+/** `SIGHT_J2S` on `S7LW_TUNABLES` (no picture). */
+export const J2SL_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J2S });
 /** Arm J4's block ("slide alone", plan §2.5): the slide and no other part. */
 export const SIGHT_J4: SightTunables = Object.freeze({ slide: SLIDE_FILED });
 /** J4 on H0's tree (`S7_TUNABLES`, PER_RUSHER forcing; needs the picture): SEEN kept, as J4 carries no registration that rolls. */
 export const J4_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J4 });
-/** J4's block on `S7W_TUNABLES` (shape S with the push window, no picture). */
-export const J4W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J4 });
+/** J4's block on `S7LW_TUNABLES` (no picture). */
+export const J4L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J4 });
 /** J2RW's own block (plans §2.3 to §2.5): FIRST_LOOK, the alarm at the filed tables with its men WON_REP, and the slide and the sidestep they name. */
 export const SIGHT_J2RW: SightTunables = Object.freeze({
   registration: FIRST_LOOK,
@@ -338,8 +325,8 @@ export const SIGHT_J2RW: SightTunables = Object.freeze({
 });
 /** J2RW on H0's tree (needs the picture). */
 export const J2RW_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J2RW });
-/** J2RW's block on `S7W_TUNABLES` (no picture): the bull rusher's alarm at his window, before his beat. */
-export const J2RWW_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J2RW });
+/** J2RW's block on `S7LW_TUNABLES` (no picture): the bull rusher's alarm at his window, before his beat. */
+export const J2RWL_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J2RW });
 /** A test block, no arm: FIRST_LOOK, the alarm at the filed tables for every man, the slide, the sidestep and D15's tie. */
 export const SIGHT_SLIDE_TIE: SightTunables = Object.freeze({
   registration: FIRST_LOOK,
@@ -354,22 +341,22 @@ export const SIGHT_LOOKS_SLIDE: SightTunables = Object.freeze({ registration: LO
 export const SIGHT_J5: SightTunables = Object.freeze({ stepUpSizing: STEP_UP_SIZING_FILED });
 /** J5 on H0's tree (the step-up sized by the drop alone). Needs the picture. */
 export const J5_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J5 });
-/** J5's block on `S7W_TUNABLES`. */
-export const J5W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J5 });
+/** J5's block on `S7LW_TUNABLES`. */
+export const J5L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J5 });
 /** A test block, no arm: the registration by looks and the step-up sizing, so a step-up can meet a THROUGH man no look has registered. */
 export const SIGHT_LOOKS_STEP_UP: SightTunables = Object.freeze({ registration: LOOKS_FILED, stepUpSizing: STEP_UP_SIZING_FILED });
 /** Arm J6's block: the ranked contact choice, alone. */
 export const SIGHT_J6: SightTunables = Object.freeze({ contactChoice: CONTACT_CHOICE_FILED });
 /** J6 on H0's tree (the contact choice alone). Needs the picture. */
 export const J6_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J6 });
-/** J6's block on `S7W_TUNABLES`. */
-export const J6W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J6 });
+/** J6's block on `S7LW_TUNABLES`. */
+export const J6L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J6 });
 /** Arm J7's block: the rating signs, alone (poise leaves HOLD's appeal). */
 export const SIGHT_J7: SightTunables = Object.freeze({ signs: Object.freeze({ poiseOffHold: true as const }) });
 /** J7 on H0's tree (the signs alone). Needs the picture. */
 export const J7_TUNABLES: Tunables = withStep7(S7_TUNABLES, { sight: SIGHT_J7 });
-/** J7's block on `S7W_TUNABLES`. */
-export const J7W_TUNABLES: Tunables = withStep7(S7W_TUNABLES, { sight: SIGHT_J7 });
+/** J7's block on `S7LW_TUNABLES`. */
+export const J7L_TUNABLES: Tunables = withStep7(S7LW_TUNABLES, { sight: SIGHT_J7 });
 /**
  * A test block, no arm: J0's block without the signs (2.8), every other first-half part: the contact
  * choice meets the looks (a NEVER man has no choice), the alarm's tables (SIDESTEP at its table base),
@@ -400,8 +387,6 @@ export const SIGHT_J0_BUILT_NO_CHOICE: SightTunables = Object.freeze({
 export const SIGHT_ONE_ROLL: SightTunables = Object.freeze({ registration: ONE_ROLL_FILED });
 /** Arm J10's block (plan §2.9): J0's parts with the registration ONE_ROLL, at the stand-in target. */
 export const SIGHT_J10: SightTunables = Object.freeze({ ...SIGHT_FILED, registration: ONE_ROLL_FILED });
-/** J10 on `S7W_TUNABLES` (no picture): J0 with ONE_ROLL, the blocked catcher unseen when unregistered as on J0 (ruling G). */
-export const J10_TUNABLES: Tunables = withStep7(withOuts(S7W_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J10 });
 /** J10 on H0's tree (`S7_TUNABLES`; needs the picture): the free-run block's clock and the late blocks, on J0's outs block (ruling G). */
 export const J10_H0_TUNABLES: Tunables = withStep7(withOuts(S7_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_J10 });
 
@@ -579,8 +564,6 @@ export function withDeclaredAlignments(state: Pick<MatchGameState, "players">, c
 /** `GRANTED_S7` with the L seam given: the sight and feel blocks may be read on shape L (`STEP7_ON_L_BUILT`'s test grant). */
 export const GRANTED_S7_L: ContractPetitions = Object.freeze({ ...GRANTED_S7, STEP7_ON_L: true });
 
-/** Shape L (R 5) with both step-4 blocks, the clean-pocket block and the filed outs block, restamped `pocket-1.s7` (no picture needed). */
-export const S7LW_TUNABLES: Tunables = restampS5(S6L_TUNABLES, "fnv1a:7f700003", "pocket-1.s7");
 /** J0's sight block (every first-half part, the registration by looks) on shape L. */
 export const J0L_TUNABLES: Tunables = withStep7(withOuts(S7LW_TUNABLES, OUTS_UNSEEN), { sight: SIGHT_FILED });
 /** J0 plus the guess alone (JF1) on shape L: its `:feel` CHECK is the registration's trace. */

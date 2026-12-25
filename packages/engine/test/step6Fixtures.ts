@@ -24,7 +24,7 @@ import type { ContractPetitions } from "../src/sim/pocketRules.js";
 import type { ContestPosition, MatchGameState, PlayCalls } from "../src/types.js";
 import type { OutsTunables, Tunables } from "../src/tunables.js";
 import { GRANTED } from "./step4Fixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, restampS5 } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, restampS5 } from "./step5Fixtures.js";
 
 /**
  * Every part on, the recommended answers, which are the owner's answers in AM-13's `ownersWord` and
@@ -70,9 +70,8 @@ export function withOuts(base: Tunables, block: unknown): Tunables {
   return { ...base, pocket: { ...base.pocket, outs: block as OutsTunables } };
 }
 
-/** The s5a test bundles restamped under the s6 name, with the filed block: the design's shape (needs the picture), shape S and shape L. */
+/** The s5a test bundles restamped under the s6 name, with the filed block: the design's shape (needs the picture) and shape L. */
 export const S6_TUNABLES: Tunables = withOuts(restampS5(S5_TUNABLES, "fnv1a:7f600001", "pocket-1.s6"), OUTS_FILED);
-export const S6S_TUNABLES: Tunables = withOuts(restampS5(S5S_TUNABLES, "fnv1a:7f600002", "pocket-1.s6"), OUTS_FILED);
 export const S6L_TUNABLES: Tunables = withOuts(restampS5(S5L_TUNABLES, "fnv1a:7f600003", "pocket-1.s6"), OUTS_FILED);
 
 /** Where a step-6 record stands in the stream: its own `seq` and tick (a field: those of the event carrying it). */

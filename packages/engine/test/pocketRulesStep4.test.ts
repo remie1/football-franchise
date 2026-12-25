@@ -31,16 +31,15 @@ import {
   FREE_RUN_FILED,
   L5_TUNABLES,
   RULE_SETS,
-  S2_TUNABLES,
-  S3_TUNABLES,
-  S_TUNABLES,
+  L5F_TUNABLES,
+  L3_TUNABLES,
   stamp,
   withForcing,
   withStep3,
 } from "./pocketTunables.js";
 import { CONTACT_FILED, GRANTED, MOTION_FILED, todaysLine, withStep4 } from "./step4Fixtures.js";
 
-const S4_TUNABLES = withStep4(S3_TUNABLES, { contact: CONTACT_FILED, motion: MOTION_FILED });
+const S4_TUNABLES = withStep4(L3_TUNABLES, { contact: CONTACT_FILED, motion: MOTION_FILED });
 
 function refusalUnder(tunables: Tunables, petitions: ContractPetitions | undefined = undefined): string {
   try {
@@ -64,8 +63,8 @@ describe("ADR-089 step 4: the gates (P6, P7, P8 in contracts)", () => {
   it("every bundle carrying a step-4 block is read by pocketRulesOf; with all three withheld it is refused, naming the blocks and the petitions", () => {
     const withheld: ContractPetitions = { P5: true, P17: true, P6: false, P7: false, P8: false };
     const cases: readonly [Tunables, RegExp][] = [
-      [withStep4(S_TUNABLES, { contact: CONTACT_FILED }), /^@ff\/engine: the contact block \(pocket\.contact\) is refused until petitions P6, P7 and P8 are in contracts \(not yet: P6, P7, P8\)/],
-      [withStep4(S_TUNABLES, { motion: MOTION_FILED }), /^@ff\/engine: the throwing motion \(throwExec\.motion\) is refused until/],
+      [withStep4(L5_TUNABLES, { contact: CONTACT_FILED }), /^@ff\/engine: the contact block \(pocket\.contact\) is refused until petitions P6, P7 and P8 are in contracts \(not yet: P6, P7, P8\)/],
+      [withStep4(L5_TUNABLES, { motion: MOTION_FILED }), /^@ff\/engine: the throwing motion \(throwExec\.motion\) is refused until/],
       [S4_TUNABLES, /the contact block \(pocket\.contact\) and the throwing motion \(throwExec\.motion\) are refused until/],
       [withStep4(L5_TUNABLES, { contact: CONTACT_FILED, motion: MOTION_FILED }), /are refused until petitions P6, P7 and P8/],
       [todaysLine(), /the contact block \(pocket\.contact\) is refused until/],
@@ -81,31 +80,31 @@ describe("ADR-089 step 4: the gates (P6, P7, P8 in contracts)", () => {
   it("one petition withheld is enough to refuse, and the message names it", () => {
     expect(refusalUnder(S4_TUNABLES, { ...GRANTED, P8: false })).toMatch(/\(not yet: P8\)/);
     expect(refusalUnder(S4_TUNABLES, { ...GRANTED, P6: false, P7: false })).toMatch(/\(not yet: P6, P7\)/);
-    expect(refusalUnder(withStep4(S_TUNABLES, { motion: MOTION_FILED }), { ...GRANTED, P6: false })).toMatch(/\(not yet: P6\)/);
+    expect(refusalUnder(withStep4(L5_TUNABLES, { motion: MOTION_FILED }), { ...GRANTED, P6: false })).toMatch(/\(not yet: P6\)/);
   });
 
   it("a play handed a step-4 bundle plays", () => {
     const { state, calls } = buildScenario();
-    for (const tunables of [withStep4(S_TUNABLES, { contact: CONTACT_FILED }), withStep4(S_TUNABLES, { motion: MOTION_FILED }), todaysLine()]) {
+    for (const tunables of [withStep4(L5_TUNABLES, { contact: CONTACT_FILED }), withStep4(L5_TUNABLES, { motion: MOTION_FILED }), todaysLine()]) {
       expect(simulatePassPlay(state, calls, "step4-gate", tunables).events.length).toBeGreaterThan(0);
     }
   });
 
   it("a block's own dials are checked before the gate, so a bad dial is named even while the gate is shut", () => {
-    expect(refusalUnder(withStep4(S_TUNABLES, { contact: { ...CONTACT_FILED, boundary: 4.5 } }))).toMatch(/pocket\.contact\.boundary must be a whole number/);
+    expect(refusalUnder(withStep4(L5_TUNABLES, { contact: { ...CONTACT_FILED, boundary: 4.5 } }))).toMatch(/pocket\.contact\.boundary must be a whole number/);
   });
 });
 
 describe("ADR-089 step 4 — shapes S and L read both blocks (petitions granted)", () => {
   it("S and L carry the blocks they are given, the tunables' own objects", () => {
     const s = pocketRulesUnder(S4_TUNABLES, GRANTED);
-    if (s.kind !== "S") throw new Error("not S");
+    if (s.kind !== "L") throw new Error("not L");
     expect(s.contact).toBe(CONTACT_FILED);
     expect(s.motion).toBe(MOTION_FILED);
     expect(s.freeRun).toBe(FREE_RUN_FILED);
     expect(Object.isFrozen(s)).toBe(true);
-    const motionOnly = pocketRulesUnder(withStep4(S_TUNABLES, { motion: MOTION_FILED }), GRANTED);
-    if (motionOnly.kind !== "S") throw new Error("not S");
+    const motionOnly = pocketRulesUnder(withStep4(L5_TUNABLES, { motion: MOTION_FILED }), GRANTED);
+    if (motionOnly.kind !== "L") throw new Error("not L");
     expect(motionOnly.contact).toBeUndefined();
     expect(motionOnly.motion).toBe(MOTION_FILED);
     const l = pocketRulesUnder(withStep4(L5_TUNABLES, { contact: CONTACT_FILED, motion: MOTION_FILED }), GRANTED);
@@ -121,8 +120,8 @@ describe("ADR-089 step 4 — shapes S and L read both blocks (petitions granted)
         expect(name).toBe("legacy");
         continue;
       }
-      expect(r.kind === "S" || r.kind === "L").toBe(true);
       if (r.kind === "T") throw new Error("unreachable");
+      expect(r.kind).toBe("L");
       expect(r.contact).toBeUndefined();
       expect(r.motion).toBeUndefined();
       expect(pocketRulesUnder(tunables, GRANTED)).toEqual(r);
@@ -137,13 +136,13 @@ describe("ADR-089 step 4 — shapes S and L read both blocks (petitions granted)
       { ...CONTACT_FILED, boundary: 15 },
     ];
     for (const contact of variants) {
-      const r = pocketRulesUnder(withStep4(S_TUNABLES, { contact }), GRANTED);
-      if (r.kind !== "S") throw new Error("not S");
+      const r = pocketRulesUnder(withStep4(L5_TUNABLES, { contact }), GRANTED);
+      if (r.kind !== "L") throw new Error("not L");
       expect(r.contact).toBe(contact);
     }
     const grid = { ...MOTION_FILED, reading: "GRID" };
-    const g = pocketRulesUnder(withStep4(S_TUNABLES, { motion: grid }), GRANTED);
-    if (g.kind !== "S") throw new Error("not S");
+    const g = pocketRulesUnder(withStep4(L5_TUNABLES, { motion: grid }), GRANTED);
+    if (g.kind !== "L") throw new Error("not L");
     expect(g.motion).toBe(grid);
   });
 });
@@ -206,7 +205,7 @@ describe("ADR-089 step 4 — either block without its stamp, or under legacy, is
       expect(refusalUnder(withStep4(DEFAULT_TUNABLES, { motion: MOTION_FILED }), petitions)).toMatch(
         /^@ff\/engine: the throwing motion \(throwExec\.motion\) without its rules stamp/,
       );
-      const unstampedS: Tunables = { ...withStep4(S_TUNABLES, { contact: CONTACT_FILED }) };
+      const unstampedS: Tunables = { ...withStep4(L5_TUNABLES, { contact: CONTACT_FILED }) };
       delete (unstampedS as { engineRules?: unknown }).engineRules;
       expect(refusalUnder(unstampedS, petitions)).toMatch(/without its rules stamp/);
     }
@@ -219,8 +218,8 @@ describe("ADR-089 step 4 — either block without its stamp, or under legacy, is
 });
 
 describe("ADR-089 step 4 — the dials' domains", () => {
-  const contactRefusal = (contact: unknown): string => refusalUnder(withStep4(S2_TUNABLES, { contact }), GRANTED);
-  const motionRefusal = (motion: unknown): string => refusalUnder(withStep4(S2_TUNABLES, { motion }), GRANTED);
+  const contactRefusal = (contact: unknown): string => refusalUnder(withStep4(L5F_TUNABLES, { contact }), GRANTED);
+  const motionRefusal = (motion: unknown): string => refusalUnder(withStep4(L5F_TUNABLES, { motion }), GRANTED);
 
   it("the contact block", () => {
     expect(contactRefusal("on")).toMatch(/the contact block \(pocket\.contact\) must be an object/);
@@ -253,7 +252,7 @@ describe("ADR-089 step 4 — the dials' domains", () => {
       { ...CONTACT_FILED, secondArrival: { target: 100 } },
       { ...CONTACT_FILED, tilts: { ...CONTACT_FILED.tilts, freeRun: { on: false, rusherBonus: 0 } } },
     ]) {
-      expect(pocketRulesUnder(withStep4(S2_TUNABLES, { contact: ok }), GRANTED).kind).toBe("S");
+      expect(pocketRulesUnder(withStep4(L5F_TUNABLES, { contact: ok }), GRANTED).kind).toBe("L");
     }
   });
 
@@ -267,6 +266,6 @@ describe("ADR-089 step 4 — the dials' domains", () => {
     // rho at release 99 is 0.05 - 29/100 < 0.
     expect(motionRefusal({ ...MOTION_FILED, rho0: 0.05, rhoD: 100 })).toMatch(/at release 99: rho must be 0 or more/);
     // The longest accepted: just under the tick step at release 0.
-    expect(pocketRulesUnder(withStep4(S2_TUNABLES, { motion: { ...MOTION_FILED, rho0: 0.32 } }), GRANTED).kind).toBe("S");
+    expect(pocketRulesUnder(withStep4(L5F_TUNABLES, { motion: { ...MOTION_FILED, rho0: 0.32 } }), GRANTED).kind).toBe("L");
   });
 });

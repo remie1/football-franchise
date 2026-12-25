@@ -1,7 +1,8 @@
 /**
  * M1, THE PUSH WINDOW'S PRICE (ADR-089 step 0; plan §6.2; ADR-089 §6.0 M1, §4.1.1; deviation O1).
  *
- * Under shape S with the push window, a POWER rep of latent margin 1 to 14 reports BLOCKER_BEATEN on
+ * The sudden block clock (shape S) is deleted from the engine (ADR-089 M.12). This is the offline
+ * arithmetic step 0's records price it by. Under shape S with the push window, a POWER rep of latent margin 1 to 14 reports BLOCKER_BEATEN on
  * `t_b - 0.5`, so the pocket reads PRESSURE on its beat tick `t_b` (§4.1.1). The window adds a
  * pressured dropback only where the ball leaves ON that beat tick: a release at r is pressured by
  * the window if some such rep's beat tick is r. Engine-free, and no die is drawn: the chance that a

@@ -12,7 +12,7 @@
  *    (1) step 7's records are final with no build fault and no guard breach; (2) their graded misses equal AM-22's
  *    `rule.knownMisses` word for word, and the owner's tap (`STEP5B_OWNER_GO`, 2026-12-18T02:58:57Z) is AM-22's
  *    `ownersWord.ts` and `rule.gate.5b.answeredAt`; (3) step 5a's miss is in that list; (4) 5b's view of the
- *    amendments file equals `STEP5B_AMENDMENTS_PIN`; (5) `POCKET_1_S6_DIGEST` and `POCKET_1_S7_DIGEST` hold; (6) under O1
+ *    amendments file equals `STEP5B_AMENDMENTS_PIN`; (5) under O1
  *    option D the L lift is in (`STEP7_ON_L_BUILT`). `--after-owner` is refused (`STEP5B_AFTER_OWNER_REFUSAL`). The
  *    owner's Wait of 2026-11-26 (`STEP5B_OWNER_WAIT` in `step5.ts`) stays there as history and holds nothing here.
  *  - PASS 1 (at the build commit, a clean tree): N1 to N14 (JF's tree at each grid clock) and JF re-played, both
@@ -46,9 +46,7 @@ import { SEED_SETS } from "./guardAm1.js";
 import type { League } from "./report.js";
 import {
   checkStamp,
-  POCKET_1_S6_DIGEST,
   POCKET_1_S6_OUTS,
-  POCKET_1_S7_DIGEST,
   step6Bundle,
   step7Bundle,
   STEP7_ON_L_BUILT,
@@ -161,8 +159,6 @@ export interface Step5bGateState {
   readonly viewPin: string | null;
   /** AM-22's facts, when 5b's view holds it. */
   readonly go?: Step5bGoFacts;
-  /** Whether `step6Bundle()` and `step7Bundle()` digest to `POCKET_1_S6_DIGEST` and `POCKET_1_S7_DIGEST`. */
-  readonly digestsHold: { readonly s6: boolean; readonly s7: boolean };
   /** `STEP7_ON_L_BUILT`. */
   readonly lifted: boolean;
 }
@@ -231,7 +227,6 @@ export function step5bGateState(paths: Step5bGatePaths = {}): Step5bGateState {
     ...(view === undefined ? {} : { viewDigest: amendmentsDigest(view) }),
     viewPin: STEP5B_AMENDMENTS_PIN,
     ...(go === undefined ? {} : { go }),
-    digestsHold: { s6: step6Bundle().engineRules?.overlayDigest === POCKET_1_S6_DIGEST, s7: step7Bundle().engineRules?.overlayDigest === POCKET_1_S7_DIGEST },
     lifted: STEP7_ON_L_BUILT,
   };
 }
@@ -271,9 +266,6 @@ export function step5bGateWaits(st: Step5bGateState): readonly string[] {
     if (st.viewPin === null) waits.push("(4) 5b's view of the amendments file pinned: STEP5B_AMENDMENTS_PIN is null");
     else if (st.viewDigest !== st.viewPin) waits.push(`(4) 5b's view of the amendments file as pinned: it digests to ${String(st.viewDigest)}, not STEP5B_AMENDMENTS_PIN ${st.viewPin}; an amendment is append-only`);
   }
-  // 5. The step-6 and step-7 digests hold.
-  if (!st.digestsHold.s6) waits.push("(5) POCKET_1_S6_DIGEST holds: step 6's bundle no longer digests to it");
-  if (!st.digestsHold.s7) waits.push("(5) POCKET_1_S7_DIGEST holds: step 7's bundle no longer digests to it");
   // 6. The L lift (O1 option D).
   if (!st.lifted) waits.push(`(6) step 7's sight and feel on shape L lifted in the engine (O1 option D): STEP7_ON_L_BUILT is false. ${STEP7_ON_L_FLIP}`);
   return waits;

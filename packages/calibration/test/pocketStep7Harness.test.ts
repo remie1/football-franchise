@@ -27,7 +27,7 @@ import {
   step7OneRollOut,
   step7PinRefusal,
 } from "../src/pocket/step7.js";
-import { STEP7_RUN_IDS, step7ArmRefusal, step7ArmsWith } from "../src/pocket/arms.js";
+import { STEP7_RUN_IDS, step7ArmRefusal } from "../src/pocket/arms.js";
 import { RECOMMENDED_FEEL_OPTIONS } from "../src/pocket/rules.js";
 
 describe("step 7's plan", () => {
@@ -141,12 +141,6 @@ describe("J10 is no longer held (the Orchestrator's ruling J1 of 2026-12-16; P13
     expect(st.oneRollOut).toEqual([]);
     expect(step7GateWaits(st).some((w) => w.includes("P13r") || w.includes("P21r"))).toBe(false);
     expect(step7GateWaits({ ...st, oneRollOut: ["P13r", "P21r"] }).some((w) => w.includes("P13r") || w.includes("P21r"))).toBe(false);
-  });
-
-  it("an --arms naming J10 is not refused by name as held: the run and --digests build it with the rest", () => {
-    const targets = { look: 50, oneRoll: 37 };
-    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], step7HeldArms()).has("J10")).toBe(true);
-    expect(step7ArmsWith(RECOMMENDED_FEEL_OPTIONS, targets, {}, [], step7HeldArms()).has("J0")).toBe(true);
   });
 
   it("a tree withholding P13r or P21r (a test's explicit false) is refused by name, P13r first, in the gate order", () => {

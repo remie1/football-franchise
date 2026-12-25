@@ -3,7 +3,7 @@
  * league corpus): the gate's words for each condition, the plan, the parser, the replay comparison, the faults, the
  * selection on fixtures (an L winner stops the run), the write refusals, the cache and the grade through a stand-in play.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -13,20 +13,12 @@ import { FILED_PATH } from "../src/pocket/bands.js";
 import { REAL, RELEASE_BINS } from "../src/pocket/selection.js";
 import { STEP7_ARM_FORMAT, STEP7_CLOCK_LABEL, type Step7Record } from "../src/pocket/s7Grade.js";
 import { parsePocketArgs, parseStep5bArgs, STEP5B_AFTER_OWNER_REFUSAL } from "../src/pocket/step0.js";
-import { step3StampOf } from "../src/pocket/step3.js";
-import { buildStep5bArms, closedStep5bWrites, gradeStep5bFirstPass, planStep5b, preflightStep5b, replayProblems, runStep5b, s7RecordProblemOf, smokeStep5b, step5bCacheDir, step5bGateRefusal, step5bGateState, step5bGateWaits, step5bPass2Refusal, STEP5B_AFTER_OWNER_REFUSAL as RE, STEP5B_DIRTY_REFUSAL, STEP5B_OWNER_GO, STEP5B_SMOKE_IDS, twinProblems, type Step5bGateState, type Step5bRecords } from "../src/pocket/step5b.js";
-import { pointArmRefusal, POINT_GRID } from "../src/pocket/step5bArms.js";
-import { step7RecipeOf, type PlayableArm } from "../src/pocket/step7.js";
+import { closedStep5bWrites, gradeStep5bFirstPass, planStep5b, replayProblems, s7RecordProblemOf, step5bGateRefusal, step5bGateState, step5bGateWaits, step5bPass2Refusal, STEP5B_AFTER_OWNER_REFUSAL as RE, STEP5B_OWNER_GO, twinProblems, type Step5bGateState, type Step5bRecords } from "../src/pocket/step5b.js";
 import { STEP5B_RECORDS_FINAL } from "../src/pocket/step5.js";
-import { RESELECT_VIEW_PIN, reselectFromFile } from "../src/pocket/reselectCommand.js";
 import type { SeedSet } from "../src/pocket/corpus.js";
-import type { Step1Env } from "../src/pocket/step1.js";
 import { fileURLToPath } from "node:url";
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
-const FILED = join(PKG, FILED_PATH);
-const AMEND = join(PKG, AMENDMENTS_PATH);
-const ENV: Step1Env = { fingerprint: "fnv1a:5b5b5b5b", commit: "0000000", dirty: false, node: process.version };
 const scratch = mkdtempSync(join(tmpdir(), "step5b-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -84,11 +76,6 @@ describe("the gate (C8): AM-22's words by their time; the engine's L lift is its
     expect(wait({ viewDigest: "fnv1a:00000000" })[0]).toMatch(/^\(4\) 5b's view of the amendments file as pinned: it digests to fnv1a:00000000, not STEP5B_AMENDMENTS_PIN fnv1a:d717bedb/);
     expect(wait({ viewPin: null })[0]).toMatch(/^\(4\) 5b's view .* pinned: STEP5B_AMENDMENTS_PIN is null/);
     expect(wait({ amendmentsProblem: "it does not load" })).toEqual(["(4) an amendments file that loads: it does not load"]);
-  });
-  it("(5) waits for POCKET_1_S6_DIGEST and POCKET_1_S7_DIGEST to hold", () => {
-    expect(OPEN.digestsHold).toEqual({ s6: true, s7: true });
-    expect(wait({ digestsHold: { s6: false, s7: true } })).toEqual(["(5) POCKET_1_S6_DIGEST holds: step 6's bundle no longer digests to it"]);
-    expect(wait({ digestsHold: { s6: true, s7: false } })).toEqual(["(5) POCKET_1_S7_DIGEST holds: step 7's bundle no longer digests to it"]);
   });
   it("reads step 7's committed measures as a two-set grade, and refuses another step's", () => {
     expect(s7RecordProblemOf({ format: "adr-089-step6-measures/v1" })).toMatch(/not step 7's measures/);
@@ -279,107 +266,5 @@ describe("the grade on stand-in records: the replay comparison, the faults and t
     expect(g.selection).toBeUndefined();
     expect(g.waits.join(" ")).toContain("the selection waits until N1 to N14 are played on both seed sets");
     expect(gradeStep5bFirstPass({ records: grid("N5"), oneSet: 1 }).selection).toBeUndefined();
-  });
-});
-
-describe("the first pass through a stand-in play: the cache, the refusals and the grade", () => {
-  const pre = preflightStep5b(FILED, AMEND);
-  const built = buildStep5bArms(pre, { lift: true });
-  const fakePlay = (id: string, seedSet: SeedSet, env: Step1Env, o: { arm: PlayableArm; amendments: string }): Step7Record => {
-    const arm = o.arm;
-    return {
-      format: STEP7_ARM_FORMAT,
-      stamp: step3StampOf(id as never, seedSet, env, o.amendments, { flatFirst: null, genThroughWeek: null }, arm as never),
-      clock: STEP7_CLOCK_LABEL,
-      step7: step7RecipeOf(arm as never),
-      s4: { flat: { s4: { curve: Object.fromEntries(RELEASE_BINS.map((b, i) => [b, { aimed: 900, hit: Math.round((900 * REAL.hitRaw[i]!) / 100) }])) } }, gen: { s4: { curve: Object.fromEntries(RELEASE_BINS.map((b, i) => [b, { aimed: 900, hit: Math.round((900 * REAL.hitRaw[i]!) / 100) }])) } } },
-      s5: Object.fromEntries((["flat", "gen"] as const).map((l) => [l, { curve: Object.fromEntries(RELEASE_BINS.map((b, i) => [b, { attempts: 1000, pressured: Math.round(10 * REAL.pressuredRaw[i]!) }])) }])),
-      s5b: { newCount: Object.fromEntries((["flat", "gen"] as const).map((l) => [l, Object.fromEntries(RELEASE_BINS.map((b, i) => [b, { attempts: 1000, pressured: Math.round(10 * REAL.pressuredRaw[i]!), a: 0, b: 0, c: 0, bailOnly: 0, physical: 0 }]))])) },
-      s6: {},
-      s7: { flat: { m4: {}, m7: null }, gen: { m4: {}, m7: null } },
-    } as unknown as Step7Record;
-  };
-
-  it("builds the 14 points and JF by default (the lift is in), and leaves the L points out, with the engine's words, when the seam withdraws it", () => {
-    expect([...built.points.keys()]).toEqual([...STEP5B_POINT_IDS]);
-    expect(built.refused.size).toBe(0);
-    const d = buildStep5bArms(pre, { allowRefused: true });
-    expect([...d.points.keys()]).toEqual([...STEP5B_POINT_IDS]);
-    expect(d.refused.size).toBe(0);
-    const s = buildStep5bArms(pre, { allowRefused: true, lift: false });
-    expect([...s.points.keys()]).toEqual(STEP5B_POINT_IDS.slice(0, 9));
-    expect([...s.refused.keys()]).toEqual(STEP5B_POINT_IDS.slice(9));
-    expect(s.refused.get("N10")).toBe(pointArmRefusal("N10", false));
-    expect(() => buildStep5bArms(pre, { lift: false })).toThrow(/^ADR-089 step 5b: N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L \(passRush\.repClock\)/);
-  });
-
-  it("refuses by the gate first (with the L lift withdrawn), and plays nothing", () => {
-    const parent = join(scratch, "gated");
-    expect(() => runStep5b({ cacheParent: parent, filedPath: FILED, amendmentsPath: AMEND, env: ENV, gate: UNLIFTED, built, play: fakePlay as never })).toThrow(/it waits for \(6\) step 7's sight and feel on shape L lifted/);
-    expect(existsSync(parent)).toBe(false);
-  });
-
-  it("refuses --pass 2, a dirty tree and a shortened corpus by name before anything plays", () => {
-    const parent = join(scratch, "refusals");
-    const base = { cacheParent: parent, filedPath: FILED, amendmentsPath: AMEND, env: ENV, gate: OPEN, built, play: fakePlay as never };
-    expect(() => runStep5b({ ...base, pass: 2 })).toThrow(step5bPass2Refusal(false)!);
-    expect(() => runStep5b({ ...base, env: { ...ENV, dirty: true } })).toThrow(STEP5B_DIRTY_REFUSAL);
-    expect(() => step5bCacheDir(parent, { ...ENV, dirty: true })).toThrow(STEP5B_DIRTY_REFUSAL);
-    expect(() => runStep5b({ ...base, corpus: { flatFirst: 1, genThroughWeek: 1 } } as never)).toThrow(/the full corpus only/);
-    expect(existsSync(parent)).toBe(false);
-  });
-
-  it("plays a shard, caches it, reads it back on a re-run, then grades once every target is in and writes the files", () => {
-    const parent = join(scratch, "run");
-    const played: string[] = [];
-    const play = (id: string, s: SeedSet, env: Step1Env, o: never): Step7Record => {
-      played.push(`${id}.${String(s)}`);
-      return fakePlay(id, s, env, o);
-    };
-    const base = { cacheParent: parent, filedPath: FILED, amendmentsPath: AMEND, env: ENV, gate: OPEN, built, play: play as never, step7: new Map<string, object>() };
-    const a = runStep5b({ ...base, shard: { index: 1, count: 2 } });
-    expect(a.graded).toBe(false);
-    expect(a.played).toHaveLength(15);
-    expect(a.remaining).toHaveLength(15);
-    const again = runStep5b({ ...base, shard: { index: 1, count: 2 } });
-    expect(again.played).toEqual([]);
-    expect(again.cached).toHaveLength(15);
-    const report = join(scratch, "first.md");
-    const out = join(scratch, "first.json");
-    const b = runStep5b({ ...base, shard: { index: 2, count: 2 }, report, out });
-    expect(b.graded).toBe(true);
-    expect(played).toHaveLength(30);
-    expect(b.grade!.faults).toEqual([]);
-    // Every point has the real curve exactly, so the minimum is the first scorable point (ties go to the earlier one).
-    expect(b.grade!.selection?.winner).toBe("S:theta=7");
-    expect(readFileSync(report, "utf8")).toContain("# ADR-089 relocated step 5b: the first pass");
-    const first = JSON.parse(readFileSync(out, "utf8")) as { format: string; bins: Record<string, unknown>; selection: { count: string; recorded: { winner: string } } };
-    expect(first.format).toBe("adr-089-step5b-first-pass/v1");
-    expect(first.selection.count).toBe("new");
-    expect(Object.keys(first.bins)).toHaveLength(30);
-    expect(first.selection.recorded.winner).toBe("S:theta=7");
-    // The twin tool recomputes the first pass's own file (the selection's record round-trips through R-9).
-    expect(reselectFromFile(out, FILED, AMEND, RESELECT_VIEW_PIN, out)[0]).toMatch(/agrees with the record/);
-  });
-});
-
-describe("the smoke (C10): three arms on a shortened corpus, nothing graded, N10's refusal shown", () => {
-  it("plays N1, N9 and JF through the play given, returns their bins and shows N10's refusal's words", () => {
-    const pre = preflightStep5b(FILED, AMEND);
-    const built = buildStep5bArms(pre, { allowRefused: true });
-    const seen: { id: string; corpus: unknown }[] = [];
-    const play = (id: string, _s: SeedSet, _env: Step1Env, o: { corpus?: unknown }): Step7Record => {
-      seen.push({ id, corpus: o.corpus });
-      const curve = Object.fromEntries(RELEASE_BINS.map((b) => [b, { attempts: 10, pressured: 3 }]));
-      return { s4: { gen: { s4: { curve: {} } }, flat: { s4: { curve: {} } } }, s5: { gen: { curve }, flat: { curve } }, s5b: { newCount: { gen: Object.fromEntries(RELEASE_BINS.map((b) => [b, { attempts: 10, pressured: 4 }])), flat: {} } } } as unknown as Step7Record;
-    };
-    const r = smokeStep5b({ filedPath: FILED, amendmentsPath: AMEND, env: ENV, built, play });
-    expect(STEP5B_SMOKE_IDS).toEqual(["N1", "N9", "JF"]);
-    expect(seen.map((s) => s.id)).toEqual(["N1", "N9", "JF"]);
-    expect(seen[0]!.corpus).toEqual({ flatFirst: 1, genThroughWeek: 2 });
-    expect(r.played.map((p) => [p.id, p.newCountAttempts, p.physicalAttempts])).toEqual([["N1", 70, 70], ["N9", 70, 70], ["JF", 70, 70]]);
-    expect(r.n10Refusal, "the lift is in: N10 has no refusal").toBeUndefined();
-    expect(pointArmRefusal("N10", false)).toMatch(/^N10 \(shape L, R 4\) is refused before it is built: the sight block \(pocket\.sight\) on shape L/);
-    expect(POINT_GRID.N10).toMatchObject({ shape: "L", R: 4 });
   });
 });

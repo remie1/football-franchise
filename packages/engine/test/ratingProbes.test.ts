@@ -6,16 +6,15 @@
  * every pass fixture and 30 seeds, one play is played and then replayed on the same seed with one
  * rating changed on one named man, the play-level probe calibration's harness runs on whole games
  * after the lift (`calibration/src/pocket/step4Probes.ts`):
- *  - **the rating probe** (contact alone, shape S, and kind T): the quarterback's strength or agility
+ *  - **the rating probe** (contact alone, shape L, and kind T): the quarterback's strength or agility
  *    raised 30 never moves the first rated contest's margin up nor a shed to a sack; the rusher's
  *    tackling raised 30 never moves it down. A pair is compared only when every event before the
  *    contest is the same (the same die lies under it); speed, read before the contest on the way in,
  *    may move the arrival, and such a pair is counted apart (speed's arrival effect);
- *  - **the release probe** (the motion alone, on shape S and on shape L): release is read by nothing
+ *  - **the release probe** (the motion alone, on shape L): release is read by nothing
  *    before the race, so the play up to the race (the first THROWING hit or release) is the same at
  *    40 and at 80, and a THROWING hit at 80 is one at 40 too; over the two corpora release 80 has
- *    fewer THROWING hits than release 40 (more release, fewer hits). Shape S alone races few rushers
- *    inside the release (a handful over its whole corpus), so shape L carries the count.
+ *    fewer THROWING hits than release 40 (more release, fewer hits). The count is shape L's.
  */
 import { describe, expect, it } from "vitest";
 import { getAttr, setAttr } from "@ff/contracts";
@@ -98,7 +97,7 @@ function ratingProbe(tunables: Tunables, attr: AttrId, man: "QB" | "RUSHER"): Pa
 }
 
 describe("ADR-089 step 4: the play-level rating probe (AM-7 item 14)", () => {
-  for (const [label, tunables] of [["contact alone on shape S", S4C_TUNABLES], ["kind T", T_TUNABLES]] as const) {
+  for (const [label, tunables] of [["contact alone on shape L", S4C_TUNABLES], ["kind T", T_TUNABLES]] as const) {
     it(`${label}: the quarterback's strength or agility never moves a compared contest toward the sack`, () => {
       for (const attr of [ATTR.strength, ATTR.agility]) {
         const t = ratingProbe(tunables, attr, "QB");

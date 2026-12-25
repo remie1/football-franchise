@@ -31,7 +31,7 @@ import type { SeedSet } from "./corpus.js";
 import type { JsonValue } from "./filed.js";
 import { SEED_SETS } from "./guardAm1.js";
 import type { League } from "./report.js";
-import { overlayDigestOf, POCKET_1_S5B_DIGEST, POCKET_1_S5B_RULES, rulesTunables } from "./rules.js";
+import { overlayDigestOf, POCKET_1_S5B_DIGEST, POCKET_1_S5B_RULES, refuseShapeS, rulesTunables } from "./rules.js";
 import { thirdsOf } from "./s6Checks.js";
 import { STEP6_ARM_FORMAT, STEP6_CLOCK_LABEL, type Step6Record } from "./s6Grade.js";
 import { step7ThirdsOf } from "./s7Checks.js";
@@ -413,6 +413,12 @@ export function pass2Command(args: Step5bArgs, log: (line: string) => void): voi
   const closed = closedPass2Writes(args, process.cwd());
   if (closed.length > 0) throw new Error(`ADR-089 step 5b (AM-25): ${closed.join(" and ")} would write over committed records, which are never edited. Write elsewhere`);
   if (args.freshBase === undefined && (args.report !== undefined || args.out !== undefined)) throw new Error(PASS2_NO_GRADE_REFUSAL);
+  // The interim replays run on the sudden clock (ADR-089 M.12), so a plan that holds one (the default
+  // does) is refused before anything plays; the twin's and the winner side's arms play by name.
+  if (args.freshBase === undefined) {
+    const interim = (args.arms ?? PASS2_IDS).filter((id) => PASS2_INTERIM_IDS.includes(id));
+    if (interim.length > 0) refuseShapeS(`pocket --step 5b --pass 2 with the interim replay${interim.length === 1 ? "" : "s"} ${interim.join(", ")} (name the shape L arms with --arms)`);
+  }
   const filedPath = join(PKG_ROOT, FILED_PATH);
   const amendmentsPath = join(PKG_ROOT, AMENDMENTS_PATH);
   const full = step1Env(resolve(PKG_ROOT, "..", ".."), filedPath);

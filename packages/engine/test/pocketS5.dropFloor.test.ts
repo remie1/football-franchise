@@ -26,12 +26,12 @@ import type { Tunables } from "../src/tunables.js";
 import { buildCleanPocketScenario, buildFrontScenario } from "./fixtures.js";
 import { buildTeamSnapshot } from "./gameFixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
-import { S4S_TUNABLES, S4_TUNABLES } from "./step4Fixtures.js";
+import { S4L_TUNABLES, S4_TUNABLES } from "./step4Fixtures.js";
 import { withPicture } from "./snapFixtures.js";
 import {
   CLEAN_POCKET_FILED,
   DROP_FLOOR_FILED,
-  S5S_TUNABLES,
+  S5L_TUNABLES,
   S5_TUNABLES,
   checkOf,
   cleanParts,
@@ -44,12 +44,12 @@ import {
 
 const PAIRS: readonly { readonly name: string; readonly base: Tunables; readonly arm: Tunables; readonly picture: boolean }[] = [
   { name: "S5 / S4", base: S4_TUNABLES, arm: S5_TUNABLES, picture: true },
-  { name: "S5S / S4S", base: S4S_TUNABLES, arm: S5S_TUNABLES, picture: false },
-  // The floor alone (E2's parts) on shape S.
+  { name: "S5L / S4L", base: S4L_TUNABLES, arm: S5L_TUNABLES, picture: false },
+  // The floor alone (E2's parts) on the step-4 tree without the picture.
   {
-    name: "floor only / S4S",
-    base: S4S_TUNABLES,
-    arm: withCleanPocket(restampS5(S4S_TUNABLES, "fnv1a:7f5a00e2"), cleanParts({ d23: false, move: false, bump: false, breakOut: false, d23OnRun: false })),
+    name: "floor only / S4L",
+    base: S4L_TUNABLES,
+    arm: withCleanPocket(restampS5(S4L_TUNABLES, "fnv1a:7f5a00e2"), cleanParts({ d23: false, move: false, bump: false, breakOut: false, d23OnRun: false })),
     picture: false,
   },
 ];
@@ -155,18 +155,18 @@ describe("ADR-089 step 5a: before the floor nothing is decided in the pocket", (
     // The filed block without the floor's key (never `dropFloor: undefined`), on the same stamp.
     const { dropFloor: _dropped, ...withoutKey } = CLEAN_POCKET_FILED;
     void _dropped;
-    const noFloorClean = withCleanPocket(restampS5(S4S_TUNABLES, "fnv1a:7f5a0002"), withoutKey);
+    const noFloorClean = withCleanPocket(restampS5(S4L_TUNABLES, "fnv1a:7f5a0003"), withoutKey);
     let differ = 0;
     for (let i = 0; i < 80; i++) {
       const { state, calls } = buildCleanPocketScenario();
       const first = calls.offense.readOrder[0];
       const screen = { ...calls, offense: { ...calls.offense, routes: calls.offense.routes.map((r) => (r.receiver === first ? { ...r, airYards: -1 } : r)) } };
-      const a = simulatePassPlay(state, screen, `screen-${i}`, S5S_TUNABLES).events;
+      const a = simulatePassPlay(state, screen, `screen-${i}`, S5L_TUNABLES).events;
       const b = simulatePassPlay(state, screen, `screen-${i}`, noFloorClean).events;
       expect(floorOfPlay(a)).toBe(0);
       expect(JSON.stringify(a), `screen-${i}`).toBe(JSON.stringify(b));
       // Not a screen: the floor binds somewhere in these plays.
-      const c = simulatePassPlay(state, calls, `screen-${i}`, S5S_TUNABLES).events;
+      const c = simulatePassPlay(state, calls, `screen-${i}`, S5L_TUNABLES).events;
       const d = simulatePassPlay(state, calls, `screen-${i}`, noFloorClean).events;
       if (JSON.stringify(c) !== JSON.stringify(d)) differ += 1;
     }
@@ -180,7 +180,7 @@ describe("ADR-089 step 5a: the floor after a hot conversion (guardian C9)", () =
     let quickWindow = 0;
     for (let i = 0; i < 200; i++) {
       const { state, calls } = buildFrontScenario({ extras: 1, hot: true });
-      const x = simulatePassPlay(state, calls, `hotfloor-${i}`, S5S_TUNABLES).events;
+      const x = simulatePassPlay(state, calls, `hotfloor-${i}`, S5L_TUNABLES).events;
       const start = x.find((e) => e.event.type === "PLAY_START");
       if (start?.event.type !== "PLAY_START") throw new Error("no PLAY_START");
       const offense = (start.event.payload as { readonly offense: unknown }).offense as { readonly hotConversions?: readonly { readonly receiver: string }[]; readonly readOrder: readonly string[] };

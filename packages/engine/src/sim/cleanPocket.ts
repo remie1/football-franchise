@@ -3,8 +3,8 @@
  * CHECKLIST, as pure functions.
  *
  * Every function here is called by `sim/passPlay.ts` only behind `rules.cleanPocket !== undefined`
- * (the `pocket.cleanPocket` block, `sim/pocketRules.ts`), which only a `pocket-1` bundle of shape S
- * or L can carry. Under `legacy`, every `pocket-1.s1` to `.s4` bundle and kind T none of them is
+ * (the `pocket.cleanPocket` block, `sim/pocketRules.ts`), which only a `pocket-1` bundle on the block
+ * clock can carry. Under `legacy`, every `pocket-1.s1` to `.s4` bundle and kind T none of them is
  * called, so their plays run today's code path (P-18's spies, `test/pocketLegacyIsolation.test.ts`).
  *
  * What the block does, item by item (the design's letters, ADR-089 §4.6):

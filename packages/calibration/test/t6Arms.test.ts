@@ -17,7 +17,6 @@ import {
   checkStamp,
   overlayDigestOf,
   POCKET_1_S5A_LEAVES,
-  POCKET_1_S5A_OVERLAY,
   POCKET_1_S5B_DIGEST,
   POCKET_1_S5B_OVERLAY,
   POCKET_1_S5B_R,
@@ -88,8 +87,8 @@ describe("T6 on each base (M.12 R30, R34)", () => {
     // Less the places, it is s5a's overlay on the clock and nothing else.
     const clockOnly = step5Bundle("pocket-1.s5a", POCKET_1_S5A_LEAVES!, step5OverlayAt({ repClock: { fullExpressionSeconds: 6 } }));
     expect(dials({ ...f0.tunables, pocket } as Tunables)).toEqual(dials(clockOnly));
-    expect(POCKET_1_S5B_OVERLAY!.beatClock).toBeUndefined();
-    expect({ ...POCKET_1_S5B_OVERLAY, repClock: undefined, pocket: undefined }).toEqual({ ...POCKET_1_S5A_OVERLAY, beatClock: undefined, pocket: undefined });
+    expect("beatClock" in POCKET_1_S5B_OVERLAY!).toBe(false);
+    expect({ ...POCKET_1_S5B_OVERLAY, repClock: undefined, pocket: undefined }).toEqual({ ...step5OverlayAt({ repClock: { fullExpressionSeconds: 6 } }), repClock: undefined, pocket: undefined });
   });
 
   it("H0W is pocket-1.s6's blocks on the same clock with the same places and giving ground", () => {

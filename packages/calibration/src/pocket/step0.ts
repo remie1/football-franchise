@@ -77,7 +77,7 @@ import { emptyM7Fold, foldM7Game, m7Summary, type M7Fold } from "./m7Sight.js";
 import { emptyM8Fold, foldM8Game, m8Summary, type M8Fold } from "./m8FreeRunClock.js";
 import { m9GameOf, m9Table, type M9Game } from "./m9Situation.js";
 import { emptyRowsFold, foldRowsGame, pocketRows, type RowsFold } from "./rows.js";
-import { LEGACY_RULES, rulesTunables } from "./rules.js";
+import { LEGACY_RULES, refuseShapeS, rulesTunables } from "./rules.js";
 
 // --- the arguments -------------------------------------------------------------------------------
 
@@ -1706,6 +1706,15 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
       return;
     }
     if (args.step === "5b") {
+      // The first pass plays the sudden clock's points (N1 to N9 and JF), and the second pass's grade its
+      // interim replays; both are refused before anything plays (ADR-089 M.12). The distance pass, the tune
+      // round, R-1 at the selection commit, and the second pass's plays and fresh bases stand on shape L.
+      const b = args as Step5bArgs;
+      if (b.tune !== true && b.distance !== true) {
+        if (b.pass === 2) {
+          if (b.digests !== true && b.freshBase === undefined && (b.report !== undefined || b.out !== undefined)) refuseShapeS("pocket --step 5b --pass 2, the grade (its interim replays)");
+        } else if (b.freshBase === undefined) refuseShapeS("pocket --step 5b --pass 1");
+      }
       // The relocated 5b's harness (step5b.ts) is loaded only for 5b; its gate refuses while the L lift is not in.
       if ((args as Step5bArgs).tune === true) {
         const { tuneCommand } = await import("./step5bTune.js");
@@ -1739,11 +1748,15 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
       await step5bCommand(args as Step5bArgs, log);
       return;
     }
+    // Step 5a plays the sudden clock's arms.
+    refuseShapeS(`pocket --step ${args.step}`);
     // Step 5's harness (step5.ts, which loads step4.ts) is loaded only for step 5.
     const { step5Command } = await import("./step5.js");
     await step5Command(args as Step5Args, log);
     return;
   }
+  // Steps 1 to 4, 6 and 7 play the sudden clock's arms, so each refuses before anything plays.
+  if (args.step !== 0) refuseShapeS(`pocket --step ${String(args.step)}`);
   if (args.step === 6) {
     // Step 6's gate and harness (step6.ts) are loaded only for step 6; the gate is open in this build (pocket-1.s6 recorded).
     const { step6Command } = await import("./step6.js");

@@ -24,9 +24,8 @@
  *    COUNTER_LESS_SEEN the rebuild leaves a matchup with a live won-rep threat out of the counter,
  *    as the engine does (C2-F21), so the identity stays meaningful on B4; a dropback the arm never
  *    forced is "unforced", not "censored" (nothing is cut off: the stream is the arm's own); TODAY's
- *    jitter check is vacuous on a shape-S stream (every S `pass_rush_tick` is dieless), so STREAM
- *    counts those ticks as skipped and checks a rolled tick against its own clock's margin (today's
- *    `repMargin + jitter`, or shape L's `round(min(t, R) * x / R)`). It draws no die.
+ *    jitter check is today's alone, so STREAM checks each tick against its own clock's margin
+ *    (today's `repMargin + jitter`, or shape L's `round(min(t, R) * x / R)`). It draws no die.
  *
  * Each tick's band moves the rusher's counter (`passRush.pressureProgressByBand`) and his threat
  * exactly as the engine's line battle does (`sim/passPlay.ts:795-893`): a won band builds the
@@ -235,7 +234,7 @@ export interface ArmReplay {
   /** pass_rush_tick margins whose published jitter differs from round((rusher - blocker)/divisor). */
   readonly jitterChecks: number;
   readonly jitterMismatches: number;
-  /** STREAM only: dieless `pass_rush_tick`s (shape S, P3), for which the jitter check is vacuous; 0 for every other arm. */
+  /** Always 0: every `pass_rush_tick` carries its roll. Kept for the filed records' fold shape. */
   readonly jitterSkipped: number;
 }
 
@@ -264,7 +263,8 @@ export function replayPassPlay(playId: string, events: readonly MatchEventEnvelo
   let escapeTick: number | undefined;
   let jitterChecks = 0;
   let jitterMismatches = 0;
-  let jitterSkipped = 0;
+  // No engine writes a tick with no roll; the count stays for the filed records' fold shape.
+  const jitterSkipped = 0;
   // ADR-089 step 6 (AM-13 `escapeOutcome`): a caught escape he sheds keeps him in the pocket (2.8), so it
   // does not end the replay; only a play that reads step 6's facts carries one.
   const shedRolls = shedEscapeRollsOf(events, tunables);
@@ -393,11 +393,8 @@ export function replayPassPlay(playId: string, events: readonly MatchEventEnvelo
         const m = matchups.get(String(c.actors[0]));
         if (m === undefined) throw new Error(`m2: ${playId}: a pass_rush_tick for ${String(c.actors[0])} before his rep`);
         if (arm.kind === "STREAM") {
-          if (c.roll === undefined) jitterSkipped += 1;
-          else {
-            jitterChecks += 1;
-            if (c.opposedRoll === undefined || streamTickMargin(tunables, tick, m.repMargin, tickJitter(tunables, c.roll.total, c.opposedRoll.total)) !== c.margin) jitterMismatches += 1;
-          }
+          jitterChecks += 1;
+          if (c.opposedRoll === undefined || streamTickMargin(tunables, tick, m.repMargin, tickJitter(tunables, c.roll.total, c.opposedRoll.total)) !== c.margin) jitterMismatches += 1;
         } else {
           jitterChecks += 1;
           if (c.opposedRoll === undefined || tickJitter(tunables, c.roll.total, c.opposedRoll.total) !== c.margin - m.repMargin) jitterMismatches += 1;
@@ -742,7 +739,7 @@ export interface M2StreamFold {
   threatMismatches: number;
   jitterChecks: number;
   jitterMismatches: number;
-  /** Dieless ticks (shape S), where TODAY's jitter check is vacuous. */
+  /** Always 0: kept for the filed records' fold shape. */
   jitterSkipped: number;
   tm399: Tm399Fold;
 }

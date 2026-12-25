@@ -43,18 +43,10 @@
  * literal `engine/test/feelDigest.test.ts` pins, with the short fixed string (the grid's first line) and the
  * line count; no engine function is imported and no engine source is read.
  */
-import type { MatchEventEnvelope } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
-import { buildStep7Arm, step7ArmDef } from "../src/pocket/arms.js";
-import { genSeason } from "../src/pocket/corpus.js";
 import { fnv1a } from "../src/pocket/golden.js";
 import { senseModifier } from "../src/pocket/m7Sight.js";
-import { playersOfSnapshot } from "../src/pocket/m6Contact.js";
-import { RECOMMENDED_FEEL_OPTIONS, type Step7Targets } from "../src/pocket/rules.js";
-import { FEEL_GRID, feelMissOf, fromNamedOnRoll, HEMMED_GRID, hemmedRankingOf, LOOK_GRID, lookAt, lookKeyOf, lookModifierOf, lookScheduleInputsOf, lookScheduleOf, type LookFrom } from "../src/pocket/s7Restated.js";
-import { readS7Play } from "../src/pocket/s7Stream.js";
-import { playsOf } from "../src/pocket/throwClass.js";
-import { S7_GRANTED } from "./s7Fixtures.js";
+import { FEEL_GRID, feelMissOf, HEMMED_GRID, hemmedRankingOf, LOOK_GRID, lookAt, lookModifierOf } from "../src/pocket/s7Restated.js";
 
 /** FNV-1a over UTF-16 code units, fed in chunks: `feed` each chunk in order, then `digest`. */
 class ChunkedFnv1a {
@@ -247,74 +239,5 @@ describe("ADR-089 step 7, plan §3.2: calibration's restated E and hemmed-in ran
   });
 });
 
-// --- the look scheduler's fixture test ------------------------------------------------------------------
-
-/**
- * J0's look target for this test: the grid's own test target (50), a test's seam (`Step7Targets`), not a measurement. The
- * look target is measured at K's run (plan §9's `--look-target`) and no arm reads this one; this file plays one fixture
- * game under J0's overlay at the lifted flags, which is not an arm's play (no arm plays before FL3, plan §10.1 item 11).
- */
-const TEST_TARGETS: Step7Targets = Object.freeze({ look: 50, oneRoll: 45 });
-
 /** Thrown by the visitor once the floor holds, to stop the season there. */
 class FloorMet extends Error {}
-
-describe("ADR-089 step 7, plan §3.2: the restated look scheduler gives every look J0 draws (the fixture test, on since the lift)", () => {
-  it(
-    `seed set 1's first game on the generated league under J0's overlay, widened until it holds a :sense look, a :return look and each from-class: each play's restated schedule is its drawn CHECKs (rusher, tick, label, count) and each look's margin and band`,
-    () => {
-      // J0 under the owner's recommended answers on the recorded targets, with the petitions passed true (each in contracts by then).
-      const arm = buildStep7Arm(step7ArmDef("J0")!, RECOMMENDED_FEEL_OPTIONS, TEST_TARGETS, S7_GRANTED);
-      const { tunables } = arm;
-      const labels = new Set<string>();
-      const froms = new Set<LookFrom>();
-      const mismatches: string[] = [];
-      const tally = { games: 0, plays: 0, looks: 0 };
-      const floorHolds = (): boolean => labels.has("sense") && labels.has("return") && (["FRONT", "SIDE", "BEHIND"] as const).every((f) => froms.has(f));
-      try {
-        genSeason(
-          1,
-          (o, snapshot, meta) => {
-            const players = playersOfSnapshot(snapshot);
-            for (const slice of playsOf(o.events as readonly MatchEventEnvelope[])) {
-              const play = readS7Play(slice.events, tunables);
-              if (play === undefined) continue;
-              tally.plays += 1;
-              const drawn = play.looks;
-              const faces = new Map(drawn.map((l) => [lookKeyOf(l.rusher, l.tick, l.label), l.face]));
-              const inputs = lookScheduleInputsOf(slice.events, players, tunables);
-              const given = lookScheduleOf(inputs, (rusher, tick, label) => faces.get(lookKeyOf(rusher, tick, label)));
-              const where = `game ${String(meta.index)} ${play.playId}`;
-              const drawnKeys = drawn.map((l) => lookKeyOf(l.rusher, l.tick, l.label));
-              const givenKeys = given.map((l) => lookKeyOf(l.rusher, l.tick, l.label));
-              if (JSON.stringify(drawnKeys) !== JSON.stringify(givenKeys)) {
-                mismatches.push(`${where}: drawn ${String(drawnKeys.length)} looks [${drawnKeys.join(", ")}], restated ${String(givenKeys.length)} [${givenKeys.join(", ")}]`);
-                continue;
-              }
-              drawn.forEach((l, k) => {
-                const g = given[k]!;
-                const at = lookAt({ awareness: inputs.awareness, trait: inputs.trait, from: g.from, r10: g.r10, face: l.face ?? Number.NaN }, inputs.target!);
-                // The roll names its from-class only when the class's term is not 0 (`fromNamedOnRoll`).
-                if (l.margin !== at.margin || l.band !== at.band || l.target !== inputs.target || l.from !== fromNamedOnRoll(g.from)) {
-                  mismatches.push(`${where} ${givenKeys[k]!}: drawn ${String(l.margin)} ${l.band} target ${String(l.target)} from ${String(l.from)}, restated ${String(at.margin)} ${at.band} target ${String(inputs.target)} from ${g.from}`);
-                }
-                labels.add(l.label);
-                froms.add(g.from);
-              });
-              tally.looks += drawn.length;
-            }
-            tally.games += 1;
-            if (floorHolds()) throw new FloorMet();
-          },
-          { tunables },
-        );
-      } catch (e) {
-        if (!(e instanceof FloorMet)) throw e;
-      }
-      expect(mismatches, "every play's restated schedule is its drawn CHECKs").toEqual([]);
-      // Not vacuous (contracts-guardian, check2/guardian5.md): a look of each label and of each from-class, widened game by game until there is.
-      expect(floorHolds(), `after ${String(tally.games)} games (${String(tally.plays)} plays, ${String(tally.looks)} looks): labels ${[...labels].join(", ")}; from-classes ${[...froms].join(", ")}`).toBe(true);
-      expect(tally.looks).toBeGreaterThan(0);
-    },
-  );
-});

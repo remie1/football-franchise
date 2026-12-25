@@ -93,7 +93,6 @@ describe("AM-24's gate", () => {
     expect(w({ p29: { engine: true, mirror: false } })).toMatch(/\(3\)/);
     expect(w({ p29: { engine: false, mirror: true } })).toMatch(/\(3\)/);
     expect(w({ p29: { engine: undefined, mirror: true } })).toMatch(/unreadable/);
-    expect(w({ digestsHold: { s6: false, s7: true } })).toMatch(/\(4\) POCKET_1_S6_DIGEST/);
     expect(w({ firstPassFinal: false })).toMatch(/\(5\) the first pass/);
     expect(w({ am23: { final: false, winner: "V9" } })).toMatch(/\(5\) AM-23's records final/);
     expect(w({ am23: { final: true, winner: "V8" } })).toMatch(/pick is V9/);

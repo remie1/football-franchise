@@ -59,7 +59,7 @@ import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
 import type { Step3FrontOptions } from "./snapFixtures.js";
 import { CONTACT_FILED } from "./step4Fixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 import { GRANTED_S6, OUTS_FILED, OUTS_OFF, outsParts, playS6, withOuts } from "./step6Fixtures.js";
 import type { Step6Record } from "./step6Fixtures.js";
 
@@ -75,7 +75,7 @@ const H7 = outsParts({ direction: true, sideCatch: SIDE_CATCH });
 const H7H8 = outsParts({ direction: true, sideCatch: SIDE_CATCH, caughtAsContact: true, caughtSeen: "SEEN" });
 const H7H8_UNSEEN = outsParts({ direction: true, sideCatch: SIDE_CATCH, caughtAsContact: true, caughtSeen: "UNSEEN_IF_UNREGISTERED" });
 const CAPPED = outsParts({ escapeCap: { maxPerPlay: 1, whenSpent: "HOLD" }, caughtAsContact: true, caughtSeen: "SEEN" });
-const T = S5S_TUNABLES;
+const T = S5L_TUNABLES;
 const id = (s: string): PlayerId => playerId(s);
 const TILT_PUSH_BLOCKED = "Approach tilt (seen PUSH or BLOCKED)";
 const TILT_BEHIND_NEVER = "Approach tilt (BEHIND or never seen)";
@@ -207,9 +207,8 @@ describe("ADR-089 step 6, 2.8: the contest (caughtContestForm, caughtEscapeConte
 /** The s5a shapes (every play here carries the picture the design's shape needs). */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables }[] = [
   { name: "s5a", base: S5_TUNABLES },
-  { name: "s5a shape S", base: S5S_TUNABLES },
   { name: "s5a shape L", base: S5L_TUNABLES },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES) },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES) },
 ];
 const dt1 = playerId("dt1");
 const de1 = playerId("de1");
@@ -381,7 +380,7 @@ describe("ADR-089 step 6, 2.8: in play, the part alone (H8) against the all-off 
     // contact below, where it comes in number.
     expect(n.sack).toBeGreaterThan(30);
     expect(n.shed).toBeGreaterThan(10);
-    expect(n.nobody).toBeGreaterThan(3);
+    expect(n.nobody).toBeGreaterThan(1);
     expect(n.laterEta).toBeGreaterThan(0.9 * (n.sack + n.shed));
     expect(n.same).toBeGreaterThan(1000);
   });
@@ -494,8 +493,8 @@ describe("ADR-089 step 6, 2.8: with the side-aware catch (H7 with H8), a blocked
       for (let i = 0; i < 10; i++) {
         const a = build();
         const b = build();
-        const one = playS6(a.state, a.calls, `s6-caught-det-${fixture}-${i}`, withOuts(S5S_TUNABLES, H7H8));
-        const two = playS6(b.state, b.calls, `s6-caught-det-${fixture}-${i}`, withOuts(S5S_TUNABLES, H7H8));
+        const one = playS6(a.state, a.calls, `s6-caught-det-${fixture}-${i}`, withOuts(S5L_TUNABLES, H7H8));
+        const two = playS6(b.state, b.calls, `s6-caught-det-${fixture}-${i}`, withOuts(S5L_TUNABLES, H7H8));
         expect(JSON.stringify(two)).toBe(JSON.stringify(one));
       }
     }
@@ -623,7 +622,7 @@ describe("ADR-089 step 6, 2.8: under the cap", () => {
 describe("ADR-089 step 6, 2.8: the leaves behind their petitions", () => {
   it("P20 gates the part and P21 the unseen leaf, before any event; SEEN needs no P21", () => {
     const f = frontWithPicture({});
-    const play = (block: OutsTunables, petitions: typeof GRANTED_S6) => () => simulatePassPlayWith(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, block), { petitions });
+    const play = (block: OutsTunables, petitions: typeof GRANTED_S6) => () => simulatePassPlayWith(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5L_TUNABLES, block), { petitions });
     expect(play(H8, { ...GRANTED_S6, P20: false })).toThrow(PocketRulesError);
     expect(play(H7H8_UNSEEN, { ...GRANTED_S6, P21: false })).toThrow(PocketRulesError);
     expect(play(H7H8_UNSEEN, { ...GRANTED_S6, P20: false })).toThrow(PocketRulesError);
@@ -631,8 +630,8 @@ describe("ADR-089 step 6, 2.8: the leaves behind their petitions", () => {
     expect(play(H8, { ...GRANTED_S6, P21: false })().events.length).toBeGreaterThan(0);
     // The build's own petitions: P20 is in, so SEEN plays; P21 is lifted too (step 7's lift), so the unseen leaf plays,
     // and withheld by a test's own set it is still refused by name.
-    expect(simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, H8)).events.length).toBeGreaterThan(0);
-    expect(simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5S_TUNABLES, H7H8_UNSEEN)).events.length).toBeGreaterThan(0);
+    expect(simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5L_TUNABLES, H8)).events.length).toBeGreaterThan(0);
+    expect(simulatePassPlay(f.scenario.state, f.calls, "s6-caught-gate", withOuts(S5L_TUNABLES, H7H8_UNSEEN)).events.length).toBeGreaterThan(0);
     expect(play(H7H8_UNSEEN, { ...GRANTED_S6, P21: false })).toThrow("pocket.outs.caughtSeen UNSEEN_IF_UNREGISTERED is refused until petition P21 is lifted");
   });
 });

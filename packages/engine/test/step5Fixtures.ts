@@ -9,7 +9,7 @@
 import type { MatchEventEnvelope, RollDetail } from "@ff/contracts";
 import type { CheckPayload } from "../src/events.js";
 import type { CleanPocketTunables, DropFloorTunables, Tunables } from "../src/tunables.js";
-import { S4L_TUNABLES, S4S_TUNABLES, S4_TUNABLES } from "./step4Fixtures.js";
+import { S4L_TUNABLES, S4_TUNABLES } from "./step4Fixtures.js";
 import { stamp } from "./pocketTunables.js";
 
 /** The drop floor by first-read depth (§4.6, CHOSEN): 1.0, 1.5, 2.0, 2.0 s. */
@@ -53,20 +53,17 @@ export function restampS5(base: Tunables, digest: string, name = "pocket-1.s5a")
 
 /** The design's shape (D1's: the s3 bundle with both step-4 blocks) with the filed block: s5a on the league. Needs the picture. */
 export const S5_TUNABLES: Tunables = withCleanPocket(restampS5(S4_TUNABLES, "fnv1a:7f5a0001"), CLEAN_POCKET_FILED);
-/** Shape S of step 1 with both step-4 blocks and the filed block (no picture needed). */
-export const S5S_TUNABLES: Tunables = withCleanPocket(restampS5(S4S_TUNABLES, "fnv1a:7f5a0002"), CLEAN_POCKET_FILED);
 /** Shape L (R 5) with both step-4 blocks and the filed block. */
 export const S5L_TUNABLES: Tunables = withCleanPocket(restampS5(S4L_TUNABLES, "fnv1a:7f5a0003"), CLEAN_POCKET_FILED);
 
 /**
- * A bench where no block breaks in the play (shape S's theta far past the clock), so the pocket
+ * A bench where no block breaks in the play (shape L's R far past the clock), so the pocket
  * stays CLEAN unless a free runner comes: the engine's stand-in for the clean bench, for tests
  * that need clean expiries in number.
  */
 export function onCleanBench(base: Tunables): Tunables {
-  const beatClock = base.passRush.beatClock;
-  if (beatClock === undefined) throw new Error("onCleanBench needs shape S");
-  return { ...base, passRush: { ...base.passRush, beatClock: { ...beatClock, thetaSeconds: 100000 } } };
+  if (base.passRush.repClock === undefined) throw new Error("onCleanBench needs shape L");
+  return { ...base, passRush: { ...base.passRush, repClock: { fullExpressionSeconds: 100000 } } };
 }
 
 /** The filed block with some parts changed (an arm's parts). */

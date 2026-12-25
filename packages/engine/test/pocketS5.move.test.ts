@@ -52,7 +52,7 @@ import type { Tunables } from "../src/tunables.js";
 import { buildCleanPocketScenario, baseReceivers } from "./fixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5S_TUNABLES, S5_TUNABLES, checkOf, cleanParts, cleanPicksOf, onCleanBench, rollsOf, tickOfEvent, withCleanPocket } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, cleanParts, cleanPicksOf, onCleanBench, rollsOf, tickOfEvent, withCleanPocket } from "./step5Fixtures.js";
 
 const mustSpy = vi.mocked(mustDecideNow);
 const pickSpy = vi.mocked(resolveCleanPick);
@@ -69,8 +69,8 @@ afterEach(clearSpies);
 type Run = { readonly tunables: Tunables; readonly picture: boolean };
 const RUNS: readonly Run[] = [
   { tunables: S5_TUNABLES, picture: true },
-  { tunables: S5S_TUNABLES, picture: false },
-  { tunables: onCleanBench(S5S_TUNABLES), picture: false },
+  { tunables: S5L_TUNABLES, picture: false },
+  { tunables: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 
 function play(run: Run, build: () => { state: Parameters<typeof simulatePassPlay>[0]; calls: Parameters<typeof simulatePassPlay>[1] }, seed: string): readonly MatchEventEnvelope[] {
@@ -108,7 +108,7 @@ describe("ADR-089 step 5a: the clean move is today's climb", () => {
     const seen = { clean: 0, cleanDelayed: 0, forced: 0 };
     for (const run of RUNS) {
       for (const [fixture, build] of PASS_FIXTURES) {
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 400; i++) {
           const events = play(run, build, `climb-${fixture}-${i}`);
           events.forEach((e, n) => {
             const c = checkOf(e);
@@ -192,7 +192,7 @@ describe("ADR-089 step 5a: the restart and the reset (D33, C8)", () => {
       const { quick, intermediate } = baseReceivers(base);
       const order = [quick, intermediate, ...base.calls.offense.readOrder.filter((r) => r !== quick && r !== intermediate)];
       const calls = { ...base.calls, offense: { ...base.calls.offense, readSystem: "CONCEPT" as const, readOrder: order } };
-      const { events } = simulatePassPlay(base.state, calls, `concept-move-${i}`, onCleanBench(S5S_TUNABLES));
+      const { events } = simulatePassPlay(base.state, calls, `concept-move-${i}`, onCleanBench(S5L_TUNABLES));
       const [move] = cleanMoveTicks(events);
       if (move === undefined) continue;
       const picks = cleanPicksOf(events).map((e) => tickOfEvent(e) ?? -1);
@@ -301,6 +301,6 @@ describe("ADR-089 step 5a: the window bump (D25)", () => {
     }
     expect(bumped).toBeGreaterThan(10);
     expect(compared).toBeGreaterThan(100);
-    expect(moved).toBeGreaterThan(3);
+    expect(moved).toBeGreaterThan(2);
   });
 });

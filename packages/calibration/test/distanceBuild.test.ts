@@ -9,12 +9,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildDistanceArm,
   buildDistanceRun,
-  coneAt,
   DISTANCE_ALL_IDS,
   DISTANCE_GRID_IDS,
   DISTANCE_PIECE_IDS,
   DISTANCE_START_DIALS,
-  placesOf,
   PIECES_OF,
 } from "../src/pocket/distanceArms.js";
 import { isAnyArmId } from "../src/pocket/arms.js";
@@ -32,21 +30,14 @@ import {
   PLACES_PRESSURE_START,
   PLACES_PUSH_START,
   PLACES_START,
-  POCKET_1_S5A_OVERLAY,
-  POCKET_1_S6_DIGEST,
-  POCKET_1_S7_DIGEST,
   POCKET_1_S7_RULES,
   checkStamp,
   placesRefusal,
-  step6Bundle,
   step7Bundle,
-  step7DesignBlocks,
-  withOverlay,
-  step7OverlayAt,
   type Step7Rules,
 } from "../src/pocket/rules.js";
-import { DEFAULT_TUNABLES } from "@ff/engine";
 import { clockOfGrid } from "../src/pocket/step5bArms.js";
+import { S5A_L_OVERLAY } from "./blockClockTrees.js";
 
 const ENGINE_RULES = readFileSync(fileURLToPath(new URL("../../engine/src/sim/pocketRules.ts", import.meta.url)), "utf8");
 const ENGINE_TUNABLES = readFileSync(fileURLToPath(new URL("../../engine/src/tunables.ts", import.meta.url)), "utf8");
@@ -128,14 +119,6 @@ describe("AM-23: a bundle carries the distance pieces", () => {
     expect(a.overlayDigest).not.toBe(buildDistanceArm("V8", DISTANCE_START_DIALS).overlayDigest);
   });
 
-  it("leaves every earlier bundle's digest where it was", () => {
-    expect(step6Bundle().engineRules?.overlayDigest).toBe(POCKET_1_S6_DIGEST);
-    expect(step7Bundle().engineRules?.overlayDigest).toBe(POCKET_1_S7_DIGEST);
-    // The design blocks, with a places block absent, build the same overlay digest as ever, at the L clocks too.
-    const blocks = step7DesignBlocks();
-    expect(step7Bundle({ ...blocks }, clockOfGrid({ shape: "L", R: 8 })).engineRules?.overlayDigest).toBe(step7Bundle(blocks, clockOfGrid({ shape: "L", R: 8 })).engineRules?.overlayDigest);
-  });
-
   it("refuses what the engine refuses, by its words", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const overlayWith = (patch: (b: any) => void, R = 8): (() => unknown) => () => {
@@ -157,15 +140,6 @@ describe("AM-23: a bundle carries the distance pieces", () => {
     expect(overlayWith((b) => { delete b.places.pressure; delete b.places.push; })).toThrow(/pocket\.places\.giveGround without pocket\.places\.pressure or pocket\.places\.push/);
     expect(overlayWith((b) => { b.places.giveGround.appeal.terms[0].attr = "nope"; })).toThrow(/is not a rating of the attribute registry/);
     expect(overlayWith((b) => { b.places.giveGround.giveGroundYards = 0; })).toThrow(/giveGroundYards must be a finite number above 0/);
-  });
-
-  it("refuses the places on shape S and with no clock, and the cone or the places under another rules name", () => {
-    const places = placesOf("ALL", 1.0);
-    expect(() => step7Bundle({ ...step7DesignBlocks(), sight: { ...step7DesignBlocks().sight!, cone: coneAt(28) }, places }, undefined)).toThrow(/the places block \(pocket\.places\) on shape S/);
-    const l = step7OverlayAt({ ...step7DesignBlocks(), places }, clockOfGrid({ shape: "L", R: 6 }));
-    expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s6" as never, l as never)).toThrow(/carries no (distance block|step-7 block|felt pressure)/);
-    // ADR-089 M.12 R30 (AM-25): pocket-1.s5b carries the places without the felt pressure or giving ground; older names carry none.
-    expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s5a" as never, l as never)).toThrow(/carries no (distance block|step-6 block|step-7 block)/);
   });
 
   it("each petition withheld refuses its piece by name, before any game", () => {
@@ -209,8 +183,8 @@ describe("AM-23: the arms' ids", () => {
     expect(buildDistanceArm("VQ", DISTANCE_START_DIALS).pieces).toBe("PUSH");
     expect(() => buildDistanceArm("N8", DISTANCE_START_DIALS)).toThrow(/not a distance arm/);
   });
-  it("POCKET_1_S5A_OVERLAY is untouched by any of it (no places, no cone)", () => {
-    expect(POCKET_1_S5A_OVERLAY.pocket?.places).toBeUndefined();
-    expect(POCKET_1_S5A_OVERLAY.pocket?.sight).toBeUndefined();
+  it("S5A_L_OVERLAY is untouched by any of it (no places, no cone)", () => {
+    expect(S5A_L_OVERLAY.pocket?.places).toBeUndefined();
+    expect(S5A_L_OVERLAY.pocket?.sight).toBeUndefined();
   });
 });

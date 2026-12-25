@@ -13,8 +13,7 @@
  * (`etaTick - tick`), so no clock shape enters, and a bull rusher there is looked for like any other rusher (owner
  * ruling of 2026-12-18), so every man's one miss is drawn at the look or roll that registers him.
  *
- * THE DRAW (AM-21 `guess`; P22, in contracts since 995805a). At the look that registers a man (a bull
- * rusher, registered with no look, at his push window's first report), one d100 on the play's sight
+ * THE DRAW (AM-21 `guess`; P22, in contracts since 995805a). At the look that registers a man one d100 on the play's sight
  * fork, labeled `sight/t<tick>/<rusherId>:feel`, face f, fixes his miss for that man for the play as a
  * whole number E, in percent:
  *

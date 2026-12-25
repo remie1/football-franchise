@@ -3395,15 +3395,7 @@ export const TUNABLES = {
   },
 } as const;
 
-/** ADR-089 step 1, shape S (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11). */
-export interface BeatClockTunables {
-  readonly thetaSeconds: number;   // provisional 11
-  readonly shape: number;          // k, provisional 2
-  readonly ratingWeight: number;   // beta on the time scale, provisional 0.5 (hazard weight shape * ratingWeight = 1.0)
-  /** §4.1.1, the push window; absent is shape S without it (information only). */
-  readonly pushWindow?: { readonly minMargin: number; readonly maxMargin: number; readonly lengthSeconds: number }; // 1, 14, 1.0
-}
-/** ADR-089 step 1, shape L: R. */
+/** ADR-089 step 1, the block clock (shape L): R. */
 export interface RepClockTunables { readonly fullExpressionSeconds: number }
 /** ADR-089 step 1, §4.0's approach card; its PUSH range. */
 export interface ApproachTunables { readonly pushMinMargin: number; readonly pushMaxMargin: number }
@@ -3505,8 +3497,7 @@ export interface FreeRunTunables {
 /**
  * ADR-089 step 3 (`pocket-1` only), §4.4.2 and AM-2: the late, weak block for a man somebody got a
  * hand on (RAN_THROUGH, LATE_EXCHANGE). `engageSeconds` is `t_e`, filed 1.0 s; `weakMultiplier` is
- * `w`, filed 0.1, in shape S's `T = t_e + w * theta * exp(-beta * m / 41) * E^(1/k)` and shape L's
- * `w * R`. Shape L's late block runs under petition P17 (in contracts since c340520, lifted in
+ * `w`, filed 0.1, in the block clock's `w * R`. The late block runs under petition P17 (in contracts since c340520, lifted in
  * E4b).
  */
 export interface LateBlockTunables {
@@ -3597,7 +3588,7 @@ export interface DropFloorTunables {
 /**
  * ADR-089 step 5a, §4.6 (`pocket-1` only; absent from DEFAULT_TUNABLES until step 11): his count
  * and the owner's clean-pocket checklist, each part on or off for an arm (plan §1.2). Read by
- * `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. The three
+ * `sim/pocketRules.ts` on the block clock only; refused under legacy and on kind T. The three
  * read-system deltas the 5a fit sets are not here: they stay the existing leaves
  * `qb.readSystem.<system>.budgetDeltaSeconds`, patched inside a bundle or an arm.
  */
@@ -3682,7 +3673,7 @@ export interface DeadlinePickTunables {
 /**
  * ADR-089 step 6 (plan §1.2; `pocket-1` only; absent from DEFAULT_TUNABLES until step 11): the
  * outs, §4.6 e and f and §4.7, each part on or off for an arm, and every owner option behind a leaf.
- * Read by `sim/pocketRules.ts` on shapes S and L only; refused under legacy and on kind T. P9 to P12
+ * Read by `sim/pocketRules.ts` on the block clock only; refused under legacy and on kind T. P9 to P12
  * and P20 are in contracts (`P9_IN_CONTRACTS` and the rest, true since the lift), so no petition
  * refuses no tree carrying it: P21 (`caughtSeen` `UNSEEN_IF_UNREGISTERED`) is lifted too (step 7). An optional object is its part off when absent; a switch is its part on or off. A
  * block with every part off plays step 5a's outs.
@@ -3718,8 +3709,7 @@ export interface OutsTunables {
 
 // --- ADR-089 step 7: the sight and feel blocks (step-7 plan §1.2) ----------------------------------
 //
-// Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on shape S with its push
-// window only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
+// Overlay only, never in DEFAULT_TUNABLES. `sim/pocketRules.ts` reads both on the block clock only, and refuses each leaf before the first die while the petition it waits on (P13, P14,
 // P15, P21, P22, P23, P24, the one roll's P13r and P21r) is not lifted (the granted ones are, since step 7's lift; the one roll's P13r and P21r are lifted since 2026-12-16), and each leaf that reads
 // pocketFeel while the registry has none. The sight block's parts are built and read in play behind their leaves
 // (plan §2.1 to §2.9; `sim/sight.ts`, `sim/passPlay.ts`), and so is the feel block's guess, under the
@@ -4075,7 +4065,7 @@ export interface FeelTunables {
 
 /**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
- * (`engineRules`, `passRush.beatClock`, `passRush.repClock`, `passRush.approach`, from step 2
+ * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
  * `pocket.climbLane`, from step 4 `pocket.contact` and `throwExec.motion`, from step 5
  * `pocket.cleanPocket`, from step 6 `pocket.outs`, and from step 7 `pocket.sight` and
@@ -4085,7 +4075,6 @@ export interface FeelTunables {
 export type Tunables = typeof TUNABLES & {
   readonly engineRules?: EngineRulesStamp;
   readonly passRush: {
-    readonly beatClock?: BeatClockTunables;
     readonly repClock?: RepClockTunables;
     readonly approach?: ApproachTunables;
   };

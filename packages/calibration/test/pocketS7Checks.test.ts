@@ -49,15 +49,13 @@ describe("ADR-089 step 7: S-21, the roll audit", () => {
     expect(L.checked["S-21"]).toBe(1);
   });
 
-  it("faults a second look in a tick, a :sense for a registered man, a look for a BLOCKED man and a die for a PUSH man", () => {
+  it("faults a second look in a tick, a :sense for a registered man, and a look for a BLOCKED man", () => {
     const twice = run([threat7("de1", "TRAVELLING", 2.5, { approach: "FREE" }), tick(1), look("de1", 1, "LATE"), look("de1", 1, "EARLY"), status("CLEAN"), thrown("wr1")]);
     expect(faultsOf(twice.L, "S-21")).toBeGreaterThan(0);
     const again = run([threat7("de1", "TRAVELLING", 2.5, { approach: "FREE" }), tick(1), look("de1", 1, "EARLY"), status("CLEAN"), tick(1.5), look("de1", 1.5, "EARLY"), status("CLEAN"), thrown("wr1")]);
     expect(rollAuditProblems(again.s7).join(";")).toContain("already registered");
     const blocked = run([threat7("de1", "TRAVELLING", 2.5, { approach: "BLOCKED" }), tick(1), look("de1", 1, "EARLY"), status("CLEAN"), thrown("wr1")]);
     expect(rollAuditProblems(blocked.s7).join(";")).toContain("BLOCKED");
-    const push = run([threat7("de1", "TRAVELLING", 2.5, { approach: "PUSH" }), tick(1), look("de1", 1, "EARLY"), status("CLEAN"), thrown("wr1")]);
-    expect(rollAuditProblems(push.s7).join(";")).toContain("PUSH");
   });
 
   it("faults a look on or after his arrival", () => {

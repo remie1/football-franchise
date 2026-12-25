@@ -149,7 +149,6 @@ import {
   LEGACY_RULES,
   OUTS_PARTS,
   P17_IN_CONTRACTS,
-  POCKET_1_S1_OVERLAY,
   POCKET_1_S1_RULES,
   POCKET_1_S2_LEAVES,
   POCKET_1_S2_RULES,
@@ -161,7 +160,6 @@ import {
   POCKET_1_S4_MOTION,
   POCKET_1_S4_RULES,
   POCKET_1_S5A_LEAVES,
-  POCKET_1_S5A_OVERLAY,
   POCKET_1_S5A_RULES,
   POCKET_1_S5B_OVERLAY,
   POCKET_1_S5B_RULES,
@@ -227,6 +225,8 @@ import {
   type Step7LeafPetition,
   type Step7Rules,
   type Step7Targets,
+  refuseShapeS,
+  shapeSRefusal,
 } from "./rules.js";
 
 /** Freeze a plain-data tree in place, every depth, and return the same reference. */
@@ -338,15 +338,6 @@ export const PATCH_SETS: Readonly<Record<PatchSetName, readonly TunablePatch[]>>
 
 /** The approach card's PUSH range on every overlay: 1 to 14 (§4.0; the design bundle's). */
 const APPROACH_CARD = Object.freeze({ pushMinMargin: 1, pushMaxMargin: 14 });
-
-/** Shape S with the push window: the design bundle's overlay (A1, A11). */
-export const S_WINDOW_OVERLAY: PocketOverlay = POCKET_1_S1_OVERLAY;
-
-/** Shape S at the design's dials without the window: information only (A2), and A15's clock. */
-export const S_OVERLAY: PocketOverlay = deepFreeze({
-  beatClock: { thetaSeconds: 11, shape: 2, ratingWeight: 0.5 },
-  approach: { ...APPROACH_CARD },
-});
 
 /** Shape L at R. */
 export function lOverlay(R: number): PocketOverlay {
@@ -1225,27 +1216,19 @@ function overlayOf(clock: ArmClock): PocketOverlay | undefined {
     case "LEGACY":
       return undefined;
     case "S":
-      return clock.window ? S_WINDOW_OVERLAY : S_OVERLAY;
+      throw new EngineRulesError(shapeSRefusal("an arm on the sudden clock"));
     case "L":
       return lOverlay(clock.R);
   }
 }
 
 /**
- * Whether a step-2 arm is `pocket-1.s2`'s design bundle itself: S with the window, Half and Follows
- * in `POCKET_1_S2_LEAVES`' order, and must act per rusher (B3).
+ * Why an arm of steps 1 to 4 is not built, when it is one of the sudden clock's: its definition stays as
+ * the record of what was played; nothing in this build plays it. `undefined` for any other arm.
  */
-function isS2DesignArm(def: Pick<ArmDef, "patchSets" | "forcing">, overlay: PocketOverlay): boolean {
-  return overlay === S_WINDOW_OVERLAY && def.forcing === "PER_RUSHER" && def.patchSets.length === 2 && def.patchSets[0] === "HALF" && def.patchSets[1] === "FOLLOWS";
-}
-
-/**
- * Whether a step-3 arm is `pocket-1.s3`'s design bundle itself: B3's settings (`isS2DesignArm`) and
- * the design's three blocks, by reference (C1).
- */
-function isS3DesignArm(def: Pick<ArmDef, "patchSets" | "forcing" | "step3">, overlay: PocketOverlay): boolean {
-  const b = def.step3;
-  return isS2DesignArm(def, overlay) && b !== undefined && b.freeRun === POCKET_1_S3_FREE_RUN && b.lateBlock === POCKET_1_S3_LATE_BLOCK && b.climbLane === POCKET_1_S3_CLIMB_LANE;
+export function shapeSArmRefusal(id: ArmId | ProofOverlayId): string | undefined {
+  const def = [...ARM_DEFS, ...STEP2_ARM_DEFS, ...STEP3_ARM_DEFS, ...STEP4_ARM_DEFS].find((d) => d.id === id);
+  return def?.clock.kind === "S" ? shapeSRefusal(`arm ${id}`) : undefined;
 }
 
 /** An arm's whole overlay: its clock's blocks and card, then its step-3 blocks, each only when given. */
@@ -1260,15 +1243,6 @@ function withStep3(clockOverlay: PocketOverlay, blocks: Step3Blocks | undefined)
     ...(Object.keys(pickup).length === 0 ? {} : { blitzPickup: pickup }),
     ...(blocks.climbLane === undefined ? {} : { pocket: { climbLane: blocks.climbLane } }),
   };
-}
-
-/**
- * Whether a step-4 arm is `pocket-1.s4`'s design bundle itself: C1's settings (`isS3DesignArm`) and
- * the design's two step-4 blocks, by reference (D1).
- */
-function isS4DesignArm(def: Pick<ArmDef, "patchSets" | "forcing" | "step3" | "step4">, overlay: PocketOverlay): boolean {
-  const b = def.step4;
-  return isS3DesignArm(def, overlay) && b !== undefined && b.contact === POCKET_1_S4_CONTACT && b.motion === POCKET_1_S4_MOTION;
 }
 
 /** An overlay with step 4's blocks added under `pocket` (beside the climb lane) and `throwExec`, each only when given. */
@@ -1293,10 +1267,11 @@ export function buildArm(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofO
 }
 
 function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }, petitions: Step4Petitions = {}): Arm {
+  if (def.clock.kind === "S") refuseShapeS(`arm ${def.id}`);
   const patches = def.patchSets.flatMap((name) => PATCH_SETS[name]);
   const overlay = overlayOf(def.clock);
   let tunables: Tunables;
-  let rules: EngineRules;
+  let rules: StampedRules;
   if (def.step4 !== undefined && def.rules !== POCKET_1_S4_RULES) {
     throw new EngineRulesError(`arm ${def.id}: only a ${POCKET_1_S4_RULES} arm carries step 4's blocks`);
   }
@@ -1315,22 +1290,12 @@ function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }
     }
     rules = LEGACY_RULES;
     tunables = patches.length === 0 ? DEFAULT_TUNABLES : deepFreeze(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES));
-  } else if (def.rules === POCKET_1_S4_RULES) {
+  } else if (def.rules === POCKET_1_S4_RULES || def.rules === POCKET_1_S3_RULES) {
     rules = def.rules;
-    // D1 is the bundle rules.ts builds and checks against POCKET_1_S4_DIGEST; every other step-4 arm
-    // with a clock is its patches on DEFAULT_TUNABLES, then its clock, card, step-3 and step-4 blocks
-    // and its forcing block, through withOverlay.
-    tunables = isS4DesignArm(def, overlay)
-      ? rulesTunables(POCKET_1_S4_RULES)
-      : withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), def.rules, withStep4(withStep3(overlay, def.step3), def.step4), def.forcing === undefined ? undefined : { rule: def.forcing });
-  } else if (def.rules === POCKET_1_S3_RULES) {
-    rules = def.rules;
-    // C1 is the bundle rules.ts builds and checks against POCKET_1_S3_DIGEST; every other step-3 arm
-    // is its patches on DEFAULT_TUNABLES, then its clock, card and step-3 blocks and its forcing
-    // block, through withOverlay (which would refuse C14's late block on shape L were P17 out).
-    tunables = isS3DesignArm(def, overlay)
-      ? rulesTunables(POCKET_1_S3_RULES)
-      : withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), def.rules, withStep3(overlay, def.step3), def.forcing === undefined ? undefined : { rule: def.forcing });
+    // A step-3 or step-4 arm on the block clock: its patches on DEFAULT_TUNABLES, then its clock, card,
+    // step-3 and step-4 blocks and its forcing block, through withOverlay (which would refuse a late
+    // block on shape L were P17 out).
+    tunables = withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), def.rules, withStep4(withStep3(overlay, def.step3), def.step4), def.forcing === undefined ? undefined : { rule: def.forcing });
   } else if (def.rules !== undefined && isStep5Rules(def.rules)) {
     // ADR-089 step 5 (plan §1.1, §5): step 5's arms are defined with their harness, which builds
     // their bench and league bundles (`cleanBenchTunablesS5`, `step5Bundle`); this table builds none.
@@ -1347,20 +1312,10 @@ function build(def: Omit<ArmDef, "id"> & { readonly id: ArmId | ProofOverlayId }
     throw new EngineRulesError(`arm ${def.id}: no arm of this table is stamped ${def.rules}; step 7's arms are built by the step-7 harness`);
   } else if (def.step3 !== undefined) {
     throw new EngineRulesError(`arm ${def.id}: only a ${POCKET_1_S3_RULES} arm carries step 3's blocks`);
-  } else if (def.rules === undefined || def.rules === POCKET_1_S1_RULES) {
-    rules = POCKET_1_S1_RULES;
-    // The design bundle is the one rules.ts builds and checks against POCKET_1_S1_DIGEST.
-    tunables =
-      patches.length === 0 && overlay === S_WINDOW_OVERLAY && def.forcing === undefined
-        ? rulesTunables(POCKET_1_S1_RULES)
-        : withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S1_RULES, overlay, def.forcing === undefined ? undefined : { rule: def.forcing });
   } else {
-    rules = def.rules;
-    // B3 is the bundle rules.ts builds and checks against POCKET_1_S2_DIGEST; the other step-2 arms
-    // are their patches on DEFAULT_TUNABLES, then the overlay and their forcing block, if any.
-    tunables = isS2DesignArm(def, overlay)
-      ? rulesTunables(POCKET_1_S2_RULES)
-      : withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), def.rules, overlay, def.forcing === undefined ? undefined : { rule: def.forcing });
+    // A step-1 or step-2 arm on the block clock: its patches, then the overlay and its forcing block, if any.
+    rules = def.rules === undefined ? POCKET_1_S1_RULES : def.rules;
+    tunables = withOverlay(patches.reduce(applyTunablePatch, DEFAULT_TUNABLES), rules as OverlayRules, overlay, def.forcing === undefined ? undefined : { rule: def.forcing });
   }
   checkStamp(tunables, rules, `arm ${def.id}`, petitions);
   const digest = overlayDigestOf(tunables);
@@ -1406,6 +1361,15 @@ export function armRefusal(id: ArmId): string | undefined {
   return `${id} waits on petition ${def.waitsOn} (the late block's rolled tick on shape L): the late block on shape L is refused until its doc text is in contracts (ADR-089 step 3, plan §3.4, §5.1); dropped if ${def.waitsOn} is declined`;
 }
 
+/**
+ * An arm's definition, for code that reads committed records and builds no tunables: steps 1 to 4's
+ * arms by their definitions (the sudden clock's arms have no other form in this build), any other id
+ * as `armById` gives it.
+ */
+export function armDefById(id: ArmId): ArmDef {
+  return [...ARM_DEFS, ...STEP2_ARM_DEFS, ...STEP3_ARM_DEFS, ...STEP4_ARM_DEFS].find((d) => d.id === id) ?? (armById(id) as ArmDef);
+}
+
 /** Step 4's definition of a D arm (built or not), or `undefined` for any other id. */
 export function step4ArmDef(id: ArmId): ArmDef | undefined {
   return STEP4_ARM_DEFS.find((d) => d.id === id);
@@ -1417,7 +1381,7 @@ function armTable(): NonNullable<typeof table> {
   if (table !== undefined) return table;
   const arms = new Map<ArmId, Arm>();
   for (const def of [...ARM_DEFS, ...STEP2_ARM_DEFS, ...STEP3_ARM_DEFS, ...STEP4_ARM_DEFS]) {
-    if (armRefusal(def.id) !== undefined) continue;
+    if (armRefusal(def.id) !== undefined || shapeSArmRefusal(def.id) !== undefined) continue;
     arms.set(def.id, build(def));
   }
   const proofs = new Map<ProofOverlayId, Arm>();
@@ -1467,11 +1431,9 @@ export function everyArm(): readonly Arm[] {
  * grading, named and not yet defined, by `step7ArmRefusal`'s words.
  */
 export function armById(id: ArmId): Arm {
-  if (isStep6ArmId(id)) {
-    const refusal = step6ArmRefusal(id);
-    throw new EngineRulesError(`arms: ${refusal ?? step6HarnessOnly(id)}: nothing plays it`);
-  }
-  if (isStep7ArmId(id)) throw new EngineRulesError(`arms: ${step7ArmRefusal(id) ?? step7HarnessOnly(id)}: nothing plays it`);
+  const shapeS = shapeSArmRefusal(id) ?? shapeSStep5Refusal(id);
+  if (shapeS !== undefined) throw new EngineRulesError(`arms: ${shapeS}`);
+  if (isStep6ArmId(id) || isStep7ArmId(id)) throw new EngineRulesError(`arms: ${shapeSRefusal(`arm ${id}`)}`);
   const inert7 = step7ArmRefusal(id);
   if (inert7 !== undefined) throw new Error(`arms: ${inert7}: nothing plays it`);
   if (isStep7SecondGradingId(id) || isStep6SecondGradingId(id)) throw new EngineRulesError(`arms: ${id} is one of the second grading's arms, built only by the relocated 5b's harness (step5bArms.ts; at T6, t6Arms.ts) at the winning clock, never by armById: nothing plays it`);
@@ -1565,7 +1527,7 @@ export function mechanismsOf(arm: Pick<ArmDef, "clock" | "patchSets" | "forcing"
 export function exclusiveMechanisms(arm: Pick<ArmDef, "clock" | "patchSets" | "base" | "forcing" | "step3" | "step4">): readonly Mechanism[] {
   const own = mechanismsOf(arm);
   if (arm.base === undefined) return own;
-  const base = new Set(mechanismsOf(step4ArmDef(arm.base) ?? armById(arm.base)));
+  const base = new Set(mechanismsOf(armDefById(arm.base)));
   return own.filter((m) => !base.has(m));
 }
 
@@ -1633,7 +1595,6 @@ export function offsetsOfLeaves(leaves: readonly TunablePatch[]): ReadSystemOffs
 
 /** The grid point a step-5 overlay's block clock is at. */
 export function gridOfOverlay(o: PocketOverlay): Step5Grid {
-  if (o.beatClock !== undefined) return { shape: "S", theta: o.beatClock.thetaSeconds };
   if (o.repClock !== undefined) return { shape: "L", R: o.repClock.fullExpressionSeconds };
   throw new EngineRulesError("arms: a step-5 overlay with no block clock");
 }
@@ -1711,42 +1672,44 @@ export function step5ArmDef(id: ArmId): Step5ArmDef | undefined {
   return STEP5_ARM_DEFS.find((d) => d.id === id);
 }
 
-/** The block clock's overlay at a grid point (`step5OverlayAt`; at S theta 11 it is `POCKET_1_S5A_OVERLAY`'s value). */
+/** The block clock's overlay at a grid point (`step5OverlayAt`); a shape S point is refused. */
 export function step5OverlayOfGrid(at: Step5Grid): PocketOverlay {
-  if (at.shape === "S") return step5OverlayAt({ beatClock: { ...POCKET_1_S5A_OVERLAY.beatClock!, thetaSeconds: at.theta } });
-  return step5OverlayAt({ repClock: { fullExpressionSeconds: at.R } });
+  if (at.shape === "S") refuseShapeS(`grid point S theta ${String(at.theta)}`);
+  return step5OverlayAt({ repClock: { fullExpressionSeconds: (at as { readonly R: number }).R } });
+}
+
+/** Why a step-5 arm runs shape S (every bench arm, and a grid point of the sudden clock), or `undefined`. */
+export function shapeSStep5Refusal(id: ArmId): string | undefined {
+  const def = STEP5_ARM_DEFS.find((d) => d.id === id);
+  if (def === undefined) return undefined;
+  const r = def.step5;
+  return r.kind === "bench" || (r.at !== "selection" && r.at.shape === "S") ? shapeSRefusal(`arm ${id}`) : undefined;
 }
 
 /**
- * Builds one step-5 arm from its definition and the records it waits on (plan §5): a bench arm by
- * `cleanBenchTunablesS5`, a league arm by `step5Bundle` with the fitted deltas as leaves on the base;
- * checked by `checkStamp` under its own rules name. Refused (by `step5ArmRefusal`'s message) when a
+ * Builds one step-5 arm from its definition and the records it waits on (plan §5): a league arm by
+ * `step5Bundle` with the fitted deltas as leaves on the base (the bench arms and the sudden clock's grid
+ * points are refused); checked by `checkStamp` under its own rules name. Refused (by `step5ArmRefusal`'s message) when a
  * record it needs is not given. Exported as a test seam: a test builds the whole step-5 table with a
  * fit and a selection of its own (`step5ArmsWith`); the build reads its recorded literals.
  */
 export function buildStep5Arm(def: Step5ArmDef, records: Step5Records): Arm {
+  const shapeS = shapeSStep5Refusal(def.id);
+  if (shapeS !== undefined) throw new EngineRulesError(`arms: ${shapeS}`);
   const refusal = step5ArmRefusal(def.id, records);
   if (refusal !== undefined) throw new Error(`arms: ${refusal}: nothing plays it`);
   const r = def.step5;
+  if (r.kind === "bench") throw new EngineRulesError(`arms: ${shapeSRefusal(`arm ${def.id}`)}`);
   const offsets = records.fitted ?? { HALF_FIELD: 0, FULL_FIELD: 0, CONCEPT: 0 };
-  let tunables: Tunables;
-  let patches: readonly TunablePatch[];
-  if (r.kind === "bench") {
-    const used = r.fitted ? offsets : { HALF_FIELD: 0, FULL_FIELD: 0, CONCEPT: 0 };
-    tunables = cleanBenchTunablesS5(r.parts, used);
-    patches = readSystemDeltaLeaves(used, POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES));
-  } else {
-    const at = r.at === "selection" ? records.selection!.at : r.at;
-    let overlay = r.at === "selection" ? (records.selection!.overlay ?? step5OverlayOfGrid(at)) : step5OverlayOfGrid(at);
-    if (r.extra === "READING_C") {
-      const freeRun = def.step3?.freeRun;
-      if (freeRun === undefined || def.step3?.lateBlock !== undefined) throw new EngineRulesError(`arm ${def.id}: reading (c) carries the free-run block and no late block`);
-      overlay = deepFreeze({ ...overlay, blitzPickup: { freeRun } });
-    }
-    const leaves = [...readSystemDeltaLeaves(offsets), ...(r.extra === "BAND_EDGES" ? BAND_EDGES : [])];
-    tunables = step5Bundle(r.rules, leaves, overlay);
-    patches = leaves;
+  const at = r.at === "selection" ? records.selection!.at : r.at;
+  let overlay = r.at === "selection" ? (records.selection!.overlay ?? step5OverlayOfGrid(at)) : step5OverlayOfGrid(at);
+  if (r.extra === "READING_C") {
+    const freeRun = def.step3?.freeRun;
+    if (freeRun === undefined || def.step3?.lateBlock !== undefined) throw new EngineRulesError(`arm ${def.id}: reading (c) carries the free-run block and no late block`);
+    overlay = deepFreeze({ ...overlay, blitzPickup: { freeRun } });
   }
+  const patches: readonly TunablePatch[] = [...readSystemDeltaLeaves(offsets), ...(r.extra === "BAND_EDGES" ? BAND_EDGES : [])];
+  const tunables = step5Bundle(r.rules, patches, overlay);
   checkStamp(tunables, def.rules, `arm ${def.id}`);
   const digest = overlayDigestOf(tunables);
   const stamped = tunables.engineRules?.overlayDigest;
@@ -1768,7 +1731,7 @@ export function buildStep5Arm(def: Step5ArmDef, records: Step5Records): Arm {
  */
 export function step5ArmsWith(records: Step5Records, others: readonly Arm[] = []): { readonly arms: ReadonlyMap<ArmId, Arm>; readonly byDigest: ReadonlyMap<string, readonly Arm[]>; readonly restampOf?: Step5bArmId } {
   const arms = new Map<ArmId, Arm>();
-  for (const def of STEP5_ARM_DEFS) if (step5ArmRefusal(def.id, records) === undefined) arms.set(def.id, buildStep5Arm(def, records));
+  for (const def of STEP5_ARM_DEFS) if (step5ArmRefusal(def.id, records) === undefined && shapeSStep5Refusal(def.id) === undefined) arms.set(def.id, buildStep5Arm(def, records));
   const all = [...others, ...arms.values()];
   for (const arm of arms.values()) {
     const seen = all.find((a) => a !== arm && a.digest === arm.digest && a.rules === arm.rules);
@@ -1778,7 +1741,7 @@ export function step5ArmsWith(records: Step5Records, others: readonly Arm[] = []
   const f0 = arms.get("F0");
   if (f0 !== undefined && restampOf !== undefined) {
     const grid = arms.get(restampOf);
-    if (grid === undefined || grid.digest !== f0.digest) throw new Error(`arms: F0 restamps ${restampOf}, but its dials ${f0.digest} are not ${restampOf}'s ${String(grid?.digest)} (R-9)`);
+    if (shapeSStep5Refusal(restampOf) === undefined && (grid === undefined || grid.digest !== f0.digest)) throw new Error(`arms: F0 restamps ${restampOf}, but its dials ${f0.digest} are not ${restampOf}'s ${String(grid?.digest)} (R-9)`);
   }
   const byDigest = new Map<string, Arm[]>();
   for (const arm of arms.values()) if (arm.overlayDigest !== undefined) byDigest.set(arm.overlayDigest, [...(byDigest.get(arm.overlayDigest) ?? []), arm]);
@@ -2042,36 +2005,11 @@ export function step6HarnessOnly(id: Step6ArmId): string {
 }
 
 /**
- * Builds one step-6 arm from its definition (plan §5): a league arm by `step6Bundle` with the outs
- * block of its parts (F5's tree plus them), a bench arm by `cleanBenchTunablesS6` (E9's tree plus
- * them), each under `options` (the owner's three answers; the recommended options by default), the
- * scramble start swapped for the other on H2L and HB2L; checked by `checkStamp` under `pocket-1.s6`
- * with `petitions`, so with this build's flags (P9 to P12 and P20 in contracts since the step-6 lift)
- * every step-6 arm builds under the "seen" answer, and under the "unseen" one an arm with the caught
- * escape as contact is refused before any game (the refusal names P21, `step6ArmRefusal`). Exported as
- * the harness's and the tests' seam: a test builds an arm with its own petitions
- * (`STEP6_PETITIONS_GRANTED`, P21 among them), or withholds one to see its refusal.
+ * Every step-6 arm is built on the sudden clock (F5's tree on the league, E9's on the bench), so none is
+ * built in this build. The arm definitions stay as the record of what was played.
  */
-export function buildStep6Arm(def: Step6ArmDef, options: OutsOptions = RECOMMENDED_OUTS_OPTIONS, petitions: StampPetitions = {}): Step6Arm {
-  const refusal = step6ArmRefusal(def.id, petitions, options);
-  if (refusal !== undefined) throw new EngineRulesError(`arms: ${refusal}: nothing plays it`);
-  const r = def.step6;
-  const played: OutsOptions = r.otherStart === true ? Object.freeze({ ...options, scrambleStart: otherScrambleStart(options.scrambleStart) }) : options;
-  const tunables = r.kind === "league" ? step6Bundle(outsBlockOf(r.parts, played)) : cleanBenchTunablesS6(r.parts, played);
-  checkStamp(tunables, def.rules, `arm ${def.id}`, petitions);
-  const digest = overlayDigestOf(tunables);
-  const stamped = tunables.engineRules?.overlayDigest;
-  return Object.freeze({
-    ...def,
-    tunables,
-    digest,
-    ...(stamped === undefined ? {} : { overlayDigest: stamped }),
-    tunablesDigest: stableDigest(tunables),
-    patches: Object.freeze([...(POCKET_1_S5A_LEAVES ?? [])]),
-    outsOptions: Object.freeze({ ...played }),
-    ratingOverridesDigest: ratingOverridesDigest(r.ratings),
-    mirror: r.mirror === true,
-  });
+export function buildStep6Arm(def: Step6ArmDef, _options: OutsOptions = RECOMMENDED_OUTS_OPTIONS, _petitions: StampPetitions = {}): Step6Arm {
+  throw new EngineRulesError(`arms: ${shapeSRefusal(`arm ${def.id}`)}`);
 }
 
 /** An arm's identity at step 6: its rules name, its dials, its rating overrides and its mirror (an arm of steps 1 to 5 has none of the last two). */
@@ -2586,42 +2524,13 @@ export function step7BlocksOf(r: Step7Recipe, feel: FeelOptions | undefined, tar
 }
 
 /**
- * Builds one step-7 arm from its definition (plan §5): a league arm by `step7Bundle` on its blocks
- * (F5's tree with the outs block and its sight and feel blocks), a bench arm by
- * `noReceiverBenchTunables` on its blocks, under `options` (the owner's answers; the recommended ones
- * by default) with the arm's own answers in their place (JF3), each sight block on `targets` (this
- * build's recorded ones by default); checked by `checkStamp` under the arm's rules with `petitions`.
- * Refused first by `step7ArmRefusal`: in this build, every arm whose tree draws a look or reads a
- * gated leaf. Exported as the step-7 harness's and the tests' seam: a test builds an arm on its own
- * targets with its own petitions, never a run.
+ * Every step-7 arm is built on the sudden clock (step 6's tree with its sight and feel blocks, on the
+ * league or the bench), so none is built in this build. The arm definitions stay as the record of what was
+ * played; the second grading and the distance and tune arms build these recipes on the block clock
+ * (`step5bArms.ts`, `distanceArms.ts`).
  */
-export function buildStep7Arm(def: Step7ArmDef, options: FeelOptions = RECOMMENDED_FEEL_OPTIONS, targets: Step7Targets = recordedStep7Targets(), petitions: StampPetitions = {}): Step7Arm {
-  const refusal = step7ArmRefusal(def.id, petitions, options, targets);
-  if (refusal !== undefined) throw new EngineRulesError(`arms: ${refusal}: nothing plays it`);
-  const r = def.step7;
-  const played = r.feel === undefined ? undefined : feelAnswersOf(r, options);
-  const blocks = step7BlocksOf(r, played, targets);
-  let tunables: Tunables;
-  if (r.kind === "league") tunables = step7Bundle(blocks);
-  else {
-    if (r.passer === undefined) throw new Error(`arms: ${def.id} is a bench arm with no passer`);
-    tunables = noReceiverBenchTunables(def.rules, blocks);
-  }
-  checkStamp(tunables, def.rules, `arm ${def.id}`, petitions);
-  const digest = overlayDigestOf(tunables);
-  const stamped = tunables.engineRules?.overlayDigest;
-  return Object.freeze({
-    ...def,
-    tunables,
-    digest,
-    ...(stamped === undefined ? {} : { overlayDigest: stamped }),
-    tunablesDigest: stableDigest(tunables),
-    patches: Object.freeze([...(POCKET_1_S5A_LEAVES ?? [])]),
-    ...(played === undefined ? {} : { feelOptions: played }),
-    ratingOverridesDigest: ratingOverridesDigest(r.ratings),
-    mirror: r.mirror === true,
-    ...(r.passer === undefined ? {} : { passer: r.passer }),
-  });
+export function buildStep7Arm(def: Step7ArmDef, _options: FeelOptions = RECOMMENDED_FEEL_OPTIONS, _targets: Step7Targets = recordedStep7Targets(), _petitions: StampPetitions = {}): Step7Arm {
+  throw new EngineRulesError(`arms: ${shapeSRefusal(`arm ${def.id}`)}`);
 }
 
 /** An arm's identity at step 7: step 6's key with the bench's passer (an arm of steps 1 to 6 has none). */

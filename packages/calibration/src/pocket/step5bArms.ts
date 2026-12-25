@@ -60,7 +60,6 @@ import {
   outsBlockOf,
   overlayDigestOf,
   POCKET_1_S5A_LEAVES,
-  POCKET_1_S5A_OVERLAY,
   POCKET_1_S6_RULES,
   POCKET_1_S7_RULES,
   RECOMMENDED_FEEL_OPTIONS,
@@ -78,6 +77,8 @@ import {
   type Step6Rules,
   type Step7Rules,
   type Step7Targets,
+  refuseShapeS,
+  shapeSRefusal,
 } from "./rules.js";
 
 // --- the grid ----------------------------------------------------------------------------------------------
@@ -87,10 +88,10 @@ export const POINT_GRID: Readonly<Record<Step5bPointId, Step5Grid>> = Object.fre
   Object.fromEntries(STEP5B_POINT_IDS.map((id) => [id, STEP5_GRID[`F${id.slice(1)}`]!])) as Record<Step5bPointId, Step5Grid>,
 );
 
-/** The block clock of a grid point, as `step5OverlayOfGrid` builds it: S's beat clock with the push window and the card kept, or L's repClock. */
+/** The block clock of a grid point, as `step5OverlayOfGrid` builds it: its `repClock`; a shape S point is refused. */
 export function clockOfGrid(at: Step5Grid): Step5Clock {
-  if (at.shape === "S") return { beatClock: { ...POCKET_1_S5A_OVERLAY.beatClock!, thetaSeconds: at.theta } };
-  return { repClock: { fullExpressionSeconds: at.R } };
+  if (at.shape === "S") refuseShapeS(`grid point S theta ${String(at.theta)}`);
+  return { repClock: { fullExpressionSeconds: (at as { readonly R: number }).R } };
 }
 
 /** The point whose grid is `at`, or `undefined`. */
@@ -103,17 +104,18 @@ export function pointOfGrid(at: Step5Grid): Step5bPointId | undefined {
 
 /** The engine's words for the sight and feel blocks on shape L while its `STEP7_ON_L_BUILT` is false (`pocketRules.ts`). */
 export function lRefusalWords(block: "the sight block (pocket.sight)" | "the feel block (pocket.feel)" = "the sight block (pocket.sight)"): string {
-  return `${block} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; it is read on shape S with its push window only`;
+  return `${block} on shape L (passRush.repClock) is refused while STEP7_ON_L is withheld: the doc text of a bull rusher's registration there is not in contracts`;
 }
 
 /** What flips the L refusal: one constant in two files, in one commit, after P25's doc text is in contracts. */
 export const STEP7_ON_L_FLIP =
   "STEP7_ON_L_BUILT = true in packages/engine/src/sim/pocketRules.ts and in packages/calibration/src/pocket/rules.ts, in the same commit (the engine's last step, E7's flip, after contracts P25's doc text, which landed at 1cffd20; the two are tied by a test that reads the engine's source)";
 
-/** Why a first-pass point is not built, or `undefined`: an L point while the engine refuses step 7's blocks on shape L. */
+/** Why a first-pass point is not built, or `undefined`: a shape S point, or an L point while the engine refuses step 7's blocks on shape L. */
 export function pointArmRefusal(id: Step5bPointId, lifted: boolean = STEP7_ON_L_BUILT): string | undefined {
   const at = POINT_GRID[id];
-  if (at.shape !== "L" || lifted) return undefined;
+  if (at.shape === "S") return shapeSRefusal(`point ${id} (S theta ${String(at.theta)})`);
+  if (lifted) return undefined;
   return `${id} (shape L, R ${at.R}) is refused before it is built: ${lRefusalWords()}. The relocated 5b plays it only once the engine lifts that refusal (${STEP7_ON_L_FLIP}). Nothing has played`;
 }
 
@@ -197,8 +199,9 @@ export function buildPointArm(id: Step5bPointId, o: BuildOptions = {}): Step5bPo
   const played = feelAnswersOf(jf.step7, feel);
   const tunables = step7Bundle(step7BlocksOf(jf.step7, played, targets), clockOfGrid(at), { STEP7_ON_L: lift });
   checkStamp(tunables, S7R, `arm ${id}`, { ...petitions, STEP7_ON_L: lift });
-  const where = at.shape === "S" ? `S theta ${String(at.theta)}` : `L R ${String(at.R)}`;
-  const clock: ArmClock = at.shape === "S" ? { kind: "S", window: true } : { kind: "L", R: at.R };
+  const R = (at as { readonly R: number }).R;
+  const where = `L R ${String(R)}`;
+  const clock: ArmClock = { kind: "L", R };
   const digest = overlayDigestOf(tunables);
   const stamped = tunables.engineRules?.overlayDigest;
   return Object.freeze({
@@ -339,8 +342,7 @@ export function windowRefusal(id: string, records: Step5Records = recordedStep5(
 /**
  * One second-grading arm built at the clock `at` (default: the recorded selection's), under AM-13's and AM-21's
  * answers: a step-6 arm by `step6Bundle(outsBlockOf(parts), clock)`, a step-7 arm by `step7Bundle(blocks, clock)`.
- * At S theta 11 it is its twin's tree exactly (the stand-in the structural test reads). An L clock is refused
- * while the engine refuses step 7's blocks there (step 6's outs run on L).
+ * A shape S grid point is refused, and so is a clock the engine refuses step 7's blocks there (step 6's outs run on L).
  */
 export function buildWindowArm(id: string, o: BuildOptions & { readonly records?: Step5Records; readonly at?: Step5Grid } = {}): Step6WindowArm | Step7WindowArm {
   const def = windowDef(id);
@@ -354,7 +356,7 @@ export function buildWindowArm(id: string, o: BuildOptions & { readonly records?
   const lift = o.lift ?? STEP7_ON_L_BUILT;
   const clock = clockOfGrid(at);
   const petitions: StampPetitions = o.petitions ?? {};
-  const base = { id: def.id, what: def.what, clock: at.shape === "S" ? ({ kind: "S", window: true } as const) : ({ kind: "L", R: at.R } as const), patchSets: ["HALF", "FOLLOWS"] as const, seedSet: SEED_SET_1, role: def.role, pricing: false, ...(def.base === undefined ? {} : { base: def.base }), graded: [...def.graded], reported: [...def.reported] };
+  const base = { id: def.id, what: def.what, clock: { kind: "L", R: (at as { readonly R: number }).R } as const, patchSets: ["HALF", "FOLLOWS"] as const, seedSet: SEED_SET_1, role: def.role, pricing: false, ...(def.base === undefined ? {} : { base: def.base }), graded: [...def.graded], reported: [...def.reported] };
   if (def.kind === "S6") {
     const r = def.recipe6!;
     if (r.kind !== "league") throw new Error(`step5bArms: ${id}: the bench is not re-played at the second grading (no rusher wins a rep there, AM-13)`);

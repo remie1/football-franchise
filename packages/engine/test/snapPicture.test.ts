@@ -22,7 +22,7 @@ import type { LineUpRequest, PlayCaller } from "../src/game/types.js";
 import type { MatchGameState, PassPlayStartPayload, RunPlayStartPayload } from "../src/types.js";
 import { buildRunScenario, buildScenario } from "./fixtures.js";
 import { buildGameFixture } from "./gameFixtures.js";
-import { S_TUNABLES } from "./pocketTunables.js";
+import { L5_TUNABLES } from "./pocketTunables.js";
 
 type AnyStart = PassPlayStartPayload | RunPlayStartPayload;
 
@@ -73,8 +73,8 @@ describe("ADR-090 S2: the simulation copies the calls' picture onto PLAY_START",
   it("comes after the rules a pocket-1 play states, so every other key keeps its place", () => {
     const s = buildScenario();
     const snap = pictureFor(s.state.quarterback);
-    const [carried] = starts(simulatePassPlay(s.state, { ...s.calls, snap }, "snap-rules", S_TUNABLES).events);
-    const [plain] = starts(simulatePassPlay(s.state, s.calls, "snap-rules", S_TUNABLES).events);
+    const [carried] = starts(simulatePassPlay(s.state, { ...s.calls, snap }, "snap-rules", L5_TUNABLES).events);
+    const [plain] = starts(simulatePassPlay(s.state, s.calls, "snap-rules", L5_TUNABLES).events);
     expect(Object.keys(carried ?? {})).toEqual([...Object.keys(plain ?? {}), "snap"]);
     expect(Object.keys(plain ?? {}).at(-1)).toBe("rules");
   });

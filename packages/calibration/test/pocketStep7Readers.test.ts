@@ -44,7 +44,6 @@ import { traitId, type MatchEventEnvelope, type PlayerState } from "@ff/contract
 import type { GameSnapshot, Tunables } from "@ff/engine";
 import { describe, expect, it } from "vitest";
 import { pushMarginOf } from "../src/pocket/approach.js";
-import { beatTickOf, lateBreakingTimeS, passRushBandOf } from "../src/pocket/clocks.js";
 import { registryAttr } from "../src/pocket/freeRun.js";
 import { emptyM4Step7Fold, foldM4Step7Game, isMustActPickLabel, m4Step7Summary, s7AlarmsOf } from "../src/pocket/m4AlarmMix.js";
 import { emptyM5Game, m5Compare, m5GameOf, m5PairedS7, M5P_S7_CUT, M5P_S7_ROWS, parityTiesOf, s7Slides, type M5Game, type M5Run } from "../src/pocket/m5Mirror.js";
@@ -78,12 +77,9 @@ import {
 } from "../src/pocket/m7Sight.js";
 import { forcingRuleOf } from "../src/pocket/m2ForcingSource.js";
 import { forcedActsOf, mustActPartsOf, readS2Play, type S2Context } from "../src/pocket/s2Stream.js";
-import { emptyLateBlockFold, lateBlockCheck } from "../src/pocket/s3Stream.js";
-import { dialsOf, lateBeatLabelOf, lateReportedMarginS, s1PlaysOf, tierOf } from "../src/pocket/s1Stream.js";
 import { emptyS4Fold, foldS4Game, s4PlaysOf } from "../src/pocket/s4Stream.js";
-import { firstRollRefView, lateBlockCheckS7 } from "../src/pocket/s7LateMan.js";
 import { fromReadOnRoll } from "../src/pocket/s7Restated.js";
-import { readS7Play, registrationOf, retiredAtCreation, s7PlaysOf, type S7Play } from "../src/pocket/s7Stream.js";
+import { readS7Play, retiredAtCreation, s7PlaysOf, type S7Play } from "../src/pocket/s7Stream.js";
 import { dropbacksOf, playsOf, readDropback } from "../src/pocket/throwClass.js";
 import { check, constructedGame, decision, ev, onePlay, pursuit, roll, scrambleRun, status, thrown, throwaway, tick, type Body, type PlaySpec } from "./s6Fixtures.js";
 import { contest, contestLabel, dodgeLabel, escapeRoll, fight, handOnHimThrowaway, hit7, look, mustActPick, pick, S7, sidestep, step6TreeOf, step7TreeOf, threat7, tl } from "./s7Fixtures.js";
@@ -500,96 +496,11 @@ describe("M4 on step-7 streams: the alarms man by man (plan §3.2 K2 M4)", () =>
       problemCount: 0,
     });
   });
-
-  /** The card of a play with a bull rusher: de1 on the left edge, dt1 a POWER rusher at the left B gap. */
-  const PUSH_RUSH = [
-    { rusher: "de1", move: "SPEED", alignment: "EDGE", side: "LEFT" },
-    { rusher: "dt1", move: "POWER", alignment: "INTERIOR", side: "LEFT", gap: "B" },
-  ];
-  /** dt1's rep, won inside J0's push band: his threat, when published, is PUSH. */
-  const pushRep = (): Body => ev("CHECK", { checkKind: "pass_rush_rep", actors: ["dt1", "lg"], roll: roll("g:play:1/rush/dt1:rep"), tier: "TIE", margin: pushMarginOf(J0).min, testsAttrs: [] });
   /** M4's alarms on the one play of `spec`, read with `tunables` on `rush` (the fixtures' card unless given). */
   const alarmsOn = (spec: PlaySpec, tunables: Tunables, rush?: readonly Readonly<Record<string, unknown>>[]) => {
     const [slice] = playsOf(gameWithRush([{ rules: S7, ...spec }], rush));
     return s7AlarmsOf(slice!.events, readS7Play(slice!.events, tunables)!, tunables);
   };
-
-  it("stream-2: a bull rusher's alarm falls one tick step after his push window's first report, before his PUSH threat is published (2.0); folded into must act there, or fired and classed by that later threat", () => {
-    // The window's ticks for a threat created on 2.0 are 1.0 and 1.5: he is registered on 1.0, his alarm due on 1.5.
-    const folded: PlaySpec = {
-      yards: -7,
-      body: [
-        pushRep(),
-        threat7("de1", "TRAVELLING", 2),
-        look("de1", 0, "MISSED"),
-        tick(0.5),
-        look("de1", 0.5, "MISSED"),
-        status("CLEAN"),
-        tick(1),
-        look("de1", 1, "MISSED"),
-        status("PRESSURE"),
-        tick(1.5),
-        look("de1", 1.5, "LATE"),
-        status("COLLAPSING"),
-        mustActPick(1.5),
-        decision("HOLD"),
-        tick(2),
-        threat7("de1", "ARRIVED", 2),
-        status("IMMEDIATE"),
-        threat7("dt1", "TRAVELLING", 3, { alignment: "INTERIOR", approach: "PUSH" }),
-        ...fight("de1", 2, true),
-      ],
-    };
-    const f = alarmsOn(folded, J0, PUSH_RUSH);
-    expect(f.problems).toEqual([]);
-    expect(f.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.band, a.choice, a.pushByRep])).toEqual([["dt1", "PUSH", 1.5, "FOLDED", 1.5, "PUSH", undefined, undefined, false]]);
-    const fired: PlaySpec = {
-      body: [
-        pushRep(),
-        tick(0.5),
-        status("CLEAN"),
-        tick(1),
-        status("CLEAN"),
-        tick(1.5),
-        status("CLEAN"),
-        pick("alarm", "dt1", 1.5),
-        decision("HOLD"),
-        tick(2),
-        status("CLEAN"),
-        threat7("dt1", "TRAVELLING", 3, { alignment: "INTERIOR", approach: "PUSH" }),
-        thrown("wr1"),
-      ],
-    };
-    const r = alarmsOn(fired, J0, PUSH_RUSH);
-    expect(r.problems).toEqual([]);
-    expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.band, a.choice, a.pushByRep])).toEqual([["dt1", "PUSH", 1.5, "FIRED", 1.5, "PUSH", "SOUND", "HOLD", false]]);
-  });
-
-  it("stream-3: a PUSH threat published on 0.5 has no push window in the play: under LOOKS a LATE beat look registers him LATE and sets no alarm; under the one roll and under FIRST_LOOK his creation sets it, due on 1.0", () => {
-    const late: PlaySpec = { body: [tick(0.5), status("CLEAN"), threat7("dt1", "TRAVELLING", 1, { alignment: "INTERIOR", approach: "PUSH" }), look("dt1", 0.5, "LATE"), thrown("wr1")] };
-    expect(registrationOf(s7Of(late), "dt1").map((s) => [s.registered, s.grade, s.cause])).toEqual([[true, "LATE", "LOOK"]]);
-    expect(alarmsOn(late, J0)).toEqual({ alarms: [], problems: [] });
-    const created: PlaySpec = {
-      body: [
-        tick(0.5),
-        status("CLEAN"),
-        threat7("dt1", "TRAVELLING", 2, { alignment: "INTERIOR", approach: "PUSH" }),
-        tick(1),
-        status("PRESSURE"),
-        pick("alarm", "dt1", 1),
-        decision("HOLD"),
-        tick(1.5),
-        thrown("wr1"),
-      ],
-    };
-    // Under ONE_ROLL his `:sense` on a PUSH threat draws no CHECK and registers him EARLY at his creation.
-    expect(registrationOf(s7Of(created, J10), "dt1").map((s) => [s.tick, s.grade, s.cause])).toEqual([[0.5, "EARLY", "PUSH_SENSE"]]);
-    for (const [name, tree] of [["J10", J10], ["J2", J2]] as const) {
-      const r = alarmsOn(created, tree);
-      expect(r.problems, name).toEqual([]);
-      expect(r.alarms.map((a) => [a.rusher, a.seam, a.moment, a.fate, a.tick, a.approach, a.band, a.choice]), name).toEqual([["dt1", "BEAT", 1, "FIRED", 1, "PUSH", "SOUND", "HOLD"]]);
-    }
-  });
 
   it("stream-5: under FIRST_LOOK a creation the clock retires at once (TRAVELLING, then RESET) stood on no list and sets no alarm", () => {
     const spec: PlaySpec = {
@@ -1412,92 +1323,6 @@ describe("s2's must act on a step-7 stream: the men he had registered, the per-r
       expect(threatAt(shed(back), J0, T, index), `put back ${String(back)} s, at the act`).toBe(after);
       expect(threatAt(shed(back), H0, T, index), `put back ${String(back)} s, H0`).toBe(true);
     }
-  });
-});
-
-// --- step 3's late man on a step-7 stream -----------------------------------------------------------------
-
-describe("step 3's late-man check on a step-7 stream reads his first publication's rollRef (s7LateMan.ts)", () => {
-  const AT = { season: 2024, phase: "REGULAR_SEASON", week: 1, day: 1 } as const;
-  const d100 = (rngLabel: string, raw = 50) => ({ die: "d100", raw, modifiers: [], total: raw, rngLabel });
-
-  /** One play where rb picks up de1 and is run through; de1 beats the late block, then wins a dodge on the next tick. */
-  function latePlay(rules: string, o: { readonly dodge?: boolean } = {}): MatchEventEnvelope[] {
-    const playId = "g:play:1";
-    const d = dialsOf(J0);
-    const late = J0.blitzPickup.lateBlock!;
-    const touchMargin = -5;
-    const m = -touchMargin;
-    const u = 0.5;
-    const touchLabel = "game:g/play:1/presnap/pickup/rb:pickup";
-    const beatLabel = lateBeatLabelOf(touchLabel)!;
-    const beatTick = beatTickOf(lateBreakingTimeS(m, u, late.engageSeconds, late.weakMultiplier, d.s!), d.clock)!;
-    const ticks = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0].filter((t) => t >= late.engageSeconds - 1e-9 && t <= beatTick + 0.5 + 1e-9);
-    let seq = 0;
-    const env = (event: Record<string, unknown>): MatchEventEnvelope => ({ seq: seq++, at: AT, event: { gameId: "g", playId, ...event } as never });
-    const events: MatchEventEnvelope[] = [
-      env({
-        type: "PLAY_START",
-        payload: {
-          kind: "PASS_PLAY_V1",
-          offense: { team: "OFF", call: "SMASH", readSystem: "HALF_FIELD", quarterback: "qb" },
-          defense: { team: "DEF", rush: [{ rusher: "de1", move: "SPEED", alignment: "EDGE", side: "LEFT", gap: "D" }] },
-          situation: { down: 1, distance: 10, ballOn: 25, clockSeconds: 900 },
-          rules: { name: rules, overlayDigest: "fnv1a:00000000" },
-        },
-      }),
-      env({ type: "CHECK", payload: { checkKind: "blitz_pickup", actors: ["rb", "de1"], roll: d100(touchLabel), tier: tierOf(J0, touchMargin), margin: touchMargin, testsAttrs: ["passBlock"], band: "RAN_THROUGH" } }),
-      env({ type: "CHECK", payload: { checkKind: "pass_rush_beat", actors: ["de1", "rb"], roll: { die: "uniform", raw: u, modifiers: [], total: u, rngLabel: beatLabel }, tier: tierOf(J0, m), margin: m, testsAttrs: [], rollRef: touchLabel } }),
-    ];
-    for (const t of ticks) {
-      events.push(env({ type: "TICK", payload: { tick: t } }));
-      const margin = lateReportedMarginS(t, m, beatTick, d.bands.win);
-      events.push(env({ type: "CHECK", payload: { checkKind: "pass_rush_tick", actors: ["de1", "rb"], tier: tierOf(J0, margin), margin, testsAttrs: [], band: passRushBandOf(J0, margin), rollRef: beatLabel } }));
-      if (Math.abs(t - beatTick) < 1e-9) {
-        events.push(env({ type: "RUSH_THREAT", payload: { rusher: "de1", alignment: "EDGE", origin: "PICKUP_LOST", rollRef: touchLabel, etaTick: t + 1.1, state: "TRAVELLING", approach: "ARC" } }));
-      }
-    }
-    if (o.dodge === true) {
-      const t = Number((beatTick + 0.5).toFixed(1));
-      if (!ticks.some((x) => Math.abs(x - t) < 1e-9)) events.push(env({ type: "TICK", payload: { tick: t } }));
-      for (const b of sidestep("de1", t, true, { pickBody: pick("alarm", "de1", t), delayedEta: t + 1 })) {
-        const payload = b.type === "RUSH_THREAT" ? { ...(b.payload as object), origin: "PICKUP_LOST" } : b.payload;
-        events.push(env({ type: b.type, payload }));
-      }
-    }
-    events.push(env({ type: "PLAY_RESULT", payload: { yards: 0, turnover: false, clockRunoff: 6 } }));
-    return events;
-  }
-  const checkWith = (events: readonly MatchEventEnvelope[], s7: boolean) => {
-    const fold = emptyLateBlockFold();
-    for (const play of s1PlaysOf(events)) (s7 ? lateBlockCheckS7 : lateBlockCheck)(fold, play, J0);
-    return fold;
-  };
-
-  it("with no dodge, step 3's check and step 7's reading pass the step-7 play alike", () => {
-    const events = latePlay(S7);
-    expect(checkWith(events, false).problems).toEqual([]);
-    expect(checkWith(events, true)).toEqual(checkWith(events, false));
-  });
-
-  it("a won dodge's DELAYED names the :dodge CHECK: step 3's check reads a fault, step 7's reading passes it", () => {
-    const events = latePlay(S7, { dodge: true });
-    const step3 = checkWith(events, false);
-    expect(step3.problems.join(" | ")).toContain("names g:play:1/rush/");
-    const step7 = checkWith(events, true);
-    expect(step7.problems).toEqual([]);
-    expect(step7).toMatchObject({ s3Plays: 1, lateBlocks: 1, beaten: 1 });
-  });
-
-  it("the view rewrites only a later publication's rollRef, and only on a play that reads step 7's facts", () => {
-    const [s7] = s1PlaysOf(latePlay(S7, { dodge: true }));
-    const view = firstRollRefView(s7!);
-    const refs = (p: typeof s7) => p!.events.filter((e) => e.event.type === "RUSH_THREAT").map((e) => (e.event.payload as { rollRef: string }).rollRef);
-    expect(refs(s7)).toEqual(["game:g/play:1/presnap/pickup/rb:pickup", expect.stringMatching(/de1:dodge$/)]);
-    expect(refs(view)).toEqual(["game:g/play:1/presnap/pickup/rb:pickup", "game:g/play:1/presnap/pickup/rb:pickup"]);
-    expect(view.events.length).toBe(s7!.events.length);
-    const [s6] = s1PlaysOf(latePlay("pocket-1.s6", { dodge: true }));
-    expect(firstRollRefView(s6!)).toBe(s6);
   });
 });
 

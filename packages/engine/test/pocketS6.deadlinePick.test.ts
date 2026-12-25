@@ -48,23 +48,22 @@ import { buildMixedCoverageScenario, buildScramblerScenario, buildStalledPocketS
 import type { Scenario } from "./fixtures.js";
 import { PASS_FIXTURES, buildBullRushScenario } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, tickOfEvent } from "./step5Fixtures.js";
 import { OUTS_FILED, outsParts, playS6, withOuts, withoutStep6 } from "./step6Fixtures.js";
 import type { Step6Play, Step6Record } from "./step6Fixtures.js";
 
 const PICK = outsParts({ deadlinePick: { runMargin: 1 } });
 /** The pick with escape direction, which must leave the deadline's decision without one. */
 const PICK_DIRECTION = outsParts({ direction: true, deadlinePick: { runMargin: 1 } });
-const T = S5S_TUNABLES;
+const T = S5L_TUNABLES;
 const selectSpy = vi.mocked(selectTarget);
 afterEach(() => selectSpy.mockClear());
 
 /** The s5a shapes, each with the picture it needs. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 
 /** A fixture with its quarterback's ratings changed. */

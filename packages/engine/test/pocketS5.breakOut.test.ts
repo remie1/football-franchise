@@ -27,7 +27,7 @@ import { minTimeToArrival, urgencySteps } from "../src/resolve/rushThreat.js";
 import type { Tunables } from "../src/tunables.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, rollsOf, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, rollsOf, tickOfEvent } from "./step5Fixtures.js";
 
 const scrambleSpy = vi.mocked(resolveScramble);
 afterEach(() => scrambleSpy.mockClear());
@@ -35,8 +35,8 @@ afterEach(() => scrambleSpy.mockClear());
 type Run = { readonly label: string; readonly tunables: Tunables; readonly picture: boolean; readonly bench: boolean };
 const RUNS: readonly Run[] = [
   { label: "s5", tunables: S5_TUNABLES, picture: true, bench: false },
-  { label: "s5 shape S", tunables: S5S_TUNABLES, picture: false, bench: false },
-  { label: "s5 shape S, clean bench", tunables: onCleanBench(S5S_TUNABLES), picture: false, bench: true },
+  { label: "s5 shape L", tunables: S5L_TUNABLES, picture: false, bench: false },
+  { label: "s5 shape L, clean bench", tunables: onCleanBench(S5L_TUNABLES), picture: false, bench: true },
 ];
 
 function bandOf(margin: number): string {
@@ -52,7 +52,7 @@ describe("ADR-089 step 5a: ESCAPE at a clean pick", () => {
     const margins = new Set<number>();
     for (const run of RUNS) {
       for (const [fixture, build] of PASS_FIXTURES) {
-        for (let i = 0; i < 60; i++) {
+        for (let i = 0; i < 600; i++) {
           scrambleSpy.mockClear();
           const { state, calls } = build();
           const seed = `escape-${fixture}-${i}`;

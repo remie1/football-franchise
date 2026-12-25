@@ -189,8 +189,8 @@ function checksOf(events: readonly MatchEventEnvelope[], kind: string) {
 }
 
 /**
- * ADR-089 P3's guard at an expression site: a found CHECK's roll. Only a `pass_rush_tick` may
- * lack one (shape S's dieless tick, `undefined` here, as is a CHECK that was not found); any
+ * ADR-089 P3's guard at an expression site: a found CHECK's roll. A CHECK that was not found is
+ * `undefined` here, as is a `pass_rush_tick` without a roll (the contracts' type allows none); any
  * other kind without a roll throws.
  */
 function rollOf(p: Extract<MatchEvent, { type: "CHECK" }>["payload"] | undefined): RollDetail | undefined {

@@ -87,7 +87,6 @@ describe("AM-23's gate", () => {
     expect(distanceGateWaits({ ...st, go: { ...st.go!, answeredAt: "2026-12-19T14:00:56Z" } }).join(" ")).toMatch(/not the time of its ownersWord/);
     expect(distanceGateWaits({ ...st, petitions: { ...st.petitions, P28B: false } }).join(" ")).toMatch(/\(2\).*P28B/);
     expect(distanceGateWaits({ ...st, lifted: false }).join(" ")).toMatch(/STEP7_ON_L_BUILT/);
-    expect(distanceGateWaits({ ...st, digestsHold: { s6: true, s7: false } }).join(" ")).toMatch(/\(3\) POCKET_1_S7_DIGEST/);
     expect(distanceGateWaits({ ...st, firstPass: { final: false, winner: "L:R=8" } }).join(" ")).toMatch(/\(4\)/);
     expect(distanceGateWaits({ ...st, firstPass: { final: true, winner: "L:R=6" } }).join(" ")).toMatch(/L:R=8/);
     expect(distanceGateWaits({ ...st, viewDigest: "fnv1a:00000000" }).join(" ")).toMatch(/append-only/);

@@ -20,7 +20,7 @@ import { LATE_BLOCK_FILED, PASS_FIXTURES, FREE_RUN_FILED, withStep3 } from "./po
 import { pictureWithBlockersFor } from "./snapFixtures.js";
 import { buildScenario } from "./fixtures.js";
 import { T_TUNABLES } from "./step4Fixtures.js";
-import { GRANTED_S7_L, J0_TUNABLES, JFLH_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
+import { GRANTED_S7_L, JFLH_TUNABLES, playS7L, withDeclaredAlignments } from "./step7Fixtures.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 
 const C = FREE_RUN_FILED;
@@ -473,10 +473,6 @@ describe("refused before the first die", () => {
 
   it("without its rules stamp", () => {
     expect(refusal({ ...withPlaces(base), engineRules: undefined } as unknown as Tunables)).toContain("without its rules stamp");
-  });
-
-  it("on shape S (A17)", () => {
-    expect(refusal(withPlaces(J0_TUNABLES))).toContain("on shape S");
   });
 
   it("without the free-run block, without the late block, and with held references", () => {

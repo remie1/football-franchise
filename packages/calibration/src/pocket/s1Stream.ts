@@ -7,33 +7,23 @@
  * sample of what failed (`problems`, at most `PROBLEM_SAMPLE` lines, with the full count in
  * `problemCount`); a structural check passes when its count is zero and it saw at least one case.
  *
- *  - **`windowTicksCheck`** (S-2, `s1.window.ticks`): on every 1-14 POWER rep under shape S, the
- *    ticks it reports against step 0's filed instrument, `clocks.ts`: `min(m, 4)` at t_b - 1.0 and
- *    `max(m, 5)` at t_b - 0.5 when the arm has the window (two when t_b >= 1.5, one at 1.0, none at
- *    0.5), `min(0, m)` on every other tick before t_b and `max(15, m)` from t_b. Without the window
- *    (A2, A15) the same reps must report no window tick. The window's cases are counted by how many
- *    window ticks the grid has (two, one, none) and by how many were played. `clocks.ts` files the
- *    window's dials (1, 14, 1.0; 4, 5, 15): an arm whose dials differ is refused, not checked
- *    against the wrong numbers.
  *  - **`lEqualsTodayCheck`** (S-5, `s1.falsifier.lToday`): under shape L, every `pass_rush_tick` at
  *    t >= R equals, field for field, today's formula on its own rolls (margin `repMargin + jitter`,
  *    its band, its tier, both rolls, the rep's `rollRef`, the rep's actors, no attributes).
  *  - **`reproduceMargins`** (S-4): every `pass_rush_tick`'s margin, band and tier rebuilt from the
- *    rep, the beat (S) or the tick's rolls (L, legacy), with the dials `armOfDigest` names for the
- *    stream's stamp (N9; a legacy stream has none and is rebuilt with today's formula; a step-6
- *    stamp, whose arms only the step-6 harness builds under the owner's answers, names the bundle's
- *    own dials, checked by their digest). S's T is
- *    rebuilt by `clocks.ts`'s closed form (`shapeSBreakingTime`), so the engine and step 0's
- *    instrument are checked against each other; L's margin by the engine's exact form,
- *    `round(min(t, R) * x / R)`, not `clocks.ts`'s `shapeLMargin`, which stays step 0's filed
- *    instrument (N3; the engine report's section 5).
- *  - **`beatAccounting`** (S-3, S-7, `s1.window.noDie`): under S, one `pass_rush_beat` per rep,
- *    straight after it, its uniform in (0, 1] on `rush/beat/<rep label>`, naming the rep; every tick
- *    dieless, with exactly the P3 keys, naming a beat; no jitter roll. Under legacy and L, no beat,
- *    no uniform die and no dieless tick. Under every shape, no roll's label names the window.
+ *    rep and the tick's rolls, with the dials `armOfDigest` names for the stream's stamp (N9; a
+ *    legacy stream has none and is rebuilt with today's formula; a step-6 stamp, whose arms only the
+ *    step-6 harness builds under the owner's answers, names the bundle's own dials, checked by their
+ *    digest). L's margin is the engine's exact form, `round(min(t, R) * x / R)`, not `clocks.ts`'s
+ *    `shapeLMargin`, which stays step 0's filed instrument (N3; the engine report's section 5).
+ *  - **`beatAccounting`** (S-3, S-7): every CHECK but a `pass_rush_tick` carries its roll, every tick
+ *    both rolls, and no roll's label names the window.
  *  - **`approachAgreement`** (S-8): on a `pocket-1` play, calibration's derived label equals the
  *    published `RUSH_THREAT.approach` on every threat, counted by label; on a legacy play no threat
  *    publishes one.
+ *
+ * The window check (S-2, `s1.window.ticks`) read the sudden clock's streams, which no build at head
+ * plays; its fold stays as the empty record shape the step-1 report prints.
  *
  * `foldAffectedGame` counts each arm's exclusive affected plays against its base (ADR-089:927), by
  * mechanism (`arms.ts`'s `exclusiveMechanisms`); step 2's four (plan §4.3) read the live threat set
@@ -41,38 +31,24 @@
  * step 3's five (`step3Hits`) likewise.
  *
  * **Step 3's late block** (ADR-089 step 3, plan §2.7; AM-2's `lateBlock`). On a play whose
- * `PLAY_START.rules` names `pocket-1.s3`, and on no other, a touched man's late block is read as
- * its own: its `pass_rush_beat` (shape S) names the touching `blitz_pickup` or `stunt_communication`
- * CHECK, not a rep, and its ticks name the beat (S, dieless) or the CHECK (L, two `:late` rolls).
- * `readS1Play` puts them in `lateBlocks`, not among the orphans; `beatAccounting` checks them (the
- * beat's uniform on `rush/beat/<touching label>`, margin the CHECK's turned round, its tier, no
- * attributes, its second actor the CHECK's first (a pickup's back) or the looper's blocker (a
- * stunt's), its first a rusher of the play; every S tick dieless with exactly the P3 keys naming
- * the beat, with the beat's actors; every L tick two rolls naming the CHECK) and counts them in its
- * own counters; `reproduceMargins` rebuilds every late tick's margin, band and tier (S from the
- * beat by `clocks.ts`'s `lateBreakingTimeS`; L by AM-2's form) into its S and L counts. Legacy, s1
- * and s2 plays are read exactly as strictly as before: a beat or tick naming a CHECK is an orphan
- * there, and no fold gains a field.
+ * `PLAY_START.rules` names a step-3 build, and on no other, a touched man's late block is read as
+ * its own: its ticks name the touching `blitz_pickup` or `stunt_communication` CHECK, not a rep.
+ * `readS1Play` puts them in `lateBlocks`, not among the orphans; `beatAccounting` checks them (two
+ * `:late` rolls, the CHECK's label, a rusher first and the toucher second) and counts them;
+ * `reproduceMargins` rebuilds every late tick's margin, band and tier by AM-2's form. Legacy, s1 and
+ * s2 plays are read exactly as before: a tick naming a CHECK is an orphan there, and no fold gains a
+ * field.
  */
 import type { MatchEventEnvelope, RushAlignment, RushApproach } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { approachesOfPlay, fromOfApproach, pushMarginOf } from "./approach.js";
 import { armOfDigest, BAND_EDGES, FOLLOWS, HALF, MECHANISMS, type Mechanism } from "./arms.js";
 import {
-  beatTickOf,
   clockOf,
-  lateBreakingTimeS,
   lateRepMargin,
   passRushBandOf,
-  PUSH_WINDOW,
-  pushWindowApplies,
-  pushWindowTicks,
-  shapeSBreakingTime,
-  shapeSReportedMargin,
   tickJitter,
-  WIN_MARGIN,
   type ClockGrid,
-  type ShapeS,
 } from "./clocks.js";
 import { cleanPocketOf, isCleanPickLabel } from "./cleanPick.js";
 import { centerOfEvents, clockKeyOf, onClockUnder, touchOfCheck, type Touch } from "./freeRunKey.js";
@@ -125,22 +101,17 @@ interface ThreatAt {
   readonly hasApproach: boolean;
 }
 
-/** A blocked matchup: its rep, its beat under S, and its ticks in order. */
+/** A blocked matchup: its rep and its ticks in order. */
 interface Matchup {
   readonly rusher: string;
   readonly move: string;
   readonly rep: CheckAt;
-  readonly beat: CheckAt | undefined;
   readonly ticks: readonly CheckAt[];
 }
 
-/**
- * Step 3's late block on one s3 play (plan §2.7): the touching CHECK, its beat (shape S) and its
- * ticks in order, S's dieless ones naming the beat, L's rolled ones naming the CHECK.
- */
+/** Step 3's late block on one s3 play (plan §2.7): the touching CHECK and its ticks in order, each naming the CHECK. */
 export interface LateBlockAt {
   readonly touching: CheckAt;
-  readonly beat: CheckAt | undefined;
   readonly ticks: readonly CheckAt[];
 }
 
@@ -153,10 +124,8 @@ export interface S1Play {
   readonly threats: readonly ThreatAt[];
   readonly statuses: readonly { readonly index: number; readonly tick: number; readonly status: string }[];
   readonly matchups: readonly Matchup[];
-  /** Ticks whose `rollRef` names no rep or beat of the play. */
+  /** Ticks whose `rollRef` names no rep of the play. */
   readonly orphanTicks: readonly CheckAt[];
-  /** Beats whose `rollRef` names no rep of the play, or a rep that already has a beat. */
-  readonly orphanBeats: readonly CheckAt[];
   /** Step 3's late blocks, read only on a play whose rules name `pocket-1.s3` (empty on every other). */
   readonly lateBlocks: readonly LateBlockAt[];
   /** The play's rusher ids (`PLAY_START.defense.rush`). */
@@ -169,16 +138,6 @@ export interface S1Play {
  */
 export function isS3Play(play: Pick<S1Play, "rules">): boolean {
   return readsStep3Facts(play.rules?.name);
-}
-
-/**
- * The late beat's fork label for a touching CHECK: `<play>/rush/beat/<touching label>`, where the
- * touching CHECK's own label is `<play>/presnap/...` (`resolve/lateBlock.ts`'s `beat/<touchRollRef>`
- * on the play's rush bucket).
- */
-export function lateBeatLabelOf(touchingLabel: string): string | undefined {
-  const cut = touchingLabel.indexOf("/presnap/");
-  return cut < 0 ? undefined : `${touchingLabel.slice(0, cut)}/rush/beat/${touchingLabel}`;
 }
 
 /** Every PASS play of a game (`PLAY_START.payload.kind` `PASS_PLAY_V1`), read for the step-1 checks. */
@@ -233,85 +192,54 @@ function readS1Play(playId: string, events: readonly MatchEventEnvelope[]): S1Pl
 
   const s3 = readsStep3Facts(rules?.name);
   const reps = new Map<string, CheckAt>();
-  const beats = new Map<string, CheckAt>();
-  const beatOfRep = new Map<string, CheckAt>();
-  const orphanBeats: CheckAt[] = [];
   // Step 3 (s3 plays only): the touching CHECKs a late block may name, and the late blocks by touching label.
   const touching = new Map<string, CheckAt>();
-  const late = new Map<string, { touching: CheckAt; beat: CheckAt | undefined; ticks: CheckAt[] }>();
-  const lateOfBeat = new Map<string, string>();
+  const late = new Map<string, { touching: CheckAt; ticks: CheckAt[] }>();
   for (const k of checks) {
     if (k.c.checkKind === "pass_rush_rep" && k.c.roll !== undefined) reps.set(k.c.roll.rngLabel, k);
     if (s3 && (k.c.checkKind === "blitz_pickup" || k.c.checkKind === "stunt_communication") && k.c.roll !== undefined) touching.set(k.c.roll.rngLabel, k);
-  }
-  const lateOf = (label: string): { touching: CheckAt; beat: CheckAt | undefined; ticks: CheckAt[] } => {
-    let entry = late.get(label);
-    if (entry === undefined) {
-      entry = { touching: touching.get(label)!, beat: undefined, ticks: [] };
-      late.set(label, entry);
-    }
-    return entry;
-  };
-  for (const k of checks) {
-    if (k.c.checkKind !== "pass_rush_beat") continue;
-    const ref = k.c.rollRef;
-    if (s3 && ref !== undefined && touching.has(ref) && k.c.roll !== undefined && late.get(ref)?.beat === undefined) {
-      lateOf(ref).beat = k;
-      lateOfBeat.set(k.c.roll.rngLabel, ref);
-      continue;
-    }
-    if (k.c.roll !== undefined) beats.set(k.c.roll.rngLabel, k);
-    if (ref === undefined || !reps.has(ref) || beatOfRep.has(ref)) orphanBeats.push(k);
-    else beatOfRep.set(ref, k);
   }
   const ticksOfRep = new Map<string, CheckAt[]>();
   const orphanTicks: CheckAt[] = [];
   for (const k of checks) {
     if (k.c.checkKind !== "pass_rush_tick") continue;
     const ref = k.c.rollRef;
-    if (s3 && ref !== undefined) {
-      // S: a dieless tick naming a late beat; L: a rolled tick naming the touching CHECK.
-      const viaBeat = k.c.roll === undefined ? lateOfBeat.get(ref) : undefined;
-      const direct = k.c.roll !== undefined && touching.has(ref) ? ref : undefined;
-      const label = viaBeat ?? direct;
-      if (label !== undefined) {
-        lateOf(label).ticks.push(k);
-        continue;
+    // A late tick names the touching CHECK.
+    if (s3 && ref !== undefined && touching.has(ref)) {
+      let entry = late.get(ref);
+      if (entry === undefined) {
+        entry = { touching: touching.get(ref)!, ticks: [] };
+        late.set(ref, entry);
       }
+      entry.ticks.push(k);
+      continue;
     }
-    let repLabel: string | undefined;
-    if (ref !== undefined && reps.has(ref)) repLabel = ref;
-    else if (ref !== undefined && beats.has(ref)) repLabel = beats.get(ref)!.c.rollRef;
-    if (repLabel === undefined || !reps.has(repLabel)) {
+    if (ref === undefined || !reps.has(ref)) {
       orphanTicks.push(k);
       continue;
     }
-    const list = ticksOfRep.get(repLabel);
-    if (list === undefined) ticksOfRep.set(repLabel, [k]);
+    const list = ticksOfRep.get(ref);
+    if (list === undefined) ticksOfRep.set(ref, [k]);
     else list.push(k);
   }
   const matchups: Matchup[] = [];
   for (const [label, rep] of reps) {
     const rusher = String(rep.c.actors[0]);
-    matchups.push({ rusher, move: moves.get(rusher) ?? "", rep, beat: beatOfRep.get(label), ticks: ticksOfRep.get(label) ?? [] });
+    matchups.push({ rusher, move: moves.get(rusher) ?? "", rep, ticks: ticksOfRep.get(label) ?? [] });
   }
-  const lateBlocks: LateBlockAt[] = [...late.values()].map((b) => ({ touching: b.touching, beat: b.beat, ticks: b.ticks }));
-  return { playId, events, rules, checks, threats, statuses, matchups, orphanTicks, orphanBeats, lateBlocks, rushers: [...moves.keys()] };
+  const lateBlocks: LateBlockAt[] = [...late.values()].map((b) => ({ touching: b.touching, ticks: b.ticks }));
+  return { playId, events, rules, checks, threats, statuses, matchups, orphanTicks, lateBlocks, rushers: [...moves.keys()] };
 }
 
 // --- the dials -------------------------------------------------------------------------------------
 
-export type ClockShape = "LEGACY" | "S" | "L";
+export type ClockShape = "LEGACY" | "L";
 
-/** What the checks read off a bundle: its block clock and the bands the window and the beat read. */
+/** What the checks read off a bundle: its block clock and the bands. */
 export interface Dials {
   readonly tunables: Tunables;
   readonly shape: ClockShape;
   readonly clock: ClockGrid;
-  /** Shape S's three numbers, under S. */
-  readonly s?: ShapeS;
-  /** The push window's dials, under S with the window. */
-  readonly window?: { readonly minMargin: number; readonly maxMargin: number; readonly lengthSeconds: number };
   /** Shape L's R, under L. */
   readonly R?: number;
   /** RUSHER_WINS_REP's floor, BLOCKER_BEATEN's floor and the gaining cap (one below it), from `passRush.bands`. */
@@ -330,14 +258,11 @@ export function dialsOf(tunables: Tunables): Dials {
   const won = pr.bands.find((b) => b.label === "RUSHER_WINS_REP");
   const beaten = pr.bands.find((b) => b.label === "BLOCKER_BEATEN");
   if (won === undefined || beaten === undefined) throw new Error("s1Stream: passRush.bands has no RUSHER_WINS_REP or BLOCKER_BEATEN band");
-  if (pr.beatClock !== undefined && pr.repClock !== undefined) throw new Error("s1Stream: a bundle carries both block clocks");
-  const shape: ClockShape = pr.beatClock !== undefined ? "S" : pr.repClock !== undefined ? "L" : "LEGACY";
+  const shape: ClockShape = pr.repClock !== undefined ? "L" : "LEGACY";
   const d: Dials = {
     tunables,
     shape,
     clock: clockOf(tunables),
-    ...(pr.beatClock === undefined ? {} : { s: { theta: pr.beatClock.thetaSeconds, k: pr.beatClock.shape, beta: pr.beatClock.ratingWeight } }),
-    ...(pr.beatClock?.pushWindow === undefined ? {} : { window: pr.beatClock.pushWindow }),
     ...(pr.repClock === undefined ? {} : { R: pr.repClock.fullExpressionSeconds }),
     bands: { win: won.minMargin, beatenFloor: beaten.minMargin, gainingCap: beaten.minMargin - 1 },
     ...(tunables.engineRules === undefined ? {} : { stamp: tunables.engineRules }),
@@ -355,19 +280,6 @@ export function tierOf(tunables: Tunables, margin: number): string {
   return last.label;
 }
 
-/** The margin a shape-S matchup reports on `tick`, read with a bundle's own dials (the engine's rule). */
-export function reportedMarginWithDials(tick: number, rep: { readonly m: number; readonly move: string }, beatTick: number | undefined, d: Dials): number {
-  if (beatTick !== undefined && tick >= beatTick - TOLERANCE) return Math.max(d.bands.win, rep.m);
-  const w = d.window;
-  if (w !== undefined && beatTick !== undefined && rep.move === "POWER" && rep.m >= w.minMargin && rep.m <= w.maxMargin) {
-    const gaining = Number((beatTick - w.lengthSeconds).toFixed(6));
-    const beaten = Number((beatTick - d.clock.tickStepSeconds).toFixed(6));
-    if (gaining >= d.clock.firstTick - TOLERANCE && Math.abs(gaining - tick) < TOLERANCE) return Math.min(rep.m, d.bands.gainingCap);
-    if (beaten >= d.clock.firstTick - TOLERANCE && Math.abs(beaten - tick) < TOLERANCE) return Math.max(rep.m, d.bands.beatenFloor);
-  }
-  return Math.min(0, rep.m);
-}
-
 /** Shape L's margin, the engine's exact form (N3): `round(min(t, R) * x / R) + 0`. */
 export function lMarginExact(tick: number, R: number, x: number): number {
   return Math.round((Math.min(tick, R) * x) / R) + 0;
@@ -380,18 +292,6 @@ export function lMarginExact(tick: number, R: number, x: number): number {
 export function lateLMarginExact(tick: number, te: number, w: number, R: number, x: number): number {
   const wR = w * R;
   return Math.round((Math.min(tick - te, wR) * x) / wR) + 0;
-}
-
-/** Step 3's late block on shape S: `min(0, m)` before the beat tick, `max(win, m)` from it (no push window, whatever his move). */
-export function lateReportedMarginS(tick: number, m: number, beatTick: number | undefined, win: number): number {
-  if (beatTick !== undefined && tick >= beatTick - TOLERANCE) return Math.max(win, m);
-  return Math.min(0, m);
-}
-
-/** The beat tick a rep's beat CHECK names, by `clocks.ts`'s closed form on the bundle's dials. */
-function beatTickOfMatchup(m: Matchup, d: Dials): number | undefined {
-  if (d.s === undefined || m.beat?.c.roll === undefined) return undefined;
-  return beatTickOf(shapeSBreakingTime(m.rep.c.margin, m.beat.c.roll.raw, d.s, 0), d.clock);
 }
 
 function legacyMarginOf(k: CheckAt, repMargin: number, tunables: Tunables): number | undefined {
@@ -421,74 +321,19 @@ function fail(fold: CheckFold, where: string, what: string): void {
 
 const at = (play: S1Play, k?: CheckAt): string => `play ${play.playId}${k === undefined ? "" : ` tick ${String(k.tick)} (${k.c.checkKind} of ${String(k.c.actors[0])})`}`;
 
-// --- S-2: the window's ticks ----------------------------------------------------------------------
+// --- S-2: the window's ticks (a record shape: the check read the sudden clock's streams, which no build plays) ---
 
 export interface WindowTicksFold extends CheckFold {
-  /** Whether the arm runs the window (A1, A11); without it, qualifying reps must report no window tick. */
   windowOn: boolean | null;
-  /** 1-14 POWER reps under S. */
   reps: number;
-  /** Of them, the block held the whole play (no beat tick). */
   noBeat: number;
-  /** By how many window ticks the grid has for the beat: two (t_b >= 1.5), one (t_b = 1.0), none (t_b = 0.5). */
   cases: { two: number; one: number; none: number };
-  /** Window ticks the play reached, by kind. */
   played: { gaining: number; beaten: number };
-  /** Every tick of those reps, checked against `clocks.ts`. */
   ticksChecked: number;
 }
 
 export function emptyWindowTicksFold(): WindowTicksFold {
   return { ...emptyCheck(), windowOn: null, reps: 0, noBeat: 0, cases: { two: 0, one: 0, none: 0 }, played: { gaining: 0, beaten: 0 }, ticksChecked: 0 };
-}
-
-/** `clocks.ts` files the window's dials; an arm with others cannot be checked against it. */
-function assertFiledWindow(d: Dials): void {
-  const w = d.window;
-  const filed = w === undefined || (w.minMargin === PUSH_WINDOW.minMargin && w.maxMargin === PUSH_WINDOW.maxMargin && w.lengthSeconds === PUSH_WINDOW.lengthSeconds);
-  const bands = d.bands.win === WIN_MARGIN && d.bands.beatenFloor === PUSH_WINDOW.beatenFloor && d.bands.gainingCap === PUSH_WINDOW.gainingCap;
-  if (!filed || !bands) {
-    throw new Error(
-      `windowTicksCheck: this arm's window dials (${JSON.stringify(w)}; bands ${JSON.stringify(d.bands)}) are not the ones clocks.ts files ` +
-        `(${String(PUSH_WINDOW.minMargin)}-${String(PUSH_WINDOW.maxMargin)}, ${String(PUSH_WINDOW.lengthSeconds)} s; ${String(PUSH_WINDOW.gainingCap)}, ${String(PUSH_WINDOW.beatenFloor)}, ${String(WIN_MARGIN)})`,
-    );
-  }
-}
-
-export function windowTicksCheck(fold: WindowTicksFold, play: S1Play, d: Dials): void {
-  if (d.shape !== "S") return;
-  assertFiledWindow(d);
-  const on = d.window !== undefined;
-  if (fold.windowOn === null) fold.windowOn = on;
-  else if (fold.windowOn !== on) throw new Error("windowTicksCheck: one fold read arms with and without the window");
-  fold.plays += 1;
-  for (const m of play.matchups) {
-    const mRep = m.rep.c.margin;
-    if (!pushWindowApplies(m.move, mRep)) continue;
-    fold.reps += 1;
-    const beatTick = beatTickOfMatchup(m, d);
-    if (m.beat === undefined) {
-      fail(fold, at(play, m.rep), "a 1-14 POWER rep under S has no beat");
-      continue;
-    }
-    if (beatTick === undefined) fold.noBeat += 1;
-    const grid = beatTick === undefined ? [] : pushWindowTicks(beatTick, mRep, d.clock);
-    if (beatTick !== undefined) {
-      if (grid.length === 2) fold.cases.two += 1;
-      else if (grid.length === 1) fold.cases.one += 1;
-      else fold.cases.none += 1;
-    }
-    for (const k of m.ticks) {
-      fold.ticksChecked += 1;
-      const expected = shapeSReportedMargin(k.tick, { m: mRep, move: m.move, beatTick }, d.clock, on);
-      if (k.c.margin !== expected) fail(fold, at(play, k), `rep margin ${String(mRep)}, beat ${String(beatTick)}: reported ${String(k.c.margin)}, clocks.ts gives ${String(expected)}`);
-      if (on && beatTick !== undefined && grid.some((g) => Math.abs(g.tick - k.tick) < TOLERANCE)) {
-        // The gaining tick is t_b - 1.0 s, the beaten tick t_b - 0.5 s (one tick step).
-        if (Math.abs(beatTick - PUSH_WINDOW.lengthSeconds - k.tick) < TOLERANCE) fold.played.gaining += 1;
-        else fold.played.beaten += 1;
-      }
-    }
-  }
 }
 
 // --- S-5: L equals today from t >= R ---------------------------------------------------------------
@@ -540,7 +385,7 @@ export function lEqualsTodayCheck(fold: LTodayFold, play: S1Play, d: Dials): voi
 // --- S-4: every margin rebuilt ----------------------------------------------------------------------
 
 export interface ReproduceFold extends CheckFold {
-  /** Ticks rebuilt, by the shape that made them. */
+  /** Ticks rebuilt, by the shape that made them (`S` stays 0: the sudden clock is deleted; the field is the step-1 record's). */
   ticks: { LEGACY: number; S: number; L: number };
   /** Stamps read, by overlay digest (`legacy` for none). */
   stamps: Record<string, number>;
@@ -587,23 +432,13 @@ export function reproduceMargins(fold: ReproduceFold, play: S1Play, d: Dials): v
   }
   for (const m of play.matchups) {
     const repMargin = m.rep.c.margin;
-    const beatTick = own.shape === "S" ? beatTickOfMatchup(m, own) : undefined;
     for (const k of m.ticks) {
-      let expected: number | undefined;
-      if (own.shape === "S") {
-        if (m.beat === undefined) {
-          fail(fold, at(play, k), "a tick under S whose rep has no beat");
-          continue;
-        }
-        expected = reportedMarginWithDials(k.tick, { m: repMargin, move: m.move }, beatTick, own);
-      } else {
-        const x = legacyMarginOf(k, 0, own.tunables);
-        if (x === undefined) {
-          fail(fold, at(play, k), `a ${own.shape} tick without both rolls`);
-          continue;
-        }
-        expected = own.shape === "L" ? lMarginExact(k.tick, own.R as number, repMargin + x) : repMargin + x;
+      const x = legacyMarginOf(k, 0, own.tunables);
+      if (x === undefined) {
+        fail(fold, at(play, k), `a ${own.shape} tick without both rolls`);
+        continue;
       }
+      const expected = own.shape === "L" ? lMarginExact(k.tick, own.R as number, repMargin + x) : repMargin + x;
       fold.ticks[own.shape] += 1;
       const band = passRushBandOf(own.tunables, expected);
       const tier = tierOf(own.tunables, expected);
@@ -617,10 +452,8 @@ export function reproduceMargins(fold: ReproduceFold, play: S1Play, d: Dials): v
 
 /**
  * Step 3 (s3 plays only; `lateBlocks` is empty on every other): every late tick's margin, band and
- * tier rebuilt with the dials the stamp names, `m` the touching CHECK's margin turned round. S: the
- * beat tick from the late beat's U by `clocks.ts`'s `lateBreakingTimeS`, then `min(0, m)` before it
- * and `max(win, m)` from it; L: AM-2's form on the tick's two `:late` rolls. Counted into the S and
- * L counts; nothing is written for him before `t_e`.
+ * tier rebuilt with the dials the stamp names, `m` the touching CHECK's margin turned round, by
+ * AM-2's form on the tick's two `:late` rolls; nothing is written for him before `t_e`.
  */
 function reproduceLateMargins(fold: ReproduceFold, play: S1Play, own: Dials): void {
   const late = own.tunables.blitzPickup.lateBlock;
@@ -632,33 +465,21 @@ function reproduceLateMargins(fold: ReproduceFold, play: S1Play, own: Dials): vo
   const w = late.weakMultiplier;
   for (const b of play.lateBlocks) {
     const m = lateRepMargin(b.touching.c.margin);
-    let beatTick: number | undefined;
-    if (own.shape === "S") {
-      const u = b.beat?.c.roll?.raw;
-      if (own.s === undefined || u === undefined || !(u > 0 && u <= 1)) {
-        fail(fold, at(play, b.touching), "a late block under S without its beat's uniform");
-        continue;
-      }
-      beatTick = beatTickOf(lateBreakingTimeS(m, u, te, w, own.s), own.clock);
-    }
     for (const k of b.ticks) {
       if (k.tick < te - TOLERANCE) {
         fail(fold, at(play, k), `a late tick at ${String(k.tick)}, before t_e ${String(te)}`);
         continue;
       }
-      let expected: number;
-      if (own.shape === "S") expected = lateReportedMarginS(k.tick, m, beatTick, own.bands.win);
-      else if (own.shape === "L") {
-        const x = legacyMarginOf(k, 0, own.tunables);
-        if (x === undefined || own.R === undefined) {
-          fail(fold, at(play, k), "a late tick under L without both rolls");
-          continue;
-        }
-        expected = lateLMarginExact(k.tick, te, w, own.R, m + x);
-      } else {
+      if (own.shape !== "L") {
         fail(fold, at(play, k), "a late tick under legacy");
         continue;
       }
+      const x = legacyMarginOf(k, 0, own.tunables);
+      if (x === undefined || own.R === undefined) {
+        fail(fold, at(play, k), "a late tick under L without both rolls");
+        continue;
+      }
+      const expected = lateLMarginExact(k.tick, te, w, own.R, m + x);
       fold.ticks[own.shape] += 1;
       const band = passRushBandOf(own.tunables, expected);
       const tier = tierOf(own.tunables, expected);
@@ -673,14 +494,15 @@ function reproduceLateMargins(fold: ReproduceFold, play: S1Play, own: Dials): vo
 
 export interface BeatAccountingFold extends CheckFold {
   reps: number;
+  /** `beats` and `uniformRolls` stay 0: the sudden clock is deleted; the fields are the step-1 record's. */
   beats: number;
+  uniformRolls: number;
+  /** Ticks with neither roll (none: every tick carries both). */
   dielessTicks: number;
   rolledTicks: number;
-  /** Rolls whose label names a jitter die (none under S). */
+  /** Rolls whose label names a jitter die. */
   jitterRolls: number;
-  /** Uniform rolls (only a beat's, only under S). */
-  uniformRolls: number;
-  /** Rolls whose label names the window (none, under every shape: the window draws no die). */
+  /** Rolls whose label names the window (none: the window draws no die). */
   windowLabels: number;
 }
 
@@ -688,18 +510,8 @@ export function emptyBeatAccountingFold(): BeatAccountingFold {
   return { ...emptyCheck(), reps: 0, beats: 0, dielessTicks: 0, rolledTicks: 0, jitterRolls: 0, uniformRolls: 0, windowLabels: 0 };
 }
 
-/** The keys of a dieless tick, in order (the engine report's section 4.2; P3). */
-export const DIELESS_TICK_KEYS: readonly string[] = Object.freeze(["checkKind", "actors", "tier", "margin", "testsAttrs", "band", "rollRef"]);
-
-/** The beat's fork label for a rep: `<rush>/beat/<rep label>`, where the rep's label is `<rush>/<rusher>:rep/...`. */
-export function beatLabelOf(repLabel: string, rusher: string): string | undefined {
-  const cut = repLabel.indexOf(`/${rusher}:rep/`);
-  return cut < 0 ? undefined : `${repLabel.slice(0, cut)}/beat/${repLabel}`;
-}
-
 export function beatAccounting(fold: BeatAccountingFold, play: S1Play, d: Dials): void {
   fold.plays += 1;
-  const S = d.shape === "S";
   for (const k of play.checks) {
     for (const r of [k.c.roll, k.c.opposedRoll]) {
       if (r === undefined) continue;
@@ -707,80 +519,29 @@ export function beatAccounting(fold: BeatAccountingFold, play: S1Play, d: Dials)
         fold.windowLabels += 1;
         fail(fold, at(play, k), `a roll's label names the window: ${r.rngLabel}`);
       }
-      if (r.rngLabel.includes(":jitter")) {
-        fold.jitterRolls += 1;
-        if (S) fail(fold, at(play, k), `a jitter roll under S: ${r.rngLabel}`);
-      }
-      if (r.die === "uniform") {
-        fold.uniformRolls += 1;
-        if (!S || k.c.checkKind !== "pass_rush_beat") fail(fold, at(play, k), `a uniform die on a ${k.c.checkKind} under ${d.shape}`);
-      }
+      if (r.rngLabel.includes(":jitter")) fold.jitterRolls += 1;
     }
     if (k.c.roll === undefined && k.c.checkKind !== "pass_rush_tick") fail(fold, at(play, k), "a CHECK other than a pass_rush_tick without a roll");
     if (k.c.checkKind === "pass_rush_rep") fold.reps += 1;
-    if (k.c.checkKind === "pass_rush_beat") {
-      fold.beats += 1;
-      if (!S) fail(fold, at(play, k), `a pass_rush_beat under ${d.shape}`);
-    }
     if (k.c.checkKind === "pass_rush_tick") {
       if (k.c.roll === undefined && k.c.opposedRoll === undefined) {
         fold.dielessTicks += 1;
-        if (!S) fail(fold, at(play, k), `a dieless tick under ${d.shape}`);
-        else if (!sameList(k.keys, DIELESS_TICK_KEYS)) fail(fold, at(play, k), `a dieless tick's keys are ${k.keys.join(",")}`);
+        fail(fold, at(play, k), `a dieless tick under ${d.shape}`);
       } else {
         fold.rolledTicks += 1;
-        if (S) fail(fold, at(play, k), "a tick under S carries a roll");
-        else if (k.c.roll === undefined || k.c.opposedRoll === undefined) fail(fold, at(play, k), "a tick carries one roll of two");
+        if (k.c.roll === undefined || k.c.opposedRoll === undefined) fail(fold, at(play, k), "a tick carries one roll of two");
       }
     }
   }
-  for (const k of play.orphanTicks) fail(fold, at(play, k), `the tick's rollRef ${String(k.c.rollRef)} names no ${S ? "beat" : "rep"} of the play`);
-  for (const k of play.orphanBeats) fail(fold, at(play, k), `the beat's rollRef ${String(k.c.rollRef)} names no rep of the play, or a rep with another beat`);
+  for (const k of play.orphanTicks) fail(fold, at(play, k), `the tick's rollRef ${String(k.c.rollRef)} names no rep of the play`);
   if (play.lateBlocks.length > 0) lateBlockAccounting(fold, play, d);
-  if (!S) return;
-  for (const m of play.matchups) {
-    const rep = m.rep;
-    const beat = m.beat;
-    if (beat === undefined) {
-      fail(fold, at(play, rep), "a rep under S has no beat");
-      continue;
-    }
-    const next = play.events[rep.index + 1];
-    if (next === undefined || rep.index + 1 !== beat.index) fail(fold, at(play, beat), "the beat is not the event straight after its rep");
-    const r = beat.c.roll;
-    const repLabel = rep.c.roll?.rngLabel ?? "";
-    const wrong: string[] = [];
-    if (r === undefined) wrong.push("no roll");
-    else {
-      if (r.die !== "uniform") wrong.push(`die ${r.die}`);
-      if (!(r.raw > 0 && r.raw <= 1)) wrong.push(`U ${String(r.raw)} outside (0, 1]`);
-      if (r.total !== r.raw) wrong.push("total is not raw");
-      if (r.modifiers.length !== 0) wrong.push("modifiers");
-      if (r.rngLabel !== beatLabelOf(repLabel, m.rusher)) wrong.push(`label ${r.rngLabel}, not rush/beat/<rep label>`);
-    }
-    if (beat.c.opposedRoll !== undefined) wrong.push("an opposed roll");
-    if (beat.c.rollRef !== repLabel) wrong.push("rollRef is not the rep's label");
-    if (!sameList(beat.c.actors, rep.c.actors)) wrong.push("actors are not the rep's");
-    if (beat.c.margin !== rep.c.margin) wrong.push(`margin ${String(beat.c.margin)} is not the rep's ${String(rep.c.margin)}`);
-    if (beat.c.tier !== tierOf(d.tunables, rep.c.margin)) wrong.push(`tier ${beat.c.tier}`);
-    if (beat.c.testsAttrs.length !== 0) wrong.push("testsAttrs is not empty");
-    if (wrong.length > 0) fail(fold, at(play, beat), wrong.join("; "));
-    for (const k of m.ticks) {
-      if (k.c.rollRef !== r?.rngLabel) fail(fold, at(play, k), "a tick under S does not name its beat");
-      if (!sameList(k.c.actors, beat.c.actors)) fail(fold, at(play, k), "a tick's actors are not its beat's");
-    }
-  }
 }
 
 /**
- * Step 3's late blocks on one s3 play (plan §2.7): the beat (S) is a uniform in (0, 1] on
- * `<play>/rush/beat/<touching label>`, names the touching CHECK, carries its margin turned round
- * and that margin's tier, no attributes and no opposed roll, and comes after its CHECK; its second
- * actor is the toucher (`freeRunKey.ts`'s `touchOfCheck`: a pickup's back, a stunt's looper
- * blocker) and its first a rusher of the play (the carrier, on a passed-off record). Its ticks name
- * the beat with the beat's actors (S; dieless, which the loop above checks key by key) or carry
- * both `:late` rolls, each drawn under its own tick (`rush/t<tick>/`), and name the CHECK (L).
- * The counts are the loop's: a late beat is a beat, a late tick a dieless or rolled tick.
+ * Step 3's late blocks on one s3 play (plan §2.7): the late ticks name the touching CHECK, with a
+ * rusher of the play first and the toucher second (`freeRunKey.ts`'s `touchOfCheck`: a pickup's
+ * back, a stunt's looper blocker), and carry both `:late` rolls, each drawn under its own tick
+ * (`rush/t<tick>/`).
  */
 function lateBlockAccounting(fold: BeatAccountingFold, play: S1Play, d: Dials): void {
   const rushers = new Set(play.rushers);
@@ -790,58 +551,25 @@ function lateBlockAccounting(fold: BeatAccountingFold, play: S1Play, d: Dials): 
     const tLabel = touching.c.roll?.rngLabel ?? "";
     const hand = touchOfCheck(touching.c, center)?.hand;
     if (hand === undefined) fail(fold, at(play, touching), "a late block whose touching CHECK names no toucher");
-    if (d.shape === "S") {
-      const beat = b.beat;
-      if (beat === undefined) {
-        fail(fold, at(play, touching), "a late block under S has no beat");
-        continue;
-      }
-      const m = lateRepMargin(touching.c.margin);
-      const r = beat.c.roll;
-      const wrong: string[] = [];
-      if (r === undefined) wrong.push("no roll");
-      else {
-        if (r.die !== "uniform") wrong.push(`die ${r.die}`);
-        if (!(r.raw > 0 && r.raw <= 1)) wrong.push(`U ${String(r.raw)} outside (0, 1]`);
-        if (r.total !== r.raw) wrong.push("total is not raw");
-        if (r.modifiers.length !== 0) wrong.push("modifiers");
-        if (r.rngLabel !== lateBeatLabelOf(tLabel)) wrong.push(`label ${r.rngLabel}, not rush/beat/<touching label>`);
-      }
-      if (beat.c.opposedRoll !== undefined) wrong.push("an opposed roll");
-      if (beat.c.rollRef !== tLabel) wrong.push("rollRef is not the touching CHECK's label");
-      if (beat.c.margin !== m) wrong.push(`margin ${String(beat.c.margin)} is not the CHECK's turned round, ${String(m)}`);
-      if (beat.c.tier !== tierOf(d.tunables, m)) wrong.push(`tier ${beat.c.tier}`);
-      if (beat.c.testsAttrs.length !== 0) wrong.push("testsAttrs is not empty");
-      if (beat.c.actors.length !== 2) wrong.push(`${String(beat.c.actors.length)} actors, not two`);
-      if (hand !== undefined && beat.c.actors[1] !== hand) wrong.push(`second actor ${String(beat.c.actors[1])} is not the toucher ${hand}`);
-      if (!rushers.has(String(beat.c.actors[0]))) wrong.push(`first actor ${String(beat.c.actors[0])} is not a rusher of the play`);
-      if (beat.index < touching.index) wrong.push("the beat comes before its CHECK");
-      if (wrong.length > 0) fail(fold, at(play, beat), `late beat: ${wrong.join("; ")}`);
-      for (const k of b.ticks) {
-        if (k.c.roll !== undefined || k.c.opposedRoll !== undefined) fail(fold, at(play, k), "a late tick under S carries a roll");
-        if (k.c.rollRef !== r?.rngLabel) fail(fold, at(play, k), "a late tick under S does not name its beat");
-        if (!sameList(k.c.actors, beat.c.actors)) fail(fold, at(play, k), "a late tick's actors are not its beat's");
-      }
-    } else if (d.shape === "L") {
-      if (b.beat !== undefined) fail(fold, at(play, b.beat), "a late beat under L");
-      for (const k of b.ticks) {
-        const wrong: string[] = [];
-        if (k.c.roll === undefined || k.c.opposedRoll === undefined) wrong.push("not both rolls");
-        if (k.c.rollRef !== tLabel) wrong.push("rollRef is not the touching CHECK's label");
-        if (k.c.actors.length !== 2) wrong.push(`${String(k.c.actors.length)} actors, not two`);
-        if (hand !== undefined && k.c.actors[1] !== hand) wrong.push(`second actor ${String(k.c.actors[1])} is not the toucher ${hand}`);
-        if (!rushers.has(String(k.c.actors[0]))) wrong.push(`first actor ${String(k.c.actors[0])} is not a rusher of the play`);
-        // Both dice are drawn under the tick they are published on, `rush/t<tick>/` (check-bugs N4).
-        const onTick = `/rush/t${k.tick.toFixed(1)}/`;
-        if (k.c.roll !== undefined && !k.c.roll.rngLabel.endsWith(`${onTick}${String(k.c.actors[0])}:late`)) wrong.push(`roll label ${k.c.roll.rngLabel}`);
-        // CT-F7: the toucher's die names the man he blocks, `<toucherId>:late:<rusherId>`.
-        if (k.c.opposedRoll !== undefined && !k.c.opposedRoll.rngLabel.endsWith(`${onTick}${String(k.c.actors[1])}:late:${String(k.c.actors[0])}`)) {
-          wrong.push(`opposed roll label ${k.c.opposedRoll.rngLabel}`);
-        }
-        if (wrong.length > 0) fail(fold, at(play, k), `late tick under L: ${wrong.join("; ")}`);
-      }
-    } else {
+    if (d.shape !== "L") {
       fail(fold, at(play, touching), "a late block under legacy");
+      continue;
+    }
+    for (const k of b.ticks) {
+      const wrong: string[] = [];
+      if (k.c.roll === undefined || k.c.opposedRoll === undefined) wrong.push("not both rolls");
+      if (k.c.rollRef !== tLabel) wrong.push("rollRef is not the touching CHECK's label");
+      if (k.c.actors.length !== 2) wrong.push(`${String(k.c.actors.length)} actors, not two`);
+      if (hand !== undefined && k.c.actors[1] !== hand) wrong.push(`second actor ${String(k.c.actors[1])} is not the toucher ${hand}`);
+      if (!rushers.has(String(k.c.actors[0]))) wrong.push(`first actor ${String(k.c.actors[0])} is not a rusher of the play`);
+      // Both dice are drawn under the tick they are published on, `rush/t<tick>/` (check-bugs N4).
+      const onTick = `/rush/t${k.tick.toFixed(1)}/`;
+      if (k.c.roll !== undefined && !k.c.roll.rngLabel.endsWith(`${onTick}${String(k.c.actors[0])}:late`)) wrong.push(`roll label ${k.c.roll.rngLabel}`);
+      // CT-F7: the toucher's die names the man he blocks, `<toucherId>:late:<rusherId>`.
+      if (k.c.opposedRoll !== undefined && !k.c.opposedRoll.rngLabel.endsWith(`${onTick}${String(k.c.actors[1])}:late:${String(k.c.actors[0])}`)) {
+        wrong.push(`opposed roll label ${k.c.opposedRoll.rngLabel}`);
+      }
+      if (wrong.length > 0) fail(fold, at(play, k), `late tick under L: ${wrong.join("; ")}`);
     }
   }
 }
@@ -920,7 +648,6 @@ export function emptyS1Folds(): S1Folds {
 export function foldS1Game(folds: S1Folds, events: readonly MatchEventEnvelope[], tunables: Tunables): void {
   const d = dialsOf(tunables);
   for (const play of s1PlaysOf(events)) {
-    windowTicksCheck(folds.windowTicks, play, d);
     lEqualsTodayCheck(folds.lToday, play, d);
     reproduceMargins(folds.margins, play, d);
     beatAccounting(folds.beats, play, d);
@@ -1105,8 +832,7 @@ function step4Hits(hit: Set<Mechanism>, play: S1Play, mechanisms: readonly Mecha
 
 /**
  * Counts the dropbacks each of `mechanisms` touched, on one game of the arm (`tunables` is the arm's):
- * S, a blocked dropback whose beat fell within the ticks played; the window, a dropback with a window
- * tick played (and apart, those whose only non-CLEAN statuses followed one, before any threat); L, a
+ * L, a
  * dropback with a tick before R whose band differs from the unscaled band of its own rolls; Heels and
  * Past only, a dropback with a BLOCKER_BEATEN or RUSHER_GAINING tick; the hold, the horizons and the
  * late free rushers, every dropback; step 2's four as `step2Hits` reads them; step 3's five as
@@ -1120,15 +846,7 @@ export function foldAffectedGame(fold: AffectedFold, events: readonly MatchEvent
   for (const play of s1PlaysOf(events)) {
     fold.dropbacks += 1;
     const hit = new Set<Mechanism>();
-    const windowTicks: number[] = [];
     for (const m of play.matchups) {
-      const beatTick = d.shape === "S" ? beatTickOfMatchup(m, d) : undefined;
-      if (beatTick !== undefined && m.ticks.some((k) => k.tick >= beatTick - TOLERANCE)) hit.add("S");
-      if (d.window !== undefined && beatTick !== undefined && pushWindowApplies(m.move, m.rep.c.margin)) {
-        for (const g of pushWindowTicks(beatTick, m.rep.c.margin, d.clock)) {
-          if (m.ticks.some((k) => Math.abs(k.tick - g.tick) < TOLERANCE)) windowTicks.push(g.tick);
-        }
-      }
       for (const k of m.ticks) {
         if (TOUCHED_BY_HEELS.has(String(k.c.band))) {
           hit.add("HEELS");
@@ -1139,13 +857,6 @@ export function foldAffectedGame(fold: AffectedFold, events: readonly MatchEvent
           if (x !== undefined && k.c.band !== passRushBandOf(tunables, x)) hit.add("L");
         }
       }
-    }
-    if (windowTicks.length > 0) {
-      hit.add("WINDOW");
-      const firstThreat = play.threats[0]?.index ?? Number.POSITIVE_INFINITY;
-      const dirty = play.statuses.filter((s) => s.status !== "CLEAN");
-      const afterWindow = (t: number): boolean => windowTicks.some((w) => Math.abs(t - (w + d.clock.tickStepSeconds)) < TOLERANCE);
-      if (dirty.length > 0 && dirty.every((s) => s.index < firstThreat && afterWindow(s.tick))) fold.windowOnlyDirt += 1;
     }
     hit.add("HOLD");
     hit.add("HORIZONS");

@@ -7,7 +7,7 @@
  *     when it is recorded: `pocket-1.s5a` at the fit commit (done), `pocket-1.s5b` at the selection
  *     commit (not yet).
  *  2. The block: `POCKET_1_S5A_CLEAN_POCKET` is the design's (every part on, D23's bar 30, the reset
- *     1.0 s, the CHOSEN floor), frozen; `POCKET_1_S5A_OVERLAY` is `pocket-1.s4`'s plus the block;
+ *     1.0 s, the CHOSEN floor), frozen; `S5A_L_OVERLAY` is `pocket-1.s4`'s plus the block;
  *     `STEP5_BLOCKS` follows step 4's in `POCKET_BLOCKS`.
  *  3. The records: s5a's leaves, its digest and the fit record's digest are recorded at the fit
  *     commit (the fitted deltas from `reports/adr-089-step5a.fit.json`), and `rulesTunables` builds
@@ -31,7 +31,6 @@ import { applyTunablePatch, createMatchState, DEFAULT_TUNABLES, simulateGame, ty
 import { describe, expect, it } from "vitest";
 import { frozenCallerPair } from "../src/caller/frozen.js";
 import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../src/caller/frozenTendencies.js";
-import { parseExportArgs } from "../src/export/cli.js";
 import { exportGame } from "../src/export/gameFile.js";
 import { runOneGame } from "../src/harness/runGame.js";
 import { buildFixture, buildFixtures } from "../src/harness/schedule.js";
@@ -40,7 +39,6 @@ import {
   checkStamp,
   CLEAN_POCKET_SWITCHES,
   ENGINE_RULES,
-  engineRulesDigestOf,
   engineRulesNamed,
   EngineRulesError,
   isEngineRules,
@@ -50,20 +48,15 @@ import {
   NO_READ_SYSTEM_OFFSETS,
   overlayDigestOf,
   pocketStepOf,
-  POCKET_1_S1_OVERLAY,
   POCKET_1_S2_FORCING,
   POCKET_1_S2_LEAVES,
   POCKET_1_S3_CLIMB_LANE,
-  POCKET_1_S3_OVERLAY,
   POCKET_1_S4_CONTACT,
-  POCKET_1_S4_DIGEST,
-  POCKET_1_S4_OVERLAY,
   POCKET_1_S5A_CLEAN_POCKET,
   POCKET_1_S5A_DIGEST,
   POCKET_1_S5A_DROP_FLOOR,
   POCKET_1_S5A_FIT_DIGEST,
   POCKET_1_S5A_LEAVES,
-  POCKET_1_S5A_OVERLAY,
   POCKET_1_S5A_RESET_SECONDS,
   POCKET_1_S5A_RULES,
   POCKET_1_S5B_DIGEST,
@@ -74,12 +67,8 @@ import {
   readSystemDeltaLeaves,
   readsStep3Facts,
   readsStep4Facts,
-  rulesOfSave,
-  rulesTunables,
   STAMPED_RULES,
   step5Bundle,
-  step5OverlayAt,
-  step5RulesRefusal,
   STEP4_BLOCKS,
   STEP5_BLOCKS,
   STEP5_RULES,
@@ -92,28 +81,17 @@ import {
 } from "../src/pocket/rules.js";
 import { buildFlatLeague } from "../src/league/flat.js";
 import { indexLeague } from "../src/league/snapshot.js";
-import { seasonRules } from "../src/season/stamp.js";
+import { S1_L_OVERLAY, S3_L_OVERLAY, S4_L_OVERLAY, S5A_L_OVERLAY } from "./blockClockTrees.js";
 
-const card = POCKET_1_S1_OVERLAY.approach!;
+const card = S1_L_OVERLAY.approach!;
 /** DEFAULT_TUNABLES with Half and Follows, the base `pocket-1.s2` to `pocket-1.s5b` are stamped on. */
 const horizons = (): Tunables => POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES);
 /** The same dials stamped by hand with a right digest. */
 const byHand = (unstamped: Tunables, name: string): Tunables => ({ ...unstamped, engineRules: { name, overlayDigest: overlayDigestOf(unstamped) } });
 /** `pocket-1.s4`'s overlay with a clean-pocket block in its `pocket`. */
-const s4With = (block: unknown): PocketOverlay => ({ ...POCKET_1_S4_OVERLAY, pocket: { climbLane: POCKET_1_S3_CLIMB_LANE, contact: POCKET_1_S4_CONTACT, cleanPocket: block as PocketCleanPocket } });
+const s4With = (block: unknown): PocketOverlay => ({ ...S4_L_OVERLAY, pocket: { climbLane: POCKET_1_S3_CLIMB_LANE, contact: POCKET_1_S4_CONTACT, cleanPocket: block as PocketCleanPocket } });
 /** The block with every part off and no floor (P-18b's block). */
 const ALL_OFF: PocketCleanPocket = { d23: false, expiryBar: 30, move: false, resetSeconds: 1.0, bump: false, breakOut: false, d23OnRun: false };
-
-/** Every leaf of a tree, by dotted path. */
-function leaves(node: unknown, path = ""): Map<string, unknown> {
-  const out = new Map<string, unknown>();
-  if (typeof node !== "object" || node === null) {
-    out.set(path, node);
-    return out;
-  }
-  for (const [k, v] of Object.entries(node)) for (const [p, x] of leaves(v, path === "" ? k : `${path}.${k}`)) out.set(p, x);
-  return out;
-}
 
 /** Every object of a tree, by path. */
 function nodes(value: unknown, path = "$"): [string, unknown][] {
@@ -140,22 +118,18 @@ function thrown(run: () => unknown): Error {
   throw new Error("expected a throw");
 }
 
-const S5B_REFUSAL =
-  "pocket-1.s5b is built but not recorded: it is recorded after the 5b selection (the block clock the filed rule picks, POCKET_1_S5B_OVERLAY and POCKET_1_S5B_DIGEST, " +
-  "on pocket-1.s5a's recorded deltas), so no run, export or save names it before then (ADR-089 step 5, plan §1.1)";
-
 describe("step 5's names (plan §1.1)", () => {
-  it("are stamped names and step 5's; pocket-1.s5a is in ENGINE_RULES since the fit is recorded, pocket-1.s5b since the selection is", () => {
+  it("are stamped names and step 5's; pocket-1.s5b is in ENGINE_RULES since the selection is, pocket-1.s5a no longer (ADR-089 M.12)", () => {
     expect(POCKET_1_S5A_RULES).toBe("pocket-1.s5a");
     expect(POCKET_1_S5B_RULES).toBe("pocket-1.s5b");
     expect([...STEP5_RULES]).toEqual(["pocket-1.s5a", "pocket-1.s5b"]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b"]);
     // Step 6's name is stamped since step 6's calibration commit (step-6 plan §3.2, K1) and in
     // ENGINE_RULES since step 6's bundle-record commit; step 7's is stamped since step 7's calibration
     // commit (step-7 plan §3.2, K1) and in ENGINE_RULES since its bundle-record commit, so 5b's alone
     // is in since the selection commit, so no stamped name is left that a run may not name.
-    expect([...STAMPED_RULES]).toEqual([...ENGINE_RULES]);
-    expect(isEngineRules("pocket-1.s5a")).toBe(true);
+    expect([...STAMPED_RULES]).toEqual(["legacy", "pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"]);
+    expect(isEngineRules("pocket-1.s5a")).toBe(false);
     expect(isEngineRules("pocket-1.s5b")).toBe(true);
     for (const name of STEP5_RULES) {
       expect(isStampedRules(name), name).toBe(true);
@@ -163,21 +137,21 @@ describe("step 5's names (plan §1.1)", () => {
       expect(pocketStepOf(name), name).toBe(5);
       expect(readsStep3Facts(name) && readsStep4Facts(name), name).toBe(true);
     }
-    for (const name of ENGINE_RULES) expect(isStep5Rules(name), name).toBe(name === "pocket-1.s5a" || name === "pocket-1.s5b");
+    for (const name of STAMPED_RULES) expect(isStep5Rules(name), name).toBe(name === "pocket-1.s5a" || name === "pocket-1.s5b");
     for (const bad of ["pocket-1.s5", "pocket-1.s5c", "pocket-1.s8", "s5a"]) expect(isStampedRules(bad), bad).toBe(false);
     // The union a bundle is stamped with takes both (a compile-time check, made at run time too).
     const overlayNames: readonly OverlayRules[] = ["pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s5b", "pocket-1.s6", "pocket-1.s7"];
     expect(overlayNames.every((n) => isStampedRules(n))).toBe(true);
   });
 
-  it("stampedRulesNamed takes every stamped name; engineRulesNamed, the run's, takes pocket-1.s5a and pocket-1.s5b", () => {
+  it("stampedRulesNamed takes every stamped name; engineRulesNamed, the run's, takes pocket-1.s5b and refuses pocket-1.s5a", () => {
     for (const name of STAMPED_RULES) expect(stampedRulesNamed(name, "w")).toBe(name);
     expect(stampedRulesNamed(undefined, "w")).toBe("legacy");
     expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(
-      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s5b, pocket-1.s6, pocket-1.s7 (ADR-089 §9)',
+      'w: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b (ADR-089 §9), and stamps pocket-1.s1, pocket-1.s2, pocket-1.s3, pocket-1.s4, pocket-1.s5a, pocket-1.s6, pocket-1.s7 on its harness arms on the block clock',
     );
-    expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(/\(ADR-089 §9\)$/);
-    expect(engineRulesNamed("pocket-1.s5a", "season --engine-rules")).toBe("pocket-1.s5a");
+    expect(() => stampedRulesNamed("pocket-1.s9", "w")).toThrow(/on its harness arms on the block clock$/);
+    expect(() => engineRulesNamed("pocket-1.s5a", "season --engine-rules")).toThrow(/runs shape S/);
     expect(engineRulesNamed("pocket-1.s5b", "season --engine-rules")).toBe("pocket-1.s5b");
   });
 });
@@ -201,9 +175,9 @@ describe("pocket-1.s5a's block and overlay (plan §1.1, §1.2)", () => {
   });
 
   it("the overlay is pocket-1.s4's plus the block; STEP5_BLOCKS follows step 4's", () => {
-    expect(POCKET_1_S5A_OVERLAY).toEqual({ ...POCKET_1_S4_OVERLAY, pocket: { climbLane: "FRONT", contact: POCKET_1_S4_CONTACT, cleanPocket: POCKET_1_S5A_CLEAN_POCKET } });
-    for (const [path, node] of nodes(POCKET_1_S5A_OVERLAY)) expect(Object.isFrozen(node), path).toBe(true);
-    expect("cleanPocket" in POCKET_1_S4_OVERLAY.pocket!).toBe(false);
+    expect(S5A_L_OVERLAY).toEqual({ ...S4_L_OVERLAY, pocket: { climbLane: "FRONT", contact: POCKET_1_S4_CONTACT, cleanPocket: POCKET_1_S5A_CLEAN_POCKET } });
+    for (const [path, node] of nodes(S5A_L_OVERLAY)) expect(Object.isFrozen(node), path).toBe(true);
+    expect("cleanPocket" in S4_L_OVERLAY.pocket!).toBe(false);
     expect([...STEP5_BLOCKS]).toEqual(["pocket.cleanPocket"]);
     // Step 6's one block (step-6 plan §1.2) follows step 5's, and step 7's two (step-7 plan §1.2) follow it.
     expect([...POCKET_BLOCKS].slice(-4, -3)).toEqual([...STEP5_BLOCKS]);
@@ -226,56 +200,6 @@ describe("the records: pocket-1.s5a recorded at the fit commit, pocket-1.s5b at 
     expect(Object.keys(POCKET_1_S5B_OVERLAY?.pocket?.places ?? {})).toEqual(["qb", "pile", "run", "push"]);
     expect(POCKET_1_S5B_DIGEST).toBe("fnv1a:3ccab513");
   });
-
-  it("rulesTunables builds pocket-1.s5a and pocket-1.s5b at their recorded digests; without its record (the records seam) s5b is refused by name", () => {
-    expect(step5RulesRefusal("pocket-1.s5a")).toBeUndefined();
-    expect(step5RulesRefusal("pocket-1.s5b")).toBeUndefined();
-    expect(step5RulesRefusal("pocket-1.s5b", {})).toBe(S5B_REFUSAL);
-    for (const name of ENGINE_RULES) expect(step5RulesRefusal(name), name).toBeUndefined();
-    const s5a = rulesTunables("pocket-1.s5a");
-    expect(s5a).toEqual(step5Bundle("pocket-1.s5a", POCKET_1_S5A_LEAVES!));
-    expect(s5a.engineRules).toEqual({ name: "pocket-1.s5a", overlayDigest: POCKET_1_S5A_DIGEST });
-    expect(overlayDigestOf(s5a)).toBe(POCKET_1_S5A_DIGEST);
-    expect(engineRulesDigestOf("pocket-1.s5a")).toBe(POCKET_1_S5A_DIGEST);
-    expect([s5a.qb.readSystem.HALF_FIELD.budgetDeltaSeconds, s5a.qb.readSystem.FULL_FIELD.budgetDeltaSeconds, s5a.qb.readSystem.CONCEPT.budgetDeltaSeconds]).toEqual([0.5, 0, -1.25]);
-    expect(s5a.pocket.cleanPocket).toEqual(POCKET_1_S5A_CLEAN_POCKET);
-    for (const [path, node] of nodes(s5a)) expect(Object.isFrozen(node), path).toBe(true);
-    // Built once and kept.
-    expect(rulesTunables("pocket-1.s5a")).toBe(s5a);
-    expect(checkStamp(s5a, "pocket-1.s5a", "w")).toBe(s5a);
-    const s5b = rulesTunables("pocket-1.s5b");
-    expect(s5b).toEqual(step5Bundle("pocket-1.s5b", POCKET_1_S5A_LEAVES!, POCKET_1_S5B_OVERLAY!));
-    expect(s5b.engineRules).toEqual({ name: "pocket-1.s5b", overlayDigest: POCKET_1_S5B_DIGEST });
-    expect(engineRulesDigestOf("pocket-1.s5b")).toBe(POCKET_1_S5B_DIGEST);
-    expect(rulesTunables("pocket-1.s5b")).toBe(s5b);
-    for (const [path, node] of nodes(s5b)) expect(Object.isFrozen(node), path).toBe(true);
-    for (const name of ENGINE_RULES) expect(rulesTunables(name), name).toBeDefined();
-  });
-
-  it("a run, the season and a save name pocket-1.s5a at its recorded digest; and pocket-1.s5b at its own", () => {
-    expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s5a"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s5a" });
-    expect(seasonRules(undefined, "pocket-1.s5a")).toBe("pocket-1.s5a");
-    expect(rulesOfSave({ engineRules: `pocket-1.s5a@${POCKET_1_S5A_DIGEST!}` })).toBe("pocket-1.s5a");
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s5a@fnv1a:1a2b3c4d" })).toThrow(`This save was played with engine rules pocket-1.s5a at overlay fnv1a:1a2b3c4d; this build's pocket-1.s5a is ${POCKET_1_S5A_DIGEST!}`);
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s5a" })).toThrow("This save was played with engine rules pocket-1.s5a and carries no overlay digest");
-    expect(parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s5b"])).toMatchObject({ seed: "a", engineRules: "pocket-1.s5b" });
-    expect(seasonRules(undefined, "pocket-1.s5b")).toBe("pocket-1.s5b");
-    expect(rulesOfSave({ engineRules: `pocket-1.s5b@${POCKET_1_S5B_DIGEST!}` })).toBe("pocket-1.s5b");
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s5b@fnv1a:1a2b3c4d" })).toThrow("This save was played with engine rules pocket-1.s5b at overlay fnv1a:1a2b3c4d");
-  });
-
-  it("moves no default: DEFAULT_TUNABLES and the s1 to s4 bundles carry no clean-pocket key, and their digests stand", () => {
-    // pocket-1.s5a carries the block, and so do pocket-1.s5b, pocket-1.s6 (F5's tree plus the outs) and pocket-1.s7 (step 6's plus sight and feel).
-    for (const t of [DEFAULT_TUNABLES, ...ENGINE_RULES.filter((r) => r !== "legacy" && r !== "pocket-1.s5a" && r !== "pocket-1.s5b" && r !== "pocket-1.s6" && r !== "pocket-1.s7").map((r) => rulesTunables(r))]) {
-      expect("cleanPocket" in t.pocket).toBe(false);
-      expect(Object.prototype.hasOwnProperty.call(t.pocket, "cleanPocket")).toBe(false);
-    }
-    expect(engineRulesDigestOf("pocket-1.s1")).toBe("fnv1a:69a7cc48");
-    expect(engineRulesDigestOf("pocket-1.s2")).toBe("fnv1a:03754f60");
-    expect(engineRulesDigestOf("pocket-1.s3")).toBe("fnv1a:c4462712");
-    expect(engineRulesDigestOf("pocket-1.s4")).toBe("fnv1a:8edb4bad");
-    expect(overlayDigestOf(rulesTunables("pocket-1.s4"))).toBe(POCKET_1_S4_DIGEST);
-  });
 });
 
 describe("the recipe: step5Bundle, readSystemDeltaLeaves, step5OverlayAt (plan §1.1, §5.0)", () => {
@@ -294,89 +218,34 @@ describe("the recipe: step5Bundle, readSystemDeltaLeaves, step5OverlayAt (plan �
       expect(() => readSystemDeltaLeaves({ ...NO_READ_SYSTEM_OFFSETS, FULL_FIELD: bad })).toThrow(`readSystemDeltaLeaves: the FULL_FIELD offset must be a finite number of seconds, got ${String(bad)}`);
     }
   });
-
-  it("step5Bundle(s5a, leaves) is pocket-1.s4 plus the block and the deltas, stamped at a digest of its own, frozen and accepted", () => {
-    const s4 = rulesTunables("pocket-1.s4");
-    const plain = step5Bundle("pocket-1.s5a", []);
-    expect(plain.engineRules).toEqual({ name: "pocket-1.s5a", overlayDigest: overlayDigestOf(plain) });
-    expect(plain.engineRules?.overlayDigest).not.toBe(POCKET_1_S4_DIGEST);
-    for (const [path, node] of nodes(plain)) expect(Object.isFrozen(node), path).toBe(true);
-    expect(plain.pocket.cleanPocket).toEqual(POCKET_1_S5A_CLEAN_POCKET);
-    const before = leaves(s4);
-    const moved = [...leaves(plain)].filter(([p, v]) => before.get(p) !== v).map(([p]) => p);
-    expect(moved.every((p) => p.startsWith("pocket.cleanPocket.") || p.startsWith("engineRules.")), moved.join(", ")).toBe(true);
-    expect([...before.keys()].filter((p) => !leaves(plain).has(p))).toEqual([]);
-    expect(checkStamp(plain, "pocket-1.s5a", "w")).toBe(plain);
-    // With deltas: only the three leaves move beside the block.
-    const offsets = { HALF_FIELD: 0.5, FULL_FIELD: 0.25, CONCEPT: 1.0 };
-    const fitted = step5Bundle("pocket-1.s5a", readSystemDeltaLeaves(offsets, horizons()));
-    const plainLeaves = leaves(plain);
-    const movedByDeltas = [...leaves(fitted)].filter(([p, v]) => plainLeaves.get(p) !== v).map(([p]) => p).sort();
-    expect(movedByDeltas).toEqual(["engineRules.overlayDigest", ...READ_SYSTEMS.map((s) => `qb.readSystem.${s}.budgetDeltaSeconds`)].sort());
-    expect(fitted.qb.readSystem.HALF_FIELD.budgetDeltaSeconds).toBe(0);
-    expect(fitted.qb.readSystem.FULL_FIELD.budgetDeltaSeconds).toBe(1.25);
-    expect(fitted.qb.readSystem.CONCEPT.budgetDeltaSeconds).toBe(0);
-    expect(checkStamp(fitted, "pocket-1.s5a", "w")).toBe(fitted);
-    // A patch after stamping is refused, as for every bundle.
-    const stale = applyTunablePatch(fitted, { tunableId: "qb.readSystem.CONCEPT.budgetDeltaSeconds", currentValue: 0, proposedValue: 0.25, evidence: "test", expectedEffect: "test" });
-    expect(() => checkStamp(stale, "pocket-1.s5a", "w")).toThrow(/^w: the tunables are stamped pocket-1\.s5a at overlay fnv1a:[0-9a-f]{8}, but they digest to fnv1a:[0-9a-f]{8}: a dial changed after stamping$/);
-  });
-
-  it("step5OverlayAt swaps the block clock; at S theta 11 it is s5a's overlay, so s5b's digest equals s5a's and only the name differs", () => {
-    const beatClock = POCKET_1_S5A_OVERLAY.beatClock!;
-    const same = step5OverlayAt({ beatClock });
-    expect(same).toEqual(POCKET_1_S5A_OVERLAY);
-    for (const [path, node] of nodes(same)) expect(Object.isFrozen(node), path).toBe(true);
-    const a = step5Bundle("pocket-1.s5a", []);
-    const b = step5Bundle("pocket-1.s5b", [], same);
-    expect(b.engineRules?.name).toBe("pocket-1.s5b");
-    expect(b.engineRules?.overlayDigest).toBe(a.engineRules?.overlayDigest);
-    const { engineRules: _a, ...aDials } = a;
-    const { engineRules: _b, ...bDials } = b;
-    expect(bDials).toEqual(aDials);
-    expect(checkStamp(b, "pocket-1.s5b", "w")).toBe(b);
-    // Another theta, and shape L at R 6 (the window goes with S's clock; the card stays).
-    const theta9 = step5OverlayAt({ beatClock: { ...beatClock, thetaSeconds: 9 } });
-    expect(theta9.beatClock?.thetaSeconds).toBe(9);
-    const l6 = step5OverlayAt({ repClock: { fullExpressionSeconds: 6 } });
-    expect(l6.beatClock).toBeUndefined();
-    expect(l6.repClock).toEqual({ fullExpressionSeconds: 6 });
-    expect(l6.approach).toEqual(card);
-    expect(l6.pocket).toEqual(POCKET_1_S5A_OVERLAY.pocket);
-    const built = [a, step5Bundle("pocket-1.s5a", [], theta9), step5Bundle("pocket-1.s5a", [], l6), step5Bundle("pocket-1.s5b", [], l6)];
-    for (const t of built) expect(checkStamp(t, t.engineRules!.name as StampedRules, "w")).toBe(t);
-    expect(new Set(built.map((t) => t.engineRules?.overlayDigest)).size).toBe(3);
-    expect(() => step5OverlayAt({} as never)).toThrow("step5OverlayAt: a step-5 overlay runs one block clock, passRush.beatClock (shape S) or passRush.repClock (shape L)");
-    expect(() => step5OverlayAt({ beatClock, repClock: { fullExpressionSeconds: 6 } } as never)).toThrow(/^step5OverlayAt: a step-5 overlay runs one block clock/);
-  });
 });
 
 describe("the clean-pocket block under each name (plan §1.2)", () => {
   it("refuses it under pocket-1.s1 to pocket-1.s4 (noStep5), and under legacy", () => {
     const step5 = "carries no step-5 block (pocket.cleanPocket); his count's clean-pocket checklist and the drop floor are pocket-1.s5a's and pocket-1.s5b's (ADR-089 step 5)";
     const cases: [string, () => unknown, string][] = [
-      ["pocket-1.s1", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s1", { ...POCKET_1_S1_OVERLAY, pocket: { cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }), `withOverlay(pocket-1.s1): pocket-1.s1 ${step5}`],
-      ["pocket-1.s2", () => withOverlay(horizons(), "pocket-1.s2", { ...POCKET_1_S1_OVERLAY, pocket: { cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s2): pocket-1.s2 ${step5}`],
-      ["pocket-1.s3", () => withOverlay(horizons(), "pocket-1.s3", { ...POCKET_1_S3_OVERLAY, pocket: { climbLane: "FRONT", cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s3): pocket-1.s3 ${step5}`],
-      ["pocket-1.s4", () => withOverlay(horizons(), "pocket-1.s4", POCKET_1_S5A_OVERLAY, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s4): pocket-1.s4 ${step5}`],
-      ["pocket-1.s4, the block alone", () => withOverlay(horizons(), "pocket-1.s4", { ...POCKET_1_S1_OVERLAY, pocket: { cleanPocket: ALL_OFF } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s4): pocket-1.s4 ${step5}`],
+      ["pocket-1.s1", () => withOverlay(DEFAULT_TUNABLES, "pocket-1.s1", { ...S1_L_OVERLAY, pocket: { cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }), `withOverlay(pocket-1.s1): pocket-1.s1 ${step5}`],
+      ["pocket-1.s2", () => withOverlay(horizons(), "pocket-1.s2", { ...S1_L_OVERLAY, pocket: { cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s2): pocket-1.s2 ${step5}`],
+      ["pocket-1.s3", () => withOverlay(horizons(), "pocket-1.s3", { ...S3_L_OVERLAY, pocket: { climbLane: "FRONT", cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s3): pocket-1.s3 ${step5}`],
+      ["pocket-1.s4", () => withOverlay(horizons(), "pocket-1.s4", S5A_L_OVERLAY, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s4): pocket-1.s4 ${step5}`],
+      ["pocket-1.s4, the block alone", () => withOverlay(horizons(), "pocket-1.s4", { ...S1_L_OVERLAY, pocket: { cleanPocket: ALL_OFF } }, POCKET_1_S2_FORCING), `withOverlay(pocket-1.s4): pocket-1.s4 ${step5}`],
     ];
     for (const [label, run, message] of cases) {
       expect(run, label).toThrow(EngineRulesError);
       expect(run, label).toThrow(message);
     }
     // checkStamp refuses the same tree stamped by hand with a right digest.
-    const unstamped = { ...horizons(), passRush: { ...horizons().passRush, ...POCKET_1_S1_OVERLAY }, pocket: { ...horizons().pocket, forcing: POCKET_1_S2_FORCING, cleanPocket: POCKET_1_S5A_CLEAN_POCKET } } as Tunables;
+    const unstamped = { ...horizons(), passRush: { ...horizons().passRush, ...S1_L_OVERLAY }, pocket: { ...horizons().pocket, forcing: POCKET_1_S2_FORCING, cleanPocket: POCKET_1_S5A_CLEAN_POCKET } } as Tunables;
     expect(() => checkStamp(byHand(unstamped, "pocket-1.s4"), "pocket-1.s4", "runBatch")).toThrow(`runBatch: pocket-1.s4 ${step5}`);
     expect(checkStamp(byHand(unstamped, "pocket-1.s5a"), "pocket-1.s5a", "runBatch").engineRules?.name).toBe("pocket-1.s5a");
     const legacyWith = { ...DEFAULT_TUNABLES, pocket: { ...DEFAULT_TUNABLES.pocket, cleanPocket: POCKET_1_S5A_CLEAN_POCKET } } as Tunables;
     expect(() => checkStamp(legacyWith, "legacy", "w")).toThrow("w: the run names engine rules legacy, but the tunables carry pocket.cleanPocket with no rules stamp");
-    expect(() => withOverlay(legacyWith, "pocket-1.s5a", POCKET_1_S1_OVERLAY)).toThrow("withOverlay(pocket-1.s5a): the base already carries pocket.cleanPocket; a bundle's blocks come from its overlay");
+    expect(() => withOverlay(legacyWith, "pocket-1.s5a", S1_L_OVERLAY)).toThrow("withOverlay(pocket-1.s5a): the base already carries pocket.cleanPocket; a bundle's blocks come from its overlay");
   });
 
   it("refuses it with no block clock (kind T and none), with the engine's words, here and in the engine", () => {
-    const kindTWords = "the clean-pocket block (pocket.cleanPocket) on today's line plus contact (kind T), which has no block clock; it is read on shapes S and L only";
-    const noClockWords = "the clean-pocket block (pocket.cleanPocket) without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only";
+    const kindTWords = "the clean-pocket block (pocket.cleanPocket) on today's line plus contact (kind T), which has no block clock; it is read on the block clock only";
+    const noClockWords = "the clean-pocket block (pocket.cleanPocket) without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only";
     const t = { approach: card, pocket: { contact: POCKET_1_S4_CONTACT, cleanPocket: POCKET_1_S5A_CLEAN_POCKET } } as PocketOverlay;
     expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s4", t)).toThrow(`withOverlay(pocket-1.s4): ${kindTWords}`);
     expect(() => withOverlay(DEFAULT_TUNABLES, "pocket-1.s5a", t)).toThrow(`withOverlay(pocket-1.s5a): ${kindTWords}`);
@@ -392,12 +261,12 @@ describe("the clean-pocket block under each name (plan §1.2)", () => {
   it("under pocket-1.s5a and pocket-1.s5b, any subset of the step-3 to step-5 blocks is a bundle at its own digest", () => {
     const L = { repClock: { fullExpressionSeconds: 5 }, approach: card };
     const built = [
-      withOverlay(horizons(), "pocket-1.s5a", POCKET_1_S5A_OVERLAY, POCKET_1_S2_FORCING),
+      withOverlay(horizons(), "pocket-1.s5a", S5A_L_OVERLAY, POCKET_1_S2_FORCING),
       withOverlay(horizons(), "pocket-1.s5a", s4With(ALL_OFF), POCKET_1_S2_FORCING),
-      withOverlay(horizons(), "pocket-1.s5a", { ...POCKET_1_S1_OVERLAY, pocket: { cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }, POCKET_1_S2_FORCING),
+      withOverlay(horizons(), "pocket-1.s5a", { ...S1_L_OVERLAY, pocket: { cleanPocket: POCKET_1_S5A_CLEAN_POCKET } }, POCKET_1_S2_FORCING),
       withOverlay(horizons(), "pocket-1.s5a", { ...L, pocket: { cleanPocket: { ...ALL_OFF, dropFloor: POCKET_1_S5A_DROP_FLOOR } } }, POCKET_1_S2_FORCING),
-      withOverlay(horizons(), "pocket-1.s5a", POCKET_1_S4_OVERLAY, POCKET_1_S2_FORCING),
-      withOverlay(horizons(), "pocket-1.s5b", POCKET_1_S5A_OVERLAY, POCKET_1_S2_FORCING),
+      withOverlay(horizons(), "pocket-1.s5a", S4_L_OVERLAY, POCKET_1_S2_FORCING),
+      withOverlay(horizons(), "pocket-1.s5b", S5A_L_OVERLAY, POCKET_1_S2_FORCING),
     ];
     expect(new Set(built.map((t) => t.engineRules?.overlayDigest)).size).toBe(built.length - 1);
     for (const t of built) expect(checkStamp(t, t.engineRules!.name as StampedRules, "w")).toBe(t);
@@ -420,7 +289,7 @@ describe("the block's dials (plan §1.2): refused here first, and by the engine,
     ["the floor's DEEP missing", { ...POCKET_1_S5A_CLEAN_POCKET, dropFloor: { QUICK: 1.0, SHORT: 1.5, INTERMEDIATE: 2.0 } }, "pocket.cleanPocket.dropFloor.DEEP must be 2 (the drop floor is CHOSEN, ADR-089 §4.6), got undefined"],
   ];
   const unstamped = (block: unknown): Tunables => {
-    const t = withOverlay(horizons(), "pocket-1.s4", POCKET_1_S4_OVERLAY, POCKET_1_S2_FORCING);
+    const t = withOverlay(horizons(), "pocket-1.s4", S4_L_OVERLAY, POCKET_1_S2_FORCING);
     const { engineRules: _stamp, ...dials } = t;
     return { ...dials, pocket: { ...dials.pocket, cleanPocket: block as PocketCleanPocket } } as Tunables;
   };
@@ -453,9 +322,9 @@ describe("runOneGame takes a step-5 stamp (the harness's arms), and refuses a na
   const fixture = buildFixtures(index, { kind: "SYNTHETIC_PAIR", home: home!, away: away!, games: 1, season: 2024 })[0]!;
   const game = (tunables: Tunables) => runOneGame({ built: buildFixture(index, fixture), seed: "adr-089:s5-stamp", tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN, tunables });
 
-  it("plays a tree stamped pocket-1.s5a or pocket-1.s5b and stamps its plays with it", () => {
-    for (const name of STEP5_RULES) {
-      const t = step5Bundle(name, []);
+  it("plays a tree stamped pocket-1.s5b and stamps its plays with it", () => {
+    for (const name of ["pocket-1.s5b"] as const) {
+      const t = step5Bundle(name, [], POCKET_1_S5B_OVERLAY!);
       const events = game(t).observation.events;
       const stamps = new Set(
         events.filter(({ event }) => event.type === "PLAY_START").flatMap(({ event }) => {
@@ -465,7 +334,7 @@ describe("runOneGame takes a step-5 stamp (the harness's arms), and refuses a na
       );
       expect([...stamps], name).toEqual([name]);
     }
-    const unknown: Tunables = { ...step5Bundle("pocket-1.s5a", []), engineRules: { name: "pocket-1.s9", overlayDigest: "fnv1a:00000000" } };
+    const unknown: Tunables = { ...step5Bundle("pocket-1.s5b", [], POCKET_1_S5B_OVERLAY!), engineRules: { name: "pocket-1.s9", overlayDigest: "fnv1a:00000000" } };
     expect(() => game(unknown)).toThrow(/^runOneGame: engine rules "pocket-1\.s9" are not in this build/);
   }, 60_000);
 });

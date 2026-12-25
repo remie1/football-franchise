@@ -27,14 +27,14 @@ import { buildOverlappingZoneScenario, buildScramblerScenario, buildShortConcept
 import type { Scenario } from "./fixtures.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, rollsOf } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, onCleanBench, rollsOf } from "./step5Fixtures.js";
 import { beforeLiftSeq, outsParts, playS6, withOuts, withoutStep6 } from "./step6Fixtures.js";
 import type { Step6Play, Step6Record } from "./step6Fixtures.js";
 
 const BY_SIDE = outsParts({ direction: true, drill: true, drillBySide: true });
 const DRILL = outsParts({ direction: true, drill: true });
 const ESCAPED = new Set(["ESCAPED", "CLEAN_ESCAPE"]);
-const T = S5S_TUNABLES;
+const T = S5L_TUNABLES;
 const LANES: readonly HorizontalZone[] = ["LW", "LH", "C", "RH", "RW"];
 const MIRROR: Readonly<Record<HorizontalZone, HorizontalZone>> = { LW: "RW", LH: "RH", C: "C", RH: "LH", RW: "LW" };
 const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" };
@@ -42,9 +42,8 @@ const AWAY: Readonly<Record<RunSide, RunSide>> = { LEFT: "RIGHT", RIGHT: "LEFT" 
 /** The s5a shapes, each with the picture it needs. */
 const SHAPES: readonly { readonly name: string; readonly base: Tunables; readonly picture: boolean }[] = [
   { name: "s5a", base: S5_TUNABLES, picture: true },
-  { name: "s5a shape S", base: S5S_TUNABLES, picture: false },
   { name: "s5a shape L", base: S5L_TUNABLES, picture: false },
-  { name: "s5a shape S, clean bench", base: onCleanBench(S5S_TUNABLES), picture: false },
+  { name: "s5a shape L, clean bench", base: onCleanBench(S5L_TUNABLES), picture: false },
 ];
 
 /** A fixture's coverage with the scrambler's quarterback, rush and protection, so he escapes in it. */

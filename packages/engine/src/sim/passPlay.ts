@@ -125,7 +125,6 @@ import {
   holdAppealUnderSigns,
   mustActSetter,
   ONE_ROLL_READERS,
-  pushRegistrationTick,
   rankApproachTable,
   rankCleanSlide,
   rankContactChoice,
@@ -137,7 +136,6 @@ import {
   sightReadsOf,
   slideDelaySeconds,
   slideOpen,
-  slideOwedAtCreation,
   slideSooner,
   stepUpDelayed,
   stepUpDelaySeconds,
@@ -197,14 +195,10 @@ import { appealFrom, climbLaneOpen, rankResponses, resolvePocketMovement, rollRa
 import type { PocketMovementOutcome } from "../resolve/pocketMovement.js";
 import { resolvePassRushRep, resolvePassRushTick } from "../resolve/passRush.js";
 import type { PassRushBandLabel, PassRushTickOutcome } from "../resolve/passRush.js";
-import { beatBandsOf, clockGridOf, drawBeat, pushWindowOf, resolveBeatTick } from "../resolve/beatClock.js";
-import type { BeatTickOutcome } from "../resolve/beatClock.js";
 import {
-  drawLateBeat,
   lateEngageTickOf,
   lateRepMargin,
   lateThreatOf,
-  resolveLateBeatTick,
   resolveLateTickL,
 } from "../resolve/lateBlock.js";
 import type { LateTickOutcome } from "../resolve/lateBlock.js";
@@ -328,14 +322,6 @@ interface RushMatchup {
    */
   consecutiveContains: number;
   /**
-   * ADR-089 step 1, shape S only (`pocket-1`): the block's breaking time, drawn once right after
-   * the rep (`resolve/beatClock.ts`'s `drawBeat`) and memoized with it. `tick` is the first tick
-   * at or after `T`, `undefined` when the block holds the whole play; `label` is the beat roll's
-   * `rngLabel`, which every dieless tick of the matchup and its threat name. Never set under
-   * `legacy` or shape L.
-   */
-  beat?: { readonly T: number; readonly tick: number | undefined; readonly label: string };
-  /**
    * ADR-089 step 1, shape L only: the matchup reported BLOCKER_BEATEN (§4.0: under L, PUSH is a
    * POWER rep in the card's PUSH range that reported BEATEN before it reported RUSHER_WINS_REP,
    * ADR-089 Appendix F, F1 option (b)). Never set otherwise.
@@ -350,7 +336,7 @@ interface RushMatchup {
   /**
    * ADR-089 step 3 (E4; `pocket-1.s3` with `blitzPickup.lateBlock` only): a touched man's late,
    * weak block (`resolve/lateBlock.ts`). `blocker` stays `undefined` and `rep` is never set, so no
-   * `pass_rush_rep`, step-1 beat or `:jitter` die is drawn for him; the line battle gives him his own
+   * `pass_rush_rep` or `:jitter` die is drawn for him; the line battle gives him his own
    * branch. He has no threat at the snap. Never set under `legacy`, s1 or s2.
    */
   late?: LateMatchup;
@@ -368,7 +354,7 @@ interface LateMatchup {
   readonly toucher: PlayerState;
   /** The touching CHECK's margin turned round. */
   readonly m: number;
-  /** The touching CHECK's `rngLabel`: the late beat's `rollRef` and fork, and his threat's `rollRef`. */
+  /** The touching CHECK's `rngLabel`: his late ticks' `rollRef`, and his threat's `rollRef`. */
   readonly touchRollRef: string;
   readonly origin: "PICKUP_LOST" | "STUNT_LOOPER";
   /** The touching CHECK's band, for §4.0's row 3. */
@@ -377,8 +363,6 @@ interface LateMatchup {
   readonly side: RunSide | undefined;
   /** The first tick at or after `t_e`; `undefined` when the block never engages in the play. */
   readonly engageTick: number | undefined;
-  /** Shape S: the late beat, drawn once at the snap. */
-  beat?: { readonly T: number; readonly tick: number | undefined; readonly label: string };
   /**
    * ADR-089 step 4 (plan §2.1; a step-4 block only): the late tick's last margin, m(t - 0.5) when
    * the next tick is read (shape L's crossing time). Never set under `legacy`, s1, s2 or s3.
@@ -403,8 +387,8 @@ type ThreatLabeller = (facts: Omit<ApproachFacts, "threat" | "penetrator">, rush
 function threatLabellerFor(rules: PocketRules, stunts: readonly StuntCall[]): ThreatLabeller | undefined {
   if (rules.kind === "LEGACY") return undefined;
   const penetrators = new Set(stunts.map((s) => String(s.penetrator)));
-  // ADR-089 step 4, kind T (plan §1.2): today's line plus contact labels with shape S's rows over
-  // today's facts, as calibration's step-0 approach did on today's stream.
+  // ADR-089 step 4, kind T (plan §1.2): today's line plus contact labels with the card's margin-only PUSH
+  // row ("S") over today's facts, as calibration's step-0 approach did on today's stream.
   const shape = rules.kind === "T" ? "S" : rules.kind;
   return (facts, rusher) =>
     threatApproachOf({ ...facts, penetrator: penetrators.has(String(rusher)) }, shape, rules.approach);
@@ -603,7 +587,7 @@ export function simulatePassPlayWith(
 ): SimulationResult {
   // ADR-089 step 1 — the switch, read once a play, before a single die is thrown (plan §4):
   // `LEGACY` for tunables with no `pocket-1` block (today's game, every new branch below skipped),
-  // shape S or shape L for a stamped overlay; anything else throws a `PocketRulesError` here.
+  // the block clock (shape L) or kind T for a stamped overlay; anything else throws a `PocketRulesError` here.
   const rules = under === undefined ? pocketRulesOf(tunables) : pocketRulesUnder(tunables, under.petitions);
   // ADR-089 step 3 (E6b; plan §2.6, critique 3 S1; contracts petition P5): P5'S PUBLICATION GATE.
   // Under `pocket-1.s3` a free runner the free-run clock timed carries that clock's distance and
@@ -776,7 +760,6 @@ export function simulatePassPlayWith(
       : new SightBook({
           tunables,
           registration: looks ?? oneRoll,
-          shape: rules.kind === "L" ? "L" : "S",
           ...(coneRules === undefined
             ? {}
             : {
@@ -1112,28 +1095,6 @@ export function simulatePassPlayWith(
   if (leashOutcome?.breach !== undefined) log.presnapRead(leashOutcome.breach.presnap);
   for (const check of pickups.checks) log.check(check);
   for (const check of lineGames.checks) log.check(check);
-  // ADR-089 step 3 (E4; AM-2): shape S's late beats, one die each on `rush/beat/<touching label>`,
-  // in matchup order, after every pickup and stunt CHECK and before the snap's TRAVELLING
-  // publications (plan §2.4's stream order). Shape L's late block rolls on its ticks instead.
-  if (rules.kind === "S" && rules.lateBlock !== undefined) {
-    for (const m of matchups) {
-      const late = m.late;
-      if (late === undefined) continue;
-      const beat = drawLateBeat({
-        tunables,
-        beat: rules.beatClock,
-        late: rules.lateBlock,
-        rusher: m.rusher.bio.id,
-        toucher: late.toucher.bio.id,
-        m: late.m,
-        touchRollRef: late.touchRollRef,
-        beatRng: rushRng.fork(`beat/${late.touchRollRef}`),
-      });
-      log.check(beat.check);
-      late.beat = { T: beat.T, tick: beat.tick, label: beat.label };
-    }
-  }
-
   /** §8.1 — where he is in the progression. Wraps; it does NOT skip. */
   let readPointer = 0;
   /** §8.1 "max reads before checkdown" — progression steps actually completed. */
@@ -1277,24 +1238,6 @@ export function simulatePassPlayWith(
     m.threat = undefined;
     m.announcedArrival = false;
     places?.release(m.rusher.bio.id);
-  };
-
-  /**
-   * ADR-089 step 7 (plan §2.5; critique 2 item 5): a bull rusher whose threat is created after a slide
-   * that came before his beat serves the push DELAYED there: published DELAYED right after his
-   * TRAVELLING, keeping the threat's own `rollRef` (its cause is the SLIDE_POCKET decision before it),
-   * so his `pass_rush_beat` CHECK still states the real beat. Nothing without a slide owed him. No die.
-   */
-  const serveSlideOwed = (m: RushMatchup): void => {
-    const key = String(m.rusher.bio.id);
-    const seconds = slidePending.get(key);
-    if (seconds === undefined || m.threat === undefined) return;
-    slidePending.delete(key);
-    const before = m.threat;
-    m.threat = delayThreat(before, seconds);
-    m.announcedArrival = false;
-    if (book !== undefined) book.delayed(before, m.threat);
-    publishThreat(m.threat, "DELAYED");
   };
 
   /**
@@ -1529,13 +1472,6 @@ export function simulatePassPlayWith(
   let slideUsed = false;
   /** ADR-089 distance build (D5): he has given ground on this play (once a play); written under `pocket.places.giveGround` only. */
   let giveGroundUsed = false;
-  /**
-   * ADR-089 step 7 (plan §2.5; critique 2 item 5): a slide off a bull rusher before his beat (the slide's
-   * tick before his beat tick), his threat not built yet: the push DELAYED it owes him, applied when his
-   * threat is created and published there, so his `pass_rush_beat` CHECK still states the real beat. At or
-   * after his beat a slide owes him nothing. Empty without the slide.
-   */
-  const slidePending = new Map<string, number>();
   /**
    * ADR-089 step 6 (plan §2.8; under the caught escape as contact only): every contest label drawn on
    * the play, the rusher's `:contest` or `:contest2` fork, so a caught escape's contest draws no
@@ -1962,22 +1898,6 @@ export function simulatePassPlayWith(
     });
     log.check(rep.check);
     m.rep = { margin: rep.margin, rollRef: rep.check.roll.rngLabel };
-    // ADR-089 step 1, shape S: the block's one breaking-time draw, on its own fork named by the
-    // rep (`rush/beat/<rep label>`), so no die of the rep or of any other matchup moves; its CHECK
-    // follows the rep's (P2). Not drawn under `legacy` or shape L.
-    if (rules.kind === "S") {
-      const beat = drawBeat({
-        tunables,
-        beat: rules.beatClock,
-        rusher: m.rusher,
-        blocker: m.blocker,
-        repMargin: rep.margin,
-        repRollRef: rep.check.roll.rngLabel,
-        beatRng: rushRng.fork(`beat/${rep.check.roll.rngLabel}`),
-      });
-      log.check(beat.check);
-      m.beat = { T: beat.T, tick: beat.tick, label: beat.label };
-    }
   };
 
   /**
@@ -2003,30 +1923,15 @@ export function simulatePassPlayWith(
 
   /**
    * ADR-089 step 3 (E4; plan §2.4, critique 3 B1) — ONE TICK OF A LATE BLOCK, its own branch of the
-   * line battle. Nothing before `t_e`; from it a dieless tick naming the late beat (S) or a tick of
-   * two `:late` dice (L, P17), then today's band and counter tables and today's threat chain,
+   * line battle. Nothing before `t_e`; from it a tick of
+   * two `:late` dice (P17), then today's band and counter tables and today's threat chain,
    * with the beaten threat built by `lateThreatOf` (his origin, the touching CHECK, a won rep's
-   * travel) and labelled by §4.0's row 3. No rep, no step-1 beat, no `:jitter` die, no push window.
+   * travel) and labelled by §4.0's row 3. No rep, no `:jitter` die.
    */
   const resolveLateTick = (m: RushMatchup, late: LateMatchup, tickRng: Rng): void => {
     if (late.engageTick === undefined || tick < late.engageTick) return;
     let rush: LateTickOutcome;
-    if (rules.kind === "S") {
-      const beat = late.beat;
-      if (beat === undefined) throw new Error("@ff/engine: a late block's pass_rush_beat did not resolve under shape S");
-      const s = resolveLateBeatTick({
-        tunables,
-        rusher: m.rusher.bio.id,
-        toucher: late.toucher.bio.id,
-        m: late.m,
-        move: m.move,
-        beatTick: beat.tick,
-        beatLabel: beat.label,
-        tick,
-      });
-      log.check(s.check);
-      rush = s;
-    } else if (rules.kind === "L" && rules.lateBlock !== undefined) {
+    if (rules.kind === "L" && rules.lateBlock !== undefined) {
       const l = resolveLateTickL({
         tunables,
         repClock: rules.repClock,
@@ -2087,13 +1992,11 @@ export function simulatePassPlayWith(
       if (m.threat !== before) {
         publishThreat(m.threat, "TRAVELLING");
         m.announcedArrival = false;
-        // ADR-089 step 4: the beaten late block's contact time, from the late beat (S) or the
-        // crossing of the late margin (L; the late clock's margin is 0 at its first engaged tick).
+        // ADR-089 step 4: the beaten late block's contact time, from the
+        // crossing of the late margin (the late clock's margin is 0 at its first engaged tick).
         if (book !== undefined) {
           if (places !== undefined) {
             book.startGrid(m.threat);
-          } else if (rules.kind === "S") {
-            book.startWonRepS(m.threat, late.beat !== undefined && late.beat.tick === tick ? late.beat.T : tick);
           } else {
             book.startWonRepL(m.threat, {
               tickStepSeconds: tunables.clock.tickStepSeconds,
@@ -2243,13 +2146,6 @@ export function simulatePassPlayWith(
     // ADR-089 step 7: each man who came round behind is unregistered and gets his `:return` look on
     // his new remaining time, after the step-up's delays.
     if (sightBook !== undefined) sightBook.cameRoundBehind(tick, roundBehind.map((m) => ({ rusher: m.rusher.bio.id, threat: m.threat })));
-  };
-
-  /** ADR-089 step 7 (plan §2.3): a card rusher's alignment, D36's tie for a bull rusher whose alarm comes with no threat on the list. */
-  const alignmentOf = (rusher: PlayerId): RushAlignment => {
-    const m = matchups.find((x) => String(x.rusher.bio.id) === String(rusher));
-    if (m === undefined) throw new Error(`@ff/engine: an alarm for ${String(rusher)}, who is no card rusher`);
-    return m.alignment;
   };
 
   // ADR-089 step 6 (plan §2.5; AM-13 `horizon`): under the rule the play runs one tick past the last
@@ -2404,40 +2300,18 @@ export function simulatePassPlayWith(
         resolvePassRushRepFor(m);
         const rep = m.rep;
         if (rep === undefined) throw new Error("@ff/engine: pass_rush_rep did not resolve for a blocked matchup");
-        // ADR-089 step 1: under shape S the tick draws no die and reports the beat's margin (a
-        // dieless `pass_rush_tick` naming the beat, P3); under `legacy` and shape L it is today's
-        // jitter tick (L reads `tick` for its gradual margin). `tickRollRef` is the roll this
-        // tick's band rests on: the beat under S, the tick's own jitter roll otherwise.
-        let rush: PassRushTickOutcome | BeatTickOutcome;
-        let tickRollRef: string;
-        if (rules.kind === "S") {
-          const beat = m.beat;
-          if (beat === undefined) throw new Error("@ff/engine: pass_rush_beat did not resolve for a blocked matchup under shape S");
-          rush = resolveBeatTick({
-            tunables,
-            beat: rules.beatClock,
-            rusher: m.rusher,
-            blocker,
-            move: m.move,
-            repMargin: rep.margin,
-            beatTick: beat.tick,
-            beatLabel: beat.label,
-            tick,
-          });
-          tickRollRef = beat.label;
-        } else {
-          const jittered = resolvePassRushTick({
-            tunables,
-            rusher: m.rusher,
-            blocker,
-            repMargin: rep.margin,
-            rollRef: rep.rollRef,
-            tickRng,
-            tick,
-          });
-          rush = jittered;
-          tickRollRef = jittered.check.roll.rngLabel;
-        }
+        // Today's jitter tick (the block clock reads `tick` for its gradual margin). `tickRollRef` is the roll this
+        // tick's band rests on: the tick's own jitter roll.
+        const rush: PassRushTickOutcome = resolvePassRushTick({
+          tunables,
+          rusher: m.rusher,
+          blocker,
+          repMargin: rep.margin,
+          rollRef: rep.rollRef,
+          tickRng,
+          tick,
+        });
+        const tickRollRef: string = rush.check.roll.rngLabel;
         log.check(rush.check);
         // ADR-089 distance build (D4): a POWER rep with no threat yet and a tick margin above 0, below the win line,
         // drives his pile back this tick (it enters the next frame); this tick's roll is what a PUSH arrival names.
@@ -2447,23 +2321,10 @@ export function simulatePassPlayWith(
             places.addPush(m.rusher.bio.id, pushStepYards(placesRules.push, rush.margin, winMinMargin(tunables) - 1, tunables.clock.tickStepSeconds));
           }
         }
-        // ADR-089 step 7 (plan §2.1; AM-4 `noLook.PUSH`): a bull rusher is registered EARLY at his push
-        // window's first report, with no look and no die, when the rep his approach will read is PUSH.
-        if (sightBook !== undefined && rules.kind === "S" && labelThreat !== undefined) {
-          const at = pushRegistrationTick(pushWindowOf(rules.beatClock), m.beat?.tick, { margin: rep.margin, move: m.move }, beatBandsOf(tunables), clockGridOf(tunables));
-          if (
-            at !== undefined &&
-            Math.abs(at - tick) < 1e-9 &&
-            labelThreat({ origin: "WON_REP", alignment: m.alignment, move: m.move, repMargin: rep.margin }, m.rusher.bio.id) === "PUSH"
-          ) {
-            sightBook.registerPush(m.rusher.bio.id, tick);
-          }
-        }
-        // ADR-089 step 7 on shape L (owner ruling of 2026-12-18, "Look for him like anyone else"): a bull
-        // rusher (PUSH) gets NO early registration on the gradual clock. The calibration count found nearly
-        // every first BLOCKER_BEATEN registration a false alarm, so he is looked for at his threat's creation
-        // and at each later half-second tick (LOOKS), or draws the one roll at creation (ONE_ROLL), like any
-        // other rusher. Nothing is registered here on L; `registerPush` is a shape S call only (above).
+        // ADR-089 step 7 (owner ruling of 2026-12-18, "Look for him like anyone else"): a bull rusher (PUSH)
+        // gets NO early registration. The calibration count found nearly every first BLOCKER_BEATEN registration
+        // a false alarm, so he is looked for at his threat's creation and at each later half-second tick (LOOKS),
+        // or draws the one roll at creation (ONE_ROLL), like any other rusher.
         // ADR-089 §4.0, shape L: PUSH is a POWER rep in the PUSH range that reported BEATEN before it won (F1 option (b)).
         if (rules.kind === "L" && rush.band === "BLOCKER_BEATEN") m.beatenSeen = true;
         // D3b: the counter is off under pressure by distance (design 3.3); `m.pressure` stays 0.
@@ -2532,13 +2393,11 @@ export function simulatePassPlayWith(
           if (m.threat !== before) {
             publishThreat(m.threat, "TRAVELLING");
             m.announcedArrival = false;
-            // ADR-089 step 4: the won rep's contact time (D21): the beat's breaking time plus his
-            // travel (S), the crossing time plus his travel (L), his `etaTick` on today's clock (T).
+            // ADR-089 step 4: the won rep's contact time (D21): the crossing time plus his travel
+            // (shape L), his `etaTick` on today's clock (T).
             if (book !== undefined) {
               if (places !== undefined) {
                 book.startGrid(m.threat);
-              } else if (rules.kind === "S") {
-                book.startWonRepS(m.threat, m.beat !== undefined && m.beat.tick === tick ? m.beat.T : tick);
               } else if (rules.kind === "L") {
                 book.startWonRepL(m.threat, {
                   tickStepSeconds: tunables.clock.tickStepSeconds,
@@ -2550,8 +2409,6 @@ export function simulatePassPlayWith(
                 book.startGrid(m.threat);
               }
             }
-            // ADR-089 step 7 (plan §2.5): a slide owed him from before his beat, served at his creation.
-            if (before === undefined) serveSlideOwed(m);
             // §7.2 TIME RETIREMENT — a whole-life ETA beyond `clock.maxTick`
             // never becomes a live threat, however decisively the rep was won.
             retireIfBeyondClock(m);
@@ -3325,8 +3182,8 @@ export function simulatePassPlayWith(
         // pick that chose it. Its side is D15's, read as at an alarm (`slideFacts`, the pick's face at
         // PARITY), never toward a registered live threat (the pick offered it only so, `slideOpen`). The
         // decision first, with its side (`QB_DECISION` SLIDE_POCKET, P14's choice), then the man it is
-        // off DELAYED, keeping the threat's own `rollRef` (off a bull rush 1.0 s, served at his creation
-        // when it comes before his beat; off a man straight through 0.5 s), then slide-sooner, then a
+        // off DELAYED, keeping the threat's own `rollRef` (off a bull rush 1.0 s; off a man straight
+        // through 0.5 s), then slide-sooner, then a
         // clean slide's restart and bump. A slide reaches no blocked man. No die.
         if (slideRules === undefined) throw new Error("@ff/engine: a SLIDE_POCKET picked outside the slide leaf");
         slideUsed = true;
@@ -3349,16 +3206,6 @@ export function simulatePassPlayWith(
             if (book !== undefined) book.delayed(before, m.threat);
             publishThreat(m.threat, "DELAYED");
             retireIfBeyondClock(m);
-          } else if (rules.kind !== "L" && slideOwedAtCreation(off.approach, tick, m.beat?.tick)) {
-            // Before his beat (the slide's tick before his beat tick, `m.beat`): the push DELAYED is
-            // served when his threat is created (`serveSlideOwed`). At or after his beat with no live
-            // threat (retired at its creation, or reset on this tick), the slide owes him nothing: it
-            // reaches no man it cannot delay (plan §2.5; ADR:832; the side review's readings-2; the
-            // rule is `slideOwedAtCreation`'s, R10's slide-1). On shape L nothing is owed: a bull rusher
-            // has no early registration there (owner ruling of 2026-12-18), so a man the slide is off with no
-            // live threat has had one (registered only by a look or the roll at a threat) and lost it to a
-            // reset or a retirement, where the rule owes nothing.
-            slidePending.set(String(m.rusher.bio.id), seconds);
           }
         }
         // Slide-sooner: each live man on that side he has not registered (under a registration that rolls
@@ -3862,7 +3709,7 @@ export function simulatePassPlayWith(
         }
         if (pick.response === "ESCAPE" || pick.response === "SIDESTEP") return end;
         list = afterMoves(list, before, records());
-        due = sightBook.alarmsDue(tick, list, alignmentOf);
+        due = sightBook.alarmsDue(tick, list);
       }
       return "IN_POCKET";
     };
@@ -3885,7 +3732,7 @@ export function simulatePassPlayWith(
     // picked one at a time (`soundAlarms`), and after any alarm pick the tick ends, with no clean pick
     // and no CLOCK_EXPIRED, as a movement HOLD ends it; the throw checks have already run.
     if (alarmRules !== undefined && sightBook !== undefined) {
-      const due = sightBook.alarmsDue(tick, threats, alignmentOf);
+      const due = sightBook.alarmsDue(tick, threats);
       if (forced) {
         for (const a of due) sightBook.fold(a.rusher);
       } else if (due.length > 0) {

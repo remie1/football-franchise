@@ -27,12 +27,11 @@ import type { Tunables } from "../src/tunables.js";
 import type { MatchGameState, PlayCalls } from "../src/types.js";
 import { PASS_FIXTURES } from "./pocketTunables.js";
 import { frontWithPicture, withPicture } from "./snapFixtures.js";
-import { S5L_TUNABLES, S5S_TUNABLES, S5_TUNABLES, checkOf, tickOfEvent } from "./step5Fixtures.js";
+import { S5L_TUNABLES, S5_TUNABLES, checkOf, tickOfEvent } from "./step5Fixtures.js";
 import { OUTS_FILED, playS6, withOuts, withoutStep6 } from "./step6Fixtures.js";
 
 const SHAPES: readonly { readonly name: string; readonly base: Tunables }[] = [
   { name: "s5a", base: S5_TUNABLES },
-  { name: "s5a shape S", base: S5S_TUNABLES },
   { name: "s5a shape L", base: S5L_TUNABLES },
 ];
 type Build = () => { readonly state: MatchGameState; readonly calls: PlayCalls };

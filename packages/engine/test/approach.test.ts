@@ -29,7 +29,7 @@ import {
   withRush,
 } from "./fixtures.js";
 import type { Scenario } from "./fixtures.js";
-import { APPROACH_CARD, RULE_SETS, buildBullRushScenario, isShapeS } from "./pocketTunables.js";
+import { APPROACH_CARD, RULE_SETS, buildBullRushScenario } from "./pocketTunables.js";
 import { callsUnder } from "./snapFixtures.js";
 
 const CARD = APPROACH_CARD;
@@ -268,7 +268,7 @@ function streamLabels(
     } else if (threat.origin === "WON_REP") {
       // Under S the threat names the beat, which names the rep; otherwise the tick names the rep.
       const named = checks.get(threat.rollRef);
-      expect(named?.kind).toBe(shape === "S" ? "pass_rush_beat" : "pass_rush_tick");
+      expect(named?.kind).toBe("pass_rush_tick");
       const rep = named?.rollRef === undefined ? undefined : checks.get(named.rollRef);
       expect(rep?.kind).toBe("pass_rush_rep");
       const beatenSeen = beatenTicks.some((b) => b.rusher === String(r.rusher) && b.seq < threat.seq);
@@ -330,12 +330,12 @@ const FIXTURES: readonly [string, () => Scenario][] = [
 describe("ADR-089 P4 — the label on the stream", () => {
   for (const { name, tunables } of RULE_SETS) {
     if (name === "legacy") continue;
-    const shape: BlockClockShape = isShapeS(name) ? "S" : "L";
+    const shape: BlockClockShape = "L";
     it(`under ${name}: every threat carries the card's label on the stream's own facts, the same on each publication`, () => {
       const labels = new Map<string, number>();
       let threats = 0;
       for (const [fixture, build] of FIXTURES) {
-        // A shape-S PUSH needs a POWER rep at 1 to 14 beaten inside a play, which the bull-rush
+        // A PUSH needs a POWER rep at 1 to 14 beaten inside a play, which the bull-rush
         // fixture gives about once in 70 plays; the others are sampled lightly.
         const n = fixture === "bull rush" ? 400 : 60;
         for (let i = 0; i < n; i++) {
@@ -369,7 +369,7 @@ describe("ADR-089 P4 — the label on the stream", () => {
     let swappedInterior = 0;
     for (const { name, tunables } of RULE_SETS) {
       if (name === "legacy") continue;
-      const shape: BlockClockShape = isShapeS(name) ? "S" : "L";
+      const shape: BlockClockShape = "L";
       for (const [build, man, expected] of [
         [twistBlitzerLoops, "de1", { RAN_THROUGH: "ARC", BLOWN_UP: "FREE" }],
         [twistInteriorPenetrates, "dt1", { RAN_THROUGH: "THROUGH", BLOWN_UP: "FREE" }],

@@ -8,23 +8,20 @@
  * to 6, kind T, shape L before `STEP7_ON_L_BUILT` and P-18c's all-off tree (an empty sight block, the
  * feel at the truth) call nothing in this file.
  *
- * SHAPE L (`l-design.md`; owner rulings Q1 and Q2). Once `STEP7_ON_L_BUILT` is true the sight and feel
- * blocks also play on the gradual clock, which has no breaking time and so no push window. Everything
- * here reads a threat (its `etaTick`, its approach, its record), and a threat is built the same way on
- * both shapes, so only the bull rusher's registration (he has none, below) and the slide's owed delay differ:
- *  - 2.1 (a bull rusher on L; owner ruling of 2026-12-18, "Look for him like anyone else"): a PUSH man gets
+ * THE BLOCK CLOCK (shape L; `l-design.md`; owner rulings Q1 and Q2). Once `STEP7_ON_L_BUILT` is true the sight and
+ * feel blocks play on the gradual clock:
+ *  - 2.1 (a bull rusher; owner ruling of 2026-12-18, "Look for him like anyone else"): a PUSH man gets
  *    NO early registration. Calibration found 92.7% to 99.7% of first-BLOCKER_BEATEN registrations false
  *    alarms (the man never got a threat), so he is looked for at his threat's creation and at the top of
  *    each later half-second tick (LOOKS), or draws the one roll at his creation (ONE_ROLL), like any
- *    other rusher. `registerPush` is a shape S call only. His threat's approach (PUSH) is still read once
+ *    other rusher. His threat's approach (PUSH) is still read once
  *    he is seen: the alarm and must-act tables, the slide's 1.0 s delay of a live threat and FIGHT's bonus.
  *  - 2.3 (the time left of a climbing margin): a man whose margin is still climbing has no `etaTick`, no
  *    time left and no look; none is invented from the slope. A threat's time left can grow on L after a win
  *    (a delay, a long run of CONTAINS, a reset); the readers read the current `etaTick` at every use, a
  *    registered man keeps his registration and his first miss, and a re-win after a reset draws no look.
- *  - 2.5 (the slide on L): a slide off a man with no live threat owes him nothing (the push delay served at
- *    creation is a shape S rule, `slideOwedAtCreation`): with no early registration a man so slid off
- *    has had a threat and lost it to a reset or a retirement.
+ *  - 2.5 (the slide): a slide off a man with no live threat owes him nothing: with no early registration a man
+ *    so slid off has had a threat and lost it to a reset or a retirement.
  *  - 2.2/2.9 (Q2): one look target for all fourteen grid points; nothing here reads the clock's R. The parts the plan names land commit by commit; a tree carrying a part that
  * has not landed yet is refused when the play starts (`assertStep7Built`), never played as if the
  * part were off. `assertStep7Built` is also reached on a tree with only the feel block and a part of
@@ -60,8 +57,7 @@
  * every later tick for each live man not yet registered whose arrival is still ahead, nearest first.
  * At most one look a rusher a tick, none on or after the tick he arrives, none for a man still in his
  * block (no threat), none while he scrambles (the tick's threat list is empty then). A bull rusher
- * (PUSH, under shape S with the push window) is registered EARLY at the window's first report with no
- * look and no die; a PUSH man whose window reports no tick is looked for at his creation like anyone.
+ * (PUSH) is looked for at his creation like anyone.
  * A man who comes round behind him (a step-up under an ARC man) is unregistered: one `:return` look
  * at the move's tick with the BEHIND term on his new remaining time, unless he had a look on that tick
  * already, then a `:sense` look each later tick, BEHIND. Contact registers no one.
@@ -72,8 +68,7 @@
  *
  * 2.2, REGISTRATION'S READERS (AM-20 `latePenalty`, `never`, `readPenalty`, `seen`; ADR:486-499,
  * :651-652, :793). Under the book a reader of the tick's threats reads the men he has registered
- * (`SightBook.sees`: registered by a look, by the one roll (a LATE roll's man from his half second; a
- * bull rusher on shape S EARLY at his creation with no roll) or by his push window, and not since come round
+ * (`SightBook.sees`: registered by a look or by the one roll (a LATE roll's man from his half second), and not since come round
  * behind unregistered), by the truth of their times: must act's first minimum (`mustActThreat`, both
  * call sites), so a LATE man sets must act on the tick he is registered and a man never registered sets
  * it only by his arrival; the pick's urgency, its climb lane and `noClimbLaneBonus` (`rankResponses`);
@@ -93,9 +88,7 @@
  * A man registered EARLY sets off one alarm a play, at the first decision after the look that
  * registers him (`alarmMomentOf`): the snap look's on his first tick (`clock.firstTick`; the owner's
  * "Yes, at the snap"), a beat look's on the tick he enters the list (s + 0.5), a top-of-tick look's on
- * that tick, and a bull rusher's on the first status tick after his push window's first report (w +
- * 0.5, so t_b - 0.5 when t_b is 1.5 s or later, else t_b; at t_b 0.5 the window reports nothing, so a
- * beat look's moment, 1.0, applies), whether or not his threat is built yet. None
+ * that tick. None
  * for a man registered LATE, none for a registration after he came round behind (a pending alarm is
  * dropped there), and under `men: WON_REP` (arm J2RW) none for a man whose registering threat no won
  * rep created. An alarm due while his man is off the tick's list (his threat retired or reset) waits
@@ -200,8 +193,7 @@
  * battle, in 2.1's order), and at a move that puts him round behind (`:return`, BEHIND, drawn even when
  * his creation's roll fell on that tick: another label, another die). None at the top of a tick, none
  * for a registered man (memory), none on or after his arrival, none for a man still in his block, and no
- * fork label twice in a play. On shape S a bull rusher (PUSH) is registered EARLY with no roll and no CHECK: at his
- * push window's first report, or at the snap or at his threat's creation if that comes first. On shape L he draws the
+ * fork label twice in a play. A bull rusher (PUSH) draws the
  * roll at his creation like anyone.
  * His grade is the band of the registration that stands: a registration after he came round behind
  * sets it anew (revision 2 re-rolls his sight at the return, ADR:798, and its LATE row is one rule,
@@ -218,7 +210,7 @@
  * 2.12, HIS GUESS (AM-21 `guess`; P22; `sim/feel.ts`). Under the feel block's guess from pocketFeel,
  * played under LOOKS only, the book draws his miss for a man once a play, at the look that registers
  * him (`sight/t<tick>/<rusherId>:feel`, its `pocket_feel` CHECK right after that look's `pocket_sense`
- * CHECK, which it names by `rollRef`), or at a bull rusher's push window's first report (no `rollRef`);
+ * CHECK, which it names by `rollRef`);
  * a man registered again after he came round behind keeps his first miss. From the draw on, the
  * readers of his guess read it by the integer test in whole tenths (`GuessRule`): must act's registered
  * part and the man who sets it (`mustActSetter`, `sightReadsOf`), the SIDESTEP window (`sidestepOpen`),
@@ -232,8 +224,6 @@ import { ATTR, TRAIT } from "../attrs.js";
 import { POCKET_SENSE_KIND } from "../events.js";
 import type { PlayEventLog, PocketSenseBand, PocketSenseEmission, ThreatApproach } from "../events.js";
 import { fromOf } from "../resolve/approach.js";
-import { pushWindowApplies, pushWindowTicks } from "../resolve/beatClock.js";
-import type { BeatBands, ClockGrid, PushWindow } from "../resolve/beatClock.js";
 import { pocketStatusFor } from "../resolve/pocket.js";
 import { pocketStatusWithFelt } from "./feltStatus.js";
 import type { PocketStatusRung } from "../resolve/pocket.js";
@@ -262,7 +252,7 @@ import type {
   StepUpSizingTunables,
   Tunables,
 } from "../tunables.js";
-import type { DefensivePlayCall, RunSide, RushAlignment, RushMove } from "../types.js";
+import type { DefensivePlayCall, RunSide, RushAlignment } from "../types.js";
 import type { TickStatusInputs } from "./contactTick.js";
 import { coneOutcome, conePenalty, sideOfSpot } from "./cone.js";
 import type { ConeRead, ConeTally } from "./cone.js";
@@ -544,38 +534,17 @@ export function drawOneRoll(ctx: OneRollContext): OneRoll {
  */
 export const FREE_RUN_ALARM_WITHIN_TENTHS = 10;
 
-// --- the bull rusher's registration ------------------------------------------------------------
-
-/**
- * The tick a PUSH man is registered on with no die (AM-4 `noLook.PUSH`): the push window's first
- * report, the earlier of its ticks that falls in the play. `undefined` when the window does not apply
- * to his rep, his block holds the whole play, or the window reports no tick (a tick before the
- * play's first is dropped, `resolve/beatClock.ts`), so he is looked for at his creation.
- */
-export function pushRegistrationTick(
-  window: PushWindow | undefined,
-  beatTick: number | undefined,
-  rep: { readonly margin: number; readonly move: RushMove },
-  bands: BeatBands,
-  clock: ClockGrid,
-): number | undefined {
-  if (window === undefined || beatTick === undefined || !pushWindowApplies(window, rep)) return undefined;
-  const ticks = pushWindowTicks(beatTick, rep.margin, window, bands, clock);
-  if (ticks.length === 0) return undefined;
-  return ticks.reduce((first, w) => Math.min(first, w.tick), Number.POSITIVE_INFINITY);
-}
-
 // --- 2.2, registration's readers ---------------------------------------------------------------
 
 /**
- * A registered man's grade: the first registering look's band (or EARLY for a bull rusher's window),
+ * A registered man's grade: the first registering look's band,
  * kept after a return; under ONE_ROLL the band of his registration after a return, set anew (late-1).
  */
 export type SightGrade = "EARLY" | "LATE";
 
 /** What a reader asks of his sight (the book answers it; a test may hand in its own). */
 export interface SightView {
-  /** Whether he has registered this man now: by a look, by the one roll (a LATE roll's man from his half second) or by his push window, and not since come round behind unregistered. */
+  /** Whether he has registered this man now: by a look or by the one roll (a LATE roll's man from his half second), and not since come round behind unregistered. */
   sees(rusher: PlayerId): boolean;
   /** The grade he registered this man with (`SightGrade`: the first registering look's, under ONE_ROLL set anew after a return), `undefined` before any. */
   gradeOf(rusher: PlayerId): SightGrade | undefined;
@@ -746,7 +715,7 @@ function mustActSetterOver<T extends ArrivalClock>(
 // --- 2.3, the alarm ---------------------------------------------------------------------------------
 
 /** 2.3: the seam that registered a man, which sets his alarm's moment (AM-4's alarm). */
-export type RegisteredBy = "SNAP" | "BEAT" | "TICK" | "PUSH" | "RETURN" | "FELT";
+export type RegisteredBy = "SNAP" | "BEAT" | "TICK" | "RETURN" | "FELT";
 
 /** 2.3: the clock an alarm's moment reads (`tunables.clock`). */
 export interface AlarmClock {
@@ -757,8 +726,7 @@ export interface AlarmClock {
 /**
  * 2.3: the tick on which a man registered EARLY on `tick` by `by` has his alarm, the first decision
  * after the look that registers him (AM-4; ADR:3006-3013): the snap look's on his first tick; a beat
- * look's on the tick he enters the list, one step later; a top-of-tick look's on that tick; a bull
- * rusher's on the first status tick after his push window's first report, one step later. A look
+ * look's on the tick he enters the list, one step later; a top-of-tick look's on that tick. A look
  * after he came round behind sets off none (`undefined`).
  */
 export function alarmMomentOf(by: RegisteredBy, tick: number, clock: AlarmClock): number | undefined {
@@ -766,7 +734,6 @@ export function alarmMomentOf(by: RegisteredBy, tick: number, clock: AlarmClock)
     case "SNAP":
       return clock.firstTick;
     case "BEAT":
-    case "PUSH":
       return Number((tick + clock.tickStepSeconds).toFixed(1));
     case "TICK":
       return tick;
@@ -787,24 +754,22 @@ export type AlarmState = "PENDING" | "FIRED" | "FOLDED" | "DROPPED";
 /** 2.3: one alarm due at a pick. */
 export interface AlarmDue {
   readonly rusher: PlayerId;
-  /** His record on the pick's list; `undefined` for a bull rusher whose threat is not on it yet. */
-  readonly threat: RushThreat | undefined;
-  /** The table his pick reads: his threat's approach, PUSH for a bull rusher with none on the list. */
+  /** His record on the pick's list. */
+  readonly threat: RushThreat;
+  /** The table his pick reads: his threat's approach. */
   readonly approach: ThreatApproach;
-  /** His threat's alignment, or his matchup's when he has none on the list (D36's tie). */
+  /** His threat's alignment (D36's tie). */
   readonly alignment: RushAlignment;
 }
 
 /**
- * D36's order for alarms that share a tick (ADR-089 §15.3): the nearest `etaTick` first (a bull
- * rusher with no threat on the list after every man with one), then `priority`'s alignment
+ * D36's order for alarms that share a tick (ADR-089 §15.3): the nearest `etaTick` first, then `priority`'s alignment
  * (`arrival.simultaneousArrivalPriority`, EDGE), then the rusher's id, as `nearestThreat` orders a tie.
  * 2.12: under his guess (`guess`, with the pick's tick), the nearest by his guess first (`guessOrderKey`:
  * g10 under TO_THE_TENTH, the product under AT_MOST_HALF), then the same ties.
  */
 export function d36Order(priority: RushAlignment, guess?: { readonly rule: GuessRule; readonly tick: number }): (a: AlarmDue, b: AlarmDue) => number {
-  const nearness = (d: AlarmDue): number =>
-    d.threat === undefined ? Number.POSITIVE_INFINITY : guess === undefined ? d.threat.etaTick : guessOrderKey(guess.rule, d.threat, guess.tick);
+  const nearness = (d: AlarmDue): number => (guess === undefined ? d.threat.etaTick : guessOrderKey(guess.rule, d.threat, guess.tick));
   return (a, b) => {
     const ea = nearness(a);
     const eb = nearness(b);
@@ -930,7 +895,7 @@ const SIDESTEP_APPROACHES: ReadonlySet<ThreatApproach> = new Set<ThreatApproach>
 /** What `sidestepOpen` reads. */
 export interface SidestepOpenArgs {
   readonly sidestep: SidestepTunables;
-  /** His sight: the book (by looks, by the one roll, or by the first look's moment under FIRST_LOOK or with no registration; a bull rusher by his push window). */
+  /** His sight: the book (by looks, by the one roll, or by the first look's moment under FIRST_LOOK or with no registration). */
   readonly sight: SightView;
   /** The man a SIDESTEP would be against, as the pick's list holds him. */
   readonly threat: { readonly rusher: PlayerId; readonly etaTick: number; readonly approach?: ThreatApproach };
@@ -1022,18 +987,6 @@ export function slideDelaySeconds(slide: SlideTunables, approach: ThreatApproach
   if (approach === "PUSH") return slide.pushDelaySeconds;
   if (approach === "THROUGH") return slide.throughDelaySeconds;
   return undefined;
-}
-
-/**
- * 2.5 (plan §2.5; ADR:832; the side review's readings-2, held by R10's slide-1): whether a slide off a man
- * with no live threat owes him its delay, served when his threat is created (`serveSlideOwed` in
- * `sim/passPlay.ts`): only off a bull rush (PUSH), and only when the slide's tick is before his beat tick
- * (`beatTick`, the tick his `pass_rush_beat` CHECK states). At or after his beat (his threat retired at its
- * creation, or reset), with no beat drawn, or off any other approach, the slide owes him nothing: it
- * reaches no man it cannot delay. No die.
- */
-export function slideOwedAtCreation(approach: ThreatApproach, slideTick: number, beatTick: number | undefined): boolean {
-  return approach === "PUSH" && beatTick !== undefined && slideTick < beatTick;
 }
 
 /**
@@ -1343,8 +1296,6 @@ interface RusherSight {
   alarm: AlarmState | undefined;
   /** 2.3: the tick his pending alarm is due; `undefined` while it waits for his next threat. */
   alarmAt: number | undefined;
-  /** 2.3: set by his push window, so it falls at its moment whether or not his threat is on the list. */
-  alarmByPush: boolean;
   /** 2.3: a won rep created a threat of his (the line battle's or a late block's, `noteCreation`): `men: WON_REP` reads it. */
   wonRep: boolean;
   /** The tick of his latest threat's creation (`noteCreation`), so an alarm due on that tick whose man is not on the pick's list yet falls on the next one (`alarmsDue`). */
@@ -1388,12 +1339,6 @@ export interface SightBookArgs {
    */
   readonly feel?: GuessDials;
   /**
-   * The clock's shape, `S` when left out (T plays as S). Only shape S registers a bull rusher (PUSH) with
-   * no roll at his threat's creation under ONE_ROLL (AM-4 `noLook.PUSH`); on `L` (owner ruling of
-   * 2026-12-18) he draws the one roll like any other rusher.
-   */
-  readonly shape?: "S" | "L";
-  /**
    * ADR-089 distance build, piece C: the vision cone (`sim/cone.ts`), under the registration LOOKS only.
    * `readNow` is where his eyes are at the moment a look is drawn: the play's read for the receiver at
    * the progression's pointer (`undefined` when he has none). The book reads it per look, never caches it.
@@ -1423,8 +1368,7 @@ function byNearest(tick: number): (a: RushThreat, b: RushThreat) => number {
  * HIS SIGHT FOR ONE PLAY (2.1): who he has registered, how, and when, rusher by rusher, and the
  * looks that decide it. `sim/passPlay.ts` calls it at its seams, in the tick order of plan §2's
  * introduction: the snap looks after the snap threats are published; the top-of-tick looks right
- * after the tick's threat list is built; the beat looks after the line battle; a bull rusher's
- * registration at his window's report in the line battle; the `:return` looks after a step-up's
+ * after the tick's threat list is built; the beat looks after the line battle; the `:return` looks after a step-up's
  * delays. Every look asserts that the card declared the rusher's alignment, so no look reads a
  * position label (ADR-096's standing ruling, nothing by position). 2.3: each EARLY registration sets
  * his alarm's moment, and the picks ask the book which alarms are due (`alarmsDue`) and record what
@@ -1473,7 +1417,6 @@ export class SightBook implements SightView {
         behind: false,
         alarm: undefined,
         alarmAt: undefined,
-        alarmByPush: false,
         wonRep: false,
         createdAt: undefined,
         pendingLate: false,
@@ -1485,7 +1428,7 @@ export class SightBook implements SightView {
     return s;
   }
 
-  /** Whether a look, the one roll (a LATE roll's man from his half second) or his push window has registered him, and he has not since come round behind unregistered. */
+  /** Whether a look, the one roll (a LATE roll's man from his half second) has registered him, and he has not since come round behind unregistered. */
   isRegistered(rusher: PlayerId): boolean {
     return this.men.get(String(rusher))?.registered === true;
   }
@@ -1659,20 +1602,13 @@ export class SightBook implements SightView {
 
   /**
    * 2.9: the one roll at a threat's creation (`:sense`: the snap, the line battle's or a late block's) or
-   * at his return (`:return`, BEHIND). On shape S a bull rusher's threat (PUSH) is registered EARLY with no
-   * roll and no CHECK; on shape L he draws the roll like anyone. EARLY registers him now; LATE registers him now when he is within half a second, else
+   * at his return (`:return`, BEHIND). A bull rusher (PUSH) draws the roll like anyone. EARLY registers him now; LATE registers him now when he is within half a second, else
    * from the first tick he is (`topOfTickLooks`); MISSED leaves him unregistered. None on or after his
    * arrival, and no fork label twice in a play.
    */
   private oneRoll(t: RushThreat, tick: number, label: LookLabel, by: RegisteredBy, registration: OneRollRegistration): void {
     if (t.etaTick <= tick + TICK_EPSILON) return;
     const s = this.man(t.rusher);
-    if (label === "sense" && t.approach === "PUSH" && this.args.shape !== "L") {
-      this.assertDeclared(t.rusher);
-      s.pendingLate = false;
-      this.register(s, "EARLY", tick, by);
-      return;
-    }
     const fork = `t${tick.toFixed(1)}/${String(t.rusher)}:${label}`;
     if (this.drawn.has(fork)) return;
     const from = this.fromOfThreat(t, s);
@@ -1704,11 +1640,10 @@ export class SightBook implements SightView {
    * Registers him; on his first registration, his grade and its tick; under ONE_ROLL a registration
    * after he came round behind sets his grade anew (late-1, `gradeOf`). 2.3: a first registration EARLY,
    * before he ever came round behind, sets his alarm at its moment (`alarmMomentOf`); under `men:
-   * WON_REP` (arm J2RW) only when a won rep created his threat, the line battle's or a late block's (a
-   * bull rusher's push window is a won rep's), so no man on the list at the snap, a free runner, has one.
+   * WON_REP` (arm J2RW) only when a won rep created his threat, the line battle's or a late block's, so no man on the list at the snap, a free runner, has one.
    * 2.12: under the guess, his first registration draws his miss for him (`drawFeel`, on
    * `sight/t<tick>/<rusherId>:feel`), its `pocket_feel` CHECK right after the registering look's
-   * `pocket_sense` CHECK, named by `rollRef` (`lookRef`; none for a bull rusher's push window); a man
+   * `pocket_sense` CHECK, named by `rollRef` (`lookRef`); a man
    * registered again after he came round behind keeps it.
    */
   private register(s: RusherSight, band: SightGrade, tick: number, by: RegisteredBy, lookRef?: string): void {
@@ -1732,11 +1667,10 @@ export class SightBook implements SightView {
     }
     const alarm = this.args.alarm;
     if (alarm === undefined || !first || band !== "EARLY" || s.behind) return;
-    if (alarm.men === "WON_REP" && by !== "PUSH" && !s.wonRep) return;
+    if (alarm.men === "WON_REP" && !s.wonRep) return;
     const at = alarmMomentOf(by, tick, this.args.tunables.clock);
     if (at === undefined) return;
     s.alarm = "PENDING";
-    s.alarmByPush = by === "PUSH";
     if (by === "SNAP" && this.args.registration?.kind === "ONE_ROLL" && this.freeRunClock.has(String(s.rusher))) {
       // 2.9 (D20): a man on the free-run clock seen EARLY at the snap has his alarm on the first tick his
       // own remaining time is within 1.0 s, never at the snap (`alarmsDue`).
@@ -1818,13 +1752,6 @@ export class SightBook implements SightView {
     for (const t of created.sort(byNearest(tick))) this.look(t, tick, "sense", "BEAT");
   }
 
-  /** A bull rusher's registration at his push window's first report: EARLY, with no look and no die (AM-4 `noLook.PUSH`). */
-  registerPush(rusher: PlayerId, tick: number): void {
-    const s = this.man(rusher);
-    if (s.registered) return;
-    this.register(s, "EARLY", tick, "PUSH");
-  }
-
   /**
    * Men who came round behind him at a move on `tick` (a step-up under an ARC man, or 2.4's won
    * dodge, ADR:3038): each is unregistered, every later look of his carries BEHIND, and he gets one
@@ -1861,15 +1788,14 @@ export class SightBook implements SightView {
 
   /**
    * 2.3: the alarms due on `tick`, in D36's order (`d36Order`): each pending alarm due by now whose man
-   * is on the pick's `list` (with his record there), and each bull rusher's set by his push window, his
-   * threat on the list or not. A man due and off the list (his threat retired or reset) waits for his
+   * is on the pick's `list` (with his record there). A man due and off the list (his threat retired or reset) waits for his
    * next threat (`noteCreation`); when this tick's line battle has created it already, the list does
    * not hold it until the next tick, so his alarm falls then (the side review of 2.3, moments-1).
-   * `alignmentOf` gives a man's alignment when he has no record on the list. 2.9 (D20): a free runner's
+   * 2.9 (D20): a free runner's
    * alarm under ONE_ROLL is due on the first tick his threat on the list is within its tenths, and waits
    * while his threat is farther out or off the list.
    */
-  alarmsDue(tick: number, list: readonly RushThreat[], alignmentOf: (rusher: PlayerId) => RushAlignment): AlarmDue[] {
+  alarmsDue(tick: number, list: readonly RushThreat[]): AlarmDue[] {
     const due: AlarmDue[] = [];
     for (const s of this.men.values()) {
       if (s.alarm !== "PENDING") continue;
@@ -1883,14 +1809,14 @@ export class SightBook implements SightView {
       }
       if (s.alarmAt > tick + TICK_EPSILON) continue;
       const threat = list.find((t) => String(t.rusher) === String(s.rusher));
-      if (threat === undefined && !s.alarmByPush) {
+      if (threat === undefined) {
         const createdNow = s.createdAt !== undefined && Math.abs(s.createdAt - tick) < TICK_EPSILON;
         s.alarmAt = createdNow ? Number((tick + this.args.tunables.clock.tickStepSeconds).toFixed(1)) : undefined;
         continue;
       }
-      const approach = threat === undefined ? "PUSH" : threat.approach;
+      const approach = threat.approach;
       if (approach === undefined) throw new Error(`@ff/engine: an alarm for ${String(s.rusher)}, whose threat carries no approach`);
-      due.push({ rusher: s.rusher, threat, approach, alignment: threat === undefined ? alignmentOf(s.rusher) : threat.alignment });
+      due.push({ rusher: s.rusher, threat, approach, alignment: threat.alignment });
     }
     return due.sort(d36Order(this.args.tunables.arrival.simultaneousArrivalPriority, this.guess === undefined ? undefined : { rule: this.guess, tick }));
   }

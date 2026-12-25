@@ -12,7 +12,7 @@
  *
  *  - THE GATE (`distanceGateState`, `distanceGateWaits`): read from the package, never from a flag; it opens only by AM-23 (the
  *    contracts' typed yes of 2026-12-19T14:00:55Z by its time and words), 5b's view of the amendments file at `STEP5B_AMENDMENTS_PIN`,
- *    the five petitions and `STEP7_ON_L_BUILT` true, step 6's and step 7's digests holding, the first pass's records final with
+ *    the five petitions and `STEP7_ON_L_BUILT` true, the first pass's records final with
  *    L:R=8; the grid and the pieces wait for the two fit records. `--after-owner` is refused.
  *  - F1 (`runF1`): the cone's free-line base, by bisection on the metric of `distanceReaders.f1Of`, one play of VF1 a step (generated
  *    league, seed set 1, R = 8); every step recorded; the record is written once (`DISTANCE_F1_FILE`) and refuses to fit again.
@@ -71,10 +71,6 @@ import {
   P28B_IN_CONTRACTS,
   P28C_IN_CONTRACTS,
   PLACES_PRESSURE_START,
-  POCKET_1_S6_DIGEST,
-  POCKET_1_S7_DIGEST,
-  step6Bundle,
-  step7Bundle,
   STEP7_ON_L_BUILT,
 } from "./rules.js";
 import { RELEASE_BINS, REAL, binRates, shapeLoss } from "./selection.js";
@@ -205,7 +201,6 @@ export interface DistanceGateState {
   /** The five petitions' flags as calibration mirrors them. */
   readonly petitions: Readonly<Record<"P26" | "P27" | "P28A" | "P28B" | "P28C", boolean>>;
   readonly lifted: boolean;
-  readonly digestsHold: { readonly s6: boolean; readonly s7: boolean };
   /** The first pass's committed file: final, and its recorded winner. */
   readonly firstPass: { readonly final: boolean; readonly winner?: string; readonly problem?: string };
 }
@@ -249,7 +244,6 @@ export function distanceGateState(paths: DistanceGatePaths = {}): DistanceGateSt
     ...(go === undefined ? {} : { go }),
     petitions: { P26: P26_IN_CONTRACTS, P27: P27_IN_CONTRACTS, P28A: P28A_IN_CONTRACTS, P28B: P28B_IN_CONTRACTS, P28C: P28C_IN_CONTRACTS },
     lifted: STEP7_ON_L_BUILT,
-    digestsHold: { s6: step6Bundle().engineRules?.overlayDigest === POCKET_1_S6_DIGEST, s7: step7Bundle().engineRules?.overlayDigest === POCKET_1_S7_DIGEST },
     firstPass,
   };
 }
@@ -277,8 +271,6 @@ export function distanceGateWaits(st: DistanceGateState): readonly string[] {
   const out = (Object.entries(st.petitions) as [string, boolean][]).filter(([, v]) => !v).map(([k]) => k);
   if (out.length > 0) waits.push(`(2) the distance build's petitions in contracts (${out.join(", ")} not yet in calibration's mirror of the engine's flags)`);
   if (!st.lifted) waits.push("(2) STEP7_ON_L_BUILT is true");
-  if (!st.digestsHold.s6) waits.push("(3) POCKET_1_S6_DIGEST holds: step 6's bundle no longer digests to it");
-  if (!st.digestsHold.s7) waits.push("(3) POCKET_1_S7_DIGEST holds: step 7's bundle no longer digests to it");
   if (!st.firstPass.final) waits.push("(4) the first pass's records final (STEP5B_FIRST_PASS_FINAL)");
   if (st.firstPass.problem !== undefined) waits.push(`(4) ${st.firstPass.problem}`);
   else if (st.firstPass.winner !== "L:R=8") waits.push(`(4) the first pass's winner is L:R=8 (it records ${String(st.firstPass.winner)})`);

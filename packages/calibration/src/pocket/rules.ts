@@ -10,16 +10,16 @@
  * the one place that knows which names this build has, what an absent name means, when a name is
  * written down, and which tunables each name plays.
  *
- *  - **This build has `legacy`, `pocket-1.s1` (step 1's bundle), `pocket-1.s2` (step 2's),
- *    `pocket-1.s3` (step 3's), `pocket-1.s4` (step 4's, refused before any game while petitions P6,
- *    P7 and P8 are out of contracts; all three are in), `pocket-1.s5a` (step 5a's, recorded at the 5a
- *    fit commit) and `pocket-1.s6` (step 6's, recorded at step 6's bundle-record commit)**. A name
- *    this build does not have is refused, never converted (ADR-089 §9: "Loading a save under other
- *    rules is refused"). Mid-build bundles are `pocket-1.s<step>` (§9).
+ *  - **This build has `legacy` and `pocket-1.s5b`** (`ENGINE_RULES`). The other step builds
+ *    (`pocket-1.s1` to `pocket-1.s7`, `s5a` included; `SHAPE_S_RULES`) ran on the sudden block clock,
+ *    deleted under ADR-089 M.12: their names, overlay digests and pins stay as records, they are
+ *    refused by name, and they replay at `LAST_COMMIT_WITH_SHAPE_S`. A name this build does not have
+ *    is refused, never converted (ADR-089 §9: "Loading a save under other rules is refused"). The
+ *    bundle descriptions below say what each recorded name was built of.
  *  - **Absent means `legacy`** (default D10). A save, an identity or a provenance written before P1
  *    has no name, and reads as `legacy`. The default stays `legacy` until step 11's flip.
  *  - **A bundle is a tunables overlay plus the switch set** (ADR-089 §9). The engine reads the switch
- *    from the `Tunables` it is handed (`passRush.beatClock`, `passRush.repClock`, `passRush.approach`,
+ *    from the `Tunables` it is handed (`passRush.repClock`, `passRush.approach`,
  *    from step 2 `pocket.forcing`, and from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
  *    `pocket.climbLane`) and copies the stamp `engineRules: { name, overlayDigest }`
  *    onto `PLAY_START`. `withOverlay` is the only way to make a stamped bundle; `checkStamp` refuses
@@ -108,7 +108,7 @@
  *    `pocket.feel.grounding`), and so is AM-21's filed reading of the tick (`pocket.feel.guessTick`):
  *    the bundle's default is the recommended answers, ONE_RATING and CALL, with the tick to the tenth
  *    (`RECOMMENDED_FEEL_OPTIONS`), and an arm carries any other option (`feelBlockOf`). The two blocks
- *    ride only on a stamped bundle on shape S with its push window and the outs block, and only under
+ *    ride only on a stamped bundle on the block clock with the outs block, and only under
  *    `pocket-1.s7`. The look target and J10's one-roll target are measured later (step-7 plan §9's
  *    `--look-target`, before the bundle is recorded), so they are named placeholders here
  *    (`POCKET_1_S7_LOOK_TARGET`, `POCKET_1_S7_ONE_ROLL_TARGET`), never a guessed number: while one is
@@ -143,7 +143,7 @@ import { stableDigest } from "../harness/digest.js";
 /** Today's rules: the engine as it stands, under `DEFAULT_TUNABLES`. */
 export const LEGACY_RULES = "legacy";
 
-/** ADR-089 step 1's design bundle: shape S with the push window, and the approach card. */
+/** ADR-089 step 1's design bundle: the sudden block clock with its window, and the approach card (a recorded name; refused). */
 export const POCKET_1_S1_RULES = "pocket-1.s1";
 
 /**
@@ -181,8 +181,7 @@ export const POCKET_1_S5B_RULES = "pocket-1.s5b";
 
 /**
  * ADR-089 step 6's design bundle (step-6 plan §1.1): `pocket-1.s5a` plus the engine block `pocket.outs`
- * with every part on, on the interim clock (shape S, theta 11, F5's dials; "interim clock S theta 11
- * (F5), not selected"). A stamped name since step 6's calibration commit (plan §3.2, K1:
+ * with every part on, on the interim clock of its time, the sudden one (a recorded name; refused). A stamped name since step 6's calibration commit (plan §3.2, K1:
  * `STAMPED_RULES`, the `OverlayRules` union), so `withOverlay` builds its bundle (`step6Bundle`) and its
  * arms; `ENGINE_RULES` took it when its digest was recorded, at the bundle-record commit (plan §10.1
  * item 9), and not before: until then `rulesTunables` refused it by name, so no run, export or save
@@ -205,14 +204,8 @@ export const POCKET_1_S6_RULES = "pocket-1.s6";
  */
 export const POCKET_1_S7_RULES = "pocket-1.s7";
 
-/**
- * Every engine rules bundle a run, an export or a save may name. `pocket-1.s4` is named and built,
- * and refused before any game while its petitions are out (`rulesRefusal`). Step 5's names join
- * once their bundles are recorded (plan §1.1): `pocket-1.s5a` joined at the fit commit, and
- * `pocket-1.s5b` at the selection commit (ADR-089 M.12 R31, AM-25). Step 6's name, `pocket-1.s6`, joined at step 6's
- * bundle-record commit (step-6 plan §10.1 item 9), which recorded its digest.
- */
-export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S1_RULES, POCKET_1_S2_RULES, POCKET_1_S3_RULES, POCKET_1_S4_RULES, POCKET_1_S5A_RULES, POCKET_1_S5B_RULES, POCKET_1_S6_RULES, POCKET_1_S7_RULES] as const;
+/** Every engine rules bundle a run, an export or a save may name (`SHAPE_S_RULES` are refused by name). */
+export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S5B_RULES] as const;
 
 export type EngineRules = (typeof ENGINE_RULES)[number];
 
@@ -232,18 +225,26 @@ export const STEP7_RULES = Object.freeze([POCKET_1_S7_RULES] as const);
 export type Step7Rules = (typeof STEP7_RULES)[number];
 
 /**
- * Every rules name this build stamps a bundle with: `ENGINE_RULES`, step 5's two names (plan §1.1),
- * step 6's (step-6 plan §1.1) and step 7's (step-7 plan §1.1). `withOverlay`, `checkStamp` and
- * `runOneGame` take any of them, so the step-5 harness's arms, step 6's and step 7's are stamped
- * (`checkStamp` refuses a step-6 arm with the caught escape as contact under the "unseen" answer,
- * which waits on P21, and every step-7 tree whose leaves need a step-7 petition that is out); a run,
- * an export or a save names only `ENGINE_RULES` (`engineRulesNamed`, `rulesOfSave`), and
- * `rulesTunables` refuses a step-5, step-6 or step-7 name until its bundle is recorded.
+ * Every rules name a tree may be stamped with: `ENGINE_RULES` and `SHAPE_S_RULES`. A shape S name is
+ * refused when it names a build (`rulesTunables`, `engineRulesNamed`, `rulesOfSave`); it stays a stamp
+ * because the harness's arms on the block clock carry `pocket-1.s6` and `pocket-1.s7` (H0W and the W
+ * arms), and their recorded digests and stamps do not change. `withOverlay`, `checkStamp` and
+ * `runOneGame` take any of them.
  */
-export type StampedRules = EngineRules | Step5Rules | Step6Rules | Step7Rules;
+export type StampedRules = EngineRules | ShapeSRules | Step5Rules | Step6Rules | Step7Rules;
 
-/** `ENGINE_RULES` then step 5's names, then step 6's, then step 7's, each once (a name joins `ENGINE_RULES` when recorded). */
-export const STAMPED_RULES: readonly StampedRules[] = Object.freeze([...new Set<StampedRules>([...ENGINE_RULES, ...STEP5_RULES, ...STEP6_RULES, ...STEP7_RULES])]);
+/** Every stamped name, in step order. */
+export const STAMPED_RULES: readonly StampedRules[] = Object.freeze([
+  LEGACY_RULES,
+  POCKET_1_S1_RULES,
+  POCKET_1_S2_RULES,
+  POCKET_1_S3_RULES,
+  POCKET_1_S4_RULES,
+  POCKET_1_S5A_RULES,
+  POCKET_1_S5B_RULES,
+  POCKET_1_S6_RULES,
+  POCKET_1_S7_RULES,
+]);
 
 /** A rules name that carries an overlay (every stamped name but `legacy`). */
 export type OverlayRules = Exclude<StampedRules, typeof LEGACY_RULES>;
@@ -253,6 +254,48 @@ export const DEFAULT_ENGINE_RULES: EngineRules = LEGACY_RULES;
 
 export class EngineRulesError extends Error {
   override name = "EngineRulesError";
+}
+
+// --- the deleted sudden block clock ------------------------------------------------
+
+/** The last commit whose engine can play shape S, the sudden block clock, deleted under ADR-089 M.12. */
+export const LAST_COMMIT_WITH_SHAPE_S = "29f847ef";
+
+/**
+ * The stamped builds whose design bundles run shape S. Their names, overlay digests
+ * (`POCKET_1_S*_DIGEST`) and pins stay as records; nothing in this build plays or re-records them.
+ */
+export const SHAPE_S_RULES = Object.freeze([
+  POCKET_1_S1_RULES,
+  POCKET_1_S2_RULES,
+  POCKET_1_S3_RULES,
+  POCKET_1_S4_RULES,
+  POCKET_1_S5A_RULES,
+  POCKET_1_S6_RULES,
+  POCKET_1_S7_RULES,
+] as const);
+export type ShapeSRules = (typeof SHAPE_S_RULES)[number];
+
+export function isShapeSRules(name: string): name is ShapeSRules {
+  return (SHAPE_S_RULES as readonly string[]).includes(name);
+}
+
+/** The words every calibration path refuses shape S with; `what` names the thing refused. */
+export function shapeSRefusal(what: string): string {
+  return (
+    `${what} runs shape S (the sudden block clock), which was deleted under ADR-089 M.12 and replays at commit ${LAST_COMMIT_WITH_SHAPE_S}. ` +
+    "Nothing has played"
+  );
+}
+
+/** Refuses with `shapeSRefusal(what)`. */
+export function refuseShapeS(what: string): void {
+  throw new EngineRulesError(shapeSRefusal(what));
+}
+
+/** Refuses tunables that name the deleted `passRush.beatClock`, whatever its value. */
+function assertNoBeatClock(tunables: Tunables, where: string): void {
+  if ("beatClock" in tunables.passRush) refuseShapeS(`${where}: a tree naming passRush.beatClock`);
 }
 
 export function isEngineRules(name: string): name is EngineRules {
@@ -286,6 +329,7 @@ export function isStep7Rules(name: string): name is Step7Rules {
  */
 export function engineRulesNamed(name: string | undefined, where: string): EngineRules {
   if (name === undefined) return DEFAULT_ENGINE_RULES;
+  if (isShapeSRules(name)) refuseShapeS(`${where}: engine rules ${name}`);
   if (!isEngineRules(name)) {
     throw new EngineRulesError(
       `${where}: engine rules ${JSON.stringify(name)} are not in this build, which has ${ENGINE_RULES.join(", ")} (ADR-089 §9)`,
@@ -305,14 +349,8 @@ export function engineRulesNamed(name: string | undefined, where: string): Engin
 export function stampedRulesNamed(name: string | undefined, where: string): StampedRules {
   if (name === undefined) return DEFAULT_ENGINE_RULES;
   if (!isStampedRules(name)) {
-    const harness = [
-      [STEP5_RULES.filter((n) => !isEngineRules(n)), "the step-5 harness"],
-      [STEP6_RULES.filter((n) => !isEngineRules(n)), "the step-6 harness"],
-      [STEP7_RULES.filter((n) => !isEngineRules(n)), "the step-7 harness"],
-    ] as const;
-    const stamps = harness.filter(([names]) => names.length > 0).map(([names, who]) => `${names.join(" and ")} for ${who}`);
     throw new EngineRulesError(
-      `${where}: engine rules ${JSON.stringify(name)} are not in this build, which has ${ENGINE_RULES.join(", ")} (ADR-089 §9)${stamps.length === 0 ? "" : `, and stamps ${stamps.join(" and ")}`}`,
+      `${where}: engine rules ${JSON.stringify(name)} are not in this build, which has ${ENGINE_RULES.join(", ")} (ADR-089 §9), and stamps ${SHAPE_S_RULES.join(", ")} on its harness arms on the block clock`,
     );
   }
   return name;
@@ -342,8 +380,8 @@ export interface PocketStep4Overlay {
 
 /**
  * The `pocket-1` blocks an overlay carries, typed from the engine's own `Tunables` (no new engine
- * name): of `passRush`, `beatClock` (shape S, with its optional `pushWindow`), `repClock` (shape L)
- * and `approach` (§4.0's card), which a bundle carries as exactly one clock and the card (or, kind
+ * name): of `passRush`, `repClock` (the block clock)
+ * and `approach` (§4.0's card), which a bundle carries as the clock and the card (or, kind
  * T, the card alone with the contact block); from step 3, `blitzPickup.freeRun`,
  * `blitzPickup.lateBlock` and `pocket.climbLane` (`PocketStep3Overlay`); and from step 4,
  * `pocket.contact` and `throwExec.motion` (`PocketStep4Overlay`); and from step 5,
@@ -379,10 +417,10 @@ export interface PocketStep7Overlay {
   readonly pocket?: Pick<Tunables["pocket"], "sight" | "feel" | "places">;
 }
 
-export type PocketOverlay = Pick<Tunables["passRush"], "beatClock" | "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay;
+export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay;
 
 /** The keys an overlay may carry, in `withOverlay`'s order (the check below keeps it whole). */
-const OVERLAY_KEYS = Object.freeze(["beatClock", "repClock", "approach", "blitzPickup", "pocket", "throwExec"] as const satisfies readonly (keyof PocketOverlay)[]);
+const OVERLAY_KEYS = Object.freeze(["repClock", "approach", "blitzPickup", "pocket", "throwExec"] as const satisfies readonly (keyof PocketOverlay)[]);
 const _everyOverlayKeyListed: readonly (typeof OVERLAY_KEYS)[number][] = [] as readonly (keyof PocketOverlay)[];
 void _everyOverlayKeyListed;
 /** The step-3 keys under the overlay's `blitzPickup` and `pocket`. */
@@ -1187,22 +1225,6 @@ function copyData<T>(node: T): T {
 }
 
 /**
- * Step 1's design bundle (ADR-089 §6.1, §4.1, §4.1.1, §4.0; all values PROVISIONAL, none a candidate,
- * ADR-061): shape S at theta 11 s, k 2, rating weight 0.5 on the time scale (hazard weight
- * k x beta = 1.0), with the push window (question 16, Yes) on POWER reps of margin 1 to 14 over
- * 1.0 s; the approach card's PUSH range 1 to 14. Question 1 Today: no existing leaf changes.
- */
-export const POCKET_1_S1_OVERLAY: PocketOverlay = deepFreeze({
-  beatClock: {
-    thetaSeconds: 11,
-    shape: 2,
-    ratingWeight: 0.5,
-    pushWindow: { minMargin: 1, maxMargin: 14, lengthSeconds: 1.0 },
-  },
-  approach: { pushMinMargin: 1, pushMaxMargin: 14 },
-});
-
-/**
  * The overlay digest of `pocket-1.s1` on this build's `DEFAULT_TUNABLES` (O28; K18's `<digest>`).
  * Recorded as a literal so a save or an export names it without playing anything, and checked
  * against the bundle every time the bundle is built: a change to `DEFAULT_TUNABLES` or to the
@@ -1284,16 +1306,6 @@ export const POCKET_1_S3_LATE_BLOCK: PocketLateBlock = deepFreeze({ engageSecond
 export const POCKET_1_S3_CLIMB_LANE: PocketClimbLane = "FRONT";
 
 /**
- * `pocket-1.s3`'s overlay (plan §2.1): step 1's blocks (`POCKET_1_S1_OVERLAY`) and step 3's three.
- * The forcing block, must act per rusher, is `POCKET_1_S2_FORCING`, given apart as at step 2.
- */
-export const POCKET_1_S3_OVERLAY: PocketOverlay = deepFreeze({
-  ...POCKET_1_S1_OVERLAY,
-  blitzPickup: { freeRun: POCKET_1_S3_FREE_RUN, lateBlock: POCKET_1_S3_LATE_BLOCK },
-  pocket: { climbLane: POCKET_1_S3_CLIMB_LANE },
-});
-
-/**
  * The overlay digest of `pocket-1.s3` on this build's `DEFAULT_TUNABLES` (O28), recorded at step 3's
  * build as the literal `overlayDigestOf` gives and checked every time the bundle is built (K24).
  * After step 3 merges it is never re-recorded under `pocket-1.s3`: a change that moves the bundle's
@@ -1330,16 +1342,6 @@ export const POCKET_1_S4_CONTACT: PocketContact = deepFreeze({
 export const POCKET_1_S4_MOTION: PocketMotion = deepFreeze({ rho0: 0.3, rhoD: 400, reading: "CONTINUOUS" });
 
 /**
- * `pocket-1.s4`'s overlay (plan §1.1): `pocket-1.s3`'s (step 1's blocks and step 3's three) with the
- * two step-4 blocks. The forcing block, must act per rusher, is `POCKET_1_S2_FORCING`, given apart.
- */
-export const POCKET_1_S4_OVERLAY: PocketOverlay = deepFreeze({
-  ...POCKET_1_S3_OVERLAY,
-  pocket: { climbLane: POCKET_1_S3_CLIMB_LANE, contact: POCKET_1_S4_CONTACT },
-  throwExec: { motion: POCKET_1_S4_MOTION },
-});
-
-/**
  * The overlay digest of `pocket-1.s4` on this build's `DEFAULT_TUNABLES` (O28), recorded at step
  * 4's build as the literal `overlayDigestOf` gives and checked every time the bundle is built (K24).
  * rhoD is AM-7's to file: if AM-7 files another value, this literal is re-recorded before any arm
@@ -1374,14 +1376,16 @@ export const POCKET_1_S5A_CLEAN_POCKET: PocketCleanPocket = deepFreeze({
 } as const);
 
 /**
- * `pocket-1.s5a`'s overlay (plan §1.1): `pocket-1.s4`'s (step 1's clock S at theta 11 with the push
- * window and the card, step 3's three blocks, step 4's two) with the clean-pocket block. The forcing
- * block, must act per rusher, is `POCKET_1_S2_FORCING`, given apart; the three fitted deltas are leaf
- * patches on the base (`POCKET_1_S5A_LEAVES`), never in the overlay.
+ * The blocks `pocket-1.s5a` carries besides its block clock (plan §1.1): the approach card, step 3's
+ * three blocks, step 4's two and the clean-pocket block. Every tree on the block clock is built on
+ * these (`step5OverlayAt`). The forcing block, must act per rusher, is `POCKET_1_S2_FORCING`, given
+ * apart; the three fitted deltas are leaf patches on the base (`POCKET_1_S5A_LEAVES`), never in an overlay.
  */
-export const POCKET_1_S5A_OVERLAY: PocketOverlay = deepFreeze({
-  ...POCKET_1_S4_OVERLAY,
+const S5A_BLOCKS: Omit<PocketOverlay, "repClock"> = deepFreeze({
+  approach: { pushMinMargin: 1, pushMaxMargin: 14 },
+  blitzPickup: { freeRun: POCKET_1_S3_FREE_RUN, lateBlock: POCKET_1_S3_LATE_BLOCK },
   pocket: { climbLane: POCKET_1_S3_CLIMB_LANE, contact: POCKET_1_S4_CONTACT, cleanPocket: POCKET_1_S5A_CLEAN_POCKET },
+  throwExec: { motion: POCKET_1_S4_MOTION },
 });
 
 /** The three reading systems whose `qb.readSystem.<system>.budgetDeltaSeconds` the 5a fit sets (§6.10), in the fit's order. */
@@ -1695,31 +1699,14 @@ export function outsBlockOf(parts: readonly OutsPart[], options: OutsOptions = R
 export const POCKET_1_S6_OUTS: PocketOuts = outsBlockOf(OUTS_PARTS);
 
 /**
- * `pocket-1.s5a`'s overlay with the outs block `outs` in its `pocket` (step-6 plan §1.1): step 1's clock
- * S at theta 11 with the push window and the card, step 3's three blocks, step 4's two, step 5's
- * clean-pocket block, and the outs. Frozen; `withOverlay` checks the closed set and the dials.
- */
-export function step6OverlayWith(outs: PocketOuts): PocketOverlay {
-  return deepFreeze({ ...POCKET_1_S5A_OVERLAY, pocket: { ...POCKET_1_S5A_OVERLAY.pocket, outs: copyData(outs) } });
-}
-
-/**
- * `step6OverlayWith(outs)` on another block clock (relocated step 5b, C5; the step-6 second grading's arms,
- * H0W and the rest, play it at the winning clock): `step5OverlayAt(clock)` with the outs block `outs`.
- * At S theta 11 with the push window it is `step6OverlayWith(outs)` exactly. Harness-only: nothing offers
- * it to `season` or `export-game`.
+ * Step 6's tree on a block clock (the step-6 second grading's arms, H0W and the rest, play it at the
+ * winning clock): `step5OverlayAt(clock)` with the outs block `outs`. Harness-only: nothing offers it to
+ * `season` or `export-game`.
  */
 export function step6OverlayAt(clock: Step5Clock, outs: PocketOuts = POCKET_1_S6_OUTS): PocketOverlay {
   const base = step5OverlayAt(clock);
   return deepFreeze({ ...copyData(base), pocket: { ...copyData(base.pocket), outs: copyData(outs) } });
 }
-
-/**
- * `pocket-1.s6`'s overlay (step-6 plan §1.1): `pocket-1.s5a`'s with `POCKET_1_S6_OUTS`. The forcing
- * block, must act per rusher, is `POCKET_1_S2_FORCING`, given apart; the 5a fit's three deltas are leaf
- * patches on the base (`POCKET_1_S5A_LEAVES`), never in the overlay.
- */
-export const POCKET_1_S6_OVERLAY: PocketOverlay = step6OverlayWith(POCKET_1_S6_OUTS);
 
 // --- step 7's blocks (step-7 plan §1.2, §5) ---------------------------------------------------------
 
@@ -1956,32 +1943,11 @@ export interface Step7Blocks {
 }
 
 /**
- * `pocket-1.s5a`'s overlay with step 7's blocks in its `pocket` (step-7 plan §1.1): step 6's overlay with
- * `blocks.outs` for its outs, and `blocks.sight` and `blocks.feel` when given (each added only when
- * given, never as `undefined`). Frozen; `withOverlay` checks the closed set and the dials.
- */
-export function step7OverlayWith(blocks: Step7Blocks): PocketOverlay {
-  return deepFreeze({
-    ...POCKET_1_S5A_OVERLAY,
-    pocket: {
-      ...POCKET_1_S5A_OVERLAY.pocket,
-      outs: copyData(blocks.outs),
-      ...(blocks.sight === undefined ? {} : { sight: copyData(blocks.sight) }),
-      ...(blocks.feel === undefined ? {} : { feel: copyData(blocks.feel) }),
-      ...(blocks.places === undefined ? {} : { places: copyData(blocks.places) }),
-    },
-  });
-}
-
-/**
- * `step7OverlayWith(blocks)` on another block clock (relocated step 5b, C5; N1 to N14 play it at each grid
- * point, the second grading's W arms at the winning clock): `step5OverlayAt(clock)` with the blocks'
- * outs, sight and feel. At S theta 11 with the push window it is `step7OverlayWith(blocks)` exactly; at
- * any other point only `passRush.beatClock` (S) or `passRush.repClock` (L) differs from it. A clock's
- * kind is part of the tree's identity (its `repClock` is in the overlay digest, so in every arm's
- * fingerprint). On shape L the engine refuses the sight and feel blocks until `STEP7_ON_L_BUILT`: the
- * overlay is built here either way (it is a recipe), and `withOverlay` or `checkStamp` refuses it.
- * Harness-only: nothing offers it to `season` or `export-game`.
+ * Step 7's tree on a block clock (the second grading's W arms play it at the winning clock):
+ * `step5OverlayAt(clock)` with the blocks' outs, sight and feel. The clock is part of the tree's identity
+ * (its `repClock` is in the overlay digest, so in every arm's fingerprint). The engine refuses the sight
+ * and feel blocks there until `STEP7_ON_L_BUILT`: the overlay is built here either way (it is a recipe),
+ * and `withOverlay` or `checkStamp` refuses it. Harness-only: nothing offers it to `season` or `export-game`.
  */
 export function step7OverlayAt(blocks: Step7Blocks, clock: Step5Clock): PocketOverlay {
   const base = step5OverlayAt(clock);
@@ -2008,23 +1974,17 @@ export function step7DesignBlocks(targets: Step7Targets = recordedStep7Targets()
   return Object.freeze({ outs: POCKET_1_S7_OUTS, sight: sightBlockOf(SIGHT_PARTS, DESIGN_SIGHT_OPTIONS, targets), feel: feelBlockOf(FEEL_PARTS, feelOptions) });
 }
 
-/** A block clock for a step-5 overlay: shape S's `beatClock` or shape L's `repClock`, one of them. */
-export type Step5Clock = Pick<PocketOverlay, "beatClock"> | Pick<PocketOverlay, "repClock">;
+/** A block clock for a step-5 overlay. */
+export type Step5Clock = Pick<PocketOverlay, "repClock">;
 
 /**
- * `pocket-1.s5a`'s overlay on another block clock (plan §1.1, §5.2: the 5b grid and the winner):
- * the clean-pocket block and every other block as they are, `beatClock` (S) or `repClock` (L)
- * replaced by `clock`, the card kept. At S theta 11 with k 2, beta 0.5 and the push window it is
- * `POCKET_1_S5A_OVERLAY`'s value. Frozen; `withOverlay` checks the closed set and the dials.
+ * `pocket-1.s5a`'s blocks on a block clock (the second grading, the tune and distance arms, and
+ * `pocket-1.s5b`). Frozen; `withOverlay` checks the closed set and the dials.
  */
 export function step5OverlayAt(clock: Step5Clock): PocketOverlay {
-  const { beatClock: _beatClock, repClock: _repClock, ...rest } = POCKET_1_S5A_OVERLAY;
-  const beatClock = "beatClock" in clock ? clock.beatClock : undefined;
-  const repClock = "repClock" in clock ? clock.repClock : undefined;
-  if ((beatClock === undefined) === (repClock === undefined)) {
-    throw new EngineRulesError("step5OverlayAt: a step-5 overlay runs one block clock, passRush.beatClock (shape S) or passRush.repClock (shape L)");
-  }
-  return deepFreeze({ ...copyData(rest), ...(beatClock === undefined ? {} : { beatClock: copyData(beatClock) }), ...(repClock === undefined ? {} : { repClock: copyData(repClock) }) });
+  if ("beatClock" in clock) refuseShapeS("step5OverlayAt: a clock naming passRush.beatClock");
+  if (clock.repClock === undefined) throw new EngineRulesError("step5OverlayAt: a step-5 overlay runs the block clock, passRush.repClock");
+  return deepFreeze({ ...copyData(S5A_BLOCKS), repClock: copyData(clock.repClock) });
 }
 
 /** O28: `stableDigest` of the tunables with the `engineRules` stamp removed. */
@@ -2038,7 +1998,6 @@ export function overlayDigestOf(tunables: Tunables): string {
  * (step 2), step 3's three, step 4's two, step 5's one, step 6's one and step 7's two.
  */
 export const POCKET_BLOCKS = Object.freeze([
-  "passRush.beatClock",
   "passRush.repClock",
   "passRush.approach",
   "pocket.forcing",
@@ -2077,8 +2036,6 @@ export type Step7Block = (typeof STEP7_BLOCKS)[number];
 /** A block's value in a tunables tree (undefined when absent). */
 function blockValue(tunables: Tunables, block: PocketBlock): unknown {
   switch (block) {
-    case "passRush.beatClock":
-      return tunables.passRush.beatClock;
     case "passRush.repClock":
       return tunables.passRush.repClock;
     case "passRush.approach":
@@ -2133,7 +2090,6 @@ export function isTodaysLinePlusContact(tunables: Tunables): boolean {
   const { passRush } = tunables;
   return (
     tunables.engineRules?.name === POCKET_1_S4_RULES &&
-    passRush.beatClock === undefined &&
     passRush.repClock === undefined &&
     passRush.approach !== undefined &&
     tunables.pocket.contact !== undefined &&
@@ -2158,43 +2114,43 @@ function assertKindT(tunables: Tunables, rules: OverlayRules, where: string): vo
   };
   const contact = tunables.pocket.contact !== undefined;
   if (tunables.pocket.cleanPocket !== undefined) {
-    // ADR-089 step 5 (plan §1.2), with the engine's words: the block is read on shapes S and L only.
+    // ADR-089 step 5 (plan §1.2), with the engine's words: the block is read on the block clock only.
     fail(
       contact
-        ? "the clean-pocket block (pocket.cleanPocket) on today's line plus contact (kind T), which has no block clock; it is read on shapes S and L only"
-        : "the clean-pocket block (pocket.cleanPocket) without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only",
+        ? "the clean-pocket block (pocket.cleanPocket) on today's line plus contact (kind T), which has no block clock; it is read on the block clock only"
+        : "the clean-pocket block (pocket.cleanPocket) without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only",
     );
   }
   if (tunables.pocket.outs !== undefined) {
-    // ADR-089 step 6 (step-6 plan §1.2), with the engine's words: the block is read on shapes S and L
+    // ADR-089 step 6 (step-6 plan §1.2), with the engine's words: the block is read on the block clock
     // only, as the clean-pocket block is.
     fail(
       contact
-        ? `${OUTS_BLOCK} on today's line plus contact (kind T), which has no block clock; it is read on shapes S and L only`
-        : `${OUTS_BLOCK} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shapes S and L only`,
+        ? `${OUTS_BLOCK} on today's line plus contact (kind T), which has no block clock; it is read on the block clock only`
+        : `${OUTS_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only`,
     );
   }
   for (const [name, value] of [
     [SIGHT_BLOCK, tunables.pocket.sight],
     [FEEL_BLOCK, tunables.pocket.feel],
   ] as const) {
-    // ADR-089 step 7 (step-7 plan §1.2), with the engine's words: each block is read on shape S with
-    // its push window only, so neither runs with no block clock.
+    // ADR-089 step 7 (step-7 plan §1.2), with the engine's words: each block is read on the block
+    // clock only.
     if (value === undefined) continue;
     fail(
       contact
-        ? `${name} on today's line plus contact (kind T), which has no block clock; it is read on shape S with its push window only`
-        : `${name} without a block clock (passRush.beatClock or passRush.repClock); it is a pocket-1 rule, read on shape S with its push window only`,
+        ? `${name} on today's line plus contact (kind T), which has no block clock; it is read on the block clock only`
+        : `${name} without a block clock (passRush.repClock); it is a pocket-1 rule, read on the block clock only`,
     );
   }
   if (rules !== POCKET_1_S4_RULES || !contact) {
     if (tunables.throwExec.motion !== undefined) {
-      fail("the throwing motion (throwExec.motion) without a block clock (passRush.beatClock or passRush.repClock); today's line plus contact (kind T) runs the contact alone");
+      fail("the throwing motion (throwExec.motion) without a block clock (passRush.repClock); today's line plus contact (kind T) runs the contact alone");
     }
-    fail("a pocket-1 bundle needs a block clock (passRush.beatClock or passRush.repClock)");
+    fail("a pocket-1 bundle needs a block clock (passRush.repClock)");
   }
   if (tunables.passRush.approach === undefined) {
-    fail("the contact block (pocket.contact) without a block clock needs the approach card (passRush.approach): today's line plus contact (kind T) labels every threat by shape S's rows");
+    fail("the contact block (pocket.contact) without a block clock needs the approach card (passRush.approach): today's line plus contact (kind T) labels every threat by the card's margin-only PUSH row");
   }
   if (tunables.pocket.forcing !== undefined) {
     fail("today's line plus contact (kind T) plays step 1's forcing rule and carries no forcing block (pocket.forcing); must act per rusher needs a block clock");
@@ -2204,30 +2160,25 @@ function assertKindT(tunables: Tunables, rules: OverlayRules, where: string): vo
     fail(`today's line plus contact (kind T) carries no step-3 block (${step3.join(", ")}): each needs a block clock`);
   }
   if (tunables.throwExec.motion !== undefined) {
-    fail("the throwing motion (throwExec.motion) without a block clock (passRush.beatClock or passRush.repClock); today's line plus contact (kind T) runs the contact alone");
+    fail("the throwing motion (throwExec.motion) without a block clock (passRush.repClock); today's line plus contact (kind T) runs the contact alone");
   }
 }
 
 /**
- * The closed sets the engine accepts (step 1's plan §4): one block clock, `beatClock` (shape S) or
- * `repClock` (shape L), with the approach card; and from step 3 (plan §2.1), for each step-3 block it
- * carries, the clock shape it runs on: the late block on either shape now that petition P17's doc
- * text is in contracts (on shape S only while it is not), as the free-run block and the climb lane
- * run on either shape. From step 4 (plan §1.1, §1.2), both step-4 blocks run on either shape, and
- * with no block clock only kind T is a bundle (`assertKindT`). From step 7 (step-7 plan §1.2), each of
- * the sight and feel blocks runs on shape S with its push window, and on shape L only once
- * `STEP7_ON_L_BUILT` is true (a PUSH rusher there is a rep that reported BEATEN before it won; the
- * engine gives him no early registration: he is looked for like any rusher, ruling of 2026-12-18T12:40:33Z), the feel block only with the sight block (his guess is of
- * a man he has registered), and either only with the outs block (step 7 builds on step 6), each
- * refused in the engine's order and words. Checked here too, so a calibration bundle outside them is
+ * The closed sets the engine accepts (step 1's plan §4): the block clock, `repClock`, with the approach
+ * card; step 3's blocks (plan §2.1), the late block only while petition P17's doc text is in contracts;
+ * both step-4 blocks (plan §1.1, §1.2), and with no block clock only kind T (`assertKindT`); and from step
+ * 7 (step-7 plan §1.2) the sight and feel blocks once `STEP7_ON_L_BUILT` is true (a bull rusher is looked
+ * for like any rusher, ruling of 2026-12-18T12:40:33Z), the feel block only with the sight block (his
+ * guess is of a man he has registered), and either only with the outs block (step 7 builds on step 6),
+ * each refused in the engine's order and words. Checked here too, so a calibration bundle outside them is
  * refused before any game, with this module's error. (Which reading runs a late block is a dial's
  * matter, checked with the dials, after the overlay digest.)
  */
 function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string, onL: boolean = STEP7_ON_L_BUILT): void {
   const { passRush } = tunables;
-  const clocks = (passRush.beatClock === undefined ? 0 : 1) + (passRush.repClock === undefined ? 0 : 1);
-  if (clocks === 2) throw new EngineRulesError(`${where}: a bundle carries one block clock, not both passRush.beatClock and passRush.repClock`);
-  if (clocks === 0) {
+  assertNoBeatClock(tunables, where);
+  if (passRush.repClock === undefined) {
     if (tunables.pocket.places !== undefined) {
       throw new EngineRulesError(`${where}: ${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
     }
@@ -2241,9 +2192,9 @@ function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string,
       case "blitzPickup.freeRun":
         break;
       case "blitzPickup.lateBlock":
-        if (passRush.repClock !== undefined && !P17_IN_CONTRACTS) {
+        if (!P17_IN_CONTRACTS) {
           throw new EngineRulesError(
-            `${where}: the late block (blitzPickup.lateBlock) on shape L (passRush.repClock) is refused until petition P17's doc text (the late block's rolled tick) is in contracts; shape S runs it`,
+            `${where}: the late block (blitzPickup.lateBlock) on shape L (passRush.repClock) is refused until petition P17's doc text (the late block's rolled tick) is in contracts`,
           );
         }
         break;
@@ -2257,13 +2208,10 @@ function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string,
   }
   const step7 = [...(tunables.pocket.sight === undefined ? [] : [SIGHT_BLOCK]), ...(tunables.pocket.feel === undefined ? [] : [FEEL_BLOCK])];
   for (const name of step7) {
-    if (passRush.repClock !== undefined && !onL) {
+    if (!onL) {
       throw new EngineRulesError(
-        `${where}: ${name} on shape L (passRush.repClock), which has no push window: a PUSH rusher there is a rep that reported BEATEN before it won; it is read on shape S with its push window only`,
+        `${where}: ${name} on shape L (passRush.repClock) is refused while STEP7_ON_L is withheld: the doc text of a bull rusher's registration there is not in contracts`,
       );
-    }
-    if (passRush.repClock === undefined && passRush.beatClock?.pushWindow === undefined) {
-      throw new EngineRulesError(`${where}: ${name} on shape S without the push window (passRush.beatClock.pushWindow); it is read on shape S with its push window only`);
     }
   }
   if (tunables.pocket.feel !== undefined && tunables.pocket.sight === undefined) {
@@ -2282,17 +2230,12 @@ const finiteNumber = (v: unknown): v is number => typeof v === "number" && Numbe
  * The dials of a `pocket-1` bundle, checked here as the engine checks them at the top of each pass
  * play (`sim/pocketRules.ts`, which is not on the engine's barrel, so the rules are restated, Iron
  * Rule 1), so a bundle no clock can run on is refused before any game rather than inside its first
- * pass play (review NPC-3): S's theta and shape above 0 and its rating weight finite; the push
- * window's range in order and its length a whole number of the tunables' tick steps, two or more
- * (CT-2); L's R above 0; the card's PUSH range in order. And one rule of calibration's own (CT-3):
- * a window's margin range is the card's PUSH range, since §4.0's PUSH row and §4.1.1's window both
- * name "a POWER rep of latent margin 1 to 14", and under S the PUSH reps are counted apart because
- * the window fills their tick (ADR-089:1160). The engine reads the two as separate dials. Then the
+ * pass play (review NPC-3): the block clock's R above 0; the card's PUSH range in order. Then the
  * forcing block's dials (step 2), step 3's blocks' (`assertStep3Dials`), and step 4's to step 7's
  * (`assertStep4Dials` to `assertStep7Dials`).
  */
 function assertDials(tunables: Tunables, where: string): void {
-  const { beatClock, repClock, approach } = tunables.passRush;
+  const { repClock, approach } = tunables.passRush;
   const above0 = (v: unknown, what: string): void => {
     if (!finiteNumber(v) || !(v > 0)) throw new EngineRulesError(`${where}: ${what} must be a finite number above 0, got ${String(v)}`);
   };
@@ -2301,26 +2244,6 @@ function assertDials(tunables: Tunables, where: string): void {
     if (min > max) throw new EngineRulesError(`${where}: ${what} runs from ${String(min)} to ${String(max)}: its minimum is above its maximum`);
   };
   if (approach !== undefined) inOrder(approach.pushMinMargin, approach.pushMaxMargin, "the approach card's PUSH range (passRush.approach)");
-  if (beatClock !== undefined) {
-    above0(beatClock.thetaSeconds, "passRush.beatClock.thetaSeconds");
-    above0(beatClock.shape, "passRush.beatClock.shape");
-    if (!finiteNumber(beatClock.ratingWeight)) throw new EngineRulesError(`${where}: passRush.beatClock.ratingWeight must be a finite number, got ${String(beatClock.ratingWeight)}`);
-    const w = beatClock.pushWindow;
-    if (w !== undefined) {
-      inOrder(w.minMargin, w.maxMargin, "passRush.beatClock.pushWindow");
-      above0(w.lengthSeconds, "passRush.beatClock.pushWindow.lengthSeconds");
-      const step = tunables.clock.tickStepSeconds;
-      const steps = w.lengthSeconds / step;
-      if (!(Math.abs(steps - Math.round(steps)) < 1e-9 && Math.round(steps) >= 2)) {
-        throw new EngineRulesError(`${where}: passRush.beatClock.pushWindow.lengthSeconds must be a whole number of tick steps (${String(step)} s), at least 2, got ${String(w.lengthSeconds)}`);
-      }
-      if (approach !== undefined && (w.minMargin !== approach.pushMinMargin || w.maxMargin !== approach.pushMaxMargin)) {
-        throw new EngineRulesError(
-          `${where}: the push window's margin range (${String(w.minMargin)} to ${String(w.maxMargin)}) is not the approach card's PUSH range (${String(approach.pushMinMargin)} to ${String(approach.pushMaxMargin)}); both name the same POWER reps (ADR-089 §4.0, §4.1.1)`,
-        );
-      }
-    }
-  }
   if (repClock !== undefined) above0(repClock.fullExpressionSeconds, "passRush.repClock.fullExpressionSeconds");
   assertForcing(tunables, where);
   assertStep3Dials(tunables, where);
@@ -2636,8 +2559,8 @@ function assertStep7Dials(tunables: Tunables, where: string): void {
 
 /**
  * ADR-089 distance build (AM-23): the places block's dials, checked here as the engine checks them once a play (`checkPlaces` in
- * `sim/pocketRules.ts`, off the barrel, so restated, Iron Rule 1), in the engine's order and with its words: a block clock of
- * shape L (never shape S, kind T or legacy), the free-run block and the late block (the stamp is `checkStamp`'s, which refuses a tree without one first), no held references; the block
+ * `sim/pocketRules.ts`, off the barrel, so restated, Iron Rule 1), in the engine's order and with its words: the block clock
+ * (never kind T or legacy), the free-run block and the late block (the stamp is `checkStamp`'s, which refuses a tree without one first), no held references; the block
  * an object with no key it does not have; the two depth tables and the two pile rows exactly their MEASURED values; every
  * other dial above 0 (`dominanceYardsPerStep` 0 or more); then each sub-leaf by its own needs: `pressure` needs the registration
  * LOOKS, `pocket.forcing` PER_RUSHER, the cone, and a felt horizon not below `arrival.collapsingWithinSeconds`; `push` needs the
@@ -2650,9 +2573,7 @@ function assertPlacesDials(tunables: Tunables, where: string): void {
     throw new EngineRulesError(`${where}: ${message}`);
   };
   const block: unknown = tunables.pocket.places;
-  const { beatClock, repClock } = tunables.passRush;
-  if (beatClock === undefined && repClock === undefined) fail(`${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
-  if (repClock === undefined) fail(`${PLACES_BLOCK} on shape S (passRush.beatClock): the places are read on shape L (passRush.repClock) only`);
+  if (tunables.passRush.repClock === undefined) fail(`${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
   if (tunables.blitzPickup.freeRun === undefined) {
     fail(`${PLACES_BLOCK} without the free-run block (blitzPickup.freeRun): the runner's ratings, top speed and reach are that block's`);
   }
@@ -3325,6 +3246,8 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
   if (base.engineRules !== undefined) {
     throw new EngineRulesError(`${where}: the base already carries the rules stamp ${base.engineRules.name}; a bundle is stamped once`);
   }
+  assertNoBeatClock(base, where);
+  if ("beatClock" in blocks) refuseShapeS(`${where}: an overlay naming passRush.beatClock`);
   const already = blocksOf(base);
   if (already.length > 0) {
     throw new EngineRulesError(`${where}: the base already carries ${already.join(", ")}; a bundle's blocks come from its overlay`);
@@ -3383,6 +3306,7 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
  * Returns the tunables, for chaining.
  */
 export function checkStamp(tunables: Tunables, rules: StampedRules, where = "checkStamp", petitions: StampPetitions = {}): Tunables {
+  assertNoBeatClock(tunables, where);
   const stamp = tunables.engineRules;
   const blocks = blocksOf(tunables);
   if (rules === LEGACY_RULES) {
@@ -3546,100 +3470,24 @@ export function step4Refusal(tunables: Tunables, petitions: Step4Petitions = {})
   );
 }
 
-/** Why a rules name is not played in this build (`step4Refusal`, then `step6Refusal`, then `step7Refusal`, of its bundle), or `undefined`. */
-export function rulesRefusal(rules: EngineRules): string | undefined {
+/** Why a rules name is not played in this build (a shape S name; else `step4Refusal`, `step6Refusal`, then `step7Refusal`, of its bundle), or `undefined`. */
+export function rulesRefusal(rules: StampedRules): string | undefined {
+  if (isShapeSRules(rules)) return shapeSRefusal(`engine rules ${rules}`);
   const tunables = rulesTunables(rules);
   return step4Refusal(tunables) ?? step6Refusal(tunables) ?? step7Refusal(tunables);
 }
 
-let designBundle: Tunables | undefined;
-let stepTwoBundle: Tunables | undefined;
-let stepThreeBundle: Tunables | undefined;
-let stepFourBundle: Tunables | undefined;
-let stepFiveABundle: Tunables | undefined;
 let stepFiveBBundle: Tunables | undefined;
-let stepSixBundle: Tunables | undefined;
-let stepSevenBundle: Tunables | undefined;
-
-/** `pocket-1.s1` on `DEFAULT_TUNABLES`, built once, its digest checked against the recorded literal. */
-function pocket1s1(): Tunables {
-  if (designBundle !== undefined) return designBundle;
-  const bundle = withOverlay(DEFAULT_TUNABLES, POCKET_1_S1_RULES, POCKET_1_S1_OVERLAY);
-  const digest = bundle.engineRules?.overlayDigest;
-  if (digest !== POCKET_1_S1_DIGEST) {
-    throw new EngineRulesError(
-      `${POCKET_1_S1_RULES} digests to ${String(digest)} on this build, not the recorded ${POCKET_1_S1_DIGEST}: re-record POCKET_1_S1_DIGEST, or name the changed rules anew (K24, S-9)`,
-    );
-  }
-  designBundle = bundle;
-  return bundle;
-}
-
-/**
- * `pocket-1.s2` on `DEFAULT_TUNABLES` (plan §1.8): Half and Follows applied to the base by
- * `applyTunablePatch`, then step 1's blocks and must act per rusher through `withOverlay`; built
- * once, its digest checked against the recorded literal (K24).
- */
-function pocket1s2(): Tunables {
-  if (stepTwoBundle !== undefined) return stepTwoBundle;
-  const bundle = withOverlay(POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S2_RULES, POCKET_1_S1_OVERLAY, POCKET_1_S2_FORCING);
-  const digest = bundle.engineRules?.overlayDigest;
-  if (digest !== POCKET_1_S2_DIGEST) {
-    throw new EngineRulesError(
-      `${POCKET_1_S2_RULES} digests to ${String(digest)} on this build, not the recorded ${POCKET_1_S2_DIGEST}: re-record POCKET_1_S2_DIGEST before step 2 merges, or name the changed rules anew (K24)`,
-    );
-  }
-  stepTwoBundle = bundle;
-  return bundle;
-}
-
-/**
- * `pocket-1.s3` on `DEFAULT_TUNABLES` (plan §2.1), built exactly as `pocket-1.s2` is: Half and Follows
- * applied to the base by `applyTunablePatch`, then `POCKET_1_S3_OVERLAY` (step 1's blocks and step
- * 3's three) and must act per rusher through `withOverlay`; built once, its digest checked against
- * the recorded literal (K24).
- */
-function pocket1s3(): Tunables {
-  if (stepThreeBundle !== undefined) return stepThreeBundle;
-  const bundle = withOverlay(POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S3_RULES, POCKET_1_S3_OVERLAY, POCKET_1_S2_FORCING);
-  const digest = bundle.engineRules?.overlayDigest;
-  if (digest !== POCKET_1_S3_DIGEST) {
-    throw new EngineRulesError(
-      `${POCKET_1_S3_RULES} digests to ${String(digest)} on this build, not the recorded ${POCKET_1_S3_DIGEST}: re-record POCKET_1_S3_DIGEST before step 3 merges, or name the changed rules anew (K24)`,
-    );
-  }
-  stepThreeBundle = bundle;
-  return bundle;
-}
-
-/**
- * `pocket-1.s4` on `DEFAULT_TUNABLES` (plan §1.1), built exactly as `pocket-1.s3` is: Half and Follows
- * applied to the base by `applyTunablePatch`, then `POCKET_1_S4_OVERLAY` (`pocket-1.s3`'s blocks and
- * step 4's two) and must act per rusher through `withOverlay`; built once, its digest checked
- * against the recorded literal (K24). `checkStamp` refused to play it until step 4's lift.
- */
-function pocket1s4(): Tunables {
-  if (stepFourBundle !== undefined) return stepFourBundle;
-  const bundle = withOverlay(POCKET_1_S2_LEAVES.reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S4_RULES, POCKET_1_S4_OVERLAY, POCKET_1_S2_FORCING);
-  const digest = bundle.engineRules?.overlayDigest;
-  if (digest !== POCKET_1_S4_DIGEST) {
-    throw new EngineRulesError(
-      `${POCKET_1_S4_RULES} digests to ${String(digest)} on this build, not the recorded ${POCKET_1_S4_DIGEST}: re-record POCKET_1_S4_DIGEST before step 4 merges, or name the changed rules anew (K24)`,
-    );
-  }
-  stepFourBundle = bundle;
-  return bundle;
-}
 
 /**
  * A step-5 bundle on `DEFAULT_TUNABLES` (plan §1.1), built exactly as `pocket-1.s4` is: Half and
  * Follows and then `leaves` (the three fitted deltas) applied to the base by `applyTunablePatch`, then
- * `overlay` (`POCKET_1_S5A_OVERLAY`, or `pocket-1.s5b`'s from `step5OverlayAt`) and must act per
+ * `overlay` (from `step5OverlayAt`) and must act per
  * rusher through `withOverlay`, stamped `name`. The recipe only: no digest is checked here, so the
  * harness and the tests can build it before its literals are recorded; `rulesTunables` builds the
  * recorded bundles through it and checks their digests.
  */
-export function step5Bundle(name: Step5Rules, leaves: readonly LeafPatch[], overlay: PocketOverlay = POCKET_1_S5A_OVERLAY): Tunables {
+export function step5Bundle(name: Step5Rules, leaves: readonly LeafPatch[], overlay: PocketOverlay): Tunables {
   return withOverlay([...POCKET_1_S2_LEAVES, ...leaves].reduce(applyTunablePatch, DEFAULT_TUNABLES), name, overlay, POCKET_1_S2_FORCING);
 }
 
@@ -3682,25 +3530,6 @@ export function step5RulesRefusal(rules: StampedRules, records: Step5bRecord = r
 }
 
 /**
- * `pocket-1.s5a` on `DEFAULT_TUNABLES` (plan §1.1): `step5Bundle` with the recorded leaves, built once,
- * its digest checked against the recorded literal (K24); refused by name until recorded.
- */
-function pocket1s5a(): Tunables {
-  if (stepFiveABundle !== undefined) return stepFiveABundle;
-  const refusal = step5RulesRefusal(POCKET_1_S5A_RULES);
-  if (refusal !== undefined || POCKET_1_S5A_LEAVES === undefined) throw new EngineRulesError(refusal ?? `${POCKET_1_S5A_RULES} is not recorded`);
-  const bundle = step5Bundle(POCKET_1_S5A_RULES, POCKET_1_S5A_LEAVES);
-  const digest = bundle.engineRules?.overlayDigest;
-  if (digest !== POCKET_1_S5A_DIGEST) {
-    throw new EngineRulesError(
-      `${POCKET_1_S5A_RULES} digests to ${String(digest)} on this build, not the recorded ${String(POCKET_1_S5A_DIGEST)}: re-record POCKET_1_S5A_DIGEST before step 5 merges, or name the changed rules anew (K24)`,
-    );
-  }
-  stepFiveABundle = bundle;
-  return bundle;
-}
-
-/**
  * `pocket-1.s5b` on `DEFAULT_TUNABLES` (plan §1.1): `step5Bundle` with `pocket-1.s5a`'s recorded leaves
  * and the recorded overlay, built once, its digest checked against the recorded literal (K24);
  * refused by name until recorded.
@@ -3721,23 +3550,17 @@ function pocket1s5b(): Tunables {
 }
 
 /**
- * A step-6 bundle on `DEFAULT_TUNABLES` (step-6 plan §1.1), built exactly as `pocket-1.s5a` is: Half and
- * Follows and the 5a fit's three deltas (`POCKET_1_S5A_LEAVES`) applied to the base by
- * `applyTunablePatch`, then `pocket-1.s5a`'s overlay with the outs block `outs` (`step6OverlayWith`)
- * and must act per rusher through `withOverlay`, stamped `pocket-1.s6`. With `POCKET_1_S6_OUTS` (the
- * default) it is `pocket-1.s6` itself; with another block it is a step-6 league arm's, F5 plus its parts
- * (F5's tree is `pocket-1.s5a`'s on the interim clock, S theta 11). The recipe only: no digest is
- * checked here, so the tests and the harness build any step-6 tree with it, and the bundle-record
- * commit read the literal it records (`POCKET_1_S6_DIGEST`) from it; `rulesTunables` checks that
- * literal (K24). Its petitions P9 to P12 and P20 are in contracts since the step-6 lift, so `checkStamp`
- * passes it; a block carrying the unseen answer's leaf is built too, and refused there while P21 is
- * out.
+ * A step-6 tree on `DEFAULT_TUNABLES` on a block clock: Half and Follows and the 5a fit's three deltas
+ * (`POCKET_1_S5A_LEAVES`) applied to the base by `applyTunablePatch`, then `step6OverlayAt(clock, outs)`
+ * (with T6's places when given) and must act per rusher through `withOverlay`, stamped `pocket-1.s6`.
+ * The recipe only: no digest is checked here. A block carrying the unseen answer's leaf is built too,
+ * and refused by `checkStamp` while P21 is out.
  */
-export function step6Bundle(outs: PocketOuts = POCKET_1_S6_OUTS, clock?: Step5Clock, places?: PocketPlaces): Tunables {
+export function step6Bundle(outs: PocketOuts | undefined, clock: Step5Clock, places?: PocketPlaces): Tunables {
   if (POCKET_1_S5A_LEAVES === undefined) {
     throw new EngineRulesError(`${POCKET_1_S6_RULES} is ${POCKET_1_S5A_RULES}'s bundle with the outs, and ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES) are not recorded`);
   }
-  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S6_RULES, withPlaces(clock === undefined ? step6OverlayWith(outs) : step6OverlayAt(clock, outs), places), POCKET_1_S2_FORCING);
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S6_RULES, withPlaces(step6OverlayAt(clock, outs), places), POCKET_1_S2_FORCING);
 }
 
 /** `overlay` with `pocket.places` added (T6's distance pieces on step 6's tree, AM-25), or `overlay` itself without them. */
@@ -3766,25 +3589,6 @@ export function step6RulesRefusal(rules: StampedRules, records: Step6Records = r
   return rules === POCKET_1_S6_RULES && records.digest === undefined ? POCKET_1_S6_REFUSAL : undefined;
 }
 
-/**
- * `pocket-1.s6` on `DEFAULT_TUNABLES` (step-6 plan §1.1): `step6Bundle` with `POCKET_1_S6_OUTS`, built
- * once, its digest checked against the recorded literal (K24); refused by name until recorded.
- */
-function pocket1s6(): Tunables {
-  if (stepSixBundle !== undefined) return stepSixBundle;
-  const refusal = step6RulesRefusal(POCKET_1_S6_RULES);
-  if (refusal !== undefined) throw new EngineRulesError(refusal);
-  const bundle = step6Bundle();
-  const digest = bundle.engineRules?.overlayDigest;
-  if (digest !== POCKET_1_S6_DIGEST) {
-    throw new EngineRulesError(
-      `${POCKET_1_S6_RULES} digests to ${String(digest)} on this build, not the recorded ${String(POCKET_1_S6_DIGEST)}: re-record POCKET_1_S6_DIGEST before step 6 merges, or name the changed rules anew (K24)`,
-    );
-  }
-  stepSixBundle = bundle;
-  return bundle;
-}
-
 /** The record `pocket-1.s7`'s name waits on (step-7 plan §1.1): its overlay digest, once recorded. */
 export interface Step7Records {
   readonly digest?: string;
@@ -3806,81 +3610,40 @@ export function step7RulesRefusal(rules: StampedRules, records: Step7Records = r
 }
 
 /**
- * `pocket-1.s7` on `DEFAULT_TUNABLES` (step-7 plan §1.1): `step7Bundle` with the design blocks, built
- * once, its digest checked against the recorded literal (K24); refused by name until recorded.
- */
-function pocket1s7(): Tunables {
-  if (stepSevenBundle !== undefined) return stepSevenBundle;
-  const refusal = step7RulesRefusal(POCKET_1_S7_RULES);
-  if (refusal !== undefined) throw new EngineRulesError(refusal);
-  const bundle = step7Bundle();
-  const digest = bundle.engineRules?.overlayDigest;
-  if (digest !== POCKET_1_S7_DIGEST) {
-    throw new EngineRulesError(
-      `${POCKET_1_S7_RULES} digests to ${String(digest)} on this build, not the recorded ${String(POCKET_1_S7_DIGEST)}: re-record POCKET_1_S7_DIGEST before step 7 merges, or name the changed rules anew (K24)`,
-    );
-  }
-  stepSevenBundle = bundle;
-  return bundle;
-}
-
-/**
- * A step-7 bundle on `DEFAULT_TUNABLES` (step-7 plan §1.1, §3.2 K1), built exactly as `pocket-1.s6` is
- * (`step6Bundle`'s pattern): Half and Follows and the 5a fit's three deltas (`POCKET_1_S5A_LEAVES`)
- * applied to the base by `applyTunablePatch`, then `pocket-1.s5a`'s overlay with the blocks `blocks`
- * (`step7OverlayWith`: the outs, and the sight and feel blocks when given), through `withOverlay`,
- * stamped `pocket-1.s7`. With the design blocks (the default, `step7DesignBlocks`: `POCKET_1_S7_OUTS`,
- * `POCKET_1_S7_SIGHT` and `POCKET_1_S7_FEEL`, the feel block on the owner's recommended answers,
- * ONE_RATING and CALL) it is `pocket-1.s7` itself; with other blocks it is a step-7 arm's tree. The
- * default is refused before it is built while the look target is unmeasured
- * (`POCKET_1_S7_LOOK_TARGET_REFUSAL`): no number is guessed for it. The recipe only: no digest is
+ * A step-7 tree on `DEFAULT_TUNABLES` on a block clock, built as `step6Bundle` is: Half and Follows and
+ * the 5a fit's three deltas, then `step7OverlayAt(blocks, clock)` (the outs, and the sight and feel
+ * blocks when given), through `withOverlay`, stamped `pocket-1.s7`. The recipe only: no digest is
  * checked here, and a tree carrying a leaf whose petition is out is refused by `checkStamp`
- * (`step7Refusal`, and `step6Refusal` for the unseen blocked catcher while P21 is out). `clock` puts the
- * tree on another block clock (`step7OverlayAt`; relocated 5b's grid points): on shape L the sight and
+ * (`step7Refusal`, and `step6Refusal` for the unseen blocked catcher while P21 is out). The sight and
  * feel blocks are refused here, by the engine's words, until `STEP7_ON_L_BUILT` (`lift` is a test's seam).
  */
-export function step7Bundle(blocks: Step7Blocks = step7DesignBlocks(), clock?: Step5Clock, lift: Pick<StampPetitions, "STEP7_ON_L"> = {}): Tunables {
+export function step7Bundle(blocks: Step7Blocks, clock: Step5Clock, lift: Pick<StampPetitions, "STEP7_ON_L"> = {}): Tunables {
   if (POCKET_1_S5A_LEAVES === undefined) {
     throw new EngineRulesError(`${POCKET_1_S7_RULES} is ${POCKET_1_S6_RULES}'s bundle with sight and feel, and ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES) are not recorded`);
   }
-  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, clock === undefined ? step7OverlayWith(blocks) : step7OverlayAt(blocks, clock), POCKET_1_S2_FORCING, lift);
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, step7OverlayAt(blocks, clock), POCKET_1_S2_FORCING, lift);
 }
 
 /**
  * What a rules name plays: `legacy` is `DEFAULT_TUNABLES` itself (the same reference, so a legacy
- * run's tunables, digests and stream are today's by construction); `pocket-1.s1`, `pocket-1.s2`,
- * `pocket-1.s3` and `pocket-1.s4` are their design bundles, deep-frozen and stamped (`pocket-1.s4`
- * built, and refused by `checkStamp` until its petitions are in contracts). `pocket-1.s5a` is its
- * recorded bundle (the fit commit); `pocket-1.s5b` is its recorded bundle (the selection commit,
- * ADR-089 M.12 R31: F0, `POCKET_1_S5B_OVERLAY` at `POCKET_1_S5B_DIGEST`). `pocket-1.s6` is its recorded bundle (step 6's bundle-record commit,
- * step-6 plan §10.1 item 9): `step6Bundle` with `POCKET_1_S6_OUTS`, at `POCKET_1_S6_DIGEST`. Before
- * that commit it was refused by name (`POCKET_1_S6_REFUSAL`, `step6RulesRefusal`) before any bundle
- * was built (step-6 plan §1.1). `pocket-1.s7`, a stamped name since K1 whose bundle is `step7Bundle`,
- * is its recorded bundle since step 7's bundle-record commit (step-7 plan §1.1, §10.1 item 12), at
- * `POCKET_1_S7_DIGEST`; before that commit it was refused by name (`POCKET_1_S7_REFUSAL`) on the first
- * line, so no run, export or save was stamped with a digest that later moved.
+ * run's tunables, digests and stream are today's by construction); `pocket-1.s5b` is its recorded
+ * bundle (ADR-089 M.12 R31: F0, `POCKET_1_S5B_OVERLAY` at `POCKET_1_S5B_DIGEST`), deep-frozen and
+ * stamped. A shape S name (`SHAPE_S_RULES`) is refused by name.
  */
 export function rulesTunables(rules: StampedRules): Tunables {
-  if (rules === POCKET_1_S7_RULES) return pocket1s7();
-  if (rules === POCKET_1_S6_RULES) return pocket1s6();
+  if (isShapeSRules(rules)) refuseShapeS(`engine rules ${rules}`);
   if (rules === LEGACY_RULES) return DEFAULT_TUNABLES;
-  if (rules === POCKET_1_S1_RULES) return pocket1s1();
-  if (rules === POCKET_1_S2_RULES) return pocket1s2();
-  if (rules === POCKET_1_S3_RULES) return pocket1s3();
-  if (rules === POCKET_1_S4_RULES) return pocket1s4();
-  if (rules === POCKET_1_S5A_RULES) return pocket1s5a();
   if (rules === POCKET_1_S5B_RULES) return pocket1s5b();
-  const unhandled: never = rules;
-  throw new EngineRulesError(`no bundle for engine rules ${String(unhandled)}`);
+  throw new EngineRulesError(`no bundle for engine rules ${String(rules)}`);
 }
 
 /**
  * The overlay digest of a rules bundle: none for `legacy`, which is no overlay; the recorded literal
- * for `pocket-1.s1`, `pocket-1.s2`, `pocket-1.s3`, `pocket-1.s4`, `pocket-1.s5a`, `pocket-1.s6` and `pocket-1.s7`.
+ * for every other name, the shape S names' included (records; nothing plays them).
  * When a later step adds a bundle, the `never` below stops compiling until its overlay's digest is
  * recorded here.
  */
-export function engineRulesDigestOf(rules: EngineRules): string | undefined {
+export function engineRulesDigestOf(rules: StampedRules): string | undefined {
   if (rules === LEGACY_RULES) return undefined;
   if (rules === POCKET_1_S1_RULES) return POCKET_1_S1_DIGEST;
   if (rules === POCKET_1_S2_RULES) return POCKET_1_S2_DIGEST;
@@ -3941,6 +3704,8 @@ export function rulesOfSave(playedWith: { readonly engineRules?: string } | unde
   const value = playedWith?.engineRules;
   if (value === undefined || value === LEGACY_RULES) return LEGACY_RULES;
   const at = value.lastIndexOf("@");
+  const named = at < 0 ? value : value.slice(0, at);
+  if (isShapeSRules(named)) refuseShapeS(`This save was played with engine rules ${named}, which`);
   if (at < 0 && isEngineRules(value)) {
     throw new EngineRulesError(
       `This save was played with engine rules ${value} and carries no overlay digest; a save of non-legacy rules is stamped <name>@<digest>`,

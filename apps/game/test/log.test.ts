@@ -96,8 +96,8 @@ describe("readBoxScore", () => {
 });
 
 // ADR-089 §9: the pocket fix adds kinds this viewer has never seen: a CHECK kind (`pass_rush_beat`,
-// P2), an event (`QB_HIT`, P7) and two decision choices (`SLIDE_POCKET`, `SIDESTEP`; P14, P15). The
-// design says they render as skipped unknown kinds rather than crash (INFERRED from this file's
+// which the contracts do not have), an event (`QB_HIT`, P7) and two decision choices
+// (`SLIDE_POCKET`, `SIDESTEP`; P14, P15). The design says they render as skipped unknown kinds rather than crash (INFERRED from this file's
 // header); `ui-layout` confirmed it here at step 0. They are built loosely, as a newer engine's file
 // would carry them, because the contracts did not have them then. Since ADR-089 step 4 (P7 in
 // contracts) the log words a `QB_HIT`; the step-4 describe below builds them as contracts have them.

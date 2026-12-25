@@ -27,7 +27,6 @@ import {
   J0LH_TUNABLES,
   J10L_TUNABLES,
   JFLH_TUNABLES,
-  J0_TUNABLES,
   LOOKS_FILED,
   ONE_ROLL_FILED,
   SIGHT_FILED,
@@ -191,7 +190,6 @@ describe("the book's cone seam: the man's line and his side", () => {
     return new SightBook({
       tunables: DEFAULT_TUNABLES,
       registration: LOOKS_FILED,
-      shape: "L",
       cone: { tunables: CONE, readNow: () => read, snap },
       qb,
       sightRng: createRng("cone-seam", "sight"),
@@ -289,21 +287,20 @@ describe("refused before the first die", () => {
     expect(() => pocketRulesUnder(withoutCone(t), { ...GRANTED_S7_L, P28A: false })).not.toThrow();
   });
 
-  it("the leaf plays under LOOKS on shape L and on shape S", () => {
-    expect(pocketRulesUnder(withCone(J0L_TUNABLES), GRANTED_S7_L).kind).toBe("L");
-    const s = pocketRulesUnder(withCone(J0_TUNABLES), GRANTED_S7_L);
-    expect(s.kind).toBe("S");
-    if (s.kind === "S") expect(s.sight?.cone).toEqual(CONE);
+  it("the leaf plays under LOOKS on the block clock", () => {
+    const s = pocketRulesUnder(withCone(J0L_TUNABLES), GRANTED_S7_L);
+    expect(s.kind).toBe("L");
+    if (s.kind === "L") expect(s.sight?.cone).toEqual(CONE);
   });
 
-  it("under ONE_ROLL, FIRST_LOOK and no registration, on both shapes", () => {
+  it("under ONE_ROLL, FIRST_LOOK and no registration", () => {
     const oneRoll = withStep7(J10L_TUNABLES, { sight: { registration: ONE_ROLL_FILED, cone: CONE } });
     expect(refusal(oneRoll)).toContain("pocket.sight.cone under pocket.sight.registration ONE_ROLL");
     const first = withStep7(J0L_TUNABLES, { sight: { registration: FIRST_LOOK, cone: CONE } });
     expect(refusal(first)).toContain("pocket.sight.registration FIRST_LOOK");
     const none = withStep7(J0L_TUNABLES, { sight: { cone: CONE } });
     expect(refusal(none)).toContain("no pocket.sight.registration");
-    const sNone = withStep7(J0_TUNABLES, { sight: { cone: CONE } });
+    const sNone = withStep7(J0L_TUNABLES, { sight: { cone: CONE } });
     expect(refusal(sNone)).toContain("no pocket.sight.registration");
   });
 
@@ -328,7 +325,7 @@ describe("refused before the first die", () => {
   it("the leaf is in no default tree and no digest: DEFAULT_TUNABLES carries no sight block", () => {
     expect("sight" in DEFAULT_TUNABLES.pocket).toBe(false);
     expect(JSON.stringify(DEFAULT_TUNABLES)).not.toContain("middleHalfWidthYards");
-    for (const t of [J0L_TUNABLES, J0LH_TUNABLES, JFLH_TUNABLES, J0_TUNABLES]) {
+    for (const t of [J0L_TUNABLES, J0LH_TUNABLES, JFLH_TUNABLES]) {
       expect(JSON.stringify(t)).not.toContain("middleHalfWidthYards");
     }
   });
