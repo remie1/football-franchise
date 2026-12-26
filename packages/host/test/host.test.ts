@@ -120,9 +120,11 @@ describe("the game host plays a season (ADR-098 S1)", () => {
       expect(seen).toEqual(shown[window]);
       expect(look(host, window, { team })).toEqual(look(host, window));
     }
-    // Yours may be changed; nobody else's can be, whoever holds the duty.
+    // Yours may be changed; nobody else's can be, whoever holds the duty, and nobody tells you what their coaches make of them.
     const chart = look(host, "DEPTH_CHART", { team: other });
-    expect(chart).toEqual({ ...depthChartView(theirs), editable: false });
+    const { orders, ...rest } = depthChartView(theirs);
+    expect(orders).toBeDefined();
+    expect(chart).toEqual({ ...rest, editable: false });
     expect(look(host, "DEPTH_CHART").editable).toBe(true);
     const nobody = { kind: "ERROR", message: "There is no team T99 in this league." };
     for (const window of ["SCHEDULE", "ROSTER", "DEPTH_CHART"] as const) expect(host.handle({ kind: "VIEW", window, team: "T99" as TeamId })).toEqual(nobody);

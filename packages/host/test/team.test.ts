@@ -262,7 +262,7 @@ describe("the film (H12)", () => {
 describe("what the Building's windows say", () => {
   const asked = TEAMS.flatMap((id) => ["ROSTER", "DEPTH_CHART", "STAFF", "TEAM_LOG"].map((window) => ({ kind: "VIEW", window, team: id }) as unknown as HostCommand));
 
-  it("is what the league knows: these fields and no others, so no ratings, no feelings, nothing of what an injury costs a man for good", () => {
+  it("is what the league knows and what your own coordinators tell you: these fields and no others, so no ratings, no feelings, nothing of what an injury costs a man for good", () => {
     expectNoRatings(host, asked);
     const fields = new Set<string>();
     const note = (v: unknown): void => {
@@ -274,11 +274,11 @@ describe("what the Building's windows say", () => {
     };
     for (const command of asked) note((host.handle(command) as { view: { view: unknown } }).view.view);
     expect([...fields].sort()).toEqual([
-      "age", "at", "back", "championships", "city", "coaches", "colors", "day", "down", "draft", "editable", "employer", "fillsIn", "from",
-      "heightIn", "injuries", "injury", "jobs", "kind", "level", "lineup", "losses", "man", "mark", "men", "name", "notes", "number", "phase",
-      "pick", "player", "players", "playoffs", "plays", "position", "positions", "primary", "record", "role", "round", "scheme", "season",
-      "secondary", "since", "spot", "staff", "status", "team", "through", "ties", "to", "unit", "up", "week", "weeks", "weightLb", "what",
-      "where", "why", "wins", "year", "you",
+      "age", "at", "back", "championships", "city", "coach", "coaches", "colors", "day", "down", "draft", "editable", "employer", "fillsIn",
+      "from", "games", "gap", "heightIn", "injuries", "injury", "jobs", "kind", "level", "lineup", "losses", "man", "mark", "men", "name",
+      "notes", "number", "orders", "others", "phase", "pick", "place", "player", "players", "playoffs", "plays", "position", "positions",
+      "practice", "primary", "record", "role", "round", "says", "scheme", "season", "secondary", "since", "spot", "staff", "status", "team",
+      "through", "ties", "to", "unit", "up", "week", "weeks", "weightLb", "what", "where", "why", "wins", "year", "you", "yours",
     ]);
   });
 
