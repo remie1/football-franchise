@@ -1,5 +1,5 @@
 /**
- * THE pocket-1.s6l AND pocket-1.s7l STREAM PINS (ADR-089 plan step 3; the naming commit's R-1).
+ * THE pocket-1.s6l, pocket-1.s7l AND pocket-1.s7j STREAM PINS (ADR-089 plan step 3 and M.17 R50; each naming commit's R-1).
  *
  * `POCKET_1_S6L_DIGEST` and `POCKET_1_S7L_DIGEST` pin the dials of the two named 6-second builds (H0W's tree and
  * JFW's, which is T6's), not the code that plays them. These pins hold the code: the golden 50 games a league
@@ -17,8 +17,16 @@
  * The suite (`test/pocketNamedPins.test.ts`) plays the first 10 games a league and checks their folds (`first10`);
  * under `FF_POCKET_ON=1` it plays all 50 and checks the 50-game folds too.
  *
+ * `POCKET_1_S7J_PINS` (M.17 R50, AM-27) hold `pocket-1.s7j`, the quarterback's judgment build, the same way. MEASURED at
+ * b21179b5 (a clean tree; source fingerprint `0c9eb38709f6cdb5`) on Node v22.23.5 by the judgment's R-1: `pocket --
+ * --judgment --digests --out <file>` in two processes, whose outputs are byte-identical (sha256
+ * `8f01ba3e751b90ba73df098f8a4bcd7442f95122612b8ae20e1b813d32820def`). The folds are that output's `arms.Q1`, and R-1
+ * checked that the name plays the harness's own Q1 on all 50 games a league with the rules name set aside.
+ * `test/pocketNamedPins.test.ts` plays them with the other two.
+ *
  * THE RULE (as `s5bPins.ts`). After merge, these pins, `POCKET_1_S6L_DIGEST` and `POCKET_1_S7L_DIGEST` are never
- * re-recorded under `pocket-1.s6l` or `pocket-1.s7l`; a change that moves any of them takes a new rules name with
+ * re-recorded under `pocket-1.s6l` or `pocket-1.s7l` (nor `pocket-1.s7j`'s pins and `POCKET_1_S7J_DIGEST` under its
+ * name); a change that moves any of them takes a new rules name with
  * its own pins. Before merge only, a review-round fix may re-record them in a named commit.
  */
 import type { CallerVersion } from "../caller/anticipate.js";
@@ -27,6 +35,9 @@ import type { S1PinFolds, S1PinLeague } from "./s1Pins.js";
 
 /** The tree the pins were measured at: where R-1 ran, the naming commit. */
 export const POCKET_1_NAMED_PINS_MEASURED_AT = "d8a47df4";
+
+/** The tree `pocket-1.s7j`'s pins were measured at: the commit that named it. */
+export const POCKET_1_S7J_PINS_MEASURED_AT = "b21179b5";
 
 /** What the named builds' pins strip before digesting: nothing. */
 export const POCKET_1_NAMED_PIN_STRIP: readonly StripEntry[] = Object.freeze([]);
@@ -75,5 +86,21 @@ export const POCKET_1_S7L_PINS: NamedPins<"pocket-1.s7l", "JFW"> = Object.freeze
   leagues: Object.freeze({
     flat: league("bc43ba05", "6665b4bd", 477_412, folds("45f8f0fd", "9bee0491", 97_166)),
     gen: league("1357ab13", "d84fda0c", 493_651, folds("e57cc731", "db3e5876", 100_612)),
+  }),
+});
+
+export const POCKET_1_S7J_PINS: NamedPins<"pocket-1.s7j", "Q1"> = Object.freeze({
+  rules: "pocket-1.s7j",
+  caller: "v7",
+  measuredAt: POCKET_1_S7J_PINS_MEASURED_AT,
+  node: "v22.23.5",
+  stamp: Object.freeze({
+    harnessArm: "Q1",
+    overlayDigest: "fnv1a:17417696",
+    tunablesDigest: "fnv1a:d4409a89",
+  }),
+  leagues: Object.freeze({
+    flat: league("06805b34", "ff5514a6", 453_247, folds("6e512faf", "02a6970e", 89_817)),
+    gen: league("7fb24d56", "bf0de111", 475_273, folds("91cf9cd4", "668b80ad", 94_994)),
   }),
 });

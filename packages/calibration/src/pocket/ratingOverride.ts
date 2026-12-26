@@ -26,6 +26,9 @@
  * included). `slot` picks one of the role's men by position in that list (EDGE slot 0 is the first
  * end).
  *
+ * ALL_QB is AM-27's (ADR-089 M.17 R50, the judgment's probes): every player listed at QB on the roster the team brings,
+ * backups included, where QB is the quarterback in the personnel alone.
+ *
  * DEFENSE is ADR-089 step 6's (step-6 plan §5.1, arm H15: "every defender's Speed +10", capped at 99
  * by `setAttr`'s clamp). CHOSEN as the whole defense, coverage included, because the escape's pursuer
  * term reads any card rusher, blitzers included, so a role of the rushers alone would miss a blitzing
@@ -55,7 +58,7 @@ import { canonicalise } from "../harness/digest.js";
 import { registryAttr } from "./freeRun.js";
 import { fnv1a } from "./golden.js";
 
-export const OVERRIDE_ROLES = ["ALL", "QB", "EDGE", "INTERIOR", "RUSHER", "DEFENSE"] as const;
+export const OVERRIDE_ROLES = ["ALL", "QB", "EDGE", "INTERIOR", "RUSHER", "DEFENSE", "ALL_QB"] as const;
 export type OverrideRole = (typeof OVERRIDE_ROLES)[number];
 export const OVERRIDE_SIDES = ["HOME", "AWAY", "BOTH"] as const;
 export type OverrideSide = (typeof OVERRIDE_SIDES)[number];
@@ -138,6 +141,10 @@ function roleOf(team: TeamSnapshot, role: OverrideRole): readonly string[] {
   switch (role) {
     case "ALL":
       return Object.keys(team.players);
+    case "ALL_QB":
+      return Object.entries(team.players)
+        .filter(([, p]) => p.bio.position === "QB")
+        .map(([id]) => id);
     case "QB":
       return [String(team.offense.quarterback)];
     case "EDGE":

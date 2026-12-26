@@ -1695,6 +1695,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
   const log = (line: string): void => {
     process.stderr.write(`${line}\n`);
   };
+  // ADR-089 M.17's judgment (AM-27): its own lane too, read before `--digests` is anyone else's.
+  if (argv.includes("--judgment")) {
+    const { judgmentCommand } = await import("./judgmentCommand.js");
+    judgmentCommand(argv, log);
+    return;
+  }
   // R-1 for the named 6-second builds (pocket-1.s6l, pocket-1.s7l): its own lane, not a step's.
   if (argv.includes("--named")) {
     const { namedDigestsCommand } = await import("./namedDigests.js");
