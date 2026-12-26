@@ -93,6 +93,8 @@ What a place needs: one picture for each light (day, gray, night) in exactly the
 
 The League's table (ADR-107) lies flat and needs less: the table by day and at night in exactly the same frame, one map with the black water (blue) over the cities' lights (red), and a picture of clouds for the mist when it rains. The discs, their wires and the threads of light are drawn by the game, so a changed logo needs no new picture.
 
+The Stadium (ADR-108) is one photo from one seat, with 22 men drawn into it. It needs the photo with its painted field taken out (the game paints its own, in the home team's colors), the place, direction and lens of its camera, measured from its yard lines, and one map each of where the sun falls on the field and how far away every seat is. The near goal posts are cut out, and the people in the row in front are a film that ends where it starts.
+
 **The team's color.** Whatever carries the home team's color in a picture is made in one telling paint, and the game puts the team's color there (ADR-106 D10). The Office has green steel, a green wall, green practice shirts, and dark blue on the home team and its crowd. Keep to one paint for one thing in every light, keep that tint off everything else in the picture, and leave the visitors white. What the game looks for is listed beside the picture's file name (`apps/game/src/scenes/office.ts`).
 
 Nothing in a picture may read as a real team, college, company or person. Look at every sign, shirt, book and screen at full size before a picture goes in.
