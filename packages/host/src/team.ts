@@ -1,14 +1,16 @@
 /**
- * ADR-107 H6 and ADR-109 H10-H12: one team's men and coaches as the host hands them to the screens, read off the save:
- * the roster with its injury report, the depth chart with the lineup of the next game, the season's log, the staff's
- * résumés. All of it public in the league: no ratings (ADR-098 §4), never what an injury costs a man for good (ADR-087
- * §7), nor how anybody feels. And no number the host would have to work out by a domain's rules: contracts' cap hits
- * wait until franchise hands one.
+ * ADR-107 H6, ADR-109 H10-H12 and ADR-110 H13: one team's men and coaches as the host hands them to the screens, read off
+ * the save: the roster with its injury report, the depth chart with the lineup of the next game and your orders, the
+ * season's log, the staff's résumés. All of it public in the league, but for what your own coordinators tell you: no
+ * ratings (ADR-098 §4), never what an injury costs a man for good (ADR-087 §7), nor how anybody feels. And no number the
+ * host would have to work out by a domain's rules: contracts' cap hits wait until franchise hands one.
  */
 import type {
+  CalendarStamp,
   CoachJob,
   CoachRow,
   DepthChartView,
+  FranchiseEvent,
   GameKind,
   InjuryNote,
   LineupSpot,
@@ -16,6 +18,7 @@ import type {
   PlayerId,
   PlayerState,
   Position,
+  PositionOrder,
   RosterRow,
   RosterView,
   SaveFile,
@@ -29,6 +32,7 @@ import type {
   TeamNote,
 } from "@ff/contracts";
 import { nextLineup } from "@ff/calibration/host";
+import { lineupOrders } from "@ff/franchise";
 import { campaignOf, teamLabel, teamOf } from "./views.js";
 
 type People = ReadonlyMap<PlayerId, PlayerState>;
@@ -97,12 +101,28 @@ function lineupOf(team: Team, people: People): LineupSpot[] {
   });
 }
 
+/** Why you cannot set your team's lineup, in plain words; nothing when it is yours to set. */
+export function notYours(save: SaveFile): string | undefined {
+  const { duties, unlocked } = campaignOf(save);
+  if (duties.find((d) => d.duty === "ROSTER")?.holder !== "YOU" || !unlocked.includes("ROSTER")) return "Your head coach sets the lineup.";
+  // Its squads are rebuilt from the seed whenever it is carried on.
+  return save.world.development === undefined ? "This franchise began before men could get hurt, and its lineup stays as it is." : undefined;
+}
+
+/** ADR-110: your order at every position, and what the coach of that side makes of the men (H13). */
+function ordersOf(save: SaveFile, team: TeamId): PositionOrder[] {
+  const staff = new Map(save.world.staff.map((s) => [s.id, s]));
+  return lineupOrders(save, team).positions.map(({ position, yours, coach, men, others }) => {
+    const c = coach === undefined ? undefined : staff.get(coach);
+    return { position, yours, ...(c === undefined ? {} : { coach: { role: c.role, name: c.displayName } }), men, others };
+  });
+}
+
 /** A team's depth chart (H6) and the lineup of its next game (H12): yours unless another is named. Only your own can ever be changed. */
 export function depthChartView(save: SaveFile, team: TeamId = campaignOf(save).team): DepthChartView {
-  const c = campaignOf(save);
   const t = teamOf(save, team);
   const people = peopleOf(save);
-  const roster = c.duties.find((d) => d.duty === "ROSTER");
+  const editable = team === campaignOf(save).team && notYours(save) === undefined;
   return {
     team: teamLabel(t),
     positions: (Object.entries(t.depthChart) as [Position, PlayerId[] | undefined][]).map(([position, ids]) => ({
@@ -112,8 +132,9 @@ export function depthChartView(save: SaveFile, team: TeamId = campaignOf(save).t
         return p === undefined ? [] : [{ player: p.bio.id, name: p.bio.displayName }];
       }),
     })),
-    editable: team === c.team && roster?.holder === "YOU" && c.unlocked.includes("ROSTER"),
+    editable,
     lineup: lineupOf(t, people),
+    ...(editable ? { orders: ordersOf(save, team) } : {}),
   };
 }
 
@@ -122,10 +143,11 @@ export function depthChartView(save: SaveFile, team: TeamId = campaignOf(save).t
 /**
  * A team's season as everybody was told it (H12), from the players' weekly steps: who went down and who is back, who
  * starts now and why, who won an open spot, who was signed. A man's return is told, never what the injury took from him.
+ * Of your own team it holds too what you have decided and nobody has been told (H13).
  */
 export function teamLogView(save: SaveFile, team: TeamId = campaignOf(save).team): TeamLogView {
   const t = teamOf(save, team);
-  const { development } = save.world;
+  const { calendar, world: { development } } = save;
   const people = peopleOf(save);
   const man = (id: PlayerId | undefined): ManName | undefined => {
     const p = id === undefined ? undefined : people.get(id);
@@ -141,7 +163,7 @@ export function teamLogView(save: SaveFile, team: TeamId = campaignOf(save).team
 
   /** The men who are missing time, wherever they are, and with what. */
   const out = new Map<PlayerId, string>();
-  const told = (e: (typeof events)[number]["event"]): TeamNote | undefined => {
+  const told = (e: FranchiseEvent): TeamNote | undefined => {
     switch (e.type) {
       case "INJURY_OCCURRED": {
         const { player, kind, setting, band, weeks } = e.payload;
@@ -188,12 +210,21 @@ export function teamLogView(save: SaveFile, team: TeamId = campaignOf(save).team
   };
 
   const weeks: TeamLogView["weeks"] = [];
+  // Games are on a week's last day: what happens before it belongs to the week whose games are over (ADR-110 D8).
+  const add = (at: CalendarStamp, note: TeamNote): void => {
+    const last = weeks.at(-1);
+    if (last !== undefined && (at.day < 7 || (last.at.phase === at.phase && last.at.week === at.week))) last.notes.push(note);
+    else weeks.push({ at, notes: [note] });
+  };
   for (const { at, event } of events) {
     const note = told(event);
-    if (note === undefined) continue;
-    const last = weeks.at(-1);
-    if (last !== undefined && last.at.phase === at.phase && last.at.week === at.week) last.notes.push(note);
-    else weeks.push({ at, notes: [note] });
+    if (note !== undefined) add(at, note);
+  }
+  if (team === campaignOf(save).team && notYours(save) === undefined) {
+    for (const event of lineupOrders(save, team).untold) {
+      const note = told(event);
+      if (note?.kind === "LINEUP" || note?.kind === "SPOT_WON") add(calendar, { ...note, untold: true });
+    }
   }
   return { team: teamLabel(t), injuries: development !== undefined, weeks };
 }

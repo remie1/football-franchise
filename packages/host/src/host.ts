@@ -8,7 +8,7 @@
  * S1 plays the made-up league (`buildLeague`): the stand-in league cannot be saved yet (ADR-088 R5,
  * the season command refuses it too). In a new franchise the men grow, age and get hurt, by the command's rules for
  * `--development --injuries` (ADR-109 D4); a save goes on under its own. Mood stays off. The engine rules are `legacy`.
- * Calls (H3) and choices (SET) are answered "not yet" until S4 and S2.
+ * Of your choices (SET) it takes the lineup (ADR-110); duties and calls (H3) are answered "not yet".
  */
 import {
   DEFAULT_LEAGUE_RULES,
@@ -17,6 +17,7 @@ import {
   type DutyHolder,
   type GameId,
   type GameView,
+  type HostChoice,
   type HostCommand,
   type HostCommand109,
   type HostReply,
@@ -37,11 +38,11 @@ import {
   seasonPlayers,
   seasonToPlay,
 } from "@ff/calibration/host";
-import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
+import { buildLeague, buildStaff, makeSave, readSave, setLineupOrder } from "@ff/franchise";
 import { gameView } from "./film.js";
 import { menOf, numbered } from "./men.js";
-import { depthChartView, rosterView, staffView, teamLogView } from "./team.js";
-import { hubView, leagueGame, playoffsView, scheduleView, standingsView, teamLabel, weekView } from "./views.js";
+import { depthChartView, notYours, rosterView, staffView, teamLogView } from "./team.js";
+import { campaignOf, hubView, leagueGame, playoffsView, scheduleView, standingsView, teamLabel, teamOf, weekView } from "./views.js";
 
 /** Every duty, in Spec #8 §3's order. */
 export const DUTIES: readonly Duty[] = ["PREP", "PRACTICE", "PLAY_CALLING", "IN_GAME", "ROSTER", "SCOUTING", "CONTRACTS", "MEDIA", "PLAYER_TALKS"];
@@ -59,7 +60,7 @@ export function startingDuties(f: NewFranchise): { duties: { duty: Duty; holder:
 
 /** The host's whole memory between commands. */
 interface Held {
-  /** The save as the last week left it. */
+  /** The save as the last week left it, with the lineup you have set since. */
   save: SaveFile;
   /** ADR-108: your games played since you sat down, in order. A save holds no film. */
   films: Map<GameId, GameView>;
@@ -228,6 +229,19 @@ export function createHost(): Host {
     return error("There is film of your own games, and of the last one your next opponent played.");
   }
 
+  /** ADR-110: your order at a position. The next game is played with it; the team hears of it when the week begins. */
+  function set(choice: HostChoice): HostReply {
+    if (choice.kind === "DUTY") return error("Handing a job to your staff comes in a later build.");
+    const now = need();
+    const why = notYours(now.save);
+    if (why !== undefined) return error(why);
+    const { team } = campaignOf(now.save);
+    const { roster } = teamOf(now.save, team);
+    if (choice.order.some((id) => !roster.includes(id))) return error("Only the men on your active roster can play.");
+    held = { ...now, save: setLineupOrder(now.save, team, choice.position, choice.order) };
+    return ok();
+  }
+
   function load(text: string): HostReply {
     const loaded = readSave(text);
     if (loaded.save.campaign === undefined) return error("This save has no coach in it (it was made by the command line), so there is no franchise to carry on.");
@@ -266,7 +280,7 @@ export function createHost(): Host {
             }
             return error("There is no such window.");
           }
-          case "SET": return error("Changing that comes in a later build (ADR-098 step S2).");
+          case "SET": return set(command.choice);
           case "CALL": return error("Calling plays comes in a later build (ADR-098 step S4).");
         }
       } catch (e) {
