@@ -68,8 +68,15 @@ export class Teller {
   man(id: PlayerId | undefined): GameMan | undefined {
     return id === undefined ? undefined : this.men.get(id);
   }
-  name(id: PlayerId | undefined): string {
-    return (id === undefined ? undefined : this.called.get(id)) ?? "";
+  /** What he is called; with his first letter too where somebody else in `play` has the same last name. */
+  name(id: PlayerId | undefined, play?: GamePlay): string {
+    const man = this.man(id);
+    if (man === undefined) return "";
+    return play !== undefined && this.twoIn(play, lastName(man.name)) ? `${man.name.charAt(0)}. ${lastName(man.name)}` : this.called.get(man.player)!;
+  }
+  private twoIn({ beats }: GamePlay, last: string): boolean {
+    const men = new Set(beats.flatMap((beat) => Object.values(beat).flatMap((value) => this.men.get(value as PlayerId) ?? [])));
+    return [...men].filter((man) => lastName(man.name) === last).length > 1;
   }
   private full(id: PlayerId | undefined): string {
     return this.man(id)?.name ?? "";
@@ -121,12 +128,12 @@ export class Teller {
   /** What the man with the ball got past, and who had him in the end. */
   private ran(play: GamePlay): string[] {
     const { beats, end, start } = play;
-    const missed = beats.flatMap((b) => (b.kind === "MISSED_TACKLE" ? [this.name(b.by)] : []));
+    const missed = beats.flatMap((b) => (b.kind === "MISSED_TACKLE" ? [this.name(b.by, play)] : []));
     const tackle = this.last(play, "TACKLE");
     const said = missed.length === 0 ? [] : [`Slipped ${listed([...new Set(missed)])}.`];
     if (end.by === "TOUCHDOWN") {
       if (this.last(play, "BREAKAWAY") !== undefined) said.push("Nobody left in front of him.");
-    } else if (tackle?.by !== undefined) said.push(`Brought down by ${this.name(tackle.by)}.`);
+    } else if (tackle?.by !== undefined) said.push(`Brought down by ${this.name(tackle.by, play)}.`);
     if (end.by === "TACKLE" && start.distance !== undefined && end.lost === undefined && (end.yards ?? 0) >= start.distance) said.push("First down.");
     return said;
   }
@@ -159,8 +166,8 @@ export class Teller {
     const spoiled = beats.find((b): b is Beat<"BLOCK"> => b.kind === "BLOCK" && b.went === "IN_THE_BACKFIELD")?.on;
     const met = (end.yards ?? 0) >= 0 || spoiled === undefined ? undefined : spoiled === this.last(play, "TACKLE")?.by;
     const story = [
-      ...(met === false ? [`${this.name(spoiled)} was in the backfield at once.`] : []),
-      ...(end.by === "SAFETY" ? [this.safety(play)] : met === true ? [`${this.name(spoiled)} met him in the backfield.`] : this.ran(play)), ...this.turned(play),
+      ...(met === false ? [`${this.name(spoiled, play)} was in the backfield at once.`] : []),
+      ...(end.by === "SAFETY" ? [this.safety(play)] : met === true ? [`${this.name(spoiled, play)} met him in the backfield.`] : this.ran(play)), ...this.turned(play),
     ];
     return {
       team: end.by === "SAFETY" ? this.other(start.ball) : start.ball, who: this.full(carry?.by), how: end.by === "TOUCHDOWN" ? `Touchdown, ${lane || "on the ground"}` : upper(lane || "on the ground"),
@@ -170,14 +177,14 @@ export class Teller {
   private pass(play: GamePlay): Told {
     const { start, end } = play;
     const passer = play.jobs.find((j) => j.kind === "QUARTERBACK")?.player;
-    const qb = this.name(passer);
+    const qb = this.name(passer, play);
     const thrown = this.last(play, "THROW");
     const others = this.other(start.ball);
     const lost = end.lost === undefined ? {} : { tone: "LOST" as const };
     const sack = this.last(play, "SACK");
     if (sack !== undefined) {
       const loose = play.beats.filter((b): b is Beat<"RUSHER"> => b.kind === "RUSHER" && b.rusher === sack.by).at(-1);
-      const how = loose === undefined ? "" : loose.how === "UNBLOCKED" ? "Nobody had him." : loose.past === undefined ? "" : `Past ${this.name(loose.past)}.`;
+      const how = loose === undefined ? "" : loose.how === "UNBLOCKED" ? "Nobody had him." : loose.past === undefined ? "" : `Past ${this.name(loose.past, play)}.`;
       const safety = end.by === "SAFETY" ? `In the end zone: two points for the ${this.nick(others)}.` : "";
       return { team: others, who: sack.by === undefined ? "Sacked" : this.full(sack.by), how: sack.by === undefined ? qb : `Sacked ${qb}`, yards: sack.yards, story: [how, safety, ...this.turned(play)].filter(Boolean).join(" "), ...this.scored(play), ...lost };
     }
@@ -195,8 +202,8 @@ export class Teller {
     const tipped = this.last(play, "TIPPED", "BROKEN_UP");
     const picked = this.last(play, "PICKED_OFF");
     if (picked !== undefined) {
-      const story = [...(tipped !== undefined && tipped.by !== picked.by ? [`${this.name(tipped.by)} got a hand on it first.`] : []), ...(hit === undefined ? [] : [`${this.name(hit.by)} hit ${qb} as he threw.`]), ...this.over(play)];
-      return { team: others, who: this.full(picked.by), how: `Intercepted ${qb}, meant for ${this.name(thrown.to)}`, story: story.join(" "), tone: "LOST" };
+      const story = [...(tipped !== undefined && tipped.by !== picked.by ? [`${this.name(tipped.by, play)} got a hand on it first.`] : []), ...(hit === undefined ? [] : [`${this.name(hit.by, play)} hit ${qb} as he threw.`]), ...this.over(play)];
+      return { team: others, who: this.full(picked.by), how: `Intercepted ${qb}, meant for ${this.name(thrown.to, play)}`, story: story.join(" "), tone: "LOST" };
     }
     const caught = this.last(play, "CATCH");
     if (caught !== undefined) {
@@ -208,8 +215,8 @@ export class Teller {
       return { team: end.by === "SAFETY" ? others : start.ball, who: this.full(caught.by), how: `${end.by === "TOUCHDOWN" ? "Touchdown from" : "From"} ${qb}: ${where}`, yards, story: story.join(" "), ...this.scored(play), ...lost };
     }
     const dropped = this.last(play, "DROP");
-    const why = dropped !== undefined ? `${this.name(dropped.by)} had it in his hands and dropped it.` : tipped !== undefined ? `Broken up by ${this.name(tipped.by)}.` : "Out of reach.";
-    return { team: start.ball, who: "Incomplete", how: `${qb} for ${this.name(thrown.to)}`, story: [...(hit === undefined ? [] : [`${this.name(hit.by)} hit him as he threw.`]), why, ...this.turned(play)].join(" "), ...lost };
+    const why = dropped !== undefined ? `${this.name(dropped.by, play)} had it in his hands and dropped it.` : tipped !== undefined ? `Broken up by ${this.name(tipped.by, play)}.` : "Out of reach.";
+    return { team: start.ball, who: "Incomplete", how: `${qb} for ${this.name(thrown.to, play)}`, story: [...(hit === undefined ? [] : [`${this.name(hit.by, play)} hit him as he threw.`]), why, ...this.turned(play)].join(" "), ...lost };
   }
   private kick(play: GamePlay): Told {
     const { kind, start, end } = play;
@@ -226,7 +233,7 @@ export class Teller {
       if (back !== undefined) return { team: others, who: this.full(back.by), how: "Brought the kick back", yards: back.yards, story: starts };
       return { team: start.ball, who: this.full(kick?.by), how: end.by === "TOUCHBACK" ? "Touchback" : "Kicked it deep", story: starts };
     }
-    const how = back !== undefined ? `Punted, and ${this.name(back.by)} brought it back ${back.yards}` : end.by === "TOUCHBACK" ? "Punted into the end zone" : "Punted, and nobody brought it back";
+    const how = back !== undefined ? `Punted, and ${this.name(back.by, play)} brought it back ${back.yards}` : end.by === "TOUCHBACK" ? "Punted into the end zone" : "Punted, and nobody brought it back";
     return { team: start.ball, who: this.full(kick?.by), how, ...(kick?.yards === undefined ? {} : { yards: kick.yards }), story: starts };
   }
 

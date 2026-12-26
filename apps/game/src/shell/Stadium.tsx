@@ -118,7 +118,7 @@ export function Stadium({ view, word, seen, field, small, leaving, onFinal, onLe
   const said = told === 0 ? "" : teller.line(plays[told - 1]!);
   return (
     <section ref={root} tabIndex={-1} style={teamColors(game)} aria-label={`The Stadium, ${gameTitle(game)}`} onPointerMove={(e) => { if (e.pointerType === "mouse") wake(AWAKE.mouse); }}
-      className={["stadium", leaving && "leaving", onField ? "on-field" : "on-page", page !== null && "reading", now.waiting && "waiting", (awake || !now.playing || page !== null || asks !== null) && !ended && "awake"].filter(Boolean).join(" ")}>
+      className={["stadium", leaving && "leaving", onField ? "on-field" : "on-page", page !== null && "reading", now.waiting && "waiting", ((onField && day === undefined) || awake || !now.playing || page !== null || asks !== null) && !ended && "awake"].filter(Boolean).join(" ")}>
       {onField ? (
         <>
           <div ref={picture} className="picture" />

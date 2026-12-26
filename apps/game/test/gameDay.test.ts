@@ -165,6 +165,7 @@ describe("the words", () => {
       [90, "Jalen Strickland sacked Hendrix, a loss of 5. Safety."],
       [94, "Devin Bailey missed the extra point."],
       [104, "Logan Baxter, 36 yards. The field goal is good."],
+      [120, "Incomplete, Hendrix for T. Sparks. Broken up by D. Sparks."],   // one of them plays for each team
       [146, "Darren Coleman, 5 yards. Touchdown from Fowler: 5 in the air."],
       [152, "Terrell Sparks, a loss of 2. Off right guard. Short on fourth down."],
     ];
