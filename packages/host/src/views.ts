@@ -3,6 +3,7 @@
  * facts only. `team.ts` has one team's men and coaches.
  */
 import type {
+  Campaign111,
   HubView,
   LeagueGame,
   PlayoffsView,
@@ -16,6 +17,7 @@ import type {
   TeamId,
   TeamLabel,
   WeekView,
+  You111,
 } from "@ff/contracts";
 
 export function campaignOf(save: SaveFile): NonNullable<SaveFile["campaign"]> {
@@ -43,7 +45,7 @@ export function labelOf(save: SaveFile, id: TeamId): TeamLabel {
 }
 
 /** Every game of the season so far, regular season then playoffs, in date order. */
-function seasonGames(save: SaveFile): ScheduledGame[] {
+export function seasonGames(save: SaveFile): ScheduledGame[] {
   const season = save.world.season;
   if (season === null) return [];
   const all = [...season.schedule.games, ...(season.bracket?.games ?? [])];
@@ -74,6 +76,7 @@ export function scheduleView(save: SaveFile, team: TeamId = campaignOf(save).tea
 
 export function hubView(save: SaveFile): HubView {
   const c = campaignOf(save);
+  const { look } = c as Campaign111;   // TRIAL (pending111.d.ts)
   const rows = gamesOf(save, c.team).map((g) => rowOf(save, g, c.team));
   const played = rows.filter((r) => r.result !== undefined);
   const next = rows.find((r) => r.result === undefined);
@@ -83,7 +86,7 @@ export function hubView(save: SaveFile): HubView {
   const playoffs = playoffPlace(save, c.team);
   return {
     calendar: save.calendar,
-    you: { coachName: c.coachName, team: labelOf(save, c.team), seats: [...c.seats], mode: c.mode },
+    you: { coachName: c.coachName, team: labelOf(save, c.team), seats: [...c.seats], mode: c.mode, ...(look === undefined ? {} : { look: { ...look } }) } as You111,   // TRIAL (pending111.d.ts)
     record: standing ? { ...standing.overall } : { wins: 0, losses: 0, ties: 0 },
     ...(next === undefined ? {} : { nextGame: next }),
     ...(last === undefined ? {} : { lastGame: last }),

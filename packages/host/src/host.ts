@@ -6,21 +6,28 @@
  * line give the same games for the same seed.
  *
  * S1 plays the made-up league (`buildLeague`): the stand-in league cannot be saved yet (ADR-088 R5,
- * the season command refuses it too). In a new franchise the men grow, age and get hurt, by the command's rules for
- * `--development --injuries` (ADR-109 D4); a save goes on under its own. Mood stays off. The engine rules are `legacy`.
- * Of your choices (SET) it takes the lineup (ADR-110); duties and calls (H3) are answered "not yet".
+ * the season command refuses it too). In a new franchise the men grow, age and get hurt (ADR-109 D4) and the fans and the
+ * writers are heard (ADR-111 D5), by the command's rules for `--development --injuries --mood`; a save goes on under its
+ * own. The engine rules are `legacy`. Of your choices (SET) it takes the lineup (ADR-110) and your look (ADR-111); duties
+ * and calls (H3) are answered "not yet".
  */
 import {
   DEFAULT_LEAGUE_RULES,
   type CalendarStamp,
+  type Campaign111,
+  type CoachLook,
   type Duty,
   type DutyHolder,
   type GameId,
   type GameView,
   type HostChoice,
   type HostCommand,
+  type HostCommand111,
   type HostReply,
+  type HostView,
+  type HostView111,
   type NewFranchise,
+  type NewsEdition,
   type PlayerState,
   type SaveFile,
   type TeamId,
@@ -38,6 +45,8 @@ import {
 import { buildLeague, buildStaff, makeSave, readSave, setLineupOrder } from "@ff/franchise";
 import { gameView } from "./film.js";
 import { menOf, numbered } from "./men.js";
+import { openPress } from "./press.js";
+import { keepsMood, publicView } from "./public.js";
 import { depthChartView, notYours, rosterView, staffView, teamLogView } from "./team.js";
 import { campaignOf, hubView, leagueGame, playoffsView, scheduleView, standingsView, teamLabel, teamOf, weekView } from "./views.js";
 
@@ -63,6 +72,8 @@ interface Held {
   films: Map<GameId, GameView>;
   /** ADR-109 D8: every team's last game since then. Whom you meet next is sometimes known only once the week is over. */
   lastGames: Map<TeamId, GameView>;
+  /** ADR-111: the season's papers, the newest first. Absent after a load, until somebody asks for them. */
+  papers?: NewsEdition[];
 }
 
 const CREATED_BY = "game host";
@@ -107,6 +118,7 @@ export function createHost(): Host {
     return held;
   };
   const ok = (): HostReply => ({ kind: "OK", hub: hubView(need().save) });
+  const show = (view: HostView111): HostReply => ({ kind: "VIEW", view: view as HostView });   // TRIAL (pending111.d.ts)
 
   function start(f: NewFranchise): HostReply {
     if (f.seed.trim() === "") return error("The league needs a seed: any word or number will do.");
@@ -121,10 +133,14 @@ export function createHost(): Host {
     const save = makeSave({
       league, calendar: { season, phase: "PRESEASON", week: 1, day: 1 }, season: null, createdBy: CREATED_BY,
       playedWith: savePlayedWith(DEFAULT_CALLER_VERSION, LEGACY_RULES), rules: DEFAULT_LEAGUE_RULES, staff,
-      campaign: { mode: f.mode, team: f.team, coachName: f.coachName.trim(), seats: [...f.seats], duties, unlocked, flags: {} },
+      campaign: {
+        mode: f.mode, team: f.team, coachName: f.coachName.trim(), seats: [...f.seats], duties, unlocked, flags: {},
+        ...(f.look === undefined ? {} : { look: lookOf(f.look) }),
+      } as Campaign111,   // TRIAL (pending111.d.ts)
     });
     // Open the season without a game played: the schedule and the squads are there when you walk in.
-    held = { save: playTo(save, save.calendar, NEW_PLAYERS).save, films: new Map(), lastGames: new Map() };
+    const opened = playTo(save, save.calendar, NEW_PLAYERS);
+    held = { save: opened.save, films: new Map(), lastGames: new Map(), papers: opened.papers };
     return ok();
   }
 
@@ -141,10 +157,10 @@ export function createHost(): Host {
   }
 
   /**
-   * Play a save's season on to the end of a day, as `--load` then `--stop-after` would: the new save, and the games on
-   * the way. A new franchise says what its players do (`fresh`); a save knows it itself.
+   * Play a save's season on to the end of a day, as `--load` then `--stop-after` would: the new save, the games on the way,
+   * and every paper of the season up to there. A new franchise says what its players do (`fresh`); a save knows it itself.
    */
-  function playTo(save: SaveFile, stopAfter: CalendarStamp, fresh?: typeof NEW_PLAYERS): { save: SaveFile; films: GameView[] } {
+  function playTo(save: SaveFile, stopAfter: CalendarStamp, fresh?: typeof NEW_PLAYERS): { save: SaveFile; films: GameView[]; papers: NewsEdition[] } {
     const loaded = readSave(JSON.parse(JSON.stringify(save, listTraits)));
     const { calendar, campaign, worldSeed: seed, world } = loaded.save;
     const played = world.season ?? undefined;
@@ -154,18 +170,21 @@ export function createHost(): Host {
     // In the rookie season the team has a head coach of its own, and you are not him.
     const userTeam = campaign?.mode === "HEAD_COACH" ? campaign.team : undefined;
     const coaching = loaded.staff;
+    const mood = players !== undefined && (fresh !== undefined || keepsMood(loaded.save));
+    const press = openPress(save, (at) => nextStop(at, loaded.rules.weeksPerSeason));
     const films: ((after: SaveFile) => GameView)[] = [];
     const { league, rated, run } = runRealSeason({
       seed, season: calendar.season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: loaded.league,
       rules: loaded.rules,
       ...(played ? { resumeFrom: played } : {}),
       ...(officiating ? { officiating } : {}),
-      ...(players ? { players, ...(coaching ? { coaching } : {}), ...(userTeam === undefined ? {} : { userTeam }) } : {}),
+      ...(players ? { players, ...(coaching ? { coaching } : {}), ...(userTeam === undefined ? {} : { userTeam }), ...(mood ? { mood } : {}) } : {}),
       ...(loaded.development ? { resume: {
         people: { ...loaded.development.people, ...(coaching ? { staff: coaching.world.staff, coaching } : {}) },
         events: loaded.development.events, through: calendar,
       } } : {}),
       stopAfter,
+      onEvent: press.take,   // the season's whole stream, from its first day on
       onGame: ({ events, statlines }, game, { home, away }) => {
         // In the screens' words at once: a film takes a fifth of the room its game's events do.
         const yours = campaign?.team === game.home || campaign?.team === game.away ? campaign.team : undefined;
@@ -193,7 +212,7 @@ export function createHost(): Host {
       ...(campaign ? { campaign } : {}),
     }));
     if (save.calls) next.calls = save.calls;
-    return { save: next, films: films.map((film) => film(next)) };
+    return { save: next, films: films.map((film) => film(next)), papers: press.papers(next) };
   }
 
   /** Play to the end of the next week, and keep the new save. */
@@ -205,6 +224,7 @@ export function createHost(): Host {
       save: played.save,
       films: new Map([...films, ...played.films.filter((f) => f.yours !== undefined).map((f) => [f.game.game, f] as const)]),
       lastGames: new Map([...lastGames, ...played.films.flatMap((f) => [[f.game.away.team, f], [f.game.home.team, f]] as const)]),
+      papers: played.papers,
     };
     return ok();
   }
@@ -226,10 +246,25 @@ export function createHost(): Host {
     return error("There is film of your own games, and of the last one your next opponent played.");
   }
 
-  /** ADR-110: your order at a position. The next game is played with it; the team hears of it when the week begins. */
-  function set(choice: HostChoice): HostReply {
+  /** H14: the season's papers. After a load the season is read again, up to the day it stands at. */
+  function news(): HostReply {
+    const now = need();
+    now.papers ??= now.save.world.season === null ? [] : playTo(now.save, now.save.calendar).papers;
+    return show({ window: "NEWS", view: { editions: now.papers } });
+  }
+
+  /**
+   * ADR-110: your order at a position. The next game is played with it; the team hears of it when the week begins.
+   * ADR-111 H16: how you look, which changes nothing else.
+   */
+  function set(choice: HostChoice | { kind: "LOOK"; look: CoachLook }): HostReply {
     if (choice.kind === "DUTY") return error("Handing a job to your staff comes in a later build.");
     const now = need();
+    if (choice.kind === "LOOK") {
+      const campaign: Campaign111 = { ...campaignOf(now.save), look: lookOf(choice.look) };
+      held = { ...now, save: { ...now.save, campaign } };
+      return ok();
+    }
     const why = notYours(now.save);
     if (why !== undefined) return error(why);
     const { team } = campaignOf(now.save);
@@ -257,6 +292,9 @@ export function createHost(): Host {
           case "ADVANCE": return advance();
           case "VIEW": {
             const { save } = need();
+            const asked = command as Extract<HostCommand111, { kind: "VIEW" }>;   // TRIAL (pending111.d.ts)
+            if (asked.window === "NEWS") return news();
+            if (asked.window === "PUBLIC") return show({ window: "PUBLIC", view: publicView(save, known(save, asked.team)) });
             switch (command.window) {
               case "HUB": return { kind: "VIEW", view: { window: "HUB", view: hubView(save) } };
               case "SCHEDULE": return { kind: "VIEW", view: { window: "SCHEDULE", view: scheduleView(save, known(save, command.team)) } };
@@ -283,6 +321,12 @@ export function createHost(): Host {
       }
     },
   };
+}
+
+/** A look by its two names, as the screens gave them. */
+function lookOf({ face, outfit }: CoachLook): CoachLook {
+  if (typeof face !== "string" || typeof outfit !== "string" || face === "" || outfit === "") throw new HostError("A look is a face and an outfit.");
+  return { face, outfit };
 }
 
 /** The team a screen named, or undefined for yours. */

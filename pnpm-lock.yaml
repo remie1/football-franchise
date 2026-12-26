@@ -119,6 +119,9 @@ importers:
       '@ff/franchise':
         specifier: workspace:*
         version: link:../franchise
+      '@ff/narrative':
+        specifier: workspace:*
+        version: link:../narrative
     devDependencies:
       '@types/node':
         specifier: ^22.0.0

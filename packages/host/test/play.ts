@@ -1,5 +1,5 @@
 /** What the host's tests share: a franchise, and a way to play it and to look at its windows. */
-import type { GameId, HostCommand, HostReply, HostView, NewFranchise, SaveFile, SeasonWeek, TeamId } from "@ff/contracts";
+import type { GameId, HostCommand, HostReply, HostView111, NewFranchise, SaveFile, SeasonWeek, TeamId } from "@ff/contracts";
 import { buildLeague } from "@ff/franchise";
 import { expect } from "vitest";
 import { createHost, type Host } from "../src/index.js";
@@ -32,7 +32,7 @@ export function loadedWith(save: SaveFile | string): Host {
   return h;
 }
 
-type Views = { [V in HostView as V["window"]]: V["view"] };
+type Views = { [V in HostView111 as V["window"]]: V["view"] };
 /** What a window shows. */
 export function look<W extends keyof Views>(h: Host, window: W, asked: { team?: TeamId; week?: SeasonWeek; game?: GameId } = {}): Views[W] {
   const r = h.handle({ kind: "VIEW", window, ...asked } as HostCommand);

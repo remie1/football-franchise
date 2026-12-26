@@ -36,10 +36,10 @@ import { lineupOrders } from "@ff/franchise";
 import { campaignOf, hubView, playoffPlace, teamLabel, teamOf } from "./views.js";
 
 type People = ReadonlyMap<PlayerId, PlayerState>;
-const peopleOf = (save: SaveFile): People => new Map(save.world.players.map((p) => [p.bio.id, p]));
+export const peopleOf = (save: SaveFile): People => new Map(save.world.players.map((p) => [p.bio.id, p]));
 
 /** Everybody on a team has a number: the host hands them out before it shows a save (`numbered`). */
-const named = ({ bio }: PlayerState): ManName => ({ player: bio.id, name: bio.displayName, number: bio.number!, position: bio.position });
+export const named = ({ bio }: PlayerState): ManName => ({ player: bio.id, name: bio.displayName, number: bio.number!, position: bio.position });
 
 // --- the injury report ---------------------------------------------------------------------------
 
