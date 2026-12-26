@@ -6,13 +6,15 @@
  *  2. the chances move as §3 and §4 say: a stance more likely the bigger his grievance and leverage and the
  *     unhappier and more volatile he is, less likely the stronger his bond; staying away less likely the more it
  *     costs him and when he is short of free agency; giving in more likely as the fines add up and the first game
- *     nears; his team shopping him more when it sells or rebuilds, less the more it needs him, more as the weeks pass;
+ *     nears; his team shopping him more when it sells or rebuilds, less the more it needs him, more as the weeks pass,
+ *     and coming to the table sooner the more it won last season;
  *  3. the step on its days: the reporting day (only men a new deal could replace, underpaid and healthy, over a
  *     deal they have played under or a tag; a tagged man always away; a holdout under contract loses the accrued
  *     season), each week's end (the team's answer, shopping him with the trade market on, the fines, giving in),
  *     camp's last day (a hold-in plays, a holdout reports or goes on), a man who leaves his team, and quiet days;
  *  4. what a stance does: the players' week (away, or with the team without practicing) and the depth chart; the
- *     league year extends him at his price within its limit, and his rights count the lost season;
+ *     league year, once his team talks, extends him at his price within its limit or raises an older starter's pay for the
+ *     season, and his rights count the lost season;
  *  5. in the season's walk: every stance answered each week of camp and over by camp's last day but a holdout's who
  *     goes on, a deal ending one on the day of his extension; stopped in camp and carried on through a save gives
  *     the straight walk;
@@ -21,12 +23,13 @@
 import { describe, expect, it } from "vitest";
 import {
   compareStamps, playerId,
-  type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type PlayerContract, type PlayerState, type Position, type Team,
+  type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type PlayerContract, type PlayerState, type Position, type Team, type TeamDirection,
 } from "@ff/contracts";
 import {
-  CAMP_STANCE, PERSONALITY_STEP_PREFIX, PLAYER_STEP_PREFIX, bonusBackShare, campFinePerDay, campStanceChance, campStanceWeek, campWeeks,
+  CAMP_STANCE, PERSONALITY_STEP_PREFIX, PLAYER_STEP_PREFIX, bonusBackShare, campFinePerDay, campStanceChance, campStanceWeek, campWeeks, capPlan,
   emptyPersonalityMemory, giveInChance, hasNotReported, holdoutChance, isCampsLastDay, isReportingDay, leagueYearSteps, makeSave, minimumSalary,
-  offChartForStances, readSave, runSeason, stanceLimit, stanceShopChance, veteranContract, yearBonus,
+  offChartForStances, raiseOffered, raiseWanted, readSave, runSeason, signedShare, stakeOf, stanceLimit, stanceShopChance, tableChance, tableReader, teamCapTotal,
+  veteranContract, yearBonus,
   type LeaguePeople, type StanceMemory,
 } from "../src/index.js";
 import { LEAGUE_YEAR_DAYS } from "../src/cap/leagueYear.js";
@@ -35,7 +38,7 @@ import { playerWeeks } from "../src/players/steps.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
 import { league } from "./playersWorld.js";
 import {
-  CAMP_WEEK_1, LAST_DAY, REPORTING, ROOKIE, RULES, SEASON, SIGNED, STAR, TA, TB, WALK_SEASON, at, calm, camp, cap, ctxAt, day, dealOf, of,
+  CAMP_WEEK_1, LAST_DAY, REPORTING, ROOKIE, RULES, SEASON, SIGNED, STAR, TA, TB, WALK_SEASON, at, calm, camp, cap, ctxAt, day, dealOf, gmOf, of,
   stance, walk, walkPeople, withStances, type Man,
 } from "./stanceWorld.js";
 
@@ -91,7 +94,7 @@ describe("the real rules' sizes (Article 42, Article 4 §9)", () => {
 // ─── 2. The chances ───────────────────────────────────────────────────────────────────────────────
 
 describe("the chances (§3, §4)", () => {
-  const typical = { grievance: 1, leverage: 1, mood: 0, volatility: 50, bond: 0 };
+  const typical = { grievance: 1, leverage: 1, mood: 0, volatility: 50, bond: 0, stake: 1 };
   it("a stance: more likely the bigger his grievance and leverage, the unhappier and more volatile he is; less the stronger his bond", () => {
     const p = campStanceChance(typical);
     expect(campStanceChance({ ...typical, grievance: 2 })).toBeGreaterThan(p);
@@ -101,7 +104,18 @@ describe("the chances (§3, §4)", () => {
     expect(campStanceChance({ ...typical, volatility: 90 })).toBeGreaterThan(p);
     expect(campStanceChance({ ...typical, bond: 0.5 })).toBeLessThan(p);
     // Rare with no grievance at all (and the step never rolls for a man without one).
-    expect(campStanceChance({ ...typical, grievance: 0 })).toBeLessThan(0.02);
+    expect(campStanceChance({ ...typical, grievance: 0 })).toBeLessThan(0.1);
+  });
+
+  it("a stance: by what he stands to win, nothing for a raise of nothing, whatever else he feels", () => {
+    const yardstick = 16_000_000;
+    expect(stakeOf(9_000_000, 9_000_000, yardstick)).toBe(0);
+    expect(stakeOf(5_000_000, 9_000_000, yardstick)).toBe(0); // paid over his worth
+    expect(stakeOf(9_000_000, 1_000_000, yardstick)).toBeCloseTo(0.5, 10);
+    expect(stakeOf(40_000_000, 1_000_000, yardstick)).toBe(1); // the whole, at the yardstick's worth of a raise
+    const p = campStanceChance(typical);
+    expect(campStanceChance({ ...typical, stake: 0.5 })).toBeCloseTo(p / 2, 10);
+    expect(campStanceChance({ ...typical, grievance: 5, mood: -100, volatility: 99, stake: 0 })).toBe(0);
   });
 
   it("staying away: less likely the more it costs him over his pay and when he is short of free agency", () => {
@@ -127,6 +141,35 @@ describe("the chances (§3, §4)", () => {
     expect(stanceShopChance({ ...x, rebuilding: true })).toBeGreaterThan(p);
     expect(stanceShopChance({ ...x, importance: 1 })).toBeLessThan(p);
     expect(stanceShopChance({ ...x, weeks: 5 })).toBeGreaterThan(p);
+  });
+
+  it("coming to the table: sooner the more games his team won last season, by the course it has set, a record nobody kept read as an even one", () => {
+    const even = tableChance({ won: 0.5, direction: "RETOOL" });
+    expect(tableChance({ won: 0.7, direction: "RETOOL" })).toBeGreaterThan(even);
+    expect(tableChance({ won: 0.3, direction: "RETOOL" })).toBeLessThan(even);
+    expect(tableChance({ won: 0.5, direction: "CONTEND" })).toBeGreaterThan(even);
+    expect(tableChance({ won: 0.5, direction: "REBUILD" })).toBeLessThan(even);
+    expect(tableChance({ won: 0.5, direction: undefined })).toBe(even);
+    // Last season's record off its people's careers: the longest when a man let go in it has only its first games.
+    const letGo = { ...gmOf(TA, 0, 5), career: gmOf(TA, 0, 5).career.map((j) => ({ ...j, role: "HEAD_COACH" as const, lastSeason: SEASON - 1, ended: "FIRED" as const })) };
+    const table = tableReader([letGo, gmOf(TA, 13, 4), gmOf(TB, 3, 14)], SEASON);
+    expect(table({ ...TA, direction: "CONTEND" })).toBe(tableChance({ won: 13 / 17, direction: "CONTEND" }));
+    expect(table(TB)).toBe(tableChance({ won: 3 / 17, direction: undefined }));
+    expect(tableReader([gmOf(TA, 13, 4)], SEASON + 1)(TA)).toBe(even); // not the season before last
+    expect(tableReader(undefined, SEASON)(TA)).toBe(even);
+  });
+
+  it("a raise for this season: his team offers more by the week and the more he matters, he takes less by the week, a proud man later", () => {
+    const x = { weeks: 2, leverage: 0.5 };
+    expect(raiseOffered({ ...x, weeks: 3 })).toBeGreaterThan(raiseOffered(x));
+    expect(raiseOffered({ ...x, leverage: 1 })).toBeGreaterThan(raiseOffered(x));
+    expect(raiseOffered({ weeks: 40, leverage: 1 })).toBe(1);
+    expect(raiseWanted({ weeks: 3, volatility: 50 })).toBeLessThan(raiseWanted({ weeks: 2, volatility: 50 }));
+    expect(raiseWanted({ weeks: 2, volatility: 90 })).toBeGreaterThan(raiseWanted({ weeks: 2, volatility: 50 }));
+    expect(raiseWanted({ weeks: 40, volatility: 50 })).toBe(CAMP_STANCE.raise.least);
+    const settled = (volatility: number) => [1, 2, 3, 4, 5, 6].find((weeks) => raiseOffered({ weeks, leverage: 0.9 }) >= raiseWanted({ weeks, volatility }))!;
+    expect(settled(50)).toBe(3);
+    expect(settled(90)).toBeGreaterThan(settled(50));
   });
 });
 
@@ -180,6 +223,40 @@ describe("camp's reporting day", () => {
     expect([...kinds.get("tagged")!]).toEqual(["HOLDOUT"]);
     // The star, paid well enough that camp's fines cost him a small share of his year, both holds out and holds in.
     expect([...kinds.get("star")!].sort()).toEqual(["HOLDOUT", "HOLD_IN"]);
+  });
+
+  it("a man whose own team would give him nothing, or can wait him out, seldom takes one, a tagged man as often as before; the teams' word lasts that day only", () => {
+    const takers = (wanted: string[], wins = 17) => SEEDS.map((seed) => {
+      const r = day({ ...camp([], { ...emptyPersonalityMemory(), wanted }), staff: [gmOf(TA, wins, 17 - wins)] }, REPORTING, seed)!;
+      expect(r.people.playerMemory!.personality).not.toHaveProperty("wanted");
+      return of(r.events, "PLAYER_STANCE_TAKEN").map((e) => String(e.payload.player));
+    });
+    const times = (by: string[][], id: string) => by.filter((x) => x.includes(id)).length;
+    const none = takers([]);
+    const both = takers(["star", "rookie"]);
+    const waits = takers(["star", "rookie"], 1);
+    // Wanted by a team that is sure to talk, they read as with no word of it at all.
+    expect(both).toEqual(days.map(({ r }) => of(r.events, "PLAYER_STANCE_TAKEN").map((e) => String(e.payload.player))));
+    for (const id of ["star", "rookie"]) {
+      expect(times(none, id)).toBeLessThan(times(both, id));
+      expect(times(waits, id)).toBeLessThan(times(both, id));
+    }
+    for (const x of [none, waits]) expect(times(x, "tagged")).toBe(times(both, "tagged"));
+  });
+
+  it("a man on a deal he signed himself seldom takes one a season into it, more after two, and as freely as ever after that; a rookie deal never reads it, nor a tag", () => {
+    const S = CAMP_STANCE.take.signed;
+    expect(S[0]!).toBeLessThan(S[1]!);
+    expect(S[1]!).toBeLessThan(1);
+    const signed = (n: number, kind: PlayerContract["kind"] = "VETERAN") => signedShare({ kind, signedAt: at("OFF_RESET_FA", 2, 1, SEASON - n - 1) }, SEASON);
+    expect([1, 2, 3, 4].map((n) => signed(n))).toEqual([S[0], S[1], 1, 1]);
+    // An extension signed in last season's camp is last season's deal, and so is one signed during that season.
+    for (const phase of ["TRAINING_CAMP", "REGULAR_SEASON"] as const) expect(signedShare({ kind: "EXTENSION", signedAt: at(phase, 2, 1, SEASON - 1) }, SEASON)).toBe(S[0]);
+    for (const kind of ["ROOKIE", "FRANCHISE_TAG", "TRANSITION_TAG"] as const) expect(signed(1, kind)).toBe(1);
+    const takes = (n: number) => SEEDS.filter((seed) => of(day(camp([{ ...STAR, id: "signed", from: SEASON - n, years: n + 1 }]), REPORTING, seed)!.events, "PLAYER_STANCE_TAKEN")
+      .some((e) => String(e.payload.player) === "signed")).length;
+    expect(takes(1)).toBeLessThan(takes(2));
+    expect(takes(2)).toBeLessThan(takes(4));
   });
 
   it("draws by the season seed, his own fork: the same seed gives the same stances", () => {
@@ -354,7 +431,8 @@ describe("what a stance does", () => {
 
 describe("the league year's answer: extending him at his price (ADR-105 §4)", () => {
   // One team of the 53's shape, every man paid by his rating, and a star receiver, its best, paid far less in the
-  // second of his deal's three years: it wants him for the years ahead as camp's extensions want a man.
+  // second of his deal's three years: it wants him for the years ahead as camp's extensions want a man. It won every game
+  // last season, so it talks at once.
   const rate: Rate = (p) => p.attributes.values["ovr"] ?? 50;
   const steps = leagueYearSteps({ rate, cap, scouting: () => 100 });
   const answer = steps.find((s) => s.id === "stance-extensions")!;
@@ -367,7 +445,7 @@ describe("the league year's answer: extending him at his price (ADR-105 §4)", (
         const id = star ? "star" : `${pos}-${i}`;
         const ovr = star ? 82 : 66 - 2 * i;
         men.push({
-          bio: { id: playerId(id), displayName: id, position: pos, age: 27, heightIn: 74, weightLb: 230, draft: "UDFA", creditedSeasons: 5 },
+          bio: { id: playerId(id), displayName: id, position: pos, age: star ? 25 : 27, heightIn: 74, weightLb: 230, draft: "UDFA", creditedSeasons: star ? 3 : 5 },
           attributes: { kind: "true", values: { ovr }, traits: new Set<string>() },
           condition: { stamina: 100, morale: 0 }, personality: { needs: {}, type: "quiet" }, teamId: TA.id,
         });
@@ -380,14 +458,14 @@ describe("the league year's answer: extending him at his price (ADR-105 §4)", (
     }
     return {
       teams: [{ ...TA, roster: men.map((p) => p.bio.id), depthChart: {} }], players: men, picks: [], classes: [], freeAgents: [], contracts, deadMoney: [],
-      playerMemory: { ...emptyMemory(), personality: emptyPersonalityMemory() },
+      staff: [gmOf(TA, 17, 0)], playerMemory: { ...emptyMemory(), personality: emptyPersonalityMemory() },
     };
   }
   const holding = (s: Partial<StanceMemory> & Pick<StanceMemory, "stance">): LeaguePeople => {
     const people = team53();
     return { ...people, playerMemory: { ...people.playerMemory!, personality: withStances({ star: stance(s) }) } };
   };
-  const run = (people: LeaguePeople, d = CAMP_WEEK_1) => answer.run(people, ctxAt(d, "answer"));
+  const run = (people: LeaguePeople, d = CAMP_WEEK_1, seed = "answer") => answer.run(people, ctxAt(d, seed));
 
   it("gives a little more each week he holds out, and extends him once his ask is within its limit; a hold-in too", () => {
     const by = [0, 1, 2, 3, 4, 5].map((weeks) => run(holding({ stance: "HOLDOUT", weeks })));
@@ -406,6 +484,18 @@ describe("the league year's answer: extending him at his price (ADR-105 §4)", (
     expect(run(holding({ stance: "HOLD_IN", weeks: first }))).toBeDefined();
   });
 
+  it("talks when it comes to the table: a team that lost and is rebuilding seldom does, by its own draw each week", () => {
+    const people = holding({ stance: "HOLDOUT", weeks: 5 });
+    const waits: LeaguePeople = { ...people, staff: [gmOf(TA, 2, 15)], teams: people.teams.map((t) => ({ ...t, direction: "REBUILD" as const })) };
+    const weeks = Array.from({ length: 20 }, (_, i) => `talks-${i}`);
+    const signed = (p: LeaguePeople, d?: CalendarStamp) => weeks.filter((seed) => run(p, d, seed) !== undefined);
+    expect(signed(people).length).toBeGreaterThan(15);
+    const once = signed(waits);
+    expect(once.length).toBeLessThan(5);
+    expect(signed(waits)).toEqual(once); // the same draw again
+    expect(signed({ ...waits, staff: [gmOf(TA, 9, 8)] }).length).toBeGreaterThan(once.length);
+  });
+
   it("never a tagged man, never a man with no stance, and only at a week's end of camp, the preseason or the season but its last", () => {
     expect(run(holding({ stance: "HOLDOUT", weeks: 5, tagged: true }))).toBeUndefined();
     expect(run(team53())).toBeUndefined();
@@ -414,6 +504,88 @@ describe("the league year's answer: extending him at his price (ADR-105 §4)", (
     expect(run(holding({ stance: "HOLDOUT", weeks: 5 }), at("REGULAR_SEASON", 2, 7))).toBeDefined();
     expect(run(holding({ stance: "HOLDOUT", weeks: 5 }), at("REGULAR_SEASON", 18, 7))).toBeUndefined();
     expect(run(holding({ stance: "HOLDOUT", weeks: 5 }), at("PLAYOFFS", 1, 7))).toBeUndefined();
+  });
+
+  it("may use the room his team keeps in reserve; his deal's second year counts the room it leaves this season and what it could clear next March", () => {
+    const people = holding({ stance: "HOLDOUT", weeks: 5 });
+    // Dead money that leaves the team so much under the cap with his new deal on its books, this season and next.
+    const left = (now: number, next: number, on = people): LeaguePeople => {
+      const signed = run(on)!.people.contracts!;
+      return {
+        ...on,
+        deadMoney: [[SEASON, now], [SEASON + 1, next]].map(([season, room]) => ({
+          team: TA.id, player: playerId("gone"), season: season!, reason: "RELEASED" as const, amount: cap(season!) - teamCapTotal(TA.id, season!, signed, [], { top51: true }).total - room!,
+        })),
+      };
+    };
+    const types = (p: LeaguePeople) => run(p)?.events.map((e) => e.type);
+    // Two million left, under every team's reserve: signed. A dollar over the cap, with no other deal here to restructure: not.
+    expect(capPlan(0).cushion).toBeGreaterThan(2_000_000);
+    expect(types(left(2_000_000, 20_000_000))).toEqual(["CONTRACT_SIGNED"]);
+    expect(types(left(-1, 20_000_000))).toBeUndefined();
+    // Six million short next season: enough rolls over from this one, or it does not.
+    expect(types(left(10_000_000, -6_000_000))).toEqual(["CONTRACT_SIGNED"]);
+    expect(types(left(2_000_000, -6_000_000))).toBeUndefined();
+    // As short, with a teammate's pay it could move into bonus next March, as a team short of room does then: signed, and his deal is not touched now.
+    const mate = dealOf({ id: "QB-0", ovr: 66, age: 27, cs: 5, apy: 20_000_000, from: SEASON - 1, years: 5 });
+    const tight = left(2_000_000, -6_000_000, { ...people, contracts: people.contracts!.map((c) => (String(c.player) === "QB-0" ? mate : c)) });
+    expect(types(tight)).toEqual(["CONTRACT_SIGNED"]);
+    expect(run(tight)!.people.contracts!.find((c) => String(c.player) === "QB-0")).toBe(mate);
+    // Further over than all of that could clear: not.
+    expect(types({ ...tight, deadMoney: tight.deadMoney!.map((d) => (d.season > SEASON ? { ...d, amount: d.amount + 60_000_000 } : d)) })).toBeUndefined();
+  });
+
+  /** The same people with the star this old and this far into his career (28 with six seasons: on a deal he signed as a veteran), on a team with this course. */
+  const veteran = (people: LeaguePeople, direction?: TeamDirection, age = 28, creditedSeasons = 6): LeaguePeople => ({
+    ...people,
+    teams: people.teams.map((t) => (direction ? { ...t, direction } : t)),
+    players: people.players.map((p) => (String(p.bio.id) === "star" ? { ...p, bio: { ...p.bio, age, creditedSeasons } } : p)),
+  });
+
+  it("gives an older starter on a deal he signed as a veteran a raise for this season and no more years, unless it is set to rebuild; a younger one years", () => {
+    const old = team53().contracts!.find((c) => String(c.player) === "star")!;
+    const left = old.years.filter((y) => y.season >= SEASON);
+    const by = [0, 1, 2, 3, 4, 5].map((weeks) => run(veteran(holding({ stance: "HOLDOUT", weeks, leverage: 0.8 }), "CONTEND")));
+    const first = by.findIndex((r) => r !== undefined);
+    expect(first).toBeGreaterThan(0); // not at the first asking
+    for (const r of by.slice(first)) expect(r).toBeDefined();
+    const r = by[first]!;
+    expect(of(r.events, "CONTRACT_SIGNED").map((e) => [String(e.payload.player), e.payload.kind])).toEqual([["star", "EXTENSION"]]);
+    const deals = r.people.contracts!.filter((c) => String(c.player) === "star");
+    expect(deals.find((c) => c.kind !== "EXTENSION")!.years.map((y) => y.season)).toEqual([SEASON - 1]);
+    const fresh = deals.find((c) => c.kind === "EXTENSION")!;
+    expect(fresh.years.map((y) => y.season)).toEqual(left.map((y) => y.season));
+    expect(fresh.years[0]!.baseSalary).toBeGreaterThan(left[0]!.baseSalary);
+    expect(fresh.years[0]!.guarantees).toEqual({ fullyGuaranteed: true });
+    expect(fresh.years[0]!.signingBonusProration).toBe(left[0]!.signingBonusProration);
+    expect(fresh.years.slice(1).map((y) => [y.baseSalary, y.signingBonusProration])).toEqual(left.slice(1).map((y) => [y.baseSalary, y.signingBonusProration]));
+    // A team set to rebuild gives him nothing: it shops him or waits. One on its way, or with no course yet, gives him the raise.
+    const years = (p: LeaguePeople) => of(run(p)?.events ?? [], "CONTRACT_SIGNED").map((e) => e.payload.years);
+    const at28 = (course?: TeamDirection, age = 28) => years(veteran(holding({ stance: "HOLDOUT", weeks: 5, leverage: 0.8 }), course, age));
+    expect(at28("REBUILD")).toEqual([]);
+    for (const course of ["RETOOL", undefined] as const) expect(at28(course)).toEqual([left.length]);
+    // Young enough for the years after the ones his deal has: it extends him, on any team.
+    for (const course of ["CONTEND", "REBUILD"] as const) expect(at28(course, 24)[0]).toBeGreaterThan(left.length);
+    // On his first deal, his rookie deal however long it has run, he is young enough four years longer, by the market's own age rule.
+    const rookie = (age: number, course: TeamDirection): LeaguePeople => {
+      const people = veteran(holding({ stance: "HOLDOUT", weeks: 5, leverage: 0.8 }), course, age);
+      return { ...people, contracts: people.contracts!.map((c) => (String(c.player) === "star" ? { ...c, kind: "ROOKIE" as const } : c)) };
+    };
+    for (const course of ["CONTEND", "REBUILD"] as const) expect(years(rookie(28, course))[0]).toBeGreaterThan(left.length);
+    // Past it he gets nothing, whatever the course: no team reworks a first deal for one season.
+    for (const course of ["CONTEND", "REBUILD"] as const) expect(years(rookie(31, course))).toEqual([]);
+  });
+
+  it("notes on the reporting day whom it would give a new deal or a raise, for that day's stances, and only when the players take them", () => {
+    const reads = (people: LeaguePeople, campStances: boolean) => {
+      const step = leagueYearSteps({ rate: rate, cap, scouting: () => 100, ...(campStances ? { campStances } : {}) }).find((s) => s.id === "stance-extensions")!;
+      return step.run(people, ctxAt(REPORTING, "answer"))?.people.playerMemory!.personality!.wanted;
+    };
+    expect(reads(team53(), true)).toContain("star");
+    expect(reads(team53(), true)).not.toContain("WR-5"); // a spare man
+    expect(reads(veteran(team53(), "CONTEND"), true)).toContain("star");
+    expect(reads(veteran(team53(), "REBUILD"), true)).not.toContain("star");
+    expect(reads(team53(), false)).toBeUndefined();
   });
 });
 
@@ -476,8 +648,8 @@ describe("in the season's walk", () => {
     expect(taken.length).toBeGreaterThan(5);
     for (const e of taken) expect(isReportingDay(e.at)).toBe(true);
     expect(new Set(taken.map((e) => e.event.payload.stance))).toEqual(new Set(["HOLDOUT", "HOLD_IN"]));
-    // Each stance ends once, by camp's last day, or it is a holdout's still away at the first game, on his team's
-    // reserve list; each week it stood, one answer, at the week's end.
+    // Each stance ends once, by camp's last day, or it is a holdout's who went on into the season: still away at the first
+    // game's week's end, on his team's reserve list, or settled there; each week it stood, one answer, at the week's end.
     const ends = new Map(ended.map((e) => [String(e.event.payload.player), e]));
     expect(ends.size).toBe(ended.length);
     const wentOn = on.people!.playerMemory!.personality!.stances ?? {};
@@ -489,7 +661,7 @@ describe("in the season's walk", () => {
         expect(hasNotReported(on.people!.teams.find((x) => x.id === t.event.payload.team)!, id)).toBe(true);
         continue;
       }
-      expect(compareStamps(end.at, { season: WALK_SEASON, phase: "PRESEASON", week: 3, day: 7 })).toBeLessThanOrEqual(0);
+      if (t.event.payload.stance === "HOLD_IN") expect(compareStamps(end.at, { season: WALK_SEASON, phase: "PRESEASON", week: 3, day: 7 })).toBeLessThanOrEqual(0);
       const mine = answered.filter((a) => String(a.event.payload.player) === id);
       for (const a of mine) expect(a.at.day).toBe(7);
       if (["DEAL", "GAVE_IN", "FIRST_GAME"].includes(end.event.payload.how)) expect(mine.at(-1)!.at).toEqual(end.at);

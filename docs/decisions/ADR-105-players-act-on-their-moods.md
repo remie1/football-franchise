@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step. Built so far: steps 1 to 6, with B1, B2 and B6 (§19).
+  owner's typed yes naming it, at its build step. Built so far: steps 1 to 6, with B1, B2 and B6, and step 9's first part (§19).
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -158,6 +158,9 @@ it they stay at 2030's (CHOSEN).
 **His team's answer, each week of camp and the preseason (GM):**
 
 - **Extend him** at his price (today's talks and extensions; on the user's team the cap habits warn).
+  Since step 9 (§19) it comes to the table sooner the more it needs him this season, by last season's record and the
+  course it has set; the years are for a man young enough for them, and an older starter on a later deal gets at most
+  a raise for this season, from a team not set to rebuild, as 52 real stances ended.
 - **Shop him:** he goes on the trade market's list (§5), at a lower price, since every GM knows.
 - **Wait.** Fines add up; each week a chance that he gives in, rising with the fines paid and as the first game
   nears.
@@ -327,16 +330,32 @@ him (ADR-084: being overruled opens a grudge), and `THE_BOSS` reads it (Q15).
 
 ## 11. Off-field marks and the public (Q4 b; ADR-100 step 7)
 
-- **The marks**, kept vague in words: "legal trouble" (a personal conduct matter, sometimes 1 to 8 games),
-  "a suspension" under the drug policies (most often 4 games), "a gambling violation" (a season or more for
-  betting on the league's games, a few games for other betting at a team facility), "conduct detrimental" (a
-  team's own suspension of a game or a few). Each is rolled from real rates by kind; the rates since the 2020
-  deal (fewer drug suspensions) are counted when the step is built.
-- **Each man's propensity** is a hidden rating rolled fresh for every man, made-up and stand-in alike, never
-  from a real man's record (Q2 a, Q4 b), with suspended men on a "suspended" reserve kind (petition B5).
-- **The public:** a man with a fresh mark is disliked by fans and media (ADR-096's player readings), fading
-  over seasons; signing or trading for him costs the team's fans' and media's mood (the owner's Q4 b idea),
-  and the GMs' off-field tolerance (ADR-102 §7) reads him.
+- **The marks**, kept vague in words: "legal trouble" (a personal conduct matter), "a suspension" under the drug policies,
+  "a gambling violation", "conduct detrimental" (a team's own suspension). Each is rolled from real rates by kind.
+- **The real count** (men and weeks COUNTED from nflverse's weekly rosters, 2020 to 2025; each man's reason REPORTED, from news
+  reports and memory): 65 men with a team missed games for something off the field, 10.8 a season, 35 of them from week 1;
+  his own club suspended 1.5 more a season, nearly all from week 13 on.
+
+  | A season | men | games (the most common first) |
+  |---|---|---|
+  | performance drugs | 5.2 | 6 (two in three), 2, 4 |
+  | personal conduct | 3.0 | 1 to 11, 6 or 1 the most common |
+  | other substances, mostly drink-driving | 2.2 | 3 (two in three), 2, 4, 5 |
+  | gambling | 0.3, and 0.7 indefinitely | 4, or a year |
+
+  Men of 29 or older missed games more than twice as often as men under 25 (6.4 and 2.7 of every 1,000 on a week-1 list).
+  Of the men suspended once, 3 were suspended again in their next 106 seasons, about eight times the rest's rate, on very few
+  men. Arrests and citations that cost nobody a game are more common: about 38 a year since 2015 (REPORTED, a newspaper's
+  database, to 2018).
+- **Each man's propensity** is a hidden rating rolled fresh for every man, made-up and stand-in alike, never from a real man's
+  record (Q2 a, Q4 b). How much it matters is read off the men suspended twice.
+- **His team's answer** to legal trouble is its GM's: it stands by him or lets him go, by what the man is worth to it, how
+  grave the matter is and the GM's tolerance. A suspended man is on his team's reserve list (petition B5), off the 53 and
+  unpaid, and comes back when his games are served. A team may also suspend a man itself, for a game or a few, when his
+  unhappiness boils over.
+- **The public:** a man with a fresh mark is disliked by fans and media (ADR-096's player readings), the graver the matter the
+  more, fading over seasons; signing or trading for him costs the team's fans' and media's mood (the owner's Q4 b idea), and
+  the GMs' off-field tolerance (ADR-102 §7) reads him.
 
 ## 12. Benching to protect the cap: the cap work's
 
@@ -380,8 +399,17 @@ as warnings.
   "OVERRULED_TRADE" | "PICKED_INTERIM"; subject?: PlayerId | StaffId; talk?: TradeId; authority: "PRESIDENT";
   decidedBy: "NPC" }`. `talk` is the trade he stopped, whose talk ends `VETOED` (ADR-095 X6), a reason whose comment in
   contracts then names him beside the head coach (`talk` and the comment added 2026-12-26, before the owner's yes).
-- **B5, off-field (with ADR-100 step 7):** the hidden propensity rating, an off-field event and the "suspended"
-  reserve kind; written in full when that step is built.
+- **B5, off-field marks (with ADR-100 step 7).** Written in full 2026-12-26.
+  - *The rating:* `offFieldRisk`, every position, `mental`, "How likely he is to find trouble away from the field: low stays out
+    of it (ADR-105)", at the registry's next free version, with no default as the last three additions have (a map without it
+    reads 50).
+  - *The kinds:* `OffFieldKind = "LEGAL_TROUBLE" | "DRUG_POLICY" | "GAMBLING" | "TEAM_CONDUCT"`. The words stay this vague
+    everywhere (Q4 b).
+  - *The events:* `OFF_FIELD_MARK { player; team?; kind: OffFieldKind }` the day it comes out;
+    `OFF_FIELD_ANSWERED { player; team; kind; answer: "STOOD_BY" | "RELEASED" | "SUSPENDED"; authority: "GM"; decidedBy: "HUMAN" |
+    "NPC" }`, his team's answer; `PLAYER_SUSPENDED { player; team?; kind; by: "LEAGUE" | "TEAM"; games?: number }` (`games`
+    absent = indefinitely); `SUSPENSION_ENDED { player; team?; games: number }`, the games he missed.
+  - *The list:* `ReserveEntry.kind?: "DID_NOT_REPORT" | "SUSPENDED"`.
 - **B6, did not report (Q11 b).** `ReserveEntry.kind?: "DID_NOT_REPORT"` (absent = injured reserve, as today; B5
   adds `"SUSPENDED"`): a holdout still away at the first game goes on `Team.reserve` with an entry of this kind in
   `reserveLog`, whose comment then reads "this season's reserve placements"; injured reserve's rules read only
@@ -1202,3 +1230,131 @@ B2's `TALK` and `WAIT` answers carry it).
   list stops; men off a list in claims, cut-down day, squads and the season's signings, who are marked down so far that they
   are taken only when nobody else is there; picks traded on draft day; and the user's own trade desk, which shows the
   marked-down grade and leaves the deal to the user.
+
+**Step 9 (2026-12-26), first part: what a team gives the man who stays away.** Step 2 left one of §16's marks missed: 14% of
+camp stances ended in a new deal before the first game, where at least half should. No contracts edit, and the same switch
+(`--holdouts`).
+
+- **The real count** (how each ended REPORTED, from news reports found by search and from memory; the clubs' records, the
+  kinds of deal and when each was signed COUNTED, from nfldata's games and Over The Cap's contract histories): 52 camp stances
+  of 2017 to 2025. 19 were settled with years added, 11 with a reworked deal that added none, a raise for that season; 5 ended
+  in a trade and 17 in neither, so 58% were settled. How many years the old deal still ran made no difference. Three things
+  did: the club, the deal he was on, and how long ago he had signed it.
+
+  | By the club's record the season before | over .600 | .400 to .600 | under .400 |
+  |---|---|---|---|
+  | stances for each club a season | 0.29 | 0.15 | 0.12 |
+  | settled, every stance | 80% of 25 | 41% of 17 | 30% of 10 |
+  | on his rookie deal, years added | 11 of 12 | 5 of 8 | 1 of 6 |
+  | on a later one, years or a raise | 8 of 8 | 2 of 7 | 1 of 1 |
+
+  | By the deal he was on (one unknown) | stances | years added | a raise for the season | traded | neither |
+  |---|---|---|---|---|---|
+  | his rookie deal | 26 | 17 | 0 | 2 | 7 |
+  | his second or a later one | 16 | 2 | 9 | 0 | 5 |
+  | the franchise tag | 9 | 0 | 2 | 2 | 5 |
+
+  | Seasons since he signed his later deal | one | two | three | four or more |
+  |---|---|---|---|---|
+  | camps of men on such deals, at 2% of the cap a year or more | 1,043 | 558 | 290 | 187 |
+  | stances for every 1,000 of them | 2 | 5 | 17 | 32 |
+
+- **Why ours were not settled.** Read one by one on a test league (25 stances in three camps): 13 were men with next to
+  nothing to win, a raise in prospect under 1% of the cap. Of the 12 with real money at stake three were settled, and six more
+  were stopped only by room their team had: it kept $5 to $10 million back for the season's surprises, kept the same back
+  again when it checked the new deal's second year, and did not count what this season's leftover would add to it. And no team
+  had an answer for a starter on his second deal. With all of that mended, 16 of the 51 men not settled on three more test
+  leagues were stopped by next year's cap alone, which no real team lets stop it: it clears the room in March.
+- **What a team gives.**
+  - *It comes to the table sooner the more it needs him this season* (`tableChance`, `CAMP_STANCE.table`): each week a chance,
+    by last season's record, which the staff carries, and the course the meeting set. A team that can wait him out does. The
+    record and the course both, because in our league the course follows the record only a little (r 0.05) and records carry
+    over less than real ones (r 0.1 against about 0.33), so the course alone gave losing teams' stars a new deal as often as
+    winners'.
+  - *Years are for a man young enough for them* by the market's age rule (ADR-085 step 7), as camp's extensions want a man: at
+    least one more than his old deal had left. On a later deal the years come after the one to three his deal has, so he must
+    be young enough six seasons on, not two as on his rookie deal; past that a man on his rookie deal gets nothing: no real
+    team reworked one for a single season.
+  - *A raise for this season* is what an older starter on a later deal can get, from any team not set to rebuild
+    (`CAMP_STANCE.raise`): no years added; a share of the gap between his ask and his pay, growing each week he is not with it
+    and with his place on the field, while the share he wants falls; a hot head wants more. When the two meet he is back.
+  - *The room a team keeps in reserve is his.* A star away over money is one of the surprises it is kept for, so a team may
+    spend it on him.
+  - *Next year's cap is next March's work.* The check of his deal's second year counts what the team leaves unspent this
+    season, which rolls over under the real rule, and the room it could still make next March by moving other men's pay into
+    bonus, as a real team over next year's cap does then.
+- **Who takes one.** A man's chance is what it was, times what he stands to win and how much ground he has to stand on:
+  - *What he stands to win* (`stakeOf`): his worth over what his deal pays him a year, against the pay at the league's 95th
+    place (about 5% of the cap), at most the whole. **The real count** (COUNTED, the same histories): the 19 men who were
+    given more years had been after a raise of 2.1% of the cap at the least, 9.4% in the middle. A tagged man's stake is
+    whole, for the long deal the tag keeps from him.
+  - *How long ago he signed his deal* (`signedShare`): in the season after he signs a deal as a veteran a quarter of the
+    chance, the season after that half of it, then the whole: he agreed to it himself, and nobody reworks last year's deal. A
+    rookie deal, whose pay his draft slot set, and a tag count whole. Part of the real slope above is the raise in prospect,
+    which grows as his pay ages, so the two shares are CHOSEN for the rest of it.
+  - *What his team would say.* His agent has asked: a man it would give nothing takes one less often, and the rest by the
+    chance that it comes to the table before the first game. Its word is read on camp's reporting day (`campWants`), after the
+    day's camp extensions.
+- **Sizes** (`CAMP_STANCE`; CHOSEN, but for who is given what and the seasons since he signed, which are the counts above):
+  - *The table:* log-odds a week of -0.6, plus 8 times (last season's share of games won less a half), plus 0.5 for a team set
+    to contend or less 0.5 for one set to rebuild: 35% a week for a team that won half its games and is on its way, 82% for
+    one that won 70% and contends, 6% for one that won 30% and rebuilds.
+  - *Years:* the market's age rule still at nine tenths two seasons on (a rule age of 28) on a rookie deal, six seasons on
+    (24) on a later one. The rule's age is how his abilities age (ADR-087), so some men of 28 and over are still under it.
+  - *The raise:* his team offers half of the gap in the first week and a tenth more each week, with up to 15 points more or
+    less by his place on the field; he wants nine tenths, a tenth less each week, 20 points either way by his volatility,
+    never under two fifths. They meet in the third or fourth week, near two thirds of the gap.
+  - *Who takes one:* log-odds of -2.6 before his grievance, times his stake and `signedShare`, times 0.35 for a man his team
+    would give nothing and from there up to 1 by the chance that it comes to the table.
+- **Two graded looks, the first with two misses.** The marks were written down (10:49Z) before a league was graded. The
+  stand-in league's walk with growth, injuries, the aging redesign's rules and its growth curve, the money rules, the players'
+  personality, camp stances, the trade market and the early classes on; five seasons a league, camps from its second season
+  on. The first look (`s11-look-a` to `d`) played an earlier rule: every team came to the table at once, any man past his
+  first deal could get a raise for the season, young or old, but only from a team set to contend, and how long ago he had
+  signed counted for nothing. Losing clubs then settled more often than winning ones, and half of the raises went to men under
+  28. The rule above came of those two misses, sized on three leagues of their own (`s16-size-a` to `c`), and the second look
+  played it on eight leagues nothing had been sized on (`s17-look-a` to `h`):
+
+  | A camp | The mark | Real | First look, 16 camps | Second look, 32 camps |
+  |---|---|---|---|---|
+  | stances | 5 to 10 | - | 9.4 ± 0.8 (3 to 15) | 6.2 ± 0.5 (2 to 12) |
+  | away from camp | 2 to 4 | - | 3.8 ± 0.5 | 3.0 ± 0.3 |
+  | settled by a new deal before the first game | half or more | 58% of 52 | 52% of 150 | 54% of 200 |
+  | ended in a trade | 0 to 2 | 5 in nine camps | 0.4, never over 2 | 0.5, never over 2 |
+  | on into the season | under 1, never over 2, most over by the trade deadline | - | 0.4, never over 1; 6 of 6 | 0.1, never over 1; 4 of 4 |
+  | settled, by the club's record the season before: over .600, .400 to .600, under .400 | the first more than the last | 80%, 41%, 30% | 54%, 46%, 64% (**missed**) | 74% of 57, 50% of 113, 27% of 30 |
+  | deals that added no years; how many of them to men of 28 or older | some; most | 11 of 30; 10 of 11 | 17 of 78; 8 of 17 (**missed**) | 19 of 107; 16 of 19 |
+  | stood to win 2% of the cap or more, tagged men aside | three in four | all 19 given years | 76% of 146 | 83% of 88 (four leagues) |
+
+  The last row is read on the second look's last four leagues only: in its first four a fault in the reading script, not in
+  the game, read each man's prospects a year late, so those four say nothing about it. Men on their rookie deals were settled
+  54% of the time (142) and men on later deals 54% (56), where the real ones were 65% and 69%; the later deals' men got a
+  raise for the season 19 times in 30 (real 9 of 11). Two tagged men took a stance; one was traded and one gave in. With the
+  president's hand on, which comes with step 8, two of the leagues had 6.1 stances a camp, 47% of 49 settled and 77% with 2%
+  of the cap or more to win: reported here, and graded with every step on in this step's second part.
+
+- **The right call** is not the same for every team, and each road has its price. A camp later (the 157 stances of the second
+  look with a next camp to read): of the 77 men given years 76 were still with their team, worth nine tenths of their pay in
+  the middle and all of it or more in 28 of the 77, so a team that pays has its star this season and from then on is a little
+  behind on the deal. Of the 14 given a raise 9 were still there, worth about what they were paid. Of the 54 who got nothing
+  17 were still there and 35 played elsewhere; they were worth 1.8 times their pay in the middle, so waiting is the cheap road
+  and the one that loses the man. The 12 traded were worth 2.7 times theirs, to the team that took them.
+- **Tests:** 73 in the three files it touches. `personality.stances.test.ts` (38) has the new rule's: what he stands to win;
+  how soon a team comes to the table, by its record and its course, its own draw each week; who is given years and who a
+  raise, by his deal, his age and his team's course; the raise week by week, and that it adds no years; how long ago he
+  signed; the word his agent has on reporting day, and only that day; the reserve spent on him, and this season's leftover and
+  next March's room counted in his deal's second year. `personality.seasonHoldouts.test.ts` (26) plays the holdouts that go
+  on. `cap.secondDeals.test.ts` (9, ADR-085) checks that the leftover room counts for a stance with `--second-deals` or
+  without it.
+- **Switch off = today.** Against step 6 as it was merged (`9d81b47d`; main has since gained only the pocket's step 8b, itself
+  switched off), the runs step 6 was checked by, with camp stances off and everything else this note has merged on: two
+  two-season walks of the stand-in league (one with the money rules, one that signs by the calendar; every event, and the
+  people after each season), a season of the season command (what it prints and what it saves), and the cap check plain and
+  with injured reserve. The same, byte for byte but for timings.
+- **Found on the way.** A new deal's first cap number is 0.45 to 0.6 of its yearly pay in ours, the old deal's leftover bonus
+  with it; the 19 real ones' was 0.32 in the middle (0.19 to 0.59, COUNTED), so a real team fits its star more easily. The
+  shape of own men's new deals is the cap work's (ADR-085, own young stars' second deals). Tags are rare in our league: 10 men
+  were on one at the 24 camps of the sizing leagues and none of them took a stance, where 9 of the 52 real stances were tagged
+  men's. How often a team tags a man is the cap work's too.
+- **Not modeled:** a sweetened tag (2 of the 9 real tagged men got one), incentives in a reworked deal (real raises were
+  partly earned on the field), and a new deal's guarantees as the thing fought over.

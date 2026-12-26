@@ -204,11 +204,25 @@ export const CAMP_STANCE = {
    * 1), × `bench` when he is not among its starters, × his worth over the pay at the league's `worthPlace` place
    * among every deal (at most 1): a cheap position's best man has little to hold out for.
    *
-   * CHOSEN to land §16's 5 to 10 stances a camp on the stand-in league's walk (ADR-105 §19, step 2).
+   * All of it × what he stands to win (`stakeOf`, step 9): the raise in prospect, his worth over what his deal pays him a
+   * year, against the same yardstick (the pay at the league's `worthPlace` place, about 5% of the cap), at most 1; a tagged
+   * man's is whole, for the long deal the tag keeps from him. COUNTED: the 19 men of 2017 to 2025 whose camp stance won them
+   * more years were after a raise of 2% of the cap at the least and 9% in the middle, by the deals they had and got. ×
+   * `unwanted` when his team would give him neither a new deal nor a raise (`campWants` in the league year): his agent has
+   * asked, and what is left to win is a trade or a change of heart. Where it would, × `unwanted` + the rest of it × the
+   * chance that it talks at all before the first game (`table`): a team that can wait him out is a poor one to stand up to.
+   * COUNTED: teams over .600 the season before had a stance every 3.5 camps, the rest one every 7.5. A tagged man's team
+   * has said it wants him. And × `signed` by the seasons he has played under a deal he signed as a veteran (one, two; the
+   * whole from three on): he agreed to it himself, and nobody reworks last year's deal. COUNTED (camps of 2017 to 2025, Over
+   * The Cap's contracts on nflverse's rosters): of 1,000 men on such a deal at 2% of the cap a year or more, 2 took a stance
+   * one season after signing it, 5 after two, 17 after three and 32 after that; part of that is the raise in prospect, which
+   * grows as his pay ages.
+   *
+   * CHOSEN to land §16's 5 to 10 stances a camp on the stand-in league's walk (ADR-105 §19, step 2 and step 9).
    */
   take: {
-    base: -4.2, grievance: 1.25, gapMost: 1.5, worthPlace: 0.95, mood: 1, volatility: 0.5, bond: 1.5, yearBefore: 1.25,
-    bench: 0.25, tagged: 0.5,
+    base: -2.6, grievance: 1.25, gapMost: 1.5, worthPlace: 0.95, mood: 1, volatility: 0.5, bond: 1.5, yearBefore: 1.25,
+    bench: 0.25, tagged: 0.5, unwanted: 0.35, signed: [0.25, 0.5] as readonly number[],
   },
   /**
    * Holding out or holding in (Q10 a, the real rules), for a man not on a tag (who always stays away): the
@@ -219,7 +233,7 @@ export const CAMP_STANCE = {
    * mandatory, REPORTED), so he weighs `rookieFines` of them (CHOSEN). CHOSEN to land §16's 2 to 4 away a camp:
    * a well-paid veteran stays away more often than not, a cheap star on his rookie deal mostly holds in.
    */
-  holdout: { base: 1.5, volatility: 0.5, grievance: 0.5, cost: 4, accrued: 2.5, rookieFines: 0.5 },
+  holdout: { base: 2, volatility: 0.5, grievance: 0.5, cost: 4, accrued: 2.5, rookieFines: 0.5 },
   /**
    * Giving in, each week his team waits: `base` + `fines` × his fines so far over his pay a year + `near` × the
    * share of camp gone (so a man holding in, with no fines, gives in as the first game nears).
@@ -231,6 +245,27 @@ export const CAMP_STANCE = {
    * more each week he is not with it.
    */
   extend: { stretch: 0.06, most: 0.35 },
+  /**
+   * How soon his team talks (step 9): the chance each week that it comes to the table at all, a log-odds sum: `base` +
+   * `record` × (its share of last season's games won − a half) + `course` by the one it set at the season-end meeting. A
+   * team that won wants its star on the field now; one that lost holds his deal and can wait him out. COUNTED on the 52 real
+   * stances of 2017 to 2025 (endings REPORTED, the clubs' records COUNTED): clubs over .600 the season before settled with 11
+   * of 12 men on their rookie deals and all 8 on later ones; those from .400 to .600 with 5 of 8 and 2 of 7; those under .400
+   * with 1 of 6 on their rookie deals. `course` is CHOSEN, the rest CHOSEN for that slope and §16's half settled.
+   */
+  table: { base: -0.6, record: 8, course: { CONTEND: 0.5, RETOOL: 0, REBUILD: -0.5 } as Readonly<Record<TeamDirection, number>> },
+  /**
+   * What it gives a man it would start who signed his deal as a veteran (step 9): years while the market's age rule would
+   * still give them `youngFor` seasons on (a man on his first deal, two), since they come after the ones his deal has; past
+   * that a raise for this season, no years added, from a team not set to rebuild. The real stances of 2017 to 2025 (endings
+   * REPORTED, the deals COUNTED): of 26 men on their rookie deals, 24 of them 26 or younger, 17 got years added and none a
+   * raise; of 16 on a second deal or later the one under 27 got years, and of the 15 from 28 up 9 got a raise and 1 got years.
+   * The gap is his ask over what his deal pays him a year.
+   * His team offers `from` of it + `step` a week the stance has stood + `importance` × (his leverage − 0.5); he takes `want`
+   * of it − `ease` a week + `volatility` × (volatility − 50) / 50, never under `least`: they meet after three weeks or so,
+   * near two thirds of the gap, a proud man's later. CHOSEN, but for who gives it and to whom.
+   */
+  raise: { youngFor: 6, from: 0.4, step: 0.1, importance: 0.3, want: 1, ease: 0.1, volatility: 0.2, least: 0.4 },
   /**
    * Shopping him instead of waiting (with the trade market on and its window open), each week he is not extended: a
    * log-odds `base` + `selling` on a team selling this season (never in camp, whose stance is last season's) +

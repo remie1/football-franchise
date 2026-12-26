@@ -76,6 +76,12 @@ export interface PersonalityMemory {
   /** ADR-105 §3: each man's live stance, by player id (absent or empty = none). */
   stances?: Record<string, StanceMemory>;
   /**
+   * ADR-105 §4 (step 9): the men their own teams would give a new deal or a raise, by player id, as the league year reads
+   * them on camp's reporting day for that day's stances (`cap/leagueYear.ts` `campWants`), which take it off. Only there
+   * during that day.
+   */
+  wanted?: string[];
+  /**
    * ADR-105 §4: the seasons each man lost toward free agency by staying away from camp on its reporting day,
    * by player id (absent = none). The league year takes them off his credited seasons when it reads his
    * tender status (exclusive rights, restricted, unrestricted); his credited seasons still set his minimum pay.
