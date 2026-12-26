@@ -77,11 +77,15 @@ export function withOrders(depth: DepthChartView, pending: ReadonlyMap<Position,
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 const GAPS = { EVEN: ", and it is close", WELL_BEHIND: ", by a distance" } as const;
 
-/** What the coordinator says of a man, in a line. `other`: of a man who is not in line here. */
+/**
+ * What the coordinator says of a man, in a line. `other`: of a man who is not in line here. He is measured against those
+ * who are, so that more than one of them can come before all of these.
+ */
 export function coachSays({ place, gap, practice, games }: CoachWord, other = false): string {
   const nth = ORDINALS[place - 1];
   const here = other ? " here" : "";
-  const choice = nth === undefined ? `Far down his list${here}.`
+  const choice = other && place === 1 ? "He would take him over anybody in line."
+    : nth === undefined ? `Far down his list${here}.`
     : `${other ? "Would be his" : "His"} ${nth} choice${here}${gap === undefined ? "" : GAPS[gap]}.`;
   const said = [choice];
   if (practice !== undefined) said.push(practice === "BETTER" ? "Looks good in practice." : "Looks poor in practice.");

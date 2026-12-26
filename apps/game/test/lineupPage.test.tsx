@@ -101,7 +101,7 @@ describe("the coach's word", () => {
     [{ place: 11, gap: "EVEN" }, false, "Far down his list."],
     [{ place: 1, practice: "BETTER", games: "GOOD" }, false, "His first choice. Looks good in practice. Has played well lately."],
     [{ place: 4, practice: "WORSE", games: "POOR" }, false, "His fourth choice. Looks poor in practice. Has played poorly lately."],
-    [{ place: 1 }, true, "Would be his first choice here."],
+    [{ place: 1 }, true, "He would take him over anybody in line."],
     [{ place: 2, gap: "EVEN" }, true, "Would be his second choice here, and it is close."],
     [{ place: 12 }, true, "Far down his list here."],
   ])("%o", (word, other, text) => expect(coachSays(word, other)).toBe(text));
@@ -230,7 +230,7 @@ describe("a job's page", () => {
   it("opens everybody else when nobody healthy is in line", () => {
     const chart = depth({ orders: [order("LT", ["Hale"], ["Hooper", "Banks"])] });
     const text = read(job("LT", views(chart)));
-    expect(text).toContain("|Nobody healthy is left here.|50|Al Hooper|Right guard · Fills in at right tackle|Would be his first choice here.|Put him here|");
+    expect(text).toContain("|Nobody healthy is left here.|50|Al Hooper|Right guard · Fills in at right tackle|He would take him over anybody in line.|Put him here|");
     expect(text).not.toContain("Somebody else");
   });
   it("has a word for each of the others who comes close, and one for all the rest", () => {
@@ -238,12 +238,18 @@ describe("a job's page", () => {
     const lineup = [spot("LT", man("Banks", "RT"), true)];
     const line = (others: PositionOrder["others"]) => read(job("LT", views(depth({ lineup, orders: [{ ...order("LT", ["Hale"]), others }] }))));
     const mixed = line([inLine("Hooper"), inLine("Banks", far)]);
-    expect(mixed).toContain("|Would be his first choice here.|Put him here|Show everybody|");
+    expect(mixed).toContain("|He would take him over anybody in line.|Put him here|Show everybody|");
     expect(mixed).not.toContain("Al Banks");
     // Nobody in line can play and nobody else comes close: the best of them all the same.
     const none = line([inLine("Banks", far), inLine("Randle", far)]);
     expect(none).toContain("|Nobody healthy is left here.|Nobody else comes close to the men in line.|50|Al Banks|Right tackle · Fills in at left tackle|Put him here|50|Al Randle|");
     expect(none).not.toContain("choice here");
+  });
+  it("ranks them all where nobody is in line", () => {
+    const others = [inLine("Hooper"), inLine("Banks", { place: 2, gap: "EVEN" })];
+    const text = read(job("FB", views(depth({ orders: [{ ...order("FB", []), others }] }))));
+    expect(text).toContain("|His first choice.|Put him here|");
+    expect(text).toContain("|His second choice, and it is close.|Put him here|");
   });
   it("draws a line under those who start where several do", () => {
     const chart = depth({ lineup: [spot("WR", man("A", "WR")), spot("WR", man("B", "WR"))], orders: [order("WR", ["A", "B", "C"])] });

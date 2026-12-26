@@ -97,7 +97,7 @@ function Others({ ready, needed, views, onPut }: {
         <div className="who">
           <b>{man?.name ?? name(m.player)}</b>
           <span className={man?.injury === undefined ? "does" : "does hurt"}>{[listed, does].filter((w) => w !== "").join(" · ")}</span>
-          {says && order.coach !== undefined && <p>{coachSays(m.says, true)}</p>}
+          {says && order.coach !== undefined && <p>{coachSays(m.says, order.men.length > 0)}</p>}
         </div>
         <button type="button" className="put" aria-label={`Put ${name(m.player)} here`} onClick={() => onPut(m)}>Put him here</button>
       </li>
