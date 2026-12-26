@@ -143,6 +143,8 @@ import {
   stepUpNextTick,
   stepUpWalkOf,
 } from "./sight.js";
+import { situationSeconds } from "./situation.js";
+import type { SituationFacts } from "./situation.js";
 import type { AlarmDue, ContactResponse, SightReadings, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
 import { boxFeelAt, guessDialsOf, mustActByGuess } from "./feel.js";
@@ -192,6 +194,7 @@ import {
   readCapacityDeltaFor,
   sacksWithoutTarget,
 } from "../resolve/pocket.js";
+import type { AppealSpec } from "../resolve/pocketMovement.js";
 import { appealFrom, climbLaneOpen, rankResponses, resolvePocketMovement, rollRankedResponse } from "../resolve/pocketMovement.js";
 import type { PocketMovementOutcome } from "../resolve/pocketMovement.js";
 import { resolvePassRushRep, resolvePassRushTick } from "../resolve/passRush.js";
@@ -539,6 +542,15 @@ interface ReceiverTrack {
   drillBump?: number;
 }
 
+/** ADR-089 step 8b: the term's facts off the play state. The game loop fills them under `game.situationFixes`; none is invented. */
+function situationFactsOf(state: MatchGameState): SituationFacts {
+  const { down, distance, clockSeconds, period, offenseScore, defenseScore } = state;
+  if (period === undefined || offenseScore === undefined || defenseScore === undefined) {
+    throw new PocketRulesError("the situation term (pocket.situation) on a play whose state carries no period and scores (MatchGameState.period, offenseScore, defenseScore)");
+  }
+  return { down, distance, clockSeconds, period, offenseScore, defenseScore };
+}
+
 function requirePlayer(state: MatchGameState, id: PlayerId): PlayerState {
   const p = state.players[id as unknown as string];
   if (p === undefined) throw new Error(`@ff/engine: player ${String(id)} is not in GameState.players`);
@@ -865,6 +877,12 @@ export function simulatePassPlayWith(
   // set (`legacy`, every bundle of steps 1 to 6, FIRST_LOOK's arm J2, a sight block with no registration)
   // keeps it, as today.
   let budgetSeconds = timeBudgetSeconds(tunables, qb, system, traitInSight ? { traitTerm: false } : {});
+  // ADR-089 step 8b (D35; R66): the situation term, `s` seconds, set once here with no die
+  // (`sim/situation.ts`). Under its `count` place the budget set at the snap grows by it; a clean move's
+  // restated count (`resetAfterMove`) does not. 0 without the block, so no place below moves.
+  const situation = tunables.pocket.situation;
+  const situationS = situation === undefined ? 0 : situationSeconds(tunables, situation, situationFactsOf(state));
+  if (situation?.places.count === true) budgetSeconds += situationS;
   const maxReads = maxReadsFor(tunables, system);
   const throwThreshold = throwThresholdFor(tunables, system);
   // ---- ADR-068 step 1 / ADR-070 §3: the coverage read ---------------------------------
@@ -1144,6 +1162,21 @@ export function simulatePassPlayWith(
   /** R45, R46: THROWAWAY's appeal at the alarm, must act, the contact choice and the deadline; today's when absent. */
   const judgedThrowaway = judgment?.throwaway === undefined ? undefined : judgmentThrowawayAppeal(tunables, judgment.throwaway);
   const throwawayArg = judgedThrowaway === undefined ? {} : { throwaway: judgedThrowaway };
+  /**
+   * ADR-089 step 8b: THROWAWAY's appeal at a place, its base lower by `pointsPerSecond` x `s` where the
+   * situation term's leaf for that place is on, and otherwise the appeal above, as it was. Three places
+   * read it: must act, the contact choice and the pursuit deadline. The alarm's pick does not, nor does
+   * the hemmed-in pick. Not rounded: an appeal is not published, and the judgment's base is fractional.
+   */
+  const situationThrowaway = (place: "mustAct" | "contact" | "deadline"): AppealSpec | undefined => {
+    if (situation === undefined || !situation.places[place] || situationS === 0) return judgedThrowaway;
+    const spec = judgedThrowaway ?? tunables.pocketMovement.appeal.throwaway;
+    return { ...spec, base: spec.base - situation.pointsPerSecond * situationS };
+  };
+  const throwawayAt = (place: "mustAct" | "contact"): { readonly throwaway?: AppealSpec } => {
+    const spec = situationThrowaway(place);
+    return spec === undefined ? {} : { throwaway: spec };
+  };
   /**
    * 2.1 (P10): `THROWAWAY.outsideTackleBox` on this play's in-pocket throwaways, false, under the
    * parts that change where a throwaway may come from, the throwaway rule and the deadline pick
@@ -2910,7 +2943,7 @@ export function simulatePassPlayWith(
           const pick = rollRankedResponse({
             tunables,
             qb,
-            ranked: deadlineRanking(tunables, deadlinePick, qb, judgedThrowaway),
+            ranked: deadlineRanking(tunables, deadlinePick, qb, situationThrowaway("deadline")),
             urgency: DEADLINE_URGENCY,
             movementRng: movementRng.fork(`t${tick.toFixed(1)}:deadline`),
           });
@@ -3022,7 +3055,7 @@ export function simulatePassPlayWith(
         const pick = rollRankedResponse<ContactResponse>({
           tunables,
           qb,
-          ranked: rankContactChoice({ tunables, qb, choice: contactRules, approach, urgency, throwawayOffered, ...throwawayArg, ...(sidestepAppeal === undefined ? {} : { sidestepAppeal }) }),
+          ranked: rankContactChoice({ tunables, qb, choice: contactRules, approach, urgency, throwawayOffered, ...throwawayAt("contact"), ...(sidestepAppeal === undefined ? {} : { sidestepAppeal }) }),
           urgency,
           movementRng: movementRng.fork(`t${tick.toFixed(1)}`).fork(`${id}:contact`),
         });
@@ -3654,6 +3687,8 @@ export function simulatePassPlayWith(
       dice: Rng,
       against: RushThreat | undefined,
       slide: boolean,
+      // The alarm's pick leaves this out; must act's states `throwawayAt("mustAct")` (step 8b).
+      throwaway: { readonly throwaway?: AppealSpec } = throwawayArg,
     ): PocketMovementOutcome<SightResponse> =>
       rollRankedResponse<SightResponse>({
         tunables,
@@ -3668,7 +3703,7 @@ export function simulatePassPlayWith(
           stepUpsUsed,
           ...(pressureRules === undefined ? {} : { laneShut: feltLaneShut }),
           throwawayAvailable: inPocketThrowaway(),
-          ...throwawayArg,
+          ...throwaway,
           ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
           ...(against?.approach === undefined ? {} : { sidestepAgainst: against.approach }),
           ...(slide ? { slideOffered: true } : {}),
@@ -3896,7 +3931,7 @@ export function simulatePassPlayWith(
           stepUpsUsed,
           ...feltPick,
           throwawayAvailable: inPocketThrowaway(),
-          ...throwawayArg,
+          ...throwawayAt("mustAct"),
           // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
           ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
           // ADR-089 step 7 (plan §2.8): under the signs STAND_IN's appeal without the poise term.
@@ -3924,6 +3959,7 @@ export function simulatePassPlayWith(
               movementRng.fork(`t${tick.toFixed(1)}:movement`),
               against,
               slideOff !== undefined,
+              throwawayAt("mustAct"),
             ));
       log.check(movement.check);
       const end = respond(movement, {

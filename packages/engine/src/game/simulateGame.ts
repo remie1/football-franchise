@@ -184,6 +184,8 @@ export function simulateGame(
   assertNoDeletedBlockClock(tunables);
   // ADR-089 M.17: a judgment block the rules refuse is refused before the first snap, not at the first pass play.
   if (tunables.pocket.judgment !== undefined) pocketRulesOf(tunables);
+  // ADR-089 step 8b: and the situation term's block.
+  if (tunables.pocket.situation !== undefined) pocketRulesOf(tunables);
   // ADR-089 step 8a: so is the situation fixes' block, which the loop reads before any play does.
   const situationFixes = tunables.game.situationFixes !== undefined;
   if (situationFixes) pocketRulesOf(tunables);

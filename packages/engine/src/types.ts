@@ -324,7 +324,7 @@ export interface MatchGameState {
    * ADR-089 §4.9, step 8a: the period, the two scores and the two-minute flag of this snap, from the game
    * loop's own decision situation. Set by the loop before every snap, and only when the tunables carry
    * `game.situationFixes`; never carried into the next play's state (`applyPlayOutcome`), since a turnover
-   * swaps the sides. Nothing reads the period or the scores at step 8a (step 8b's situation term will);
+   * swaps the sides. Step 8b's situation term (`pocket.situation`) reads the period and the scores;
    * the flag is read only to publish it on `PLAY_START.situation`.
    */
   readonly period?: number;
