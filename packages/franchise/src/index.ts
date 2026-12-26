@@ -42,7 +42,7 @@ export {
   FORMER_PLAYERS, enterFormerPlayers, fromPlayer, retireeGoes, scoutsReady, standInRetirees, type Retiree,
 } from "./staff/formerPlayers.js";
 // ADR-094 Q13 a: midseason firings, an interim finishing the year.
-export { MIDSEASON, runMidseasonWeek, type MidseasonInput, type MidseasonResult } from "./staff/midseason.js";
+export { MIDSEASON, fireCoordinators, interimFor, interimNow, runMidseasonWeek, type CoordinatorFiringInput, type MidseasonInput, type MidseasonResult } from "./staff/midseason.js";
 export {
   PRESIDENT, PRESIDENT_STREAM, PRESIDENT_TRAITS, drawPresidentTraits, holdPresidentTraits, holdPresidentTraitsIn, holdPresidentTraitsWorld,
   holdsPresidentTraits, patienceScale, patient, roomsOf, voiced, type PresidentInput, type PresidentTrait,
@@ -294,11 +294,11 @@ export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfi
 // ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
 export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
 export {
-  ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, LEAGUE_CHARACTER, OFFSEASON_MOOD, REHAB, RETIREMENT_WATCH, ROOM, SEASON_HOLDOUT, SIGNING, TRADE_REQUEST, WEEKLY_MOOD,
+  ACCEPTANCE, CAMP_STANCE, COMPLAINT, EDGE, EDGE_STREAM, LEAGUE_CHARACTER, OFFSEASON_MOOD, REHAB, RETIREMENT_WATCH, ROOM, SEASON_HOLDOUT, SIGNING, TRADE_REQUEST, WEEKLY_MOOD,
 } from "./personality/rates.js";
 export {
   emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type PublicStance, type RehabMemory, type RequestMemory, type RiftMemory,
-  type StanceMemory, type WatchMemory,
+  type StanceMemory, type UnitMemory, type WatchMemory,
 } from "./personality/memory.js";
 export {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
@@ -328,6 +328,11 @@ export {
   WATCH_DAY, WATCH_STREAM, answerTalkChance, restShare, stopLean, stopPushes, talkStays, watchCause, watchChance, watchStep, type WatchStepConfig,
 } from "./personality/watch.js";
 export { leavingShare, plansForExit, watchOf } from "./personality/leaving.js";
+// ADR-105 step 7: players against an assistant, and coordinators let go in season.
+export {
+  COMPLAINT_STREAM, complaintStep, giveUpChance, goChance, hasCase, keepUnit, shortfall, unitPlay, workRead,
+  type ComplaintStepConfig, type UnitPlay, type UnitReading, type UnitSeat,
+} from "./personality/complaints.js";
 // ADR-105 step 6: what each team is to a man who weighs its offer, and the GMs' tolerances outside the draft.
 export {
   coStarScore, competitionScore, lastExits, offerReader, orgCompetenceScore, pastSeasons, reunionScore, sharedPast, spitePull,

@@ -579,3 +579,42 @@ export const LEAGUE_CHARACTER = {
   /** Grade points off a man of another team, or of none, who is off a GM's list, so nothing his team does wants him. */
   off: 100,
 } as const;
+
+/**
+ * ADR-105 §10.1 (build step 7): players against an assistant, and coordinators let go in season
+ * (`personalitySteps({ complaints: true })`, `complaints.ts`). `tells` is COUNTED. `behind`, `answer.left` and `unasked` are
+ * FITTED to the real count: 2.3 coordinators a season let go by their head coaches in 2013-25, seven in ten of them on
+ * offense, half by week 10 (ADR-105 §19). Every other number is CHOSEN.
+ */
+export const COMPLAINT = {
+  /** A unit has rejected its coordinator once its acceptance of him sits at `line` or below for `weeks` weekly readings in a row. */
+  line: -12,
+  weeks: 3,
+  /**
+   * How many games a unit's points a game must cover before half of its gap to the league is its own. COUNTED: nfldata's games,
+   * regular seasons 2013-25, 416 team-seasons: 7 for the points a team scores, 18 for the points it allows.
+   */
+  tells: { OC: 7, DC: 18 },
+  /** It plays below its men: as far as its games can tell, its place in the league by points is this much worse than theirs (0.2 is six places of 32). */
+  behind: 0.2,
+  /** A leader (reach `ROOM.leader` or more) who has soured: his own mood below this. */
+  leader: 0,
+  /** With a case, the chance a week that each such leader goes. */
+  go: 0.25,
+  /** After an answer they do not go again for this many weeks. */
+  again: 4,
+  /**
+   * The head coach's answer, in log-odds, as `giveUpChance` reads it: `base`, `asked` more when his players ask, `heat` for a
+   * head coach sure to be fired, `edge` off for the hardest man, `short` for a whole league's places, `worth` off for each
+   * 10 points the man is better at the job than his stand-in, `left` from none to all of the season still to come. `trust`:
+   * how much more that read of the man counts with the best judge of people (and less with the worst, who goes by the record,
+   * his own seat and what his players say). `share`: his error on the man, of an interviewer's; `stranger`: the seat's score
+   * with no assistant to take over.
+   */
+  answer: { base: -2, asked: 1, heat: 2, edge: 1, short: 4, worth: 1, trust: 1, left: 3, share: 0.5, stranger: 45 },
+  /** Nobody asking: only a unit this far below its men, at `scale` of the same chance a week. */
+  unasked: { short: 0.25, scale: 0.15 },
+  /** What the answer does to the mood of each man who went: `heard` when the coordinator goes, `unheard` when he is backed. */
+  heard: 5,
+  unheard: -8,
+} as const;
