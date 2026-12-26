@@ -3,7 +3,7 @@
  * one run gives for the same seed (Iron Rule 4), and carries on from its own save.
  */
 import { describe, expect, it } from "vitest";
-import type { CalendarStamp, HostCommand, HostReply, HostView, NewFranchise, SaveFile, SeasonWeek, TeamId, WeekView } from "@ff/contracts";
+import type { CalendarStamp, GameId, HostCommand, HostReply, HostView, NewFranchise, SaveFile, SeasonWeek, TeamId, WeekView } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, officiatingFor, runRealSeason, seasonToPlay } from "@ff/calibration/host";
 import { buildLeague } from "@ff/franchise";
 import { createHost, nextStop, startingDuties, type Host } from "../src/index.js";
@@ -24,7 +24,7 @@ function saveOf(h: Host): SaveFile {
 }
 type Views = { [V in HostView as V["window"]]: V["view"] };
 /** What a window shows. */
-function look<W extends keyof Views>(h: Host, window: W, asked: { team?: TeamId; week?: SeasonWeek } = {}): Views[W] {
+function look<W extends keyof Views>(h: Host, window: W, asked: { team?: TeamId; week?: SeasonWeek; game?: GameId } = {}): Views[W] {
   const r = h.handle({ kind: "VIEW", window, ...asked } as HostCommand);
   if (r.kind !== "VIEW" || r.view.window !== window) throw new Error(JSON.stringify(r));
   return r.view.view as Views[W];
@@ -310,11 +310,40 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     expectNoRatings(h, [{ kind: "VIEW", window: "PLAYOFFS" }, ...last.weeks.slice(-5).map((week) => ({ kind: "VIEW", window: "WEEK", week }) as const)]);
   }, 120_000);
 
+  it("shows the games you played since you sat down, your last one unless another is named (H9)", () => {
+    const yours = look(host, "SCHEDULE").games.filter((g) => g.result !== undefined);
+    const last = look(host, "GAME");
+    expect(last.yours).toBe(team);
+    expect(last.game.game).toBe(yours.at(-1)!.game);
+    for (const row of yours) {
+      const { game, plays, lines, men } = look(host, "GAME", { game: row.game });
+      expect(game).toEqual(look(host, "WEEK", { week: { kind: row.kind, week: row.at.week } }).games.find((g) => g.game === row.game));
+      const { away, home } = plays.at(-1)!.end.score;
+      expect({ away, home }).toEqual({ away: game.result!.away, home: game.result!.home });
+      const squads = new Set(men.map((m) => m.player));
+      expect(lines.length > 20 && lines.every((l) => squads.has(l.player))).toBe(true);
+    }
+  });
+
+  it("says why there is no film of a game (H9)", () => {
+    const h = createHost();
+    const why = (game?: string): string => {
+      const r = h.handle({ kind: "VIEW", window: "GAME", ...(game === undefined ? {} : { game: game as GameId }) });
+      return r.kind === "ERROR" ? r.message : "film";
+    };
+    ok(h.handle({ kind: "NEW_FRANCHISE", franchise }));
+    const next = String(look(h, "HUB").nextGame!.game);
+    expect([why(), why(next), why("no such game")]).toEqual(["You have not played a game yet.", "That game has not been played yet.", "Only your own games are filmed."]);
+    ok(h.handle({ kind: "LOAD", saveText: JSON.stringify(save) }));
+    expect([why(), why(next)]).toEqual(Array(2).fill("That game was played before you sat down today, and its film is not kept."));
+  });
+
   it("no view carries a player rating (ADR-098 §4)", () => {
     const other = save.world.teams.find((t) => t.id !== team)!.id;
     const asked: HostCommand[] = [
       ...(["HUB", "SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART", "WEEK", "PLAYOFFS"] as const).map((window) => ({ kind: "VIEW", window }) as const),
       ...(["SCHEDULE", "ROSTER", "DEPTH_CHART"] as const).map((window) => ({ kind: "VIEW", window, team: other }) as const),
+      { kind: "VIEW", window: "GAME" },
     ];
     expectNoRatings(host, asked);
     const roster = host.handle({ kind: "VIEW", window: "ROSTER" });
