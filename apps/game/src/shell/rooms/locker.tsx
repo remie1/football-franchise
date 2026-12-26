@@ -1,11 +1,12 @@
 /** The Locker Room: your squad, a man's own page, and the numbers on the shirt and over the stalls. */
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { DepthChartView, HubView, InjuryNote, LineupSpot, PlayerId, Position, RosterRow, RosterView, TeamLogView } from "@ff/contracts";
 import { AIR, wild, type Draw, type Size } from "../../scenes/pens.js";
 import { Pages } from "../leagueWindows.js";
 import { noGameLeft } from "../words.js";
 import { awayWords, cause, injuryName, lostSeason, outcome, stampName } from "./hurt.js";
-import { jobsOf, listedFor } from "./lineup.js";
+import { coachSays, jobsOf, listedFor, wordOn } from "./lineup.js";
+import { Range } from "./Range.js";
 import type { Look, PaperProps, Room, RoomNews } from "./room.js";
 import { Rows, type Row } from "./Rows.js";
 import { backShort, capital, lastNames, positionWord, spotWord, weeksWord } from "./words.js";
@@ -185,6 +186,33 @@ export function season(man: PlayerId, log: TeamLogView, roster: RosterView, over
   }).reverse();
 }
 
+// --- what your coordinators make of him --------------------------------------------------------------
+
+/** His range at his own position with the coach's sentence, then at any other where he is in the next lineup. */
+function Rating({ man, depth }: { man: RosterRow; depth: DepthChartView | undefined }) {
+  const elsewhere = depth === undefined ? [] : jobsOf(depth, man.player).flatMap((l) => (l.spot === "KR" || l.spot === man.position ? [] : [l.spot]));
+  const said = [man.position, ...elsewhere].flatMap((position) => {
+    const word = wordOn(depth, position, man.player);
+    return word === undefined ? [] : [{ position, ...word }];
+  });
+  // A man on both sides of the ball has two coordinators: each under his own name.
+  return (
+    <>
+      {[...new Set(said.map((s) => s.coach))].map((coach) => (
+        <Fragment key={coach}>
+          <h3>How {coach} rates him</h3>
+          {said.filter((s) => s.coach === coach).map(({ position, says, other }) => (
+            <Fragment key={position}>
+              <Range low={says.low} high={says.high} at={positionWord(position)} />
+              {position === man.position && <p>{coachSays(says, other)}</p>}
+            </Fragment>
+          ))}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 // --- the paper --------------------------------------------------------------------------------------
 
 function ManPage({ man, roster, depth, log, hub, onBack }: {
@@ -209,6 +237,7 @@ function ManPage({ man, roster, depth, log, hub, onBack }: {
       <h2>{man.number} {man.name}</h2>
       <p>{capital(positionWord(man.position))}, {man.age} years old. {sizeWord(man)} pounds.</p>
       {draft !== "" && <p>{draft}</p>}
+      <Rating man={man} depth={depth} />
       {(place !== "" || hurt !== "" || coming !== "") && (
         <>
           <h3>{done ? "Injury" : "This week"}</h3>
@@ -227,7 +256,13 @@ function ManPage({ man, roster, depth, log, hub, onBack }: {
   );
 }
 
-function Squad({ men, hub, unit, onPick }: { men: readonly RosterRow[]; hub: HubView; unit: Unit; onPick: (man: PlayerId) => void }) {
+function Squad({ men, depth, unit, onPick }: { men: readonly RosterRow[]; depth: DepthChartView | undefined; unit: Unit; onPick: (man: PlayerId) => void }) {
+  // With your coordinators' word on the unit, "Rated" takes the place of "Size", which is on a man's page: six do not fit.
+  const rated = depth?.orders?.some((o) => o.coach !== undefined && unitOf(o.position) === unit) === true;
+  const range = (m: RosterRow): string => {
+    const word = wordOn(depth, m.position, m.player);
+    return word === undefined ? "" : `${word.says.low}-${word.says.high}`;
+  };
   return (
     <>
       {STATUS.map(([status, caption]) => {
@@ -235,7 +270,7 @@ function Squad({ men, hub, unit, onPick }: { men: readonly RosterRow[]; hub: Hub
         return listed.length === 0 ? null : (
           <table key={status} className="sheet squad">
             {caption !== "" && <caption>{caption}</caption>}
-            <thead><tr><th>No.</th><th>Name</th><th>Pos</th><th>Age</th><th>Size</th></tr></thead>
+            <thead><tr><th>No.</th><th>Name</th><th>Pos</th><th>Age</th>{rated ? <th className="rated">Rated</th> : <th>Size</th>}</tr></thead>
             <tbody>
               {listed.map((m) => (
                 <tr key={String(m.player)}>
@@ -246,7 +281,7 @@ function Squad({ men, hub, unit, onPick }: { men: readonly RosterRow[]; hub: Hub
                   </td>
                   <td>{m.position}</td>
                   <td>{m.age}</td>
-                  <td>{sizeWord(m)}</td>
+                  {rated ? <td className="rated">{range(m)}</td> : <td>{sizeWord(m)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -274,7 +309,7 @@ function Paper({ hub, views, look, onLook }: PaperProps) {
   return (
     <div ref={box}>
       <Pages label="The squad by unit" pages={UNITS.map(([id, name]) => [id, name] as const)} page={unit} onPick={setUnit} />
-      <Squad men={paperOrder(roster, views.DEPTH_CHART)} hub={hub} unit={unit} onPick={(picked) => onLook({ man: picked })} />
+      <Squad men={paperOrder(roster, views.DEPTH_CHART)} depth={views.DEPTH_CHART} unit={unit} onPick={(picked) => onLook({ man: picked })} />
     </div>
   );
 }
@@ -290,7 +325,9 @@ export const locker: Room = {
   },
   sub: (news) => {
     const n = active(news);
-    return n === undefined ? "" : `${menWord(n)} on the active roster.`;
+    if (n === undefined) return "";
+    const rated = news.views.DEPTH_CHART?.orders?.some((o) => o.coach !== undefined) === true;
+    return `${menWord(n)} on the active roster${rated ? ", rated as your coordinators see them" : ""}.`;
   },
   size: SIZE,
   follows: true,

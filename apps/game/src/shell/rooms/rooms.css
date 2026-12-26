@@ -24,6 +24,8 @@
 .sheet.squad th:nth-child(4) { width: 2.8em; }
 .sheet.squad th:nth-child(5) { width: 7em; }
 .sheet.squad td:nth-child(2) { white-space: normal; }
+.sheet.squad th.rated { width: 3.6em; }
+.sheet.squad td.rated { white-space: nowrap; }
 .office .squad button.man-name { min-height: 32px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-weight: 600; line-height: 1.25; text-align: left; }
 .office .squad button.man-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .office .man-page .quiet { min-height: 44px; margin-left: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: 4px; }
@@ -34,6 +36,15 @@
   .office .squad button.man-name { min-height: 44px; }
   .sheet.squad :is(th, td) { padding-right: 6px; }
 }
+
+/* a coordinator's range of a man (Range): a thin rule for the scale, a band of ink for what he takes him to be */
+.range { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 2px 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.range > span:first-child { min-width: 4.5em; }
+.range .scale { position: relative; width: 7rem; max-width: 100%; height: 8px; background: linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat; }
+.range .scale i { position: absolute; top: 1px; bottom: 1px; min-width: 2px; background: var(--ink); }
+/* on his own page the bar takes the paper's width, under the words */
+.man-page .range { display: block; font-size: 1rem; }
+.man-page .range .scale { display: block; width: 100%; margin: 4px 0 6px; }
 
 /* ── the staff and the games: the Coaches' Room, the Film Room ── */
 

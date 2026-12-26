@@ -11,7 +11,8 @@ import type { Views } from "../src/shell/place.js";
 import { boardPresses, coaches, drawLineup, turnLineup } from "../src/shell/rooms/coaches.js";
 import { JobPage } from "../src/shell/rooms/JobPage.js";
 import { coachSays, doesWord, moved, putIn, stepIns, withOrders, without, yourJob } from "../src/shell/rooms/lineup.js";
-import { placeThisWeek, season, untoldWords } from "../src/shell/rooms/locker.js";
+import { locker, placeThisWeek, season, untoldWords } from "../src/shell/rooms/locker.js";
+import { Range } from "../src/shell/rooms/Range.js";
 import { changeRows, lineupFoot, lineupLines, LineupPage, ThisWeek } from "../src/shell/rooms/staff.js";
 import { soon } from "../src/shell/useSoon.js";
 import { US, at, hub, row } from "./officeViews.js";
@@ -39,7 +40,7 @@ const injury = (what: string, weeks: number, back?: number): InjuryNote => ({
 });
 const spot = (s: LineupSpot["spot"], m: ManName | undefined, fillsIn = false, extra: Partial<LineupSpot> = {}): LineupSpot =>
   ({ unit: "OFFENSE", spot: s, ...(m === undefined ? {} : { man: m }), fillsIn, ...extra });
-const inLine = (name: string, says: CoachWord = { place: 1 }) => ({ player: id(name), says });
+const inLine = (name: string, says: CoachWord = { place: 1, low: 67, high: 78 }) => ({ player: id(name), says });
 const order = (position: Position, men: string[], others: string[] = [], yours = false): PositionOrder => ({
   position, yours, coach: { role: "OC", name: "Gerald Stone" }, men: men.map((n) => inLine(n)), others: others.map((n) => inLine(n)),
 });
@@ -93,7 +94,7 @@ describe("the order a tap sends", () => {
 });
 
 describe("the coach's word", () => {
-  it.each<[CoachWord, boolean, string]>([
+  it.each<[Omit<CoachWord, "low" | "high">, boolean, string]>([
     [{ place: 1 }, false, "His first choice."],
     [{ place: 2, gap: "EVEN" }, false, "His second choice, and it is close."],
     [{ place: 3, gap: "WELL_BEHIND" }, false, "His third choice, by a distance."],
@@ -104,7 +105,7 @@ describe("the coach's word", () => {
     [{ place: 1 }, true, "He would take him over anybody in line."],
     [{ place: 2, gap: "EVEN" }, true, "Would be his second choice here, and it is close."],
     [{ place: 12 }, true, "Far down his list here."],
-  ])("%o", (word, other, text) => expect(coachSays(word, other)).toBe(text));
+  ])("%o", (word, other, text) => expect(coachSays({ ...word, low: 67, high: 78 }, other)).toBe(text));
 });
 
 describe("what a man does this week", () => {
@@ -200,7 +201,7 @@ describe("a job's page", () => {
   const job = (position: Position, v: Views = views()) => renderToStaticMarkup(<JobPage position={position} views={v} onOrder={() => {}} onBack={() => {}} />);
   it("says whose job it is, who is in line, and offers to give it back", () => {
     const text = read(job("LT"));
-    expect(text).toContain("|The whole lineup|Left tackle|YOU|You set this job. It stays this way until you give it back.|In line|What Gerald Stone, your offensive coordinator, says|50|Al Banks|Starts|His first choice.|");
+    expect(text).toContain("|The whole lineup|Left tackle|YOU|You set this job. It stays this way until you give it back.|In line|How Gerald Stone, your offensive coordinator, rates them|50|Al Banks|Starts|67 to 78|His first choice.|");
     expect(text).toContain("|Al Hale|Knee, back for week 14|");
     expect(text).toContain("|Somebody else|Give it back to your staff|They decide again after the next game.|");
   });
@@ -223,18 +224,18 @@ describe("a job's page", () => {
       lineup: [spot("WR", tate, true, { yours: true }), spot("CB", tate, false, { unit: "DEFENSE" })],
       orders: [order("WR", ["Tate"], [], true), order("CB", ["Tate"])],
     });
-    expect(read(job("CB", views(chart, [], [fit("Tate", "CB")])))).toContain("|Al Tate|Starts|His first choice.|Starts at wide receiver too, where you put him.|Bring him back|");
-    expect(read(job("WR", views(chart, [], [fit("Tate", "CB")])))).toContain("|Al Tate|Starts|His first choice.|");
+    expect(read(job("CB", views(chart, [], [fit("Tate", "CB")])))).toContain("|Al Tate|Starts|67 to 78|His first choice.|Starts at wide receiver too, where you put him.|Bring him back|");
+    expect(read(job("WR", views(chart, [], [fit("Tate", "CB")])))).toContain("|Al Tate|Starts|67 to 78|His first choice.|");
     expect(placeThisWeek(fit("Tate", "CB"), { team: US, players: [] }, chart)).toBe("Starts at cornerback and at wide receiver, where you put him.");
   });
   it("opens everybody else when nobody healthy is in line", () => {
     const chart = depth({ orders: [order("LT", ["Hale"], ["Hooper", "Banks"])] });
     const text = read(job("LT", views(chart)));
-    expect(text).toContain("|Nobody healthy is left here.|50|Al Hooper|Right guard · Fills in at right tackle|He would take him over anybody in line.|Put him here|");
+    expect(text).toContain("|Nobody healthy is left here.|50|Al Hooper|Right guard · Fills in at right tackle|67 to 78|He would take him over anybody in line.|Put him here|");
     expect(text).not.toContain("Somebody else");
   });
   it("has a word for each of the others who comes close, and one for all the rest", () => {
-    const far: CoachWord = { place: 2, gap: "WELL_BEHIND" };
+    const far: CoachWord = { place: 2, gap: "WELL_BEHIND", low: 40, high: 55 };
     const lineup = [spot("LT", man("Banks", "RT"), true)];
     const line = (others: PositionOrder["others"]) => read(job("LT", views(depth({ lineup, orders: [{ ...order("LT", ["Hale"]), others }] }))));
     const mixed = line([inLine("Hooper"), inLine("Banks", far)]);
@@ -246,7 +247,7 @@ describe("a job's page", () => {
     expect(none).not.toContain("choice here");
   });
   it("ranks them all where nobody is in line", () => {
-    const others = [inLine("Hooper"), inLine("Banks", { place: 2, gap: "EVEN" })];
+    const others = [inLine("Hooper"), inLine("Banks", { place: 2, gap: "EVEN", low: 60, high: 72 })];
     const text = read(job("FB", views(depth({ orders: [{ ...order("FB", []), others }] }))));
     expect(text).toContain("|His first choice.|Put him here|");
     expect(text).toContain("|His second choice, and it is close.|Put him here|");
@@ -261,7 +262,8 @@ describe("a job's page", () => {
     const text = read(job("FB", views(depth({ orders: [alone] }))));
     expect(text).toContain("Not on the field in your usual eleven.");
     expect(text).not.toContain("choice");
-    expect(text).not.toContain("says");
+    expect(text).not.toContain("rates");
+    expect(text).not.toContain("67 to 78");
   });
   it("shows what has changed and is not told", () => {
     const v = views(depth(), [change("SUDDEN", "LT", man("Banks", "RT"), man("Hale", "LT"), true)]);
@@ -288,6 +290,71 @@ describe("the Locker Room", () => {
     expect(untoldWords(id("Hale"), told, all)).toBe("You have given his job to Banks. He has not been told.");
     expect(untoldWords(id("Stone"), told, all)).toBe("");
     expect(season(id("Banks"), told, all)).toEqual([]);
+  });
+});
+
+describe("the coordinator's range", () => {
+  const band = (low: number, high: number) => /left:([\d.]+)%;width:([\d.]+)%/.exec(renderToStaticMarkup(<Range low={low} high={high} />))!.slice(1).map(Number);
+  it("is told in words, with a bar for the eye only", () => {
+    const html = renderToStaticMarkup(<Range low={67} high={78} at="quarterback" />);
+    expect(read(html)).toBe("|67 to 78 at quarterback|");
+    expect(html).toContain('class="scale" aria-hidden="true"');
+  });
+  it("lays the band on a scale from 30 to 99, and holds it at the ends", () => {
+    const [left, width] = band(53, 76);
+    expect(left).toBeCloseTo(100 / 3);
+    expect(width).toBeCloseTo(100 / 3);
+    expect(band(30, 99)).toEqual([0, 100]);
+    expect(band(0, 99)).toEqual([0, 100]);
+    expect(band(10, 20)).toEqual([0, 0]);
+  });
+
+  const word = (name: string, low: number, high: number, place = 1) => inLine(name, { place, low, high });
+  const oc = { role: "OC", name: "Drew Hollis" } as const;
+  const chart = depth({
+    lineup: [spot("QB", man("Stone", "QB"))],
+    orders: [
+      { position: "QB", yours: false, coach: oc, men: [word("Stone", 67, 78)], others: [word("Randle", 50, 66, 2)] },
+      { position: "RB", yours: false, coach: oc, men: [], others: [word("Stone", 41, 60)] },
+    ],
+  });
+  const open = depth({ lineup: chart.lineup, orders: chart.orders!.map(({ coach: _, ...o }) => o) });
+  const { orders: _, ...plain } = chart;
+  const paper = (v: Views, player?: string) => read(renderToStaticMarkup(<locker.Paper hub={now} views={v} look={player === undefined ? {} : { man: id(player) }}
+    send={async () => ({ kind: "ERROR", message: "" })} onLook={() => {}} films={new Set()} onWatch={() => {}} onTeam={() => {}} />));
+
+  it("stands on a man's page at his own position, with the coach's sentence", () => {
+    expect(paper(views(chart), "Stone")).toContain("|Undrafted.|How Drew Hollis rates him|67 to 78 at quarterback|His first choice.|This week|");
+    expect(paper(views(chart), "Randle")).toContain("|How Drew Hollis rates him|50 to 66 at quarterback|Would be his second choice here.|");
+  });
+  it("has a second line where he starts at another position", () => {
+    const away = depth({ ...chart, lineup: [spot("RB", man("Stone", "QB"), true), { ...spot("KR", man("Stone", "QB")), unit: "SPECIAL_TEAMS" }] });
+    expect(paper(views(away), "Stone")).toContain("|How Drew Hollis rates him|67 to 78 at quarterback|His first choice.|41 to 60 at running back|This week|");
+  });
+  it("names each coordinator of a man who starts on both sides of the ball", () => {
+    const both = depth({
+      lineup: [spot("QB", man("Stone", "QB")), spot("CB", man("Stone", "QB"), true)],
+      orders: [chart.orders![0]!, { position: "CB", yours: true, coach: { role: "DC", name: "Ray Cole" }, men: [word("Stone", 35, 52)], others: [] }],
+    });
+    expect(paper(views(both), "Stone")).toContain("|His first choice.|How Ray Cole rates him|35 to 52 at cornerback|This week|");
+  });
+  it("is nowhere with the job open, without orders, or for a man off the 53", () => {
+    for (const v of [views(open), views(plain)]) {
+      expect(paper(v, "Stone")).not.toMatch(/ to \d|rates/);
+      expect(paper(v)).toContain("|Age|Size|");
+      expect(locker.sub({ hub: now, views: v })).toBe("5 men on the active roster.");
+    }
+    expect(paper(views(chart), "Hooper")).not.toContain("rates");
+    expect(read(renderToStaticMarkup(<JobPage position="QB" views={views(open)} onOrder={() => {}} onBack={() => {}} />))).not.toContain("67 to 78");
+  });
+  it("is the last column of the squad list, in place of the size", () => {
+    const squad = fit("Young", "QB", { status: "PRACTICE_SQUAD" });
+    const text = paper(views(chart, [], [...roster, squad]));
+    expect(text).toContain("|No.|Name|Pos|Age|Rated|50|Al Stone|QB|25|67-78|50|Al Randle|QB|25|50-66|");
+    expect(text).toContain("|Practice squad|No.|Name|Pos|Age|Rated|50|Al Young|QB|25|");
+    expect(text).not.toContain("Size");
+    expect(text).not.toMatch(/\|Al Young\|QB\|25\|\d/);
+    expect(locker.sub({ hub: now, views: views(chart) })).toBe("5 men on the active roster, rated as your coordinators see them.");
   });
 });
 
