@@ -47,7 +47,7 @@ import { SIDE_SEAT, sideOf, type Side } from "../players/depthChart.js";
 import { readSheet } from "../players/sheet.js";
 import type { LeaguePeople } from "../season/people.js";
 import { STYLE_MATCH } from "../staff/tables.js";
-import { clamp, currentJob, seatOf, winShare } from "../staff/world.js";
+import { clamp, currentJob, pastRecords, seatOf } from "../staff/world.js";
 import { talentPlaces } from "./book.js";
 import { coachingStyleScore, roomScore, windowScore } from "./needs.js";
 import { SIGNING } from "./rates.js";
@@ -391,12 +391,11 @@ export function offerReader(facts: OfferFacts, rate: Rate): OfferReader {
 
 /**
  * How each team is run (`SIGNING.orgCompetence`), by team id: its mean win share over the finished seasons of the last
- * `seasons` before `season`, off its people's careers (a head coach fired in a season has only its games to that day, so
- * the longest record of a season is the team's), and the head coaches and GMs it has changed since the first of them.
+ * `seasons` before `season` (`pastRecords`), and the head coaches and GMs it has changed since the first of them.
  */
 function organizations(staff: readonly StaffState[] | undefined, season: number): Map<string, number> {
   const from = season - SIGNING.orgCompetence.seasons;
-  const records = new Map<string, Map<number, { games: number; share: number }>>();
+  const records = pastRecords(staff, from, season);
   const heads = new Map<string, Set<string>>();
   for (const s of staff ?? []) {
     for (const job of s.career) {
@@ -405,13 +404,6 @@ function organizations(staff: readonly StaffState[] | undefined, season: number)
       if (job.role === "HEAD_COACH" || job.role === "GM") {
         const key = `${team}|${job.role}`;
         (heads.get(key) ?? heads.set(key, new Set()).get(key)!).add(String(s.id));
-      }
-      for (const x of job.seasons) {
-        if (x.season < from || x.season >= season) continue;
-        const games = x.record.wins + x.record.losses + x.record.ties;
-        const by = records.get(team) ?? records.set(team, new Map()).get(team)!;
-        const was = by.get(x.season);
-        if (games > 0 && (was === undefined || games > was.games)) by.set(x.season, { games, share: winShare(x.record) });
       }
     }
   }

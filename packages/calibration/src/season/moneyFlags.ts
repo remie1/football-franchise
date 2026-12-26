@@ -17,7 +17,8 @@
  *    (`seatCost`), `--market-pick-seats` (`marketPickSeats`), `--styles-flipped` (`stylesFlipped`, ADR-095
  *    step 7: every GM's front-office style flipped; it needs `--trades`), `--resign-bid` (`resignBid`),
  *    `--own-read` (`ownRead`) and `--extension-read` (`extensionRead`, cut-down day's dead money, 2026-12-24),
- *    `--second-deals` (`secondDeals`, own young stars' second deals, 2026-12-25);
+ *    `--second-deals` (`secondDeals`, own young stars' second deals, 2026-12-25), `--room-bids` (`roomBids`),
+ *    `--veteran-terms` (`veteranTerms`) and `--backup-starts` (`backupStarts`, unspent cap room's fixes, 2026-12-26);
  *  - `--seat-future wide|view` (`seatFuture`) and `--gm-durability truth|record` (`durability`);
  *  - `--no-trades` and `--no-classes-ahead` (`trades` and `classesAhead` false): the commands play the
  *    trade market and the early classes by default (`withTradesOn`; ADR-095 §10 step 7), and these turn
@@ -53,7 +54,7 @@ export type MoneySwitches = Pick<CapCheckInput,
   | "marketPrices" | "veteranTape" | "streetMarket" | "squadVeterans" | "aheadSeasons" | "aheadRookieDeals" | "injuredReserve"
   | "asksFromBidders" | "medicalRead" | "medicalReadUnderContract" | "lowestPrice" | "campRead" | "futuresAtSeasonEnd" | "trades"
   | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability" | "stylesFlipped" | "resignBid" | "ownRead"
-  | "extensionRead" | "secondDeals">;
+  | "extensionRead" | "secondDeals" | "roomBids" | "veteranTerms" | "backupStarts">;
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -80,6 +81,9 @@ const SWITCHES = [
   ["--own-read", "ownRead", "ownread"],
   ["--extension-read", "extensionRead", "extread"],
   ["--second-deals", "secondDeals", "seconddeals"],
+  ["--room-bids", "roomBids", "roombids"],
+  ["--veteran-terms", "veteranTerms", "vetterms"],
+  ["--backup-starts", "backupStarts", "backupstarts"],
 ] as const satisfies readonly (readonly [string, keyof MoneySwitches, string])[];
 
 type SwitchField = (typeof SWITCHES)[number][1];
