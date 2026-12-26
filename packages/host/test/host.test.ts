@@ -240,7 +240,9 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     const h = afterTheLastWeek();
     const played = new Set(saveOf(h).world.season!.results.map((r) => r.gameId));
     const { editions } = look(h, "NEWS");
-    expect(editions).toHaveLength(18);
+    // The playoff field, set the morning after, is in the last week's paper, which stays that week's.
+    expect(editions.map((e) => [e.label, e.at.phase, e.at.week, e.at.day])).toEqual(Array.from({ length: 18 }, (_, i) => [`Week ${18 - i}`, "REGULAR_SEASON", 18 - i, 7]));
+    expect(editions[0]!.pages).toHaveLength(2);
     let ahead = 0;
     for (const edition of editions) {
       for (const game of edition.pages.flatMap((p) => p.stories).flatMap((s) => s.games)) {

@@ -3,9 +3,12 @@
  * and your face and outfit (H16).
  */
 import { describe, expect, it } from "vitest";
-import { compareStamps, type HostCommand, type NewsEdition, type NewsStory, type PublicMood, type SaveFile, type TeamId } from "@ff/contracts";
+import { compareStamps, type HostCommand, type HostCommand111, type NewsEdition, type NewsStory, type PublicMood, type SaveFile, type TeamId } from "@ff/contracts";
 import { moodWord } from "../src/public.js";
 import { expectNoRatings, franchise, loadedWith, look, ok, play, saveOf, team, textOf } from "./play.js";
+
+/** TRIAL (pending111.d.ts): goes away with it. */
+const asks = (command: HostCommand111): HostCommand => command as unknown as HostCommand;
 
 // Played once and shared: a week costs about four seconds.
 const host = play(0);
@@ -61,7 +64,7 @@ describe("the season's papers (H14)", () => {
     expect(stories.some((s) => s.yours)).toBe(true);
     expect(stories.some((s) => !s.yours)).toBe(true);
     for (const s of stories) expect(`${s.headline} ${s.deck ?? ""}`).not.toMatch(/undefined|NaN|\{|\[/);
-    expectNoRatings(host, [{ kind: "VIEW", window: "NEWS" } as unknown as HostCommand]);
+    expectNoRatings(host, [asks({ kind: "VIEW", window: "NEWS" })]);
   });
 });
 
@@ -81,7 +84,7 @@ describe("what the fans and the writers think (H15)", () => {
       expect(["UP", "DOWN", "STEADY"]).toContain(o.moved);
     }
     expect(new Set(view.opinions.map((o) => o.audience))).toEqual(new Set(["FANS", "MEDIA"]));
-    expectNoRatings(host, [{ kind: "VIEW", window: "PUBLIC" } as unknown as HostCommand]);
+    expectNoRatings(host, [asks({ kind: "VIEW", window: "PUBLIC" })]);
   });
 
   it("takes a writer at his word sooner than a fan", () => {
@@ -99,13 +102,13 @@ describe("what the fans and the writers think (H15)", () => {
     const theirs = look(host, "PUBLIC", { team: other });
     expect(theirs.team.team).toBe(other);
     for (const o of theirs.opinions) if (o.about.kind === "SEAT") expect(o.about.you).toBe(false);
-    expect(host.handle({ kind: "VIEW", window: "PUBLIC", team: "T99" as TeamId } as unknown as HostCommand)).toEqual({ kind: "ERROR", message: "There is no team T99 in this league." });
+    expect(host.handle(asks({ kind: "VIEW", window: "PUBLIC", team: "T99" as TeamId }))).toEqual({ kind: "ERROR", message: "There is no team T99 in this league." });
   });
 });
 
 describe("how you look (H16)", () => {
   const LOOK = { face: "ponytail", outfit: "suit" };
-  const wear = (l: { face: string; outfit: string }): HostCommand => ({ kind: "SET", choice: { kind: "LOOK", look: l } }) as unknown as HostCommand;
+  const wear = (look: { face: string; outfit: string }): HostCommand => asks({ kind: "SET", choice: { kind: "LOOK", look } });
 
   it("is kept with the franchise and changes nothing else in it", () => {
     const h = loadedWith(save);
@@ -133,7 +136,7 @@ describe("a franchise begun before there was a paper or anybody was heard", () =
     const h = loadedWith(before());
     expect(look(h, "NEWS").editions).toHaveLength(3);
     expect(look(h, "PUBLIC")).toMatchObject({ heard: false, opinions: [] });
-    ok(h.handle({ kind: "SET", choice: { kind: "LOOK", look: { face: "beard", outfit: "leather" } } } as unknown as HostCommand));
+    ok(h.handle(asks({ kind: "SET", choice: { kind: "LOOK", look: { face: "beard", outfit: "leather" } } })));
     ok(h.handle({ kind: "ADVANCE" }));
     expect(look(h, "PUBLIC")).toMatchObject({ heard: false, opinions: [] });
     expect(look(h, "NEWS").editions.map((e) => e.label)).toEqual(["Week 4", "Week 3", "Week 2", "Week 1"]);

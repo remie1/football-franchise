@@ -101,7 +101,8 @@ export function openPress(begun: SaveFile, nextStop: (at: CalendarStamp) => Cale
       return papers.filter((editions) => editions.length > 0).map((editions): NewsEdition => {
         const lead = editions.find((e) => e.lead !== undefined)?.lead;
         return {
-          label: editions[0]!.label, at: editions.at(-1)!.at,
+          // The playoff field is set on the morning after the last week, and is in that week's paper.
+          label: editions[0]!.label, at: editions[0]!.at,
           ...(lead === undefined ? {} : { lead: story(lead.story, lead.deck) }),
           pages: editions.map((e) => ({ label: e.label, stories: e.stories.map((s) => story(s)) })),
         };

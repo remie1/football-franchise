@@ -117,6 +117,8 @@ export interface CoachLook {
 - `HostChoice` += `/** H16: how you look. */ { kind: "LOOK"; look: CoachLook }`.
 - `NewFranchise` += `/** H16: absent until you have picked one. */ look?: CoachLook`; `SaveFile.campaign` and `HubView.you`
   each += `look?: CoachLook`, absent the same way.
+- The comments beside these lines name the new edits: the head of `host.ts`, the windows about one team, `SET`, and
+  `campaign` in `save.ts`.
 - One word in a comment, said wrong since ADR-087: at `DEPTH_CHART_CHANGED` in `events.ts`, `decidedBy` is "NPC" unless
   "the user" set it, not "the owner", who never sets a lineup.
 
@@ -149,15 +151,16 @@ reads it, so the games are the ones they were. A save goes on the way it was beg
 takes: past 60 and past 40 of 100 either way, with 15 for the middle. A writer moves about half as far as a fan for the same
 season (counted), so a writer's lines are at half. The strongest feelings come first. Why it moved comes along as the
 franchise's own causes, and the screens have a sentence for each, one in a fan's voice and one in a writer's. A cause and a
-move can point opposite ways: a narrow win over a bad team makes fans angry, and the sentence must say so.
+move can point opposite ways (a narrow win over a bad team makes fans angry), so a sentence says what happened and never
+where the feeling went.
 
 **D7. The bar is the fans, the station is the writers, the store is the men.** The Goal Line: what they say about the team,
 about you, and the loudest few about the others. Channel 6: tonight's rundown, the same subjects in a calmer voice. The
-store: the shirt on the stand has the number of the man the fans like best at the moment, whoever he is and wherever he
-plays, and the marked-down rack has the one they like least. When nobody stands out, the stand has a plain shirt.
+store: the shirt on the stand has the number of the man of yours the fans like best at the moment, whatever his position,
+and the marked-down rack has up to two they like least. When nobody stands out, the stand has a plain shirt.
 
-**D8. When a job is yours, it is about you.** As head coach they talk about you, by name; if you hold the general manager's
-seat too, that is about you as well. In the rookie season they talk about your head coach.
+**D8. When a job is yours, it is about you.** As head coach you have a heading of your own on both sheets, "You"; if you
+hold the general manager's seat too, that job is under it as well. In the rookie season they talk about your head coach.
 
 **D9. Your look is yours to pick and changes nothing.** Three faces, four outfits, kept in the save. You pick them at the
 mirrors, at the wardrobe, and in the "Your coach" step of a new franchise. The team jacket and the cap are in your team's
@@ -200,6 +203,8 @@ besides the office are kept open at a time, two where the screen is touched, bec
 
 - A season's save grows by about 1.9 MB (the mood's events) and a week takes about 6% longer.
 - `packages/narrative` gets a small addition (the lead); with nothing asked for it the paper is as before, word for word.
+- Some of the causes say that a man played better or worse than expected of him, and what is expected comes from his true
+  ratings (ADR-096). No number leaves the host, but the scouting system must look at that again when it hides them.
 - The host's permitted imports do not grow: `createNewsDesk` is on the list already (Charter Amendment 15).
 
 ## 7. Steps

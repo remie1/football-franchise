@@ -402,6 +402,12 @@ describe("the television over the bar", () => {
     expect(champion(over)).toMatchObject({ score: "55-41", team: { city: "Baltimore" } });
     expect(screen(over)).toEqual(["2027 CHAMPIONS", "BALTIMORE PHANTOMS", "55-41 OVER THE THUNDERHAWKS"]);
   });
+  it("has you as the champion when the final was yours, which only the lead tells", () => {
+    const final = game(THEM, US, { kind: "CHAMPIONSHIP", week: 5, score: [17, 20] });
+    const lead = { ...told("Champions of it all"), kind: "LOCAL_CHAMPIONS", games: [final] };
+    const over = news({ NEWS: { editions: [{ ...edition([told("The year in review")]), lead }] } }, hub(at(5, "PLAYOFFS"), { seasonOver: true }));
+    expect(champion(over)).toMatchObject({ score: "20-17", team: { team: US.team }, beaten: { team: THEM.team } });
+  });
 });
 
 describe("the station's rundown", () => {

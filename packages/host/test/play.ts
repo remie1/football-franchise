@@ -1,5 +1,5 @@
 /** What the host's tests share: a franchise, and a way to play it and to look at its windows. */
-import type { GameId, HostCommand, HostReply, HostView111, NewFranchise, SaveFile, SeasonWeek, TeamId } from "@ff/contracts";
+import type { GameId, HostCommand, HostReply, HostView111, NewFranchise, SaveFile, SeasonWeek, TeamId } from "@ff/contracts";   // TRIAL (pending111.d.ts)
 import { buildLeague } from "@ff/franchise";
 import { expect } from "vitest";
 import { createHost, type Host } from "../src/index.js";

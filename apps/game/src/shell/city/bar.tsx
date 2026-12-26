@@ -156,9 +156,10 @@ export function whereWord(row: ScheduleRow, us: TeamLabel): string {
   return `${cityCall(row.opponent, us)}, ${where}`;
 }
 
-/** The champion, once somebody has won it: as the paper told it. */
+/** The champion, once somebody has won it: as the paper told it, in its lead when the game was yours. */
 export function champion(news: CityNews): { team: TeamLabel; beaten: TeamLabel; score: string } | undefined {
-  const game = editionsOf(news).flatMap((e) => e.pages.flatMap((p) => p.stories)).find((s) => s.kind === "CHAMPIONSHIP")?.games[0];
+  const stories = editionsOf(news).flatMap(({ lead, pages }) => [...(lead === undefined ? [] : [lead]), ...pages.flatMap((p) => p.stories)]);
+  const game = stories.flatMap((s) => s.games).find((g) => g.kind === "CHAMPIONSHIP" && g.result !== undefined);
   const result = game?.result;
   if (game === undefined || result?.winner === undefined) return undefined;
   const homeWon = game.home.team === result.winner;
