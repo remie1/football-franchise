@@ -6,13 +6,15 @@
  *     guarantee above its base; a shorter deal, and a void season, as they were;
  *  2. camp's extensions: only a man the team sees as one of its starters; the new deal light in the season it takes
  *     over; the room left this season counted when next season is tight;
- *  3. the answer to a camp stance: the room left this season counted there too;
+ *  3. the answer to a camp stance: the new deal in that shape; the room left this season counts there with the switch or
+ *     without it (ADR-105 §4, step 9);
  *  4. off (absent, or false), the calls are today's.
  */
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_LEAGUE_RULES, playerId,
-  type CalendarStamp, type ContractYear, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type SeasonState, type Team,
+  DEFAULT_LEAGUE_RULES, playerId, staffId,
+  type CalendarStamp, type ContractYear, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type SeasonState, type StaffState,
+  type Team,
 } from "@ff/contracts";
 import {
   SECOND_DEAL_SHAPE, buildLeague, capForecast, capNumber, emptyPersonalityMemory, leagueYearSteps, minimumSalary, secondDealShape, teamCapTotal,
@@ -208,30 +210,53 @@ describe("camp's extensions with own young stars' second deals", () => {
 // ─── 3. The answer to a camp stance ───────────────────────────────────────────────────────────────
 
 describe("the answer to a camp stance with own young stars' second deals", () => {
-  // The first team's best receiver, paid far less than he is worth in the second of his deal's three seasons,
-  // holding out; next season's books already full.
+  // The first team's best receiver, paid far less than he is worth in the second of his first deal's three seasons,
+  // holding out; next season's books already full by `over`, when given. The team won every game last season, so it is
+  // sure to come to the table (`CAMP_STANCE.table`).
+  const gm: StaffState = {
+    id: staffId("gm"), displayName: "GM", role: "GM", age: 50, attributes: {}, lineage: [], personalityType: "quiet", teamId: T0.id,
+    career: [{ level: "NFL", role: "GM", team: T0.id, employer: T0.displayName, firstSeason: SEASON - 1, seasons: [{ season: SEASON - 1, record: { wins: 17, losses: 0, ties: 0 } }] }],
+  };
   const holding = (weeks: number, over?: number): LeaguePeople => {
     const people = world([
       { position: "WR", ovr: 85, age: 27, id: "star" },
       ...[66, 64, 62, 60, 58].map((ovr): Seat => ({ position: "WR", ovr, age: 27 })),
     ]);
-    const cheap = (people.contracts ?? []).map((c) => (String(c.player) === "star" ? veteranContract({
+    const cheap = (people.contracts ?? []).map((c): PlayerContract => (String(c.player) === "star" ? { ...veteranContract({
       player: c.player, team: T0.id, season: SEASON - 1, signedAt: SIGNED, apy: 2_000_000, years: 3, bonusShare: 0.2, guaranteedYears: 0,
       minimum: (k) => minimumSalary(SEASON - 1 + k, 3 + k, cap),
-    }) : c));
+    }), kind: "ROOKIE" } : c));
     const stance: StanceMemory = { stance: "HOLDOUT", team: String(T0.id), cause: "money", public: true, since: CAMP, weeks, fines: 0 };
     const full = over === undefined ? { ...people, contracts: cheap } : tight({ ...people, contracts: cheap }, over);
-    return { ...full, playerMemory: { ...emptyMemory(), personality: { ...emptyPersonalityMemory(), holdouts: true, stances: { star: stance } } } };
+    return { ...full, staff: [gm], playerMemory: { ...emptyMemory(), personality: { ...emptyPersonalityMemory(), holdouts: true, stances: { star: stance } } } };
   };
   const ANSWER: CalendarStamp = { season: SEASON, phase: "TRAINING_CAMP", week: 1, day: 7 };
 
-  it("counts the room it leaves this season when next season's books are already full", () => {
-    const weeks = [0, 1, 2, 3, 4, 5, 6, 7];
-    // Room enough next season: it extends him once his ask is within its limit, with or without the switch.
-    expect(weeks.some((w) => extendedIn(run({}, "stance-extensions", holding(w), ANSWER)).includes("star"))).toBe(true);
-    // Next season full: never without the switch; with it, the room it leaves now rolls over.
-    for (const w of weeks) expect(extendedIn(run({}, "stance-extensions", holding(w, 10_000_000), ANSWER))).not.toContain("star");
-    expect(weeks.some((w) => extendedIn(run({ secondDeals: true }, "stance-extensions", holding(w, 10_000_000), ANSWER)).includes("star"))).toBe(true);
+  const weeks = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  it("counts the room it leaves this season when next season's books are already full, with the switch or without it", () => {
+    for (const config of [{}, { secondDeals: true }]) {
+      const settles = (over?: number) => weeks.some((w) => extendedIn(run(config, "stance-extensions", holding(w, over), ANSWER)).includes("star"));
+      // Room enough next season: it extends him once his ask is within its limit.
+      expect(settles()).toBe(true);
+      // Next season full: the room it leaves now rolls over; more than that owed, never.
+      expect(settles(10_000_000)).toBe(true);
+      expect(settles(cap(SEASON))).toBe(false);
+    }
+  });
+
+  it("gives him the real shape, light in its first two seasons, only with the switch", () => {
+    let both = 0;
+    for (const w of weeks) {
+      const people = holding(w);
+      const [off, on] = [{}, { secondDeals: true }].map((config) => extensionOf(run(config, "stance-extensions", people, ANSWER), "star"));
+      if (!off || !on) continue;
+      both++;
+      const [offReal, onReal] = [realYears(off).map((y) => capNumber(y)), realYears(on).map((y) => capNumber(y))];
+      expect(onReal.length).toBe(offReal.length);
+      expect(onReal[0]! + onReal[1]!).toBeLessThan(offReal[0]! + offReal[1]!);
+    }
+    expect(both).toBeGreaterThan(0);
   });
 });
 

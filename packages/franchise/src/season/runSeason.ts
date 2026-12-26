@@ -348,7 +348,12 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // every need of the sheet with facts behind it, a division's teams each other's rivals.
   const wholeSheet = input.personality?.signings === true
     ? { divisions: new Map(league.structure.divisions.flatMap((d) => d.teams.map((t): [string, string] => [String(t), String(d.id)]))) } : undefined;
-  const yearConfig = yearAhead && input.personality ? { ...yearAhead, personality: true, ...(wholeSheet ? { wholeSheet } : {}) } : yearAhead;
+  const yearConfig = yearAhead && input.personality
+    ? {
+        ...yearAhead, personality: true, ...(wholeSheet ? { wholeSheet } : {}),
+        // §4: the players take camp stances, weighing what their own teams would give them.
+        ...(input.personality.holdouts === true ? { campStances: true } : {}),
+      } : yearAhead;
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
   // ADR-085 step 14: one medical read for every signing path, the league year's, unless a step brings its own.

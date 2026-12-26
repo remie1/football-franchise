@@ -5,8 +5,8 @@
  * who will hold out, for the season's walk.
  */
 import {
-  ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, playerId,
-  type AttributeMap, type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type SeasonState, type Team,
+  ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, playerId, staffId,
+  type AttributeMap, type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type SeasonState, type StaffState, type Team,
 } from "@ff/contracts";
 import {
   buildLeague, capForecast, emptyPersonalityMemory, minimumSalary, stanceStep, tagContract, veteranContract,
@@ -32,6 +32,12 @@ export const of = <T extends FranchiseEvent["type"]>(events: readonly FranchiseE
 const ACTIVE = Object.values(ATTRIBUTE_REGISTRY_V1.attributes).filter((d) => d.status === "active").map((d) => String(d.id));
 export const [TA, TB] = buildLeague("stance-world").teams as [Team, Team];
 export const SIGNED: CalendarStamp = { season: 2024, phase: "OFF_RESET_FA", week: 2, day: 1 };
+
+/** A team's GM, whose career keeps its record last season. */
+export const gmOf = (team: Team, wins: number, losses: number): StaffState => ({
+  id: staffId(`GM-${String(team.id)}`), displayName: "GM", role: "GM", age: 50, attributes: {}, lineage: [], personalityType: "quiet", teamId: team.id,
+  career: [{ level: "NFL", role: "GM", team: team.id, employer: team.displayName, firstSeason: SEASON - 3, seasons: [{ season: SEASON - 1, record: { wins, losses, ties: 0 } }] }],
+});
 
 export interface Man {
   id: string; ovr: number; age: number; cs: number; team?: Team;
@@ -101,11 +107,12 @@ export const calm = (people: LeaguePeople): LeaguePeople => ({ ...people, player
 // three positions, much the best there, paid below the others there (veterans overpaid), two years from his deal's
 // end (so camp's extensions, for men in their deals' last year, pass him by), unhappy and volatile. The players'
 // steps run, so the depth charts are set each week. `starAge` makes every star that age: from 29 no team extends one
-// (camp's extensions' age rule), so his holdout is settled by nothing before the season.
+// (camp's extensions' age rule), so his holdout is settled by nothing before the season. `secondPay` is what each star's
+// backup is paid a year: the more, the more a star stands to win by a stance.
 export const walkRate: Rate = (p) => p.attributes.values["speed"] ?? 50;
 const STARS = new Set<Position>(["QB", "TE", "DE"]);
 const price = (ovr: number) => Math.round(4_000 * Math.max(0, ovr - 45) ** 2 / 1000) * 1000;
-export function walkPeople(starAge?: number): LeaguePeople {
+export function walkPeople(starAge?: number, secondPay = 16_000_000): LeaguePeople {
   const start = startingPeople();
   const contracts: PlayerContract[] = [];
   const stars = new Set<string>();
@@ -116,10 +123,11 @@ export function walkPeople(starAge?: number): LeaguePeople {
     const id = String(p.bio.id);
     const star = stars.has(id);
     const cs = p.bio.creditedSeasons ?? 0;
-    const apy = star ? 9_000_000 : seconds.has(id) ? 16_000_000 : STARS.has(p.bio.position) ? 11_000_000 : Math.max(minimumSalary(WALK_SEASON, cs), price(walkRate(p)));
+    const apy = star ? 9_000_000 : seconds.has(id) ? secondPay : STARS.has(p.bio.position) ? 11_000_000 : Math.max(minimumSalary(WALK_SEASON, cs), price(walkRate(p)));
     contracts.push(veteranContract({
-      player: p.bio.id, team: p.teamId, season: WALK_SEASON - 1, signedAt: { ...SIGNED, season: WALK_SEASON - 2 }, apy, years: 3, bonusShare: 0.2,
-      guaranteedYears: 1, minimum: (k) => minimumSalary(WALK_SEASON - 1 + k, Math.max(0, cs - 1 + k)),
+      // Signed long enough ago to stand up over it (`CAMP_STANCE.take.signed`).
+      player: p.bio.id, team: p.teamId, season: WALK_SEASON - 3, signedAt: { ...SIGNED, season: WALK_SEASON - 4 }, apy, years: 5, bonusShare: 0.2,
+      guaranteedYears: 1, minimum: (k) => minimumSalary(WALK_SEASON - 3 + k, Math.max(0, cs - 3 + k)),
     }));
     if (!star) return p;
     const values = Object.fromEntries(Object.entries(p.attributes.values).map(([k, v]) => [k, k === "volatility" ? 100 : (v ?? 0) + 12]));

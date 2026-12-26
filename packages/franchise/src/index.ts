@@ -309,7 +309,7 @@ export { PERSONALITY_STEP_PREFIX, personalitySteps, springFade, type Personality
 export {
   STANCE_STREAM, bonusBackShare, campFinePerDay, campStanceChance, campStanceOf, campStanceWeek, campWeeks, giveInChance, goOnChance,
   holdoutChance, isCampsLastDay, isReportingDay, isTagDeal, offChartForStances, seasonAsk, seasonBonusBackShare, seasonGiveInChance,
-  stanceLimit, stanceShopChance, stanceStep, yearBonus, type StanceStepConfig,
+  raiseOffered, raiseWanted, signedShare, stakeOf, stanceLimit, stanceShopChance, stanceStep, tableChance, tableReader, yearBonus, type StanceStepConfig,
 } from "./personality/stances.js";
 export { didNotReport, gamesNotReported, hasNotReported, placeDidNotReport, reportedMen, returnDidNotReport } from "./personality/didNotReport.js";
 // ADR-105 step 3: trade requests.

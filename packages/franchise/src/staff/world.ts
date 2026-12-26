@@ -79,6 +79,28 @@ export const currentJob = (s: StaffState): StaffJob | undefined => {
 
 export const isRetired = (s: StaffState): boolean => s.retiredAfter !== undefined;
 
+/**
+ * Each team's record in the finished seasons from `from` on and before `season`, off its people's careers, by team id then
+ * season (a head coach fired in a season has only its games to that day, so the longest record of a season is the team's).
+ */
+export function pastRecords(staff: readonly StaffState[] | undefined, from: number, season: number): Map<string, Map<number, { games: number; share: number }>> {
+  const records = new Map<string, Map<number, { games: number; share: number }>>();
+  for (const s of staff ?? []) {
+    for (const job of s.career) {
+      if (job.level !== "NFL" || job.team === undefined || (job.lastSeason !== undefined && job.lastSeason < from)) continue;
+      const team = String(job.team);
+      for (const x of job.seasons) {
+        if (x.season < from || x.season >= season) continue;
+        const games = x.record.wins + x.record.losses + x.record.ties;
+        const by = records.get(team) ?? records.set(team, new Map()).get(team)!;
+        const was = by.get(x.season);
+        if (games > 0 && (was === undefined || games > was.games)) by.set(x.season, { games, share: winShare(x.record) });
+      }
+    }
+  }
+  return records;
+}
+
 /** The league seat he holds, if any. */
 export const seatOf = (s: StaffState): Seat | undefined => {
   const job = currentJob(s);

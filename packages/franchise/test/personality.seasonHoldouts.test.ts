@@ -335,11 +335,16 @@ describe("what the room and the public hear", () => {
 // ─── 6. In the season's walk ──────────────────────────────────────────────────────────────────────
 
 describe("in the season's walk", () => {
-  // The test league's stars at 30: no team extends one (camp's extensions' age rule), so more of them are still away
-  // when camp ends, and some go on.
+  // The test league's stars at 30, their backups paid $24 million, every team set to rebuild: none extends one (camp's
+  // extensions' age rule) or raises his pay, and they have much to win, so more of them are still away when camp ends, and
+  // some go on.
+  const stars = (): LeaguePeople => {
+    const people = walkPeople(30, 24_000_000);
+    return { ...people, teams: people.teams.map((t) => ({ ...t, direction: "REBUILD" as const })) };
+  };
   const WEEK_6: CalendarStamp = { season: WALK_SEASON, phase: "REGULAR_SEASON", week: 6, day: 7 };
   const LAST_WEEK: CalendarStamp = { season: WALK_SEASON, phase: "REGULAR_SEASON", week: 18, day: 7 };
-  const on = runSeason({ ...walk, personality: { holdouts: true }, people: walkPeople(30), stopAfter: LAST_WEEK });
+  const on = runSeason({ ...walk, personality: { holdouts: true }, people: stars(), stopAfter: LAST_WEEK });
   type Run = typeof on;
   const events = <T extends FranchiseEvent["type"]>(r: Run, type: T) =>
     r.events.filter((e) => e.event.type === type) as (FranchiseEventEnvelope & { event: Extract<FranchiseEvent, { type: T }> })[];
@@ -350,6 +355,8 @@ describe("in the season's walk", () => {
   it("answers each man away every week until his holdout ends, and brings him back to the 53 after a week's practice", () => {
     const men = [...inSeason(on)];
     expect(men.length).toBeGreaterThan(0);
+    const hurt = (id: string) => on.people!.players.find((p) => String(p.bio.id) === id)!.condition.injury !== undefined;
+    expect(men.some((id) => !hurt(id))).toBe(true);
     for (const id of men) {
       const end = endOf(on, id)!;
       expect(end.at).toMatchObject({ phase: "REGULAR_SEASON", day: 7 });
@@ -365,12 +372,13 @@ describe("in the season's walk", () => {
       expect(entry.returned).toEqual({ season: WALK_SEASON, phase: "REGULAR_SEASON", week: end.at.week + (byes.has(end.at.week + 2) ? 2 : 1), day: 7 });
       expect(t.roster.map(String)).toContain(id);
       expect(t.reserve).toEqual([]);
-      expect(Object.values(t.depthChart).flat().map(String)).toContain(id);
+      // Back on the chart, unless he has been hurt since.
+      expect(Object.values(t.depthChart).flat().map(String).includes(id)).toBe(!hurt(id));
     }
   });
 
   it("keeps each man in one place: nobody on the list is on a 53 or a depth chart", () => {
-    const mid = runSeason({ ...walk, personality: { holdouts: true }, people: walkPeople(30), stopAfter: { ...WEEK_6, week: 2 } });
+    const mid = runSeason({ ...walk, personality: { holdouts: true }, people: stars(), stopAfter: { ...WEEK_6, week: 2 } });
     const listed = mid.people!.teams.flatMap((t) => didNotReport(t).map((id) => ({ t, id: String(id) })));
     expect(listed.length).toBeGreaterThan(0);
     for (const { t, id } of listed) {
@@ -383,7 +391,7 @@ describe("in the season's walk", () => {
     // Stopped the week he gives in, his team fills his place (a street man at his position); a week on, he is back.
     const id = [...inSeason(on)].sort((a, b) => endOf(on, a)!.at.week - endOf(on, b)!.at.week)[0]!;
     const ends = endOf(on, id)!.at;
-    const first = runSeason({ ...walk, personality: { holdouts: true }, people: walkPeople(30), stopAfter: ends });
+    const first = runSeason({ ...walk, personality: { holdouts: true }, people: stars(), stopAfter: ends });
     const people = first.people!;
     const team = teamOf(first, id);
     const pos = people.players.find((p) => String(p.bio.id) === id)!.bio.position;
@@ -415,7 +423,7 @@ describe("in the season's walk", () => {
   });
 
   it("stopped with a man away and carried on through a save gives the straight walk", () => {
-    const first = runSeason({ ...walk, personality: { holdouts: true }, people: walkPeople(30), stopAfter: WEEK_6 });
+    const first = runSeason({ ...walk, personality: { holdouts: true }, people: stars(), stopAfter: WEEK_6 });
     const p = first.people!;
     expect(p.teams.some((t) => didNotReport(t).length > 0)).toBe(true);
     const save = makeSave({
@@ -442,6 +450,6 @@ describe("in the season's walk", () => {
   });
 
   it("needs the players' week, which brings a holdout back to the 53", () => {
-    expect(() => runSeason({ ...walk, players: {}, personality: { holdouts: true }, people: walkPeople(30) })).toThrow(/players' week/);
+    expect(() => runSeason({ ...walk, players: {}, personality: { holdouts: true }, people: stars() })).toThrow(/players' week/);
   });
 });
