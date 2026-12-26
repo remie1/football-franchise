@@ -5,7 +5,7 @@
  * pictures stay behind the screens while those change. Every number shown comes from the host.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { HostCommand, HostReply, HubView } from "@ff/contracts";
+import type { HostCommand109 as HostCommand, HostReply, HubView } from "@ff/contracts";   // TRIAL (pending109.d.ts)
 import { Backdrop } from "../scenes/Backdrop.js";
 import { FIRST_BYTES as TABLE_BYTES, placed } from "../scenes/league.js";
 import { LeagueStage } from "../scenes/LeagueStage.js";
@@ -13,10 +13,10 @@ import { FIRST_BYTES as OFFICE_BYTES } from "../scenes/office.js";
 import { OfficeStage } from "../scenes/OfficeStage.js";
 import type { SceneOptions } from "../scenes/Scene.js";
 import { ViewerApp } from "../ViewerApp.js";
-import { Building } from "./Building.js";
 import { Game } from "./Game.js";
 import { NewFranchiseFlow } from "./NewFranchiseFlow.js";
 import type { PlaceId, Sky, TableTeams } from "./place.js";
+import { PlainOffice } from "./PlainOffice.js";
 import { roomColor } from "./roomColor.js";
 import { SettingsScreen } from "./SettingsScreen.js";
 import { StartScreen } from "./StartScreen.js";
@@ -158,7 +158,7 @@ export function Shell() {
         />
       )}
       {screen === "game" && hub !== null && (plain
-        ? <Building hub={hub} {...inGame} />
+        ? <PlainOffice hub={hub} {...inGame} />
         : <Game office={stage ?? undefined} league={league} place={place} onPlace={setPlace} onTable={laid} sky={sky} onSky={setSky} hub={hub} still={still} {...inGame} />)}
     </div>
     {screen === "game" && stadium.stadium}

@@ -5,7 +5,7 @@
  * they open, so they always show the league as it stands.
  */
 import { useEffect, useRef, useState } from "react";
-import type { HostCommand, HostReply, HostWindow, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
+import type { HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
 import { downloadSave } from "./saves.js";
 import { finalWord, weekAhead } from "../scenes/notes.js";
 import { Playoffs } from "./leagueWindows.js";
@@ -13,7 +13,7 @@ import { ScoresPage } from "./ScoresPage.js";
 import { TeamFolder, TeamTitle } from "./TeamFolder.js";
 import { TeamMark } from "./TeamMark.js";
 import type { StadiumDoor } from "./useStadium.js";
-import { useView, type Send } from "./useView.js";
+import { useView, type HostWindow, type Send } from "./useView.js";
 import { DepthChart, Duties, Roster, Schedule, Standings, nextGameTitle, noGameWord } from "./windows.js";
 import { opponentWord, recordWord, resultWord, whenWord } from "./words.js";
 
@@ -29,10 +29,10 @@ const WINDOWS: { window: HostWindow; label: string; group: string }[] = [
 /** Where a team's folder was opened from, in the words of the button back. */
 const BACK: Partial<Record<HostWindow, string>> = { WEEK: "the scores", STANDINGS: "the standings", PLAYOFFS: "the playoffs" };
 
-export function Building({ hub: latest, stadium, send, error, onWeekPlayed, onSettings, onMainMenu }: {
+export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, onSettings, onMainMenu }: {
   hub: HubView;
   stadium: StadiumDoor;
-  send: (c: HostCommand) => Promise<HostReply>;
+  send: Send;
   error: string | null;
   onWeekPlayed: (hub: HubView) => void;
   onSettings: () => void;

@@ -1,6 +1,7 @@
 /** What the frame around the places and the places themselves tell each other. */
-import type { HostView, HostWindow, HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
+import type { HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
 import type { SpotId } from "../scenes/office.js";
+import type { HostWindow, ViewOf } from "./useView.js";
 
 export type PlaceId = "office" | "league";
 export const PLACE_NAMES: readonly (readonly [PlaceId, string])[] = [["office", "Office"], ["league", "The League"]];
@@ -21,7 +22,7 @@ export interface TableTeams {
 export type Open = { in: "office"; at: SpotId } | { in: "league"; at: TeamId | "office" };
 
 /** The league's news: how you stand, and what the windows of your own team show. */
-export type Views = { [W in Exclude<HostWindow, "HUB">]?: Extract<HostView, { window: W }>["view"] };
+export type Views = { [W in Exclude<HostWindow, "HUB">]?: ViewOf<W> };
 
 /** What a place does while a week is played. Each resolves when you have seen enough. */
 export interface Place {

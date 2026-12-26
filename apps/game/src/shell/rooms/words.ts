@@ -1,0 +1,39 @@
+/** What more than one of the Building's rooms says about men and weeks. Wording only: every number is one the host sent. */
+import type { InjuryNote, PlayerId, Position, SeasonWeek } from "@ff/contracts";
+import { weekName } from "../words.js";
+
+const POSITIONS: Record<Position, string> = {
+  QB: "quarterback", RB: "running back", FB: "fullback", WR: "wide receiver", TE: "tight end",
+  LT: "left tackle", LG: "left guard", C: "center", RG: "right guard", RT: "right tackle",
+  DE: "defensive end", DT: "defensive tackle", NT: "nose tackle", OLB: "outside linebacker", MLB: "middle linebacker", ILB: "inside linebacker",
+  CB: "cornerback", FS: "free safety", SS: "strong safety", K: "kicker", P: "punter", LS: "long snapper",
+};
+/** "left tackle". */
+export const positionWord = (position: Position): string => POSITIONS[position];
+/** "Left tackle", at the start of a line. */
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+interface Named {
+  player: PlayerId;
+  name: string;
+}
+const lastName = ({ name }: Named): string => name.slice(name.indexOf(" ") + 1);
+/** Men by their last names. Where two of `all` share one, the first letter goes before it: "C. Preston". */
+export function lastNames(all: Iterable<Named>): (man: Named) => string {
+  const who = new Map<string, Set<PlayerId>>();
+  for (const man of all) who.set(lastName(man), (who.get(lastName(man)) ?? new Set()).add(man.player));
+  return (man) => ((who.get(lastName(man))?.size ?? 0) > 1 ? `${man.name.charAt(0)}. ${lastName(man)}` : lastName(man));
+}
+
+/** In a sentence: "week 16", "the wild card round". */
+export const weekPhrase = (at: SeasonWeek): string => (at.kind === "REGULAR" ? weekName(at).toLowerCase() : `the ${weekName(at).toLowerCase()}`);
+/** On a board: how a hurt man stands. "plays", "wk 16", "playoffs", "season" when his is over. */
+export function backShort({ plays, back }: InjuryNote): string {
+  if (plays) return "plays";
+  if (back === undefined) return "season";
+  return back.kind === "REGULAR" ? `wk ${back.week}` : "playoffs";
+}
+
+const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** "one week", "five weeks", "12 weeks". */
+export const weeksWord = (n: number): string => `${COUNTS[n] ?? n} ${n === 1 ? "week" : "weeks"}`;
