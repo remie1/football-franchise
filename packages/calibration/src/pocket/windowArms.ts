@@ -7,9 +7,9 @@
  *  - **Z3** parts 1 and 2.
  *  - **Z4** parts 1 to 3 (the sticks count on third and fourth down), the owner's choice.
  *
- * Z1 to Z4 play the harness's own bundle (`windowBundle`, stamped `pocket-1.s7`). Z4 is named `pocket-1.s9w` once the
- * owner's contracts edit P33 has landed (R86, R87); until then this build names nothing. A built arm is step 9's Y2 arm
- * with its rules and tunables replaced.
+ * Z1 to Z3 play the harness's own bundle (`windowBundle`, stamped `pocket-1.s7`). Z4 is named `pocket-1.s9w` (the owner's
+ * contracts edit P33 having landed, R86, R87), and the named arm plays the named bundle; R-1 holds it to the harness's
+ * own. A built arm is step 9's Y2 arm with its rules and tunables replaced.
  */
 import { stableDigest } from "../harness/digest.js";
 import { ENGINE_RULES, overlayDigestOf, POCKET_1_S7_RULES, rulesTunables, windowBundle, type StampedRules, type WindowBlock } from "./rules.js";
@@ -17,7 +17,7 @@ import { buildStep9Arm, type Step9Arm, type Step9ArmOptions } from "./step9Arms.
 
 export const WINDOW_ARM_IDS = Object.freeze(["Z0", "Z1", "Z2", "Z3", "Z4"] as const);
 export type WindowArmId = (typeof WINDOW_ARM_IDS)[number];
-/** The name R87 gives Z4, once P33 has landed and R-1 has played it. */
+/** The name R87 gives Z4. */
 export const WINDOW_RULES = "pocket-1.s9w";
 /** The owner's choice (M.25 R74): all three parts. */
 export const WINDOW_NAMED_ARM: WindowArmId = "Z4";

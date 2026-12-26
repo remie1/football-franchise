@@ -70,12 +70,12 @@ describe("the filed checks (R88)", () => {
 });
 
 describe("the block and the arms (R85, R87)", () => {
-  it("Z0 is pocket-1.s9 as named; Z1 to Z4 add the block alone, stamped pocket-1.s7", () => {
+  it("Z0 is pocket-1.s9 as named; Z1 to Z4 add the block alone, stamped pocket-1.s7 bar the named Z4", () => {
     const z0 = buildWindowArm("Z0");
     expect([z0.rules, z0.tunables]).toEqual(["pocket-1.s9", rulesTunables("pocket-1.s9")]);
     expect(z0.tunablesDigest).toBe(buildStep9Arm("Y2").tunablesDigest);
     for (const id of ["Z1", "Z2", "Z3", "Z4"] as const) {
-      const arm = buildWindowArm(id);
+      const arm = buildWindowArm(id, { harness: true });
       expect([arm.rules, arm.tunables.pocket.window]).toEqual(["pocket-1.s7", WINDOW_BLOCKS[id]]);
       const { window: _w, ...pocket } = arm.tunables.pocket;
       expect(pocket).toEqual(z0.tunables.pocket);
@@ -89,8 +89,14 @@ describe("the block and the arms (R85, R87)", () => {
     };
     expect([flags("Z1"), flags("Z2"), flags("Z3"), flags("Z4")]).toEqual([[true, false, false], [false, true, false], [true, true, false], [true, true, true]]);
     expect([WINDOW_BLOCKS.Z4!.contest.tightLine, WINDOW_BLOCKS.Z4!.sticks.perYard, WINDOW_BLOCKS.Z4!.sticks.cap]).toEqual([50, 2, 20]);
-    // Not named until the owner's contracts edit P33 lands.
-    expect([WINDOW_NAMED_ARM, windowNamed(), (ENGINE_RULES as readonly string[]).includes("pocket-1.s9w")]).toEqual(["Z4", false, false]);
+    // Named now that P33 has landed (R87): Z4 plays the named bundle; its harness copy differs in the stamp alone.
+    expect([WINDOW_NAMED_ARM, windowNamed(), (ENGINE_RULES as readonly string[]).includes("pocket-1.s9w")]).toEqual(["Z4", true, true]);
+    const named = buildWindowArm("Z4");
+    expect([named.rules, named.tunables]).toEqual(["pocket-1.s9w", rulesTunables("pocket-1.s9w")]);
+    const { engineRules: _a, ...mine } = named.tunables;
+    const { engineRules: _b, ...harness } = buildWindowArm("Z4", { harness: true }).tunables;
+    expect(mine).toEqual(harness);
+    expect(checkStamp(named.tunables, "pocket-1.s9w")).toBe(named.tunables);
   });
 
   it("refuses the block under another name, under legacy or with a wrong leaf", () => {
@@ -266,8 +272,8 @@ describe("the plan, the command line and the runs", () => {
   it("refuses a dirty tree, existing records, and a grade before pocket-1.s9w is named and pinned", () => {
     expect(() => windowCommand(["--window"], () => {}, { env: DIRTY })).toThrow(WINDOW_DIRTY_REFUSAL);
     const root = join(tmp, "pkg");
-    expect(() => windowCommand(["--window", "--grade"], () => {}, { env: ENV, pkgRoot: root })).toThrow(WINDOW_NO_PINS_REFUSAL);
-    expect(() => windowCommand(["--window", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: true })).toThrow(WINDOW_NO_PINS_REFUSAL);
+    expect(() => windowCommand(["--window", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: false })).toThrow(WINDOW_NO_PINS_REFUSAL);
+    expect(() => windowCommand(["--window", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: true, pins: undefined })).toThrow(WINDOW_NO_PINS_REFUSAL);
     mkdirSync(join(root, "reports"), { recursive: true });
     writeFileSync(join(root, "reports/adr-089-window.json"), "x");
     expect(() => windowCommand(["--window", "--grade"], () => {}, { env: ENV, pkgRoot: root })).toThrow(windowRecordsExistRefusal([join(root, "reports/adr-089-window.json")]));
@@ -289,14 +295,15 @@ describe("the plan, the command line and the runs", () => {
     expect(calls).toBe(1);
   });
 
-  it("R-1 folds Z0 to Z4, holds Z0 to pocket-1.s9's pins and a named build to the harness's Z4", () => {
+  it("R-1 folds Z0 to Z4, holds Z0 to pocket-1.s9's pins and the named build to the harness's Z4", () => {
     const preflight = preflightWindow();
     const got = runWindowDigests({ env: ENV, preflight, first: 1 });
     expect(Object.keys(got.arms)).toEqual([...WINDOW_ARM_IDS]);
-    expect([got.arms["Z0"]!.rules, got.arms["Z4"]!.rules, got.z0Pins.compared, got.check]).toEqual(["pocket-1.s9", "pocket-1.s7", false, {}]);
+    expect([got.arms["Z0"]!.rules, got.arms["Z3"]!.rules, got.arms["Z4"]!.rules, got.z0Pins.compared]).toEqual(["pocket-1.s9", "pocket-1.s7", "pocket-1.s9w", false]);
+    expect(got.check).toEqual({ flat: { games: 1, differing: 0 }, gen: { games: 1, differing: 0 } });
     expect(got.arms["Z0"]!.tunablesDigest).toBe(POCKET_1_S9_PINS.stamp.tunablesDigest);
     expect(stableDigest(got.arms["Z0"]!.leagues)).not.toBe(stableDigest(got.arms["Z4"]!.leagues));
-    const named = runWindowDigests({ env: ENV, preflight, first: 1, named: { arm: "Z4", tunables: buildWindowArm("Z4").tunables } });
+    const named = runWindowDigests({ env: ENV, preflight, first: 1, named: { arm: "Z4", tunables: rulesTunables("pocket-1.s9w") } });
     expect(named.check).toEqual({ flat: { games: 1, differing: 0 }, gen: { games: 1, differing: 0 } });
     expect(() => runWindowDigests({ env: ENV, preflight, first: 1, z0Pins: got.arms["Z4"]!.leagues as never })).toThrow(/Z0 does not replay pocket-1\.s9's pins/);
   }, 900_000);
