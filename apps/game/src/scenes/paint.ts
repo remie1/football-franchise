@@ -1,9 +1,9 @@
 /**
- * The home team's color on what is painted or worn in it. The pictures were made once, in one paint: green
- * steel in the office, green practice shirts, dark blue on game day. Before a picture or a film frame goes on
- * the graphics card, this finds the old paint by its tint and puts the team's color there, in the light that
- * fell on the old one. So every chip in the paint, every fold and every shadow stays. After the paint come the
- * signs: a name or a logo painted on something flat, in the light that falls there.
+ * The home team's colors on what is painted or worn in them. The pictures were made once, in one paint: green
+ * steel in the office, green practice shirts, dark blue on game day, some of it with orange. Before a picture or
+ * a film frame goes on the graphics card, this finds the old paint by its tint and puts the team's color there,
+ * in the light that fell on the old one. So every chip in the paint, every fold and every shadow stays. After the
+ * paint come the signs: a name or a logo painted on something flat, in the light that falls there, or lit itself.
  */
 import { compile, type Program } from "./gl.js";
 import { homography, type Quad } from "./Scene.js";
@@ -14,11 +14,13 @@ export type Light = readonly [number, number, number];
 
 /** One old paint, and how to tell it from everything around it. */
 export interface Paint {
-  /** Its own color. */
-  of: "green" | "blue";
-  /** How much red goes with each part of its own color: up to the first number it is the paint, from the second on it is not. */
+  /** Its own color. Orange is a red paint. */
+  of: "green" | "blue" | "red";
+  /** Which of the team's two colors goes there: the first, unless it says so. */
+  gets?: "second";
+  /** How much red (for a red paint, green) goes with each part of its own color: up to the first number it is the paint, from the second on it is not. */
   red: readonly [number, number];
-  /** How much of the third color does: not up to the first number, the paint between the second and the third, not from the fourth on. */
+  /** How much of the third color does (for a red paint, blue): not up to the first number, the paint between the second and the third, not from the fourth on. */
   other: readonly [number, number, number, number];
   /** The same for the two together: gray has 2 of them. */
   both?: readonly [number, number];
@@ -58,22 +60,41 @@ export interface Sign {
   most?: number;
   /** How much of the wall it covers (1). */
   strength?: number;
+  /** Lit from inside: it takes no light, it is added to the picture as light, this strong. */
+  shines?: number;
 }
 
-/** The paints of one picture, the color they are to get, and what is painted on it besides. */
+/** The paints of one picture, the colors they are to get, and what is painted on it besides. */
 export interface Dress {
   paints: readonly Paint[];
   color: string;
+  /** The team's other color, for the paints that ask for it. */
+  second?: string;
   /** How much of the height, from the top, is picture (1): a film may hold something else below, which stays as it came. */
   part?: number;
+  /** The outlines are drawn twice as fine, for a wide picture with people in it. */
+  fine?: boolean;
+  /**
+   * A film in which men in the old colors run past close by, too fast and too blurred for outlines. Under its picture
+   * lie small ones side by side, each this part of the width: the second shows where the men are, and the third where
+   * they wear the second color (sleeves, collars, and the numbers on their backs).
+   */
+  runs?: number;
   signs?: readonly Sign[];
 }
-/** Undefined when there is nothing to paint or no color to paint it, and no sign either. */
-export function dress(paints: readonly Paint[] | undefined, color: string | undefined, { part, signs }: Pick<Dress, "part" | "signs"> = {}): Dress | undefined {
-  const painted = paints !== undefined && paints.length > 0 && color !== undefined && /^#[0-9a-f]{6}$/i.test(color);
+const isColor = (color: string | undefined): color is string => color !== undefined && /^#[0-9a-f]{6}$/i.test(color);
+
+/** Undefined when there is nothing to paint or no color to paint it, and no sign either. A paint that asks for a second color there isn't stays as it is. */
+export function dress(all: readonly Paint[] | undefined, color: string | undefined, { second, part, fine, runs, signs }: { second?: string | undefined } & Pick<Dress, "part" | "fine" | "runs" | "signs"> = {}): Dress | undefined {
+  const other = isColor(second);
+  const paints = other ? all : all?.filter((p) => p.gets === undefined);
+  const painted = paints !== undefined && paints.length > 0 && isColor(color);
   const signed = signs !== undefined && signs.length > 0;
   if (!painted && !signed) return undefined;
-  return { paints: painted ? paints : [], color: painted ? color : "#000000", ...(part === undefined ? {} : { part }), ...(signed ? { signs } : {}) };
+  return {
+    paints: painted ? paints : [], color: painted ? color : "#000000",
+    ...(painted && other && paints.some((p) => p.gets !== undefined) ? { second } : {}), ...(part === undefined ? {} : { part }), ...(fine ? { fine } : {}), ...(painted && runs !== undefined ? { runs } : {}), ...(signed ? { signs } : {}),
+  };
 }
 
 type Outline = NonNullable<Paint["outline"]>;
@@ -89,6 +110,9 @@ export function outlinesOf(paints: readonly Paint[]): { outlines: Outline[]; cha
   return { outlines, channels };
 }
 
+/** How many paints one picture may have. */
+export const MOST_PAINTS = 8;
+
 export const PAINT_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -98,40 +122,59 @@ uniform vec2 uTo;                            // the size of what is made
 uniform float uPart;                         // how much of its height, from the top, is picture
 uniform int uCount;
 uniform bool uOvered;
-uniform bool uBlue[4];
-uniform int uChannel[4];                     // the outline each paint goes by: the red, green or blue of uWhere; below zero, none
-uniform vec4 uOther[4], uWithin[4], uOld[4]; // the third color: none, all, all, none; its box; how light it is, from where to where it gets too light, and too dark
-uniform vec2 uRed[4], uBoth[4];              // red: all, none; red and the third color together: all, none (gray has 2)
-uniform vec3 uNew[4];
+const int MOST = ${MOST_PAINTS};
+uniform int uOwn[MOST];                      // its own color: the green, the blue or the red
+uniform int uChannel[MOST];                  // the outline each paint goes by: the red, green or blue of uWhere; below zero, none
+uniform vec4 uOther[MOST], uWithin[MOST], uOld[MOST]; // the third color: none, all, all, none; its box; how light it is, from where to where it gets too light, and too dark
+uniform vec2 uRed[MOST], uBoth[MOST];        // red: all, none; red and the third color together: all, none (gray has 2)
+uniform vec3 uNew[MOST];
+uniform float uRuns;                         // how wide each of the small pictures under a film is, where the second and the third show men running past (0: there is none)
+uniform vec3 uRunners[2];                    // the two colors of their jerseys
 
 vec3 lin(vec3 c) { return c * (c * (c * .305306 + .682171) + .012523); }
 vec3 srgb(vec3 c) { return max(1.055 * pow(max(c, vec3(0.)), vec3(.4166667)) - .055, vec3(0.)); }
 float light(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+// A color in light that is so many times full light: in the sun it brightens toward white, as paint does.
+vec3 lit(vec3 n, float e) { return n * e / (1. + max(e - 1., 0.) * max(n.r, max(n.g, n.b))); }
 
 void main() {
   ivec2 size = textureSize(uSrc, 0);
   vec2 p = gl_FragCoord.xy / uTo, q = vec2(p.x, p.y / uPart);   // q: in the picture, which boxes and outlines go by
   bool same = size == ivec2(uTo);
   vec3 c = same ? texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0).rgb : textureLod(uSrc, p, 0.).rgb, l = lin(c);
-  bool some = false;
+  // Where men run past, nothing is told by outlines.
+  float runs = 0., trim = 0.;
+  if (uRuns > 0. && q.y <= 1.) {
+    vec2 small = vec2(clamp(q.x, .002, .998), uPart + clamp(q.y, .004, .996) * (1. - uPart));
+    runs = textureLod(uSrc, vec2((1. + small.x) * uRuns, small.y), 0.).r;
+    trim = min(textureLod(uSrc, vec2((2. + small.x) * uRuns, small.y), 0.).r, runs);
+  }
+  bool some = runs > 0.;
   for (int i = 0; i < uCount; i++) some = some || all(greaterThanEqual(q, uWithin[i].xy)) && all(lessThanEqual(q, uWithin[i].zw));
   if (some) {
     vec3 around = l * 2.;                    // pictures store color coarser than light, so the tint is read off the points around it too
     for (int i = 0; i < 4; i++) around += lin(textureLod(uSrc, p + (vec2(i % 2, i / 2) * 2. - 1.) * 1.5 / vec2(size), 0.).rgb);
     around /= 6.;
-    float y = light(l), left = 1.;           // a point is one paint or another, never more than all of it
+    float y = light(l), left = 1. - runs;    // a point is one paint or another, never more than all of it
     for (int i = 0; i < uCount; i++) {
       vec4 b = uWithin[i], t = uOther[i], w = uOld[i];
       if (any(lessThan(q, b.xy)) || any(greaterThan(q, b.zw))) continue;
-      float own = max(uBlue[i] ? around.b : around.g, 1e-4), red = around.r / own, other = (uBlue[i] ? around.g : around.b) / own, e = y / w.x;
+      vec3 a = uOwn[i] == 0 ? around.grb : uOwn[i] == 1 ? around.brg : around.rgb;   // its own color first, then red (or green), then the third
+      float own = max(a.x, 1e-4), red = a.y / own, other = a.z / own, e = y / w.x;
       float k = left * (1. - smoothstep(uRed[i].x, uRed[i].y, red)) * smoothstep(t.x, t.y, other) * (1. - smoothstep(t.z, t.w, other))
               * (1. - smoothstep(uBoth[i].x, uBoth[i].y, red + other)) * (1. - smoothstep(w.y, w.z, e)) * smoothstep(w.w * .5, w.w, light(around));
       if (uChannel[i] >= 0) k *= textureLod(uWhere, q, 0.)[uChannel[i]];
       left -= k;
-      // The new color in the light that fell on the old one; in the sun it brightens toward white, as paint does, and the darkest keeps a little shine.
-      vec3 n = uNew[i];
-      l = mix(l, n * e / (1. + max(e - 1., 0.) * max(n.r, max(n.g, n.b))) + .010 * min(e, 1.5), k);
+      // The new color in the light that fell on the old one; the darkest keeps a little shine.
+      l = mix(l, lit(uNew[i], e) + .010 * min(e, 1.5), k);
     }
+    // Their speed blurs their jerseys into what is behind them and into each other, so as much of the strong blue and of
+    // the orange as is in the light of a point is taken out, and the new colors are put in. What is not where the orange
+    // is worn has none in it: a face is a face.
+    float blue = max(l.b - 1.6 * l.g, 0.) / .57, orange = max(.73 * (l.r - l.g) + .22 * (l.b - l.g), 0.) / .59;
+    blue = runs * mix(blue, max(.84 * (l.b - l.g) + .105 * (l.r - l.g), 0.) / .59, trim);
+    orange *= trim;
+    l = max(l - blue * vec3(.05, .27, 1.) - orange * vec3(1., .16, .055), 0.) + lit(uRunners[0], blue * 10.6) + lit(uRunners[1], orange * 2.8);
     c = srgb(l);
   }
   if (uOvered) { vec4 w = textureLod(uOver, p, 0.); c = c * (1. - w.a) + w.rgb; }
@@ -153,7 +196,7 @@ precision highp sampler2D;
 out vec4 o;
 uniform sampler2D uSrc, uArt;                // the picture as it came; the sign, premultiplied
 uniform vec2 uTo, uSoft;                     // the size of what is made; how far around a point its light is read for the soft half
-uniform float uPart, uOld, uLeast, uMost, uStrength;
+uniform float uPart, uOld, uLeast, uMost, uStrength, uShines;
 uniform mat3 uM;                             // from the picture onto the sign
 
 vec3 lin(vec3 c) { return c * (c * (c * .305306 + .682171) + .012523); }
@@ -166,6 +209,7 @@ void main() {
   vec2 u = h.xy / h.z;
   vec4 a = texture(uArt, u);
   if (a.a <= 0. || any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) discard;
+  if (uShines > 0.) { o = vec4(a.rgb * uShines * uStrength, 0.); return; }   // nothing of the picture is covered, so this is light on top of it
   // Half the light of the point itself and half that of its surroundings, both as the picture came.
   float soft = light(p) * 2.;
   for (int i = 0; i < 8; i++) {
@@ -180,7 +224,9 @@ void main() {
 
 /** How far the soft half of a sign's light reaches, as a part of the picture's width. */
 const SOFT = 0.0022;
+/** The size of the outlines' picture, and of a fine one. */
 const MASK = [1024, 512] as const;
+const FINE_MASK = [2048, 1024] as const;
 
 /** Paints pictures on the graphics card: one pass from the picture as it came into the texture that is shown. */
 export class Painter {
@@ -217,14 +263,15 @@ export class Painter {
   }
 
   /** The outlines as shapes on black, drawn once for each set of them: the first in red, the second in green, the third in blue. One alone is white. */
-  private mask(outlines: readonly Outline[]): WebGLTexture {
-    const key = outlines.map((o) => this.ids.get(o) ?? this.ids.set(o, this.ids.size).get(o)!).join(",");
+  private mask(outlines: readonly Outline[], fine = false): WebGLTexture {
+    const [wide, high] = fine ? FINE_MASK : MASK;
+    const key = `${wide}:${outlines.map((o) => this.ids.get(o) ?? this.ids.set(o, this.ids.size).get(o)!).join(",")}`;
     let texture = this.masks.get(key);
     if (texture !== undefined) return texture;
     const { gl } = this;
     const sheet = (fill: string): CanvasRenderingContext2D => {
       const canvas = document.createElement("canvas");
-      [canvas.width, canvas.height] = MASK;
+      [canvas.width, canvas.height] = [wide, high];
       const c = canvas.getContext("2d")!;
       c.fillStyle = fill;
       c.fillRect(0, 0, canvas.width, canvas.height);
@@ -235,7 +282,7 @@ export class Painter {
       c.fillStyle = "#fff";
       for (const shape of outline) {
         c.beginPath();
-        for (const [x, y] of shape) c.lineTo(x * MASK[0], y * MASK[1]);
+        for (const [x, y] of shape) c.lineTo(x * wide, y * high);
         c.fill();
       }
       return c.canvas;
@@ -247,7 +294,7 @@ export class Painter {
         const one = shapes(outline).getContext("2d")!;
         one.globalCompositeOperation = "multiply";
         one.fillStyle = ["#f00", "#0f0", "#00f"][i]!;
-        one.fillRect(0, 0, MASK[0], MASK[1]);
+        one.fillRect(0, 0, wide, high);
         all.globalCompositeOperation = "lighter";
         all.drawImage(one.canvas, 0, 0);
       });
@@ -308,6 +355,7 @@ export class Painter {
       gl.uniform1f(at.uLeast ?? null, sign.least ?? 0);
       gl.uniform1f(at.uMost ?? null, sign.most ?? 1.6);
       gl.uniform1f(at.uStrength ?? null, sign.strength ?? 1);
+      gl.uniform1f(at.uShines ?? null, sign.shines ?? 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.disable(gl.BLEND);
@@ -319,7 +367,7 @@ export class Painter {
     const paints = dress?.paints ?? [];
     gl.activeTexture(gl.TEXTURE0);
     const { outlines, channels } = outlinesOf(paints);
-    const where = outlines.length === 0 ? this.white : this.mask(outlines);
+    const where = outlines.length === 0 ? this.white : this.mask(outlines, dress?.fine);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.bindTexture(gl.TEXTURE_2D, this.source);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
@@ -351,10 +399,12 @@ export class Painter {
     gl.uniform1f(u.uPart ?? null, dress?.part ?? 1);
     gl.uniform1i(u.uOvered ?? null, over === undefined ? 0 : 1);
     gl.uniform1i(u.uCount ?? null, paints.length);
+    gl.uniform1f(u.uRuns ?? null, dress?.runs ?? 0);
     if (dress !== undefined && paints.length > 0) {
-      const color = lightOf(dress.color);
-      const gray = color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
-      gl.uniform1iv(u.uBlue ?? null, paints.map((p) => (p.of === "blue" ? 1 : 0)));
+      const first = lightOf(dress.color);
+      const second = lightOf(dress.second ?? dress.color);
+      gl.uniform3fv(u.uRunners ?? null, [...first, ...second]);
+      gl.uniform1iv(u.uOwn ?? null, paints.map((p) => ["green", "blue", "red"].indexOf(p.of)));
       gl.uniform1iv(u.uChannel ?? null, channels);
       gl.uniform2fv(u.uRed ?? null, paints.flatMap((p) => [...p.red]));
       gl.uniform4fv(u.uOther ?? null, paints.flatMap((p) => [...p.other]));
@@ -364,6 +414,8 @@ export class Painter {
       gl.uniform3fv(u.uNew ?? null, paints.flatMap((p) => {
         const fresh = p.fresh ?? 1;
         const lamp = p.lamp ?? [1, 1, 1];
+        const color = p.gets === "second" ? second : first;
+        const gray = color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
         return color.map((v, i) => (v * fresh + gray * (1 - fresh)) * lamp[i]!);
       }));
     }

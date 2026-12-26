@@ -91,6 +91,15 @@
 .desk-room .doors .spot { animation: none; }
 .desk-room .doors.unplaced .spot { opacity: 0; pointer-events: none; }
 .spot em:empty { display: none; }
+/* there is more that way: for a finger, which has no other way to see it; a mouse looks around by itself */
+.desk-room .turn { display: none; }
+@media (hover: none) {
+  .desk-room .turn { position: absolute; bottom: 24%; display: grid; place-items: center; width: 44px; height: 56px; padding: 0; border: 0; background: rgba(24, 20, 17, 0.66); color: #fff; animation: come 0.5s both; }
+  .desk-room .turn.left { left: 0; }
+  .desk-room .turn.right { right: 0; }
+  .desk-room.pushed .turn { visibility: hidden; }
+  .turn path { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: square; }
+}
 /* a shut door: fainter, and on a darker ground, so that it can still be read on the picture */
 .spot.shut b, .spot.shut em { color: #bdb5a8; }
 .spot.shut > span { background: rgba(24, 20, 17, 0.82); }
@@ -198,10 +207,10 @@
 .pushed .room-foot, .pushed .room-top .week-ahead, .on-air .room-top { visibility: hidden; }
 .playing .room-foot { visibility: visible; }
 .playing .quiet-row { visibility: hidden; }
-/* In the Building, on a large screen, a paper ends above the footer, so the week and the footer stay beside it. */
+/* In the wide places, on a large screen, a paper ends above the footer, so the week and the footer stay beside it. */
 @media (min-width: 901px) and (min-height: 561px), (min-width: 641px) and (min-height: 561px) and (orientation: landscape) {
-  .desk-room.at-building.pushed:not(.playing) :is(.room-foot, .week-ahead) { visibility: visible; }
-  .at-building .paper { top: calc(50% - 16px); max-height: calc(100dvh - 176px - var(--head)); }
+  .desk-room:is(.at-building, .at-city, .at-you).pushed:not(.playing) :is(.room-foot, .week-ahead) { visibility: visible; }
+  :is(.at-building, .at-city, .at-you) .paper { top: calc(50% - 16px); max-height: calc(100dvh - 176px - var(--head)); }
 }
 
 /* ── the broadcast (style guide v1 §2): near-black, high contrast, loud ── */
@@ -246,16 +255,17 @@
   .desk-room .places button { padding-inline: 10px; }
   .places button::after { left: 10px; right: 10px; }
 }
-/* where four places are too long for the header, "The" is left out of sight; a screen reader still reads it */
-@media (max-width: 640px), (min-width: 761px) and (max-width: 1020px), (max-height: 560px) and (max-width: 1100px) {
+/* where six places are too long for the header, "The" is left out of sight; a screen reader still reads it */
+@media (max-width: 720px), (min-width: 1181px) and (max-width: 1340px), (max-height: 560px) and (max-width: 1340px) {
   .places .the { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (max-width: 420px) {
-  .desk-room .places button { padding-inline: 7px; }
-  .places button::after { left: 7px; right: 7px; }
+@media (max-width: 480px) {
+  .places { gap: 0; }
+  .desk-room .places button { padding-inline: 4px; font-size: clamp(0.78rem, 3.6vw, 0.875rem); }
+  .places button::after { left: 4px; right: 4px; }
 }
 /* no room in the middle of the header: the places drop to a row of their own under the club */
-@media (max-width: 760px), (max-width: 900px) and (min-height: 561px) {
+@media (max-width: 760px), (max-width: 1180px) and (min-height: 561px) {
   .room-top { grid-template-columns: minmax(0, 1fr) auto; }
   .places { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-left: -10px; }
   .shade, .at-league .shade { --top: 180px; }
@@ -316,10 +326,21 @@
   .over-room .start .tagline { margin-bottom: 16px; }
 }
 /* short and not wide: the club gets the room its name needs, and the places what is left */
-@media (max-height: 560px) and (max-width: 900px) {
+@media (max-height: 560px) and (max-width: 940px) {
   .room-top { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .desk-room .places button { padding-inline: 7px; }
-  .places button::after { left: 7px; right: 7px; }
+  .places { gap: 0; }
+  .desk-room .places button { padding-inline: 5px; font-size: 0.875rem; }
+  .places button::after { left: 5px; right: 5px; }
+}
+/* and shorter still: what comes next stands on the button below */
+@media (max-height: 560px) and (max-width: 800px) {
+  .week-ahead { display: none; }
+}
+/* and hardly wider than high: the record is in the League */
+@media (max-height: 560px) and (max-width: 620px) {
+  .room-top { padding-inline: 12px; }
+  .club span { display: none; }
+  .desk-room .places button { padding-inline: 4px; font-size: 0.8125rem; }
 }
 
 /* the computer's own setting for less motion (ADR-106 D6); the game's own switch is in style.css */

@@ -7,6 +7,8 @@ import "./scenes/scenes.css";
 import "./shell/league.css";
 import "./shell/stadium.css";
 import "./shell/rooms/rooms.css";
+import "./shell/city/city.css";
+import "./shell/you.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

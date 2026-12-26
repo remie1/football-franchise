@@ -1,9 +1,10 @@
 /**
  * ADR-107 H6, ADR-109 H10-H12 and ADR-110 H13: one team's men and coaches as the host hands them to the screens, read off
  * the save: the roster with its injury report, the depth chart with the lineup of the next game and your orders, the
- * season's log, the staff's résumés. All of it public in the league, but for what your own coordinators tell you: no
- * ratings (ADR-098 §4), never what an injury costs a man for good (ADR-087 §7), nor how anybody feels. And no number the
- * host would have to work out by a domain's rules: contracts' cap hits wait until franchise hands one.
+ * season's log, the staff's résumés. All of it public in the league, but for what your own coordinators tell you, how good
+ * they take a man to be among it, as a range (H17): never a rating itself (ADR-098 §4), never what an injury costs a man for
+ * good (ADR-087 §7), nor how anybody feels. And no number the host would have to work out by a domain's rules: contracts'
+ * cap hits wait until franchise hands one.
  */
 import type {
   CalendarStamp,
@@ -36,10 +37,10 @@ import { lineupOrders } from "@ff/franchise";
 import { campaignOf, hubView, playoffPlace, teamLabel, teamOf } from "./views.js";
 
 type People = ReadonlyMap<PlayerId, PlayerState>;
-const peopleOf = (save: SaveFile): People => new Map(save.world.players.map((p) => [p.bio.id, p]));
+export const peopleOf = (save: SaveFile): People => new Map(save.world.players.map((p) => [p.bio.id, p]));
 
 /** Everybody on a team has a number: the host hands them out before it shows a save (`numbered`). */
-const named = ({ bio }: PlayerState): ManName => ({ player: bio.id, name: bio.displayName, number: bio.number!, position: bio.position });
+export const named = ({ bio }: PlayerState): ManName => ({ player: bio.id, name: bio.displayName, number: bio.number!, position: bio.position });
 
 // --- the injury report ---------------------------------------------------------------------------
 

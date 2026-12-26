@@ -7,8 +7,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { HostChoice, HostWindow, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
 import type { Inside } from "../scenes/building.js";
-import { Folder, RoomPage, useRoomViews } from "./Building.js";
+import { RoomPage, useRoomViews } from "./Building.js";
+import { CityPage, doorName, useCityViews } from "./City.js";
+import { CITY_IDS, CITY_ROOMS } from "./city/index.js";
+import type { CityId, CityLook } from "./city/room.js";
 import { keepTheirs, useKeptFilms } from "./films.js";
+import { Folder } from "./Folder.js";
 import { ROOM_IDS, ROOMS } from "./rooms/index.js";
 import type { Look } from "./rooms/room.js";
 import { downloadSave } from "./saves.js";
@@ -43,7 +47,7 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
   onSettings: () => void;
   onMainMenu: () => void;
 }) {
-  const [win, setWin] = useState<HostWindow | Inside>("HUB");
+  const [win, setWin] = useState<HostWindow | Inside | CityId>("HUB");
   const films = useKeptFilms();
   const [team, setTeam] = useState<TeamLabel | null>(null);
   const [week, setWeek] = useState<SeasonWeek>();
@@ -64,7 +68,7 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
     // After the page is shown again.
     requestAnimationFrame(() => { if (from.current?.isConnected) from.current.focus(); });
   }
-  function open(window: HostWindow | Inside) {
+  function open(window: HostWindow | Inside | CityId) {
     setTeam(null);
     setWin(window);
     // On a phone the list of windows fills the screen: go down to what was picked.
@@ -97,6 +101,7 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
   const ahead = weekAhead(hub).what;
   const lastGame = lastGameDoor(stadium, hub, films);
   const room = ROOM_IDS.find((id) => id === win);
+  const onStreet = CITY_IDS.find((id) => id === win);
   const back = BACK[win as HostWindow];
   return (
     <div className="building">
@@ -112,7 +117,7 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
       </header>
       <div className="desk">
         <nav className="rail" aria-label="Windows">
-          {["This week", "Squad", "The Building", "League"].map((g) => (
+          {["This week", "Squad", "The Building", "The City", "League"].map((g) => (
             <div key={g}>
               <h2>{g}</h2>
               {WINDOWS.filter((w) => w.group === g).map((w) => (
@@ -120,6 +125,9 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
               ))}
               {g === "The Building" && ROOM_IDS.map((id) => (
                 <button key={id} aria-current={win === id ? "page" : undefined} disabled={playing} onClick={() => open(id)}>{ROOMS[id].name}</button>
+              ))}
+              {g === "The City" && CITY_IDS.map((id) => (
+                <button key={id} aria-current={win === id ? "page" : undefined} disabled={playing} onClick={() => open(id)}>{doorName(id, hub)}</button>
               ))}
               {g === "This week" && lastGame !== undefined && <button disabled={playing} onClick={lastGame}>Your last game</button>}
             </div>
@@ -142,6 +150,7 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
             {win === "STANDINGS" && <StandingsWindow hub={hub} send={send} onTeam={openTeam} />}
             {win === "PLAYOFFS" && <PlayoffsWindow hub={hub} send={send} onTeam={openTeam} />}
             {room !== undefined && <RoomWindow key={room} id={room} hub={hub} send={send} films={films} onWatch={stadium.watch} onSet={set} />}
+            {onStreet !== undefined && <CityWindow key={onStreet} id={onStreet} hub={hub} send={send} films={films} onWatch={stadium.watch} />}
           </div>
         </section>
       </div>
@@ -187,6 +196,20 @@ function RoomWindow({ id, hub, send, films, onWatch, onSet }: Asking & { id: Ins
       <h1>{ROOMS[id].name}</h1>
       {sub !== "" && <p className="sub">{sub}</p>}
       <RoomPage id={id} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} onSet={onSet} />
+    </div>
+  );
+}
+
+/** A place on your city's street, likewise. */
+function CityWindow({ id, hub, send, films, onWatch }: Asking & { id: CityId; films: ReadonlySet<string>; onWatch: (film: string) => void }) {
+  const views = useCityViews(send, hub);
+  const [look, onLook] = useState<CityLook>({});
+  const sub = CITY_ROOMS[id].sub({ hub, views });
+  return (
+    <div className="room-page">
+      <h1>{doorName(id, hub)}</h1>
+      {sub !== "" && <p className="sub">{sub}</p>}
+      <CityPage id={id} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} />
     </div>
   );
 }

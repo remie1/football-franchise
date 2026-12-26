@@ -123,7 +123,11 @@ export interface TrueAttributes {
   development?: PlayerDevelopment;  // ADR-087 P1, P7, G1: { growth, snaps, carry, body: { forty, cone, vertical, bench }, fadeShift?, timing? }; absent = never changes
 }
 
-/** One observer's belief about one player. This is all the UI and AI teams ever see. */
+/**
+ * One observer's belief about one player. This is all the UI and AI teams ever see. Until it exists the UI has one thing
+ * more: your own coordinators' read of your own men, in words, in order and as a range (ADR-110 H13, H17), never the
+ * rating itself.
+ */
 export interface PerceivedAttribute {
   estimate: number;        // center of belief
   low: number;             // confidence band

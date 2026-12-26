@@ -72,6 +72,9 @@ All from Google Fonts, each with a fallback.
 | Broadcast headings, team names, big numbers | **Barlow Condensed** 600/700/800, owner's pick | Arial Narrow, sans-serif |
 | Body text (both looks) | Public Sans 400-700 | system-ui, sans-serif |
 | Data: clock, drive lines, stat details | IBM Plex Mono 400-600 | ui-monospace, monospace |
+| Signs the game paints in the City (ADR-111), one face for each kind | Alfa Slab One and Yellowtail (the newspaper's wall), Graduate (the bar), Anton (the station's number), Cinzel 700 (the radio's plate), Tilt Neon (its tube), Playfair Display 800 (the club's plate, and the headlines of the paper on the desk), Rubik 800 (enamel street signs) | Rockwell, Impact, Georgia, Arial |
+
+The sign faces are for signs in a picture only, never for a screen's own text.
 
 Broadcast headings are uppercase with a little letter-spacing. Digits that line up in columns use tabular figures.
 

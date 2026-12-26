@@ -49,6 +49,12 @@ export function winnersDeficit(g: GameResult): { worst: number; afterThree: numb
   return { worst, afterThree };
 }
 
+/** An upset by the records before kickoff: enough games each, and a wide enough gap in win share. */
+export function isUpset(winner: TeamRecord, loser: TeamRecord): boolean {
+  return played(winner) >= LINES.upsetMinGames && played(loser) >= LINES.upsetMinGames
+    && winShare(loser) - winShare(winner) >= LINES.upsetGap;
+}
+
 /** The one story a game offers: the most important that applies, or none. */
 export function gameStory(g: GameResult, ctx: WeekContext): Candidate | null {
   const { league, before, after } = ctx;
@@ -65,8 +71,7 @@ export function gameStory(g: GameResult, ctx: WeekContext): Candidate | null {
   const { worst, afterThree } = winnersDeficit(g);
   const wBefore = recordOf(before, winner);
   const lBefore = recordOf(before, loser);
-  const upset = played(wBefore) >= LINES.upsetMinGames && played(lBefore) >= LINES.upsetMinGames
-    && winShare(lBefore) - winShare(wBefore) >= LINES.upsetGap;
+  const upset = isUpset(wBefore, lBefore);
 
   // Highest importance first; within one importance, the order of this list decides.
   const offers: [string, Importance, boolean][] = [

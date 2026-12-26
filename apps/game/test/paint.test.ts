@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { TeamLabel } from "@ff/contracts";
 import { airNotes, type AirNotes } from "../src/scenes/notes.js";
 import { office, onTv } from "../src/scenes/office.js";
-import { dress, lightOf, type Paint } from "../src/scenes/paint.js";
+import { dress, lightOf, type Dress, type Paint } from "../src/scenes/paint.js";
 import { Fader } from "../src/scenes/plates.js";
 import { roomColor } from "../src/shell/roomColor.js";
 import type { SavedSlot } from "../src/shell/saves.js";
@@ -25,6 +25,27 @@ describe("a paint's color", () => {
     for (const color of [undefined, "", "red", "#fff", "#c8102e00", "#gggggg"]) expect(dress(paints, color)).toBeUndefined();
     expect(dress(undefined, "#c8102e")).toBeUndefined();
     expect(dress([], "#c8102e")).toBeUndefined();
+  });
+  it("may be the team's second one, and a paint that asks for it stays as it was for a team without one", () => {
+    const first: Paint = { of: "blue", red: [0.4, 0.5], other: [-1, 0, 0.5, 0.6], old: 0.05 };
+    const trim: Paint = { of: "red", gets: "second", red: [0.28, 0.38], other: [-1, 0, 0.08, 0.16], old: 0.2 };
+    expect(dress([first, trim], "#123456", { second: "#fedcba" })).toEqual({ paints: [first, trim], color: "#123456", second: "#fedcba" });
+    expect(dress([first], "#123456", { second: "#fedcba" })).toEqual({ paints: [first], color: "#123456" });
+    for (const second of [undefined, "", "gold"]) {
+      expect(dress([first, trim], "#123456", { second })).toEqual({ paints: [first], color: "#123456" });
+      expect(dress([trim], "#123456", { second })).toBeUndefined();
+    }
+    expect(dress([first, trim], undefined, { second: "#fedcba" })).toBeUndefined();
+  });
+});
+
+describe("what goes with the paints", () => {
+  const cloth: Paint = { of: "blue", red: [0.4, 0.5], other: [-1, 0, 0.5, 0.6], old: 0.05 };
+  it("is told only where there is something to paint", () => {
+    expect(dress([cloth], "#123456", { part: 0.8, fine: true, runs: 0.25 })).toEqual({ paints: [cloth], color: "#123456", part: 0.8, fine: true, runs: 0.25 });
+    expect(dress([cloth], "#123456", { fine: false })).toEqual({ paints: [cloth], color: "#123456" });
+    const signs = [{ art: {} as HTMLCanvasElement, at: [[0, 0], [1, 0], [1, 1], [0, 1]], old: 0.02 }] as unknown as Dress["signs"] & object;
+    expect(dress([cloth], undefined, { runs: 0.25, signs })).toEqual({ paints: [], color: "#000000", signs });
   });
 });
 

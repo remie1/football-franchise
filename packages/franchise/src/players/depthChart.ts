@@ -133,20 +133,30 @@ export const READ_BLUR = {
   absentSkill: 50,
 } as const;
 
+/** `READ_BLUR`'s standard deviation for one coordinator, or for an empty seat. */
+export function readSd(coordinator: StaffState | undefined): number {
+  const skill = coordinator?.attributes["talentEvaluation"] ?? READ_BLUR.absentSkill;
+  return READ_BLUR.min + READ_BLUR.span * (1 - skill / 100);
+}
+
 /**
- * How far a coordinator misreads a player this season (§7): `READ_BLUR`'s standard deviation × a
- * seeded normal draw, the same all season for the same coordinator (or empty seat) and player. The
- * depth chart's read and the emergency signings' read both use it, so neither reads truth.
+ * How far a coordinator misreads a player this season (§7): `readSd` × a seeded normal draw, the
+ * same all season for the same coordinator (or empty seat) and player. The depth chart's read and the
+ * emergency signings' read both use it, so neither reads truth.
+ *
+ * `awayAt` gives a second draw, one for each position: how far he further misjudges the man somewhere
+ * he does not play (H17). Only what `lineupOrders` shows uses it; it decides nobody's place.
  */
 export function readBlur(input: {
   readonly seed: string; readonly at: CalendarStamp; readonly team: TeamId; readonly seat: "OC" | "DC" | "STC";
-  readonly coordinator: StaffState | undefined; readonly player: PlayerId;
+  readonly coordinator: StaffState | undefined; readonly player: PlayerId; readonly awayAt?: Position;
 }): number {
-  const { seed, at, team, seat, coordinator, player } = input;
-  const skill = coordinator?.attributes["talentEvaluation"] ?? READ_BLUR.absentSkill;
-  const sd = READ_BLUR.min + READ_BLUR.span * (1 - skill / 100);
+  const { seed, at, team, seat, coordinator, player, awayAt } = input;
   const lens = coordinator ? String(coordinator.id) : `${String(team)}:${seat}`;
-  return sd * normal(createRng(seed, DEPTH_STREAM).fork(`blur/${at.season}/${lens}/${String(player)}`));
+  const key = awayAt === undefined
+    ? `blur/${at.season}/${lens}/${String(player)}`
+    : `away/${at.season}/${lens}/${String(player)}/${awayAt}`;
+  return readSd(coordinator) * normal(createRng(seed, DEPTH_STREAM).fork(key));
 }
 
 /** How grades are made and kept. CHOSEN, except where marked. */

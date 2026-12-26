@@ -8,7 +8,7 @@ import type { RelationshipView } from "./relationships.js";
 import type { OfficiatingCrew } from "./officials.js";
 import type { StaffMeeting } from "./meeting.js";
 import type { SeasonRecord, StorylineState } from "./storylines.js";
-import type { CallKind, Duty, DutyHolder, FranchiseMode, NewFranchise } from "./host.js";
+import type { CallKind, CoachLook, Duty, DutyHolder, FranchiseMode, NewFranchise } from "./host.js";
 
 export const SAVE_FORMAT_VERSION = 1;
 
@@ -107,6 +107,7 @@ export interface SaveFile {
    * ADR-098 H4: the player's franchise, as the game host keeps it. Absent in saves written by the
    * command line, which have no player. `duties` says who holds each job; in the training season
    * (Spec #13) `unlocked` lists the jobs already handed over, and `flags` are the story's own marks.
+   * ADR-111 H16: `look` is how the player looks, absent until picked.
    */
   campaign?: {
     mode: FranchiseMode;
@@ -116,6 +117,7 @@ export interface SaveFile {
     duties: { duty: Duty; holder: DutyHolder }[];
     unlocked: Duty[];
     flags: Record<string, string | number | boolean>;
+    look?: CoachLook;
   };
   /**
    * ADR-098 H4: every call the player made, by game and play, so replaying a game from its seed and

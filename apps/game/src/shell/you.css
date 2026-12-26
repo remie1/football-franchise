@@ -1,0 +1,43 @@
+/* Your dressing room's papers: the pictures of you to pick from, and the switches. */
+.picks { display: grid; gap: 10px; margin: 0 0 12px; }
+.picks.outfits { grid-template-columns: 1fr 1fr; }
+.picks.faces { grid-template-columns: repeat(3, 1fr); }
+.office .picks button, .picks button { display: flex; flex-direction: column; align-items: stretch; min-width: 0; min-height: 44px; padding: 0 0 8px; border: 2px solid var(--rule); border-radius: 0; background: #2a2521; color: var(--ink); cursor: pointer; }
+.picks canvas { display: block; width: 100%; height: auto; margin-bottom: 8px; background: radial-gradient(ellipse at 50% 30%, #6d6258, #2a2521 80%); }
+.picks.outfits canvas { height: clamp(180px, calc(50vh - 240px), 260px); object-fit: cover; object-position: top; }
+@media (max-width: 599px) {
+  .picks.outfits canvas { height: 140px; }
+}
+/* A low window has no room for two rows of them, and neither has a tablet held upright: they stand side by side, whole. */
+@media (max-height: 800px) and (min-width: 600px), (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
+  .picks.outfits { grid-template-columns: repeat(4, 1fr); }
+  .picks.outfits canvas { height: auto; aspect-ratio: 450 / 600; }
+}
+.picks.faces canvas { aspect-ratio: 450 / 600; object-fit: cover; object-position: top; }
+.office .picks button, .picks button { background: var(--pad); }
+.picks span { padding: 0 4px; font: 700 0.875rem/1.25 "Courier Prime", "Courier New", monospace; text-align: center; }
+.office .picks button[aria-pressed="true"], .picks button[aria-pressed="true"] { border-color: var(--oxblood); box-shadow: inset 0 0 0 2px var(--oxblood); background: var(--paper); }
+.picks button[aria-pressed="true"] span { color: var(--oxblood); }
+.picks button:hover { border-color: var(--ink); }
+.refused { margin: 0 0 8px; color: var(--oxblood); }
+.refused:empty { margin: 0; }
+.coach-name { margin: 0 0 12px; }
+.coach-name strong { display: block; font: 700 1.25rem/1.3 "Courier Prime", "Courier New", monospace; }
+.coach-name span { display: block; color: var(--warm); font-size: 0.875rem; }
+.said-of-you { list-style: none; margin: 0 0 8px; padding: 0; }
+.said-of-you li { padding: 10px 0; border-top: 1px solid var(--rule); }
+.said-of-you b { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--warm); }
+.look-picker h3 { margin: 16px 0 8px; }
+/* On a wide screen who you are stands beside what you wear, so that you see both without scrolling. */
+@media (min-width: 600px) and (orientation: landscape) {
+  .look-picker { display: grid; grid-template: auto auto / 3fr 4fr; grid-auto-flow: column; column-gap: 28px; }
+  .look-picker .picks { align-content: start; }
+  .look-picker .picks.outfits { grid-template-columns: repeat(4, 1fr); }
+  .look-picker .picks.outfits canvas { height: auto; aspect-ratio: 450 / 600; }
+}
+.switches .toggle, .switches .choice { min-height: 44px; margin: 0; justify-content: flex-start; }
+.switches .choice { justify-content: space-between; margin-bottom: 6px; }
+.switches .choice select { min-height: 44px; max-width: calc(100% - 80px); }
+.switches .toggle input { width: 20px; height: 20px; }
+.switches .meta { margin-top: 12px; }
+.desk-room .room-list button.shut b, .desk-room .room-list button.shut span { opacity: 0.65; }

@@ -1251,7 +1251,7 @@ export type FranchiseEvent =
       } }
   /**
    * ADR-087 E5: a depth-chart move and why, labelled by what the player can see (§3.1). A COACH
-   * decision (Iron Rule 6): `decidedBy` is "NPC" unless the owner set it. Public.
+   * decision (Iron Rule 6): `decidedBy` is "NPC" unless the user set it. Public.
    */
   | { type: "DEPTH_CHART_CHANGED"; payload: {
         team: TeamId;

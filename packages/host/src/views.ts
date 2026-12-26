@@ -43,7 +43,7 @@ export function labelOf(save: SaveFile, id: TeamId): TeamLabel {
 }
 
 /** Every game of the season so far, regular season then playoffs, in date order. */
-function seasonGames(save: SaveFile): ScheduledGame[] {
+export function seasonGames(save: SaveFile): ScheduledGame[] {
   const season = save.world.season;
   if (season === null) return [];
   const all = [...season.schedule.games, ...(season.bracket?.games ?? [])];
@@ -83,7 +83,7 @@ export function hubView(save: SaveFile): HubView {
   const playoffs = playoffPlace(save, c.team);
   return {
     calendar: save.calendar,
-    you: { coachName: c.coachName, team: labelOf(save, c.team), seats: [...c.seats], mode: c.mode },
+    you: { coachName: c.coachName, team: labelOf(save, c.team), seats: [...c.seats], mode: c.mode, ...(c.look === undefined ? {} : { look: { ...c.look } }) },
     record: standing ? { ...standing.overall } : { wins: 0, losses: 0, ties: 0 },
     ...(next === undefined ? {} : { nextGame: next }),
     ...(last === undefined ? {} : { lastGame: last }),

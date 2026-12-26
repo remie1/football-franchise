@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
-  ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, createRng, playerId, staffId, teamId,
+  ATTRIBUTE_REGISTRY_V1, ATTR_SCALE, DEFAULT_LEAGUE_RULES, createRng, playerId, positionOverall, staffId, teamId,
   type AttributeMap, type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type GameParticipation, type Injury, type PlayerState,
   type Position, type SaveFile, type StaffRole, type StaffState, type Team,
 } from "@ff/contracts";
 import { nextDay } from "../src/calendar/clock.js";
 import { STARTERS } from "../src/draft/board.js";
-import { forget, lineupOrders, makeSave, readSave, runSeason, setLineupOrder, type GameResolver, type LeaguePeople } from "../src/index.js";
+import { forget, lineupOrders, makeSave, readSave, runSeason, setLineupOrder, type GameResolver, type LeaguePeople, type LineupOrders } from "../src/index.js";
 import { depthChartWeek } from "../src/players/depthChart.js";
 import { JOBS, handOutJobs, settle, sideOf, unitOf, type OrderList, type Spot } from "../src/players/orderRules.js";
 import { PLAYER_STEP_PREFIX, playerSteps } from "../src/players/steps.js";
@@ -528,6 +528,100 @@ describe("what the room shows (R7)", () => {
   });
 });
 
+/** Every man in every position's lists, with the middle and the half width of his range. */
+const ranges = (room: LineupOrders) => room.positions.flatMap((p) => [...p.men, ...p.others].map((m) => ({
+  position: p.position, id: String(m.player), place: m.says.place, ...m.says.range!, middle: (m.says.range!.low + m.says.range!.high) / 2, half: (m.says.range!.high - m.says.range!.low) / 2,
+})));
+/** Whole numbers on the scale, the right way round, and by place the middles never go up. */
+function sound(room: LineupOrders) {
+  const all = ranges(room);
+  for (const r of all) {
+    expect([Number.isInteger(r.low), Number.isInteger(r.high)]).toEqual([true, true]);
+    expect(r.low).toBeGreaterThanOrEqual(ATTR_SCALE.min);
+    expect(r.high).toBeLessThanOrEqual(ATTR_SCALE.max);
+    expect(r.low).toBeLessThanOrEqual(r.high);
+  }
+  for (const p of room.positions) {
+    // A range cut off at an end of the scale has lost its middle.
+    const byPlace = all.filter((r) => r.position === p.position && r.low > ATTR_SCALE.min && r.high < ATTR_SCALE.max).sort((a, b) => a.place - b.place || b.middle - a.middle);
+    // Men outside the line can share a place, so their middles may differ; a better place never has a lower one.
+    for (let i = 1; i < byPlace.length; i++) expect(byPlace[i]!.middle).toBeLessThanOrEqual(byPlace[i - 1]!.middle);
+  }
+}
+
+describe("the range he gives (H17)", () => {
+  /** Men whose ratings differ from one another, so that each is another player at another position. */
+  const uneven = (id: string, position: Position): PlayerState => {
+    const p = man(id, position, 60);
+    const rng = createRng("uneven", id);
+    const values: AttributeMap = Object.fromEntries(ACTIVE.map((a) => [a, rng.int(40, 80)]));
+    return { ...p, attributes: { ...p.attributes, values: { ...values, volatility: 50 } } };
+  };
+  const squad = () => (Object.keys(STARTERS) as Position[]).flatMap((position) => [uneven(`${position}-1`, position), uneven(`${position}-2`, position)]);
+  /** The save with every coach's eye at `eye`. */
+  const eyed = (w: World, eye: number): SaveFile => {
+    const save = w.save();
+    save.world.staff = staff.map((c) => ({ ...c, attributes: { talentEvaluation: eye } }));
+    return save;
+  };
+  const home = (id: string) => id.split("-")[0] as Position;
+
+  it("is whole numbers on the scale, one width for a coordinator at home and wider away", () => {
+    const w = new World(squad());
+    for (const eye of [0, 10, 50, 90, 95, 100]) {
+      const room = lineupOrders(eyed(w, eye), T);
+      sound(room);
+      for (const side of ["offense", "defense", "special"] as const) {
+        const here = ranges(room).filter((r) => sideOf(r.position) === side && r.low > ATTR_SCALE.min && r.high < ATTR_SCALE.max);
+        const athome = new Set(here.filter((r) => home(r.id) === r.position).map((r) => r.half));
+        const away = new Set(here.filter((r) => home(r.id) !== r.position).map((r) => r.half));
+        expect([athome.size, away.size]).toEqual([1, 1]);
+        expect([...away][0]!).toBeGreaterThan([...athome][0]!);
+      }
+    }
+  });
+
+  it("is narrower for a coordinator with a better eye", () => {
+    const w = new World(squad());
+    const [good, poor] = [ranges(lineupOrders(eyed(w, 90), T)), ranges(lineupOrders(eyed(w, 10), T))];
+    const width = new Map(poor.map((r) => [`${r.position}/${r.id}`, r.high - r.low]));
+    for (const r of good) expect(r.high - r.low).toBeLessThan(width.get(`${r.position}/${r.id}`)!);
+  });
+
+  it("is not given while nobody holds the coordinator's job", () => {
+    const save = new World(squad()).save();
+    save.world.staff = staff.filter((c) => c.role !== "DC");
+    for (const { position, men, others } of lineupOrders(save, T).positions) {
+      for (const { says } of [...men, ...others]) expect(says.range !== undefined, position).toBe(sideOf(position) !== "defense");
+    }
+  });
+
+  it("gives no exact difference between two positions away", () => {
+    const w = new World(squad());
+    const all = ranges(lineupOrders(eyed(w, 50), T));
+    const middle = new Map(all.map((r) => [`${r.position}/${r.id}`, r.middle]));
+    const values = new Map(w.players.map((p) => [String(p.bio.id), p.attributes.values]));
+    // Under one coordinator: across two of them the blurs differ anyway.
+    const pairs = all.filter((r) => r.position !== home(r.id) && sideOf(r.position) === sideOf(home(r.id)));
+    const given = pairs.filter((r) =>
+      r.middle - middle.get(`${home(r.id)}/${r.id}`)! === Math.round(positionOverall(r.position, values.get(r.id)!) - positionOverall(home(r.id), values.get(r.id)!)));
+    expect(pairs.length).toBeGreaterThan(200);
+    expect(given.length / pairs.length).toBeLessThan(0.3);
+  });
+
+  it("is the same from the same save, also after an order is set and taken back", () => {
+    const w = new World(squad());
+    const room = () => ranges(lineupOrders(w.save(), T));
+    const before = room();
+    expect(room()).toEqual(before);
+    w.set("LT", ["RT-1", "LT-1"]);
+    const set = new Map(room().map((r) => [`${r.position}/${r.id}`, [r.low, r.high]]));
+    for (const r of before) expect(set.get(`${r.position}/${r.id}`)).toEqual([r.low, r.high]);
+    w.set("LT", []);
+    expect(room()).toEqual(before);
+  });
+});
+
 describe("forget", () => {
   it("takes men gone out of the orders, and empty orders with them", () => {
     const memory: PlayerMemory = {
@@ -593,6 +687,30 @@ describe("through a season", () => {
     runSeason({ ...base, people: from, players: both, resumeFrom: state, stepsDoneThrough: calendar, resumeEvents: events, stopAfter: week(to) });
   const straight = go(people, first.state, first.calendar, eventsOf(first), 18);
   const plain = go(first.people!, first.state, first.calendar, eventsOf(first), 18);
+
+  // Measured here: inside for 93.8% of the 1,696 men at home, and for 87.1% of the 35,616 sightings away.
+  it("holds the true overall for most men and not all, over all 32 teams", () => {
+    const save = saveOf(first.people!, first.calendar, first.state, eventsOf(first));
+    save.world.staff = [...first.people!.staff!];
+    const players = new Map(save.world.players.map((p) => [String(p.bio.id), p]));
+    const count = { home: [0, 0], away: [0, 0] };
+    for (const team of save.world.teams) {
+      const room = lineupOrders(save, team.id);
+      sound(room);
+      for (const r of ranges(room)) {
+        const p = players.get(r.id)!;
+        const truth = positionOverall(r.position, p.attributes.values);
+        const tally = count[p.bio.position === r.position ? "home" : "away"];
+        tally[0]! += truth >= r.low && truth <= r.high ? 1 : 0;
+        tally[1]! += 1;
+      }
+    }
+    expect(count.home[1]!).toBeGreaterThan(1500);
+    for (const [inside, of] of [count.home, count.away]) {
+      expect(inside! / of!).toBeGreaterThan(0.75);
+      expect(inside! / of!).toBeLessThan(0.97);
+    }
+  });
 
   it("keeps the orders every week, and is the same season saved and loaded every week", () => {
     let now = { people, state: first.state, calendar: first.calendar, events: eventsOf(first) };

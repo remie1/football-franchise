@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type {
-  CallPrompt, GameId, GamePlay, GameView, HostCommand, HostReply, HubView, LeagueGame, PlayBeat, PlayerId, PlayoffsView, SaveFile, SeasonWeek, TeamId, WeekView,
+  CallPrompt, CoachWord, GameId, GamePlay, GameView, HostCommand, HostReply, HubView, LeagueGame, NewFranchise, NewsStory, NewsView, PlayBeat, PlayerId, PlayoffsView,
+  PublicOpinion, PublicView, SaveFile, SeasonWeek, TeamId, WeekView,
 } from "../src/index.js";
 
-// ADR-098 H1-H4, ADR-107 H6-H8, ADR-108 H9: the game host's messages and the save's player.
+// ADR-098 H1-H4, ADR-107 H6-H8, ADR-108 H9, ADR-110 H17, ADR-111 H14-H16: the game host's messages and the save's player.
 const team = "T01" as TeamId;
 const game = "G1" as GameId;
 
@@ -154,5 +155,67 @@ describe("the game host's messages (ADR-098)", () => {
     };
     expect(JSON.parse(JSON.stringify(prompt))).toEqual(prompt);
     expect(new Set(prompt.options.map((o) => o.group))).toEqual(new Set(["Run", "Pass"]));
+  });
+
+  it("H14: a paper leads with your own game, and one from a week without one has no lead", () => {
+    const at = { season: 2026, phase: "REGULAR_SEASON", week: 5, day: 7 } as const;
+    const away = { team, name: "Baltimore Phantoms", city: "Baltimore" }, home = { team: "T02" as TeamId, name: "Cincinnati Riverboats", city: "Cincinnati" };
+    const lead: NewsStory = {
+      kind: "ROUT", headline: "Phantoms run away with it", deck: "Baltimore 31, Cincinnati 3.", importance: 4,
+      games: [{ game, kind: "REGULAR", at, away, home, neutral: false, result: { away: 31, home: 3, winner: team } }], yours: true,
+    };
+    const other: NewsStory = { kind: "UPSET", headline: "Nobody saw this one coming", importance: 3, games: [], yours: false };
+    const view: NewsView = {
+      editions: [
+        { label: "Week 5", at, lead, pages: [{ label: "Around the league", stories: [other] }] },
+        { label: "Week 4", at: { ...at, week: 4 }, pages: [{ label: "Around the league", stories: [other] }] },
+      ],
+    };
+    const reply: HostReply = { kind: "VIEW", view: { window: "NEWS", view } };
+    expect(JSON.parse(JSON.stringify(reply))).toEqual(reply);
+    expect(view.editions.map((e) => e.lead?.yours)).toEqual([true, undefined]);
+    // @ts-expect-error you read your own city's papers
+    const elsewhere: HostCommand = { kind: "VIEW", window: "NEWS", team };
+    expect(elsewhere.kind).toBe("VIEW");
+  });
+
+  it("H15: what the fans and the writers think comes in words, about any team, never as a number", () => {
+    const view: PublicView = {
+      team: { team, name: "Baltimore Phantoms", city: "Baltimore" }, heard: true,
+      opinions: [
+        { audience: "FANS", about: { kind: "TEAM" }, mood: "FURIOUS", moved: "DOWN", causes: ["LOSING_STREAK_3"] },
+        { audience: "MEDIA", about: { kind: "SEAT", seat: "HEAD_COACH", name: "Pat Doe", you: true }, mood: "SPLIT", moved: "STEADY", causes: [] },
+        { audience: "FANS", about: { kind: "SEAT", seat: "GM", you: false }, mood: "UNHAPPY", moved: "STEADY", causes: [] },
+        { audience: "FANS", about: { kind: "MAN", man: { player: qb, name: "Lou Barrett", number: 12, position: "QB" } }, mood: "PLEASED", moved: "UP", causes: [] },
+      ],
+    };
+    const reply: HostReply = { kind: "VIEW", view: { window: "PUBLIC", view } };
+    expect(JSON.parse(JSON.stringify(reply))).toEqual(reply);
+    const asked: HostCommand[] = [{ kind: "VIEW", window: "PUBLIC" }, { kind: "VIEW", window: "PUBLIC", team }];
+    expect(JSON.parse(JSON.stringify(asked))).toEqual(asked);
+    // @ts-expect-error a feeling is a word, never the number franchise keeps for it
+    const counted: PublicOpinion = { audience: "FANS", about: { kind: "TEAM" }, mood: -62, moved: "DOWN", causes: [] };
+    expect(counted.about.kind).toBe("TEAM");
+  });
+
+  it("H16: how you look is yours to set and set again, and a franchise can begin without one", () => {
+    const franchise: NewFranchise = { seed: "s1", mode: "HEAD_COACH", team, coachName: "Pat Doe", seats: ["COACH"] };
+    const look = { face: "beard", outfit: "suit" };
+    const commands: HostCommand[] = [
+      { kind: "NEW_FRANCHISE", franchise },
+      { kind: "NEW_FRANCHISE", franchise: { ...franchise, look } },
+      { kind: "SET", choice: { kind: "LOOK", look } },
+    ];
+    expect(JSON.parse(JSON.stringify(commands))).toEqual(commands);
+    const kept: NonNullable<SaveFile["campaign"]> = { mode: "HEAD_COACH", team, coachName: "Pat Doe", seats: ["COACH"], duties: [], unlocked: [], flags: {} };
+    expect([kept.look, { ...kept, look }.look]).toEqual([undefined, look]);
+  });
+
+  it("H17: a coordinator says how good a man is as a range, never as one number", () => {
+    const words: CoachWord[] = [{ place: 1, range: { low: 68, high: 78 } }, { place: 2, gap: "EVEN" }];
+    expect(JSON.parse(JSON.stringify(words))).toEqual(words);
+    // @ts-expect-error a rating itself has no place here
+    const exact: CoachWord = { place: 1, range: 73 };
+    expect(exact.place).toBe(1);
   });
 });
