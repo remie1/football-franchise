@@ -139,7 +139,8 @@ describe("what TV puts over the picture", () => {
 
 describe("the way to the Stadium in the header", () => {
   const header = (more: { onStadium?: () => void; playing?: boolean }): string =>
-    renderToStaticMarkup(createElement(Header, { hub: hub(at(3)), record: "1-1", ahead: "Week 3", place: "office", playing: false, onPlace: nothing, ...more }));
+    renderToStaticMarkup(createElement(Header, { hub: hub(at(3)), record: "1-1", ahead: "Week 3", place: "office", playing: false, onPlace: nothing, ...more }))
+      .replace(/<span class="the">The <\/span>/g, "The ");   // "The" is there to be read out, and hidden where the row is short
 
   it("is there only when there is a last game to see, and cannot be pressed while a week is played", () => {
     expect(header({})).not.toContain("The Stadium");

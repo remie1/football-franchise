@@ -18,8 +18,11 @@ export function Sheet({ title, sub, wide = false, left = false, back, go, onClos
   left?: boolean;
   /** The words on its button. */
   back: string;
-  /** Moves the camera up to what was picked, or (null) back. */
-  go: (frame: Frame | null) => void;
+  /**
+   * Moves the camera up to what was picked, or (null) back. Where the way there is a walk, it returns a promise, and the
+   * sheet is laid down once that has settled.
+   */
+  go: (frame: Frame | null) => void | Promise<unknown>;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -29,12 +32,26 @@ export function Sheet({ title, sub, wide = false, left = false, back, go, onClos
   useLayoutEffect(() => {
     const upright = window.matchMedia(UPRIGHT);
     const paper = box.current!;
+    let live = true;
+    let first = true;
+    const lay = (): void => {
+      if (!live) return;
+      paper.classList.remove("walking");
+      paper.focus({ preventScroll: true });
+    };
     const stand = (): void => {
+      // While something covers the whole screen there is nothing to measure.
+      if (paper.offsetHeight === 0) return;
       const top = document.querySelector(".room-top")!.getBoundingClientRect().bottom / window.innerHeight;
-      move.current(upright.matches ? { clear: [Math.min(0.2, top), 1 - paper.offsetHeight / window.innerHeight] } : { side: (left ? 1 : -1) * (wide ? 0.22 : 0.17) });
+      const walk = move.current(upright.matches ? { clear: [Math.min(0.2, top), 1 - paper.offsetHeight / window.innerHeight] } : { side: (left ? 1 : -1) * (wide ? 0.22 : 0.17) });
+      if (first && walk instanceof Promise) {
+        paper.classList.add("walking");
+        void walk.then(lay, lay);
+      }
+      first = false;
     };
     stand();
-    paper.focus({ preventScroll: true });
+    if (!paper.classList.contains("walking")) paper.focus({ preventScroll: true });
     // A long page opens where the season stands.
     const now = paper.querySelector("tr.mine");
     if (now !== null) paper.scrollTop = now.getBoundingClientRect().top - paper.getBoundingClientRect().top - paper.clientHeight / 2;
@@ -42,7 +59,7 @@ export function Sheet({ title, sub, wide = false, left = false, back, go, onClos
     const grown = new ResizeObserver(() => { if (upright.matches) stand(); });
     grown.observe(paper);
     upright.addEventListener("change", stand);
-    return () => { grown.disconnect(); upright.removeEventListener("change", stand); move.current(null); };
+    return () => { live = false; grown.disconnect(); upright.removeEventListener("change", stand); void move.current(null); };
   }, [wide, left]);
   return (
     <section ref={box} className={`paper ${left ? "left" : ""} ${wide ? "wide" : ""}`} role="dialog" aria-labelledby="paper-title" tabIndex={-1}>

@@ -3,6 +3,11 @@ import type { HubView } from "@ff/contracts";
 import { PLACE_NAMES, type PlaceId } from "./place.js";
 import { TeamMark } from "./TeamMark.js";
 
+/** A place's name. "The" is not shown where the row is short of room, but is still read out. */
+function Name({ name }: { name: string }) {
+  return name.startsWith("The ") ? <><span className="the">The </span>{name.slice(4)}</> : <>{name}</>;
+}
+
 export function Header({ hub, record, ahead, place, playing, onPlace, onStadium }: {
   hub: HubView;
   record: string;
@@ -21,9 +26,9 @@ export function Header({ hub, record, ahead, place, playing, onPlace, onStadium 
       </div>
       <nav className="places" aria-label="Places" data-keep-clear>
         {PLACE_NAMES.map(([id, name]) => (
-          <button key={id} aria-current={id === place ? "page" : undefined} disabled={playing} onClick={() => onPlace(id)}>{name}</button>
+          <button key={id} aria-current={id === place ? "page" : undefined} disabled={playing} onClick={() => onPlace(id)}><Name name={name} /></button>
         ))}
-        {onStadium !== undefined && <button disabled={playing} onClick={onStadium}>The Stadium</button>}
+        {onStadium !== undefined && <button disabled={playing} onClick={onStadium}><Name name="The Stadium" /></button>}
       </nav>
       <div className="week-ahead" data-keep-clear><b>{ahead}</b><span>{hub.calendar.season} season</span></div>
     </header>

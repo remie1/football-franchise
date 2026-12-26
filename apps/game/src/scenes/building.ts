@@ -99,6 +99,11 @@ export const DOORS: readonly Door[] = [
   { id: "locker", at: on(2545, 1063), zoom: 2.5, left: true, into: "locker" },
 ];
 
+export const NAMES: Readonly<Record<string, string>> = {
+  draft: "The Draft Room", film: "The Film Room", weight: "The Weight Room", gm: "Your GM", training: "The Training Room",
+  indoor: "The Indoor Field", owner: "The Owner's Office", coaches: "The Coaches' Room", locker: "The Locker Room",
+};
+
 /** The lights that stay on after dark: the rooms that open, and the trophy case. */
 export const AT_NIGHT: readonly string[] = ["film", "training", "coaches", "locker", "trophies"];
 

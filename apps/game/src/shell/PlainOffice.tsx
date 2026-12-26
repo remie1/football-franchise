@@ -6,13 +6,17 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
+import type { Inside } from "../scenes/building.js";
+import { Folder, RoomPage, useRoomViews } from "./Building.js";
+import { keepTheirs, useKeptFilms } from "./films.js";
+import { ROOM_IDS, ROOMS } from "./rooms/index.js";
+import type { Look } from "./rooms/room.js";
 import { downloadSave } from "./saves.js";
 import { finalWord, weekAhead } from "../scenes/notes.js";
 import { Playoffs } from "./leagueWindows.js";
 import { ScoresPage } from "./ScoresPage.js";
-import { TeamFolder, TeamTitle } from "./TeamFolder.js";
 import { TeamMark } from "./TeamMark.js";
-import type { StadiumDoor } from "./useStadium.js";
+import { lastGameDoor, type StadiumDoor } from "./useStadium.js";
 import { useView, type HostWindow, type Send } from "./useView.js";
 import { DepthChart, Duties, Roster, Schedule, Standings, nextGameTitle, noGameWord } from "./windows.js";
 import { opponentWord, recordWord, resultWord, whenWord } from "./words.js";
@@ -29,16 +33,18 @@ const WINDOWS: { window: HostWindow; label: string; group: string }[] = [
 /** Where a team's folder was opened from, in the words of the button back. */
 const BACK: Partial<Record<HostWindow, string>> = { WEEK: "the scores", STANDINGS: "the standings", PLAYOFFS: "the playoffs" };
 
-export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, onSettings, onMainMenu }: {
+export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPlayed, onSettings, onMainMenu }: {
   hub: HubView;
   stadium: StadiumDoor;
   send: Send;
+  quiet: Send;
   error: string | null;
   onWeekPlayed: (hub: HubView) => void;
   onSettings: () => void;
   onMainMenu: () => void;
 }) {
-  const [win, setWin] = useState<HostWindow>("HUB");
+  const [win, setWin] = useState<HostWindow | Inside>("HUB");
+  const films = useKeptFilms();
   const [team, setTeam] = useState<TeamLabel | null>(null);
   const [week, setWeek] = useState<SeasonWeek>();
   const [playing, setPlaying] = useState(false);
@@ -47,6 +53,7 @@ export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, o
   useEffect(() => { if (!playing) setHub(latest); }, [playing, latest]);
   // The team's name the folder was opened from. Its page stays behind the folder, so it can take the keyboard back.
   const from = useRef<HTMLElement | null>(null);
+  const page = useRef<HTMLElement>(null);
 
   function openTeam(t: TeamLabel) {
     from.current = document.activeElement as HTMLElement | null;
@@ -57,9 +64,11 @@ export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, o
     // After the page is shown again.
     requestAnimationFrame(() => { if (from.current?.isConnected) from.current.focus(); });
   }
-  function open(window: HostWindow) {
+  function open(window: HostWindow | Inside) {
     setTeam(null);
     setWin(window);
+    // On a phone the list of windows fills the screen: go down to what was picked.
+    if (matchMedia("(max-width: 640px)").matches) requestAnimationFrame(() => page.current?.scrollIntoView());
   }
 
   async function advance() {
@@ -70,6 +79,7 @@ export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, o
       const seen = last !== undefined && (await stadium.visit(last.game, finalWord(hub.you.team, last, recordWord(r.hub.record)), () => onWeekPlayed(r.hub)));
       setWeek(undefined);   // the scores open at the week just played
       if (!seen) onWeekPlayed(r.hub);
+      if (r.hub.nextGame !== undefined) void keepTheirs(quiet, r.hub.nextGame.opponent.team);
     }
     setPlaying(false);
   }
@@ -80,6 +90,9 @@ export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, o
   }
 
   const ahead = weekAhead(hub).what;
+  const lastGame = lastGameDoor(stadium, hub, films);
+  const room = ROOM_IDS.find((id) => id === win);
+  const back = BACK[win as HostWindow];
   return (
     <div className="building">
       <header className="desk-bar">
@@ -94,13 +107,16 @@ export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, o
       </header>
       <div className="desk">
         <nav className="rail" aria-label="Windows">
-          {["This week", "Squad", "League"].map((g) => (
+          {["This week", "Squad", "The Building", "League"].map((g) => (
             <div key={g}>
               <h2>{g}</h2>
               {WINDOWS.filter((w) => w.group === g).map((w) => (
-                <button key={w.window} aria-current={win === w.window ? "page" : undefined} onClick={() => open(w.window)}>{w.label}</button>
+                <button key={w.window} aria-current={win === w.window ? "page" : undefined} disabled={playing} onClick={() => open(w.window)}>{w.label}</button>
               ))}
-              {g === "This week" && stadium.again !== undefined && <button onClick={stadium.again}>Your last game</button>}
+              {g === "The Building" && ROOM_IDS.map((id) => (
+                <button key={id} aria-current={win === id ? "page" : undefined} disabled={playing} onClick={() => open(id)}>{ROOMS[id].name}</button>
+              ))}
+              {g === "This week" && lastGame !== undefined && <button disabled={playing} onClick={lastGame}>Your last game</button>}
             </div>
           ))}
           <div className="rail-foot">
@@ -109,9 +125,9 @@ export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, o
             <button className="quiet" onClick={onMainMenu}>Main menu</button>
           </div>
         </nav>
-        <section className={`window ${BACK[win] === undefined ? "" : "league"}`} aria-live="polite">
+        <section ref={page} className={`window ${back === undefined ? "" : "league"}`} aria-live="polite">
           {error !== null && <p className="error" role="alert">{error}</p>}
-          {team !== null && <Folder key={String(team.team)} team={team} back={`Back to ${BACK[win]}`} hub={hub} send={send} onBack={leaveTeam} />}
+          {team !== null && <Folder key={String(team.team)} team={team} back={`Back to ${back}`} hub={hub} send={send} onBack={leaveTeam} />}
           <div hidden={team !== null}>
             {win === "HUB" && <Desk hub={hub} />}
             {win === "SCHEDULE" && <ScheduleWindow hub={hub} send={send} />}
@@ -120,6 +136,7 @@ export function PlainOffice({ hub: latest, stadium, send, error, onWeekPlayed, o
             {win === "WEEK" && <ScoresWindow hub={hub} send={send} week={week} onWeek={setWeek} onTeam={openTeam} />}
             {win === "STANDINGS" && <StandingsWindow hub={hub} send={send} onTeam={openTeam} />}
             {win === "PLAYOFFS" && <PlayoffsWindow hub={hub} send={send} onTeam={openTeam} />}
+            {room !== undefined && <RoomWindow key={room} id={room} hub={hub} send={send} films={films} onWatch={stadium.watch} />}
           </div>
         </section>
       </div>
@@ -155,15 +172,17 @@ function PlayoffsWindow({ hub, send, onTeam }: Linked) {
   return view === undefined ? null : <><h1>Playoffs</h1><Playoffs view={view} mine={hub.you.team.team} onTeam={onTeam} /></>;
 }
 
-/** A team's folder in the window, with the way back over it. */
-function Folder({ team, back, hub, send, onBack }: Asking & { team: TeamLabel; back: string; onBack: () => void }) {
-  const standings = useView(send, "STANDINGS", hub);
+/** A room of the Building: its paper, without the wall beside it. */
+function RoomWindow({ id, hub, send, films, onWatch }: Asking & { id: Inside; films: ReadonlySet<string>; onWatch: (film: string) => void }) {
+  const views = useRoomViews(send, hub);
+  const [look, onLook] = useState<Look>({});
+  const sub = ROOMS[id].sub({ hub, views });
   return (
-    <>
-      <button type="button" className="folder-back" autoFocus onClick={onBack}>{back}</button>
-      <TeamTitle team={team} standings={standings ?? null} />
-      <TeamFolder team={team} yours={team.team === hub.you.team.team} hub={hub} send={send} />
-    </>
+    <div className="room-page">
+      <h1>{ROOMS[id].name}</h1>
+      {sub !== "" && <p className="sub">{sub}</p>}
+      <RoomPage id={id} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} />
+    </div>
   );
 }
 
