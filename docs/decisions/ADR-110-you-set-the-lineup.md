@@ -153,7 +153,7 @@ seed), and says so.
   Spec #8 §6, the owner's answers of 2026-11-06). So the sentence proposed for contracts' `host.ts` lost its last three
   words, "never a number". Ranges for everybody wait for the scouting system (Spec #6). A first step needs no more than
   what a coordinator already sees of your own men: his read of each man at each position, as a range as wide as he
-  usually misses by. It is proposed to the owner as contracts edit H17 and is not built.
+  usually misses by. That is contracts edit H17: amendment 1, below.
 - The returner, who plays how many snaps, packages of your own, whether a hurt man plays.
 - Handing the lineup back as a duty (`SET DUTY`); that belongs to your headset at your own place (step 5 of the places).
 - What your coordinators think of being overruled (ADR-084's views).
@@ -221,8 +221,8 @@ three weeks between the first day and the first game.
 
 ## Amendment 1 (H17): how good he takes a man to be
 
-- **Date:** 2026-12-26. **Status:** PROPOSED. Built and tested, and in the playable link as a test copy; it waits for the
-  owner's typed yes to contracts edit H17.
+- **Date:** 2026-12-26. **Status:** ACCEPTED. The owner had it in the playable link and then typed "Yes, make contracts
+  edits H14, H15, H16 and H17." (2026-12-26 18:13Z, this thread). It came into the game with the City (ADR-111).
 - **Need:** the owner's rule is that a man's rating is shown as a range and never as the exact number (section 4, first
   point). Your coordinators already have a read of each of your men, off by as much as they are. This shows it.
 

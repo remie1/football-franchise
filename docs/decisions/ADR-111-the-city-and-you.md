@@ -3,9 +3,9 @@
 - **Date:** 2026-12-26
 - **Proposed by:** Orchestrator, for `packages/contracts`, `packages/host`, `packages/narrative`, `apps/game`
   (`ui-layout`) and `assets/scenes`. Thread "Plan the visual game design".
-- **Status:** PROPOSED. Waits for the owner's typed yes naming H14, H15 and H16. Built meanwhile on a local branch on top
-  of main (ADR-109 and ADR-110 are in it), with the types of section 2 standing beside the contracts
-  (`packages/host/src/pending111.d.ts`), which goes away when they are in.
+- **Status:** ACCEPTED. The owner had the whole of it in the playable link and then typed "Yes, make contracts edits H14,
+  H15, H16 and H17." (2026-12-26 18:13Z, this thread). They are in, the host fills them, and the City and You are in the
+  game. H17, your coordinators' ranges, belongs to the lineup (ADR-110, amendment 1) and came with them.
 - **The look, as shown to the owner:** the City ("Down the street", card 2026-12-24 23:30Z) and You ("The dressing room",
   card 2026-12-25 13:33Z) in the walk-through https://claude.ai/artifact/C8YACfpYUjcF9keSqejW4K
 - This is step 5, the last, of ADR-106.
@@ -35,10 +35,11 @@ names to click on and people walking by (2026-12-18). The street is drawn. What 
 about you, argue about you and buy your players' shirts, and the game already works all of that out. Nobody sees it yet.
 And you are nobody yet either: no face, no jacket, and no word on what they think of you.
 
-## 2. Contracts edits (each needs the owner's typed yes)
+## 2. Contracts edits H14 to H16 (the owner's typed yes, 2026-12-26 18:13Z)
 
 Additions only. All of it public: what is in the paper, and how a team's fans and writers feel, in words. Never a number
-for a feeling (Spec #14), and never a player's exact rating (ADR-098 §4; the ranges come with the scouting system).
+for a feeling (Spec #14), and never a player's exact rating (ADR-098 §4). No range either: your own men's belong to the
+lineup (H17, ADR-110), and everybody else's come with the scouting system.
 
 ### H14. The paper
 
@@ -213,7 +214,8 @@ besides the office are kept open at a time, two where the screen is touched, bec
 2. The street with its signs and its four insides; the dressing room (`ui-layout`). Done.
 3. What is said there: the front page, the bar, the station, the store, your mirrors (`ui-layout`). Done.
 4. All 32 cities' names; every place in six teams' colors; phone, tablet, no pictures. Done.
-5. The playable link and the owner's look, the typed yes, contracts, one pull request.
+5. The playable link and the owner's look, the typed yes (2026-12-26 18:13Z), contracts, one pull request with ADR-110's
+   amendment 1.
 
 ## 8. Conjoined mechanisms
 
