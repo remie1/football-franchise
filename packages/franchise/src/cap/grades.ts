@@ -55,6 +55,27 @@ export function springSeasonOf(day: Pick<CalendarStamp, "phase">, season: number
  */
 export function knownMen(contracts: readonly PlayerContract[] | undefined, springSeason: number, team?: TeamId): Map<string, Set<string>> {
   const before = (at: CalendarStamp) => at.season < springSeason || (at.season === springSeason && !at.phase.startsWith("OFF_"));
+  const joinedOn = joinedDay(contracts);
+  const known = new Map<string, Set<string>>();
+  for (const c of contracts ?? []) {
+    if (team !== undefined && String(c.team) !== String(team)) continue;
+    if (!before(joinedOn(c))) continue;
+    // Gone before last season's camp: not one it watched last season.
+    if (c.ended !== undefined && c.ended.at.season < springSeason) continue;
+    const holder = String(c.team);
+    let men = known.get(holder);
+    if (!men) known.set(holder, (men = new Set()));
+    men.add(String(c.player));
+  }
+  return known;
+}
+
+/**
+ * The day each deal in the book put its man on its team: the day it was signed, or, for a deal he brought in a trade
+ * (it keeps the day it was first signed), the day of the trade. A claimed man's deal is dated the day of the claim
+ * (`claimedDeal`).
+ */
+export function joinedDay(contracts: readonly PlayerContract[] | undefined): (c: PlayerContract) => CalendarStamp {
   const deal = (c: PlayerContract) => `${String(c.player)}|${c.signedAt.season}|${c.signedAt.phase}|${c.signedAt.week}|${c.signedAt.day}`;
   // Each traded deal's copies, the days they left a team by trade.
   const tradedAway = new Map<string, CalendarStamp[]>();
@@ -65,9 +86,7 @@ export function knownMen(contracts: readonly PlayerContract[] | undefined, sprin
     if (days) days.push(c.ended.at);
     else tradedAway.set(k, [c.ended.at]);
   }
-  const known = new Map<string, Set<string>>();
-  for (const c of contracts ?? []) {
-    if (team !== undefined && String(c.team) !== String(team)) continue;
+  return (c) => {
     let joined = c.signedAt;
     const days = tradedAway.get(deal(c));
     if (days) {
@@ -78,13 +97,6 @@ export function knownMen(contracts: readonly PlayerContract[] | undefined, sprin
         if (compareStamps(d, joined) > 0) joined = d;
       }
     }
-    if (!before(joined)) continue;
-    // Gone before last season's camp: not one it watched last season.
-    if (c.ended !== undefined && c.ended.at.season < springSeason) continue;
-    const holder = String(c.team);
-    let men = known.get(holder);
-    if (!men) known.set(holder, (men = new Set()));
-    men.add(String(c.player));
-  }
-  return known;
+    return joined;
+  };
 }

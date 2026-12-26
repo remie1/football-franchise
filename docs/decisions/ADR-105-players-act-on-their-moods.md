@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step. Built so far: steps 1 to 5, with B1, B2 and B6 (§19).
+  owner's typed yes naming it, at its build step. Built so far: steps 1 to 6, with B1, B2 and B6 (§19).
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -43,6 +43,9 @@
 | A player has the right to follow the reasonable medical advice of a second doctor of his own on the diagnosis, surgery, treatment and rehabilitation, but only after consulting his team's doctor and giving his recommendation due consideration | the deal's text, Article 39 §6, as Over The Cap hosts it (overthecap.com/collective-bargaining-agreement/article/39/section/6), read 2026-12-25 for step 4 | REPORTED |
 | Men weighing retirement before one offseason: ESPN's team reporters listed 16 in January 2020, 13 of them 31 or older, one 30 and two under 30, 11 of them regulars that season (half their side's snaps in eight games or more). 11 of the 16 played at least a snap the next season, five of them for the same team; five did not play | ESPN's list of 15 January 2020 ("NFL players considering retirement in the 2020 offseason", www.espn.com), read 2026-12-25 for step 5; nflverse's snap counts of 2019 and 2020 | COUNTED (one REPORTED list, one year) |
 | When those 16 settled it: about a quarter by the middle of February, about three quarters by the week free agency opened, the rest by summer | general knowledge of their news, not re-read | REPORTED (memory) |
+| Which team signs a free agent, by what it had been to him: of 10,439 who changed teams in 2013-26, the 2,665 whose deal paid $2 million a year or more in 2026 money joined a team whose head coach had been theirs ×2.29 as often as a like team (×2.9 where the coach had moved, ×1.7 at their old club with the coach still there), and one ×1.12 as often for each doubling of the men there they had played with, a division rival ×1.41 as often after a release and ×1.16 after a deal ran out (step 6's record, §19, has the ranges) | Over The Cap's deals as nflverse kept them on 2026-10-23 (`historical_contracts`), joined to nflverse's rosters of 2002-25 and nfldata's `games.csv`; counted 2026-12-26 for step 6 | COUNTED |
+| What agents say free agents weigh: most take the most money; winning, playing time, the place and state taxes settle near ties | a 2019 poll of 15 agents (www.si.com/nfl/2019/03/12/best-worst-destinations-free-agents-dallas-atlanta-buffalo-cleveland-detroit-oakland) and a Bleacher Report piece (bleacherreport.com/articles/2386057), as search summaries gave them (the articles not read: their hosts are outside this session's network) | REPORTED |
+| Free agents who go back to their old team once the market is open: of the unrestricted free agents who signed between its opening and late July, 104 of 258 in 2006, 100 of 224 in 2005 and 86 of 214 in a year not named, about four in ten | the league's own releases at the period's end, as search summaries gave them on 2026-12-26 for step 6 (patriots.com, packers.com and neworleanssaints.com, "Unrestricted free agency period ends"; the pages not read: their hosts are outside this session's network) | REPORTED |
 | Trade requests, rehab disputes, early retirements, coordinators fired in season and owners stepping in, 2016-2026: about sixty real stories by kind | the real NFL stories doc, "The real stories by kind" | REPORTED (examples, not counted) |
 | Coordinators fired in season: at least one or two a season lately (one in 2023, two in 2024, one in 2025 among the doc's examples) | the real NFL stories doc, "Coaches at war" | REPORTED (examples; not a full count) |
 | Suspensions: in 2016-2018, 32 to 54 a year under the drug policies (most for 4 games) and 5 or 6 a year under the personal conduct policy (1 to 8 games); 9 for gambling in 2023 | en.wikipedia.org "List of suspensions in the NFL" (its wiki text read and counted 2026-12-24); the list calls itself incomplete and thins out after 2019, the year before the new deal ended suspensions for marijuana alone | COUNTED (from a REPORTED list) |
@@ -374,7 +377,9 @@ as warnings.
 - **B3, the complaint.** `UNIT_COMPLAINT { team; seat: "OC" | "DC" | "STC"; coach: StaffId; answer: "FIRED" |
   "BACKED"; authority: "COACH"; decidedBy: "HUMAN" | "NPC" }`. A firing also sends today's `STAFF_DEPARTED`.
 - **B4, the president's hand.** `PRESIDENT_STEPPED_IN { team; act: "TOOK_OVER_TALKS" | "OVERRULED_SIGNING" |
-  "OVERRULED_TRADE" | "PICKED_INTERIM"; subject?: PlayerId | StaffId; authority: "PRESIDENT"; decidedBy: "NPC" }`.
+  "OVERRULED_TRADE" | "PICKED_INTERIM"; subject?: PlayerId | StaffId; talk?: TradeId; authority: "PRESIDENT";
+  decidedBy: "NPC" }`. `talk` is the trade he stopped, whose talk ends `VETOED` (ADR-095 X6), a reason whose comment in
+  contracts then names him beside the head coach (`talk` and the comment added 2026-12-26, before the owner's yes).
 - **B5, off-field (with ADR-100 step 7):** the hidden propensity rating, an off-field event and the "suspended"
   reserve kind; written in full when that step is built.
 - **B6, did not report (Q11 b).** `ReserveEntry.kind?: "DID_NOT_REPORT"` (absent = injured reserve, as today; B5
@@ -416,6 +421,10 @@ The storylines that tell these (ADR-100 step 3 and the new kinds' stages) follow
   football identity than those who play on.
 - **Coordinators fired in season:** 1 to 3 a season (the real one or two, REPORTED).
 - **The president:** 1 to 5 acts a season league-wide; firing totals unchanged (ADR-102 step 5's).
+- **No "good GM"** (added 2026-12-26, from step 6's look): with every step on, a GM's tolerance for personalities and his
+  team's wins, each team against itself with the GMs' lists off, lean neither way by more than 0.1 of a win a season for
+  10 points of tolerance. In step 6's look, with the steps that make a troubled man costly off, it leaned 0.09 ± 0.05 to
+  the forgiving.
 - **Held:** the career check's rows in their bands with camp stances and rifts on (missed practice only); the
   trade check's counts (ADR-095) with trade requests on; ADR-102's room marks with everything on; the draft check
   (ADR-086 D7) by ADR-102's D7 mark with signings' reads and the GMs' tolerances on, watching round 2's share ever
@@ -1010,3 +1019,186 @@ B2's `TALK` and `WAIT` answers carry it).
   202 tests).
 - **Not modeled:** walking away in the middle of a season; coming out of retirement; less work in games (it waits for
   ADR-097); the user's own team's answer on the screens (§13); the news of a watch, which follows in narrative's own steps.
+
+**Step 6 (2026-12-26): signings read the whole sheet, and the GMs' tolerances outside the draft (§8).** No contracts edit.
+
+- **Two switches**, both off by default; each needs the players' personality and the league year (`runSeason` refuses either
+  without them), so the season command has neither:
+  - the players' side: franchise's `personality.signings`, the walk's `players.wholeSheet`, the cap check's `--whole-sheet`;
+    `personality/offers.ts`, its sizes `SIGNING`;
+  - the GMs' side: `personality.tolerances`, `players.gmTolerances`, `--gm-tolerances`; `personality/character.ts`, its sizes
+    `LEAGUE_CHARACTER` (both in `personality/rates.ts`). Its one day step is the last of the personality's.
+- **What a team is to a man**, wherever he weighs an offer: his own team's when it re-signs him, extends him in camp or
+  answers his stance, and every offer in free agency. Each need is a score from -1 to 1, weighed by his own sheet and his
+  career stage, inside the same 25% of an offer's worth its other terms already shared; a full score on a need of
+  ordinary weight is worth about 5% of the offer's money:
+  - **co-stars:** how many men of the best twentieth of their own positions play there; a man who wants to be the
+    centerpiece (his own production a top need, co-stars not) likes fewer;
+  - **how it is run:** its mean record over three seasons, less each head coach and GM it has changed in them;
+  - **competition:** his path to a job there, a clear one or a fight for one by his taste (football identity);
+  - **the window:** the course it has set, and in the season its stance;
+  - **coaching style:** his match with its head coach and his side's coordinator;
+  - **the locker room:** its last reading (an addition; §8's table left it out, and the facts are there);
+  - **reunion:** the head coach there has coached him before, or his side's coordinator there has (0.3 as much), either of
+    them at half when that was at this same club, which has let the man go since, and the men there he has played with, a
+    doubling at a time;
+  - **spite:** the team that let him go pushes him away, and its division rivals pull him, more after a release than after
+    a deal that ran out.
+
+  The first six are read against the league's mean, so they move a man between teams and lift nobody's price alone. A
+  reunion and spite are his own history, read off the contracts book and the coaches' careers. A copied league's book starts
+  with its first day's deals, so old ties are few at first and grow as the walk goes on.
+- **The team's half of a tie** (an addition). In our market a free agent mostly hears from one team at a time: 94% of the
+  rounds in which a man got an offer had one, so how he weighs it settles little and who calls him settles much. So when a
+  team picks which free agent to call first, a man it has ties to counts as helping it more, each tie on top of the others:
+  a coach asks for the men he has had, players for their old teammates, and a rival knows a man from two games a year. The
+  team he has just left knows him the same way, its coach at half, and less if it let him go. Only the order of its calls
+  moves, not what it thinks he is worth nor what it would pay.
+- **Whose list he is on:** each GM weighs every man of the league by the tolerances ADR-102 §7 gave him for the draft, in
+  everything that judges men by the view ahead: free agency, re-signing, extensions, cap cuts, cut-down day, claims, practice
+  squads, the season's signings and trades. Never a depth chart or a game.
+  - Within his lines nothing changes. Past one the man is marked down by the draft's own mark, his own men too. Far past one
+    he is off the list: a man of another team, or of none, is one his team neither signs nor trades for, and his own man gets
+    no new deal, unless he is its last at a starting seat.
+  - A GM knows his own men, and last season's, as they are. Everyone else he reads through fog, as the draft's prospects: the
+    typical man, what the league has heard of him (one lasting reputation, as blurry for a rookie as the draft's public read
+    and sharper with his years), his own scouts' read of him that league year, and what his public stances say.
+  - A stance the league heard of joins that read for its league year and the next: a holdout or a public trade request reads
+    as a temper (the request more), a public rehab rift as a man who trusts his own doctors.
+- **The real counts** (COUNTED; Over The Cap's deals as nflverse kept them on 2026-10-23, joined to nflverse's 2002-25
+  rosters and nfldata's games): 10,439 free agents who changed teams in 2013-26. For the 2,665 whose deal paid $2 million a
+  year or more in 2026 money, a choice among the other 31 teams, each weighed by how many others it signed that spring:
+
+  | What the team was to him | Signed him, against a like team |
+  |---|---|
+  | its head coach had been his head coach before | ×2.29 (1.8 to 2.9) |
+  | each doubling of the men there he had played with | ×1.12 (1.06 to 1.2) |
+  | a division rival of the team that had released him | ×1.41 (1.1 to 1.7) |
+  | a division rival of the team his deal ran out with | ×1.16 (1.0 to 1.3) |
+  | a club he had been with before, that alone | ×0.87 (0.7 to 1.1), none |
+  | its win share last season, 31 and older against 27-28 | ×1.55 a full share (1.05 to 2.3) |
+  | the same, 26 and younger | ×0.52 (0.3 to 0.9) |
+
+  They fold in both halves, the player's pull and the team's asking for him. Split in two, the old head coach pulled ×2.9 (2.2
+  to 3.9) where he had moved to a new team, and ×1.7 (1.2 to 2.3) where it was the man's old club with the coach still there:
+  that club had let him go once already. Near the minimum they were ×3.0 and ×1.6. The coach's tie lasts: ×2.4 in his later
+  seasons with a team against ×2.6 in his first (all 10,439 deals, simple shares). Not in that count, which reads men who
+  changed teams: about four in ten of the unrestricted free agents who sign once the market is open go back to the team
+  they had just left (REPORTED, the league's own releases for three springs of the 2000s).
+- **Sizes** (`SIGNING`, `LEAGUE_CHARACTER`). FITTED to the count, both halves together (below): on a reunion's scale, where
+  a head coach who has moved is 1, his side's coordinator is 0.3, either at the old club half of that, and each doubling of
+  old teammates 0.115; a rival of the team that released him is 0.16, of the one his deal ran out with 0.06; and a team
+  counts a man it has ties to as helping it 0.75 more for each point of them. These are not in proportion to the count: a
+  small tie settles between men a team would call at about the same time, so a team's calls turn on it by more than its
+  size. The rest are CHOSEN: 0.15 a co-star past the league's mean; 2 times a win share past even, less 0.15 a change; 8
+  rating points to a clear path or none, and a taste for the fight from a football identity of 50 up to 100; -0.3 the team
+  that let him go. The GMs' side takes ADR-102's lines, marks and scouts; its own are a reputation twice as sharp after six
+  seasons, what a stance reads as (a holdout 70 on volatility, a request 80, a rift 90 on trusting his own doctors, each
+  with an error) and that it is remembered for its league year and the next.
+- **Changed from §8's words:**
+  - "the key spots" are the best twentieth of every position, whatever it is: nothing here goes by position;
+  - scheme fit, his own production and a clear role are on the sheet too, but no offer shows them yet, so they wait, beside
+    the needs §8 already left out.
+- **The sizing, in two rounds** (the stand-in league's walk as the earlier looks played it: the cap check's, with growth,
+  injuries, the aging redesign's rules, the money rules, the trade market, the early classes and the players' personality;
+  `/tmp`, not kept).
+  - *First* (seeds `s8-size-a` to `d`, three seasons each): with the man's half alone, a team whose head coach had coached
+    him signed a man ×1.1 as often as a like team, where the real count says ×2.3: what a team is to him moves its offer by
+    4% (1 SD), and decided 45 of the 370 rounds in which he had two or more. So the team's half came, its size fitted with
+    every spring market day also played from the same morning without it.
+  - *The first look missed its mark on it* (seeds `s8-look-a` to `c`, below): fresh leagues, an old head coach at ×1.06 and
+    ×1.21. A coach and a dozen old teammates counted for no more than the coach alone, the team a man had just left did not
+    count its own ties to him, and with both switches off our league starts lower than even: a team whose head coach had been
+    his signs him ×0.8 as often as a like one. The real count, split in two, then showed how much more a coach pulls from a
+    new team than from the club that already let the man go.
+  - *Second* (seeds `s8-size-a` to `d` again, and `e` to `h`, four seasons each): fifteen versions of the team's half on
+    the same mornings. With the ties adding up, what a walk would show among the deals of $2 million a year or more (the
+    switched-off leagues' own odds, times each version's change on the same mornings):
+
+    | A point of ties counts as | Head coach who has moved | Head coach at the old club | His side's coordinator | Rival, after a release | Rival, deal ran out | A doubling of old teammates |
+    |---|---|---|---|---|---|---|
+    | the real count | ×2.92 | ×1.67 | | ×1.41 | ×1.16 | ×1.12 |
+    | both switches off | ×0.79 | ×0.65 | ×0.99 | ×0.97 | ×0.99 | ×0.98 |
+    | 0.4 more help | ×1.95 | ×1.38 | ×1.86 | ×1.56 | ×1.10 | ×1.05 |
+    | 0.6 | ×2.19 | ×1.57 | ×2.25 | ×1.70 | ×1.15 | ×1.08 |
+    | 0.8 | ×2.42 | ×1.57 | ×2.48 | ×2.13 | ×1.19 | ×1.13 |
+    | 1.1 | ×2.78 | ×1.54 | ×2.79 | ×2.39 | ×1.28 | ×1.17 |
+
+    Those versions had a coordinator at half a head coach and a rival at 0.4 and 0.2, which pulled too much. The sizes above
+    were read between them: 0.75, with the coordinator at 0.3 and a rival at 0.16 and 0.06.
+- **The look**: twelve fresh leagues of five seasons (seeds `s8-look-f` to `i`, each with both switches off, the players'
+  side alone and both; the walk of the sizing), against marks set before any league number of this step was read. The GMs'
+  side alone was played in the first look (three leagues, five seasons) and met every mark of its own there (its median GM
+  1.2%, tenths 0.2% and 5.6%, 84% on a 53, +8.8 ± 0.9); its code is unchanged since.
+
+  | Mark | Goal (real) | Both off | Players' side | Both |
+  |---|---|---|---|---|
+  | An old head coach's pull, deals of $2 million a year or more | ×1.3 to ×2.9, above off (×2.29) | ×1.01 | ×2.54 (1.9 to 3.5) | ×2.07 (1.5 to 2.8) |
+  | A doubling of old teammates | ×1.02 to ×1.20, above off (×1.12) | ×0.99 | ×1.16 | ×1.16 |
+  | A division rival, after a release | ×1.1 to ×1.9, above off (×1.41) | ×0.79 | ×1.22 | ×1.22 |
+  | Winning's pull at 31 and older, less at 27-28, a full win share | 0 to +0.85 (+0.44) | -0.17 | +0.17 | +0.17 |
+  | Men with two teams or more after them who chose the one that would pay most | 70% or more | 85% | 80% | 81% |
+  | New-team deals of $2 million or more a year | within 5% of off | 181 | **170, 6.1% fewer** | 173, 4.6% fewer |
+  | Men 25 and older kept by their teams at the deadline | within 2 points of off | 15.3% | 16.0% | 14.5% |
+  | New money a year, a team's share of the cap | within 3% of off | 49.7% | 50.7% | 50.1% |
+  | Of other teams' men, off a GM's list: the median GM | 1% to 5% | | | 1.5% |
+  | the most forgiving tenth of GMs; the strictest tenth | under 1%; 5% to 20% | | | 0.2%; 7.8% |
+  | The spring's best 100 free agents off five lists or more: on a 53 in week 1 | 80% or more | | | 87% (the rest 86%) |
+  | GMs who sign a man truly past a line: more forgiving on it than the mean GM | 5 points or more | +0.5 ± 0.9 | -0.9 ± 0.9 | +11.7 ± 0.8 |
+  | Trades a year | within 10% of off | 91 | 89 | 85 |
+  | Teams short of 53 in week 1 | no more than off | none | none | none |
+
+  - *The one miss*, by a little: with the players' side alone, 6.1% fewer of the larger deals went to a new team. As many men
+    signed them as before (185 a year, 187 with both, 186 with neither): 15 a year, 14 with both, now go back to the team
+    that had let them go, against 5. Those are the ties at work, and the real count points the same way (four in ten go
+    back, above), so nothing was changed for it.
+  - *The old head coach, split as the real count is*: ×3.3 and ×3.2 where he had moved (real ×2.9), ×2.0 and ×1.8 at the
+    man's old club (real ×1.7).
+  - *Off a GM's list and signed by him all the same*, with both on: no other team's man in the spring, by claim or by trade
+    (7,569, 3,002 and 1,400 of them); 38 of 12,732 at the minimum in camp and the season; and of his own, 1.6% of the men he
+    put on his practice squad and 2.3% of its futures.
+  - *Locker rooms* lost at the season's end: 1.1 a season, 1.5 with both, against 1.5 with neither.
+  - *Every switch of this ADR on at once* (seeds `s8-look-d` and `e`, three seasons, this step's first code): no fault.
+- **The right call**: no kind of signing and no kind of GM is always right, with one lean to watch.
+  - *A tie is no bargain and no trap.* At the same pay, age and position, a man signed by his old head coach was half a
+    rating point worse than the rest with the players' side on (-0.5 ± 0.2; -0.4 ± 0.25 with both) and with it off (-0.5 ±
+    0.3). A team that calls its old men first is right when the men are about even, and wrong when the better one is a
+    stranger another team calls meanwhile.
+  - *A man past a line is a bargain, and what he may cost shows elsewhere.* With the lists on, a man 10 points or more past
+    one of the league's middle lines was 2.1 ± 0.45 rating points better than others at the same pay, age and position (0.6 ±
+    0.4 with them off): the stricter GMs are out of the bidding. What he may cost lies in this ADR's other steps, which the
+    look had off: the holdouts, trade requests and rehab fights his traits make likelier, the room they sour, and step 10's
+    suspensions. Moods never touch a play (ADR-102), so on the field he is all gain.
+  - *So a forgiving GM may win a little more.* With both on, the most forgiving quarter of GMs won 52.0% of its games and the
+    strictest 47.8% (each ± 1.3); with the players' side alone 49.6% and 50.7%. Each team against itself with the lists off,
+    over the seven pairs of leagues of both looks, a GM 10 points more forgiving won 0.09 ± 0.05 games more a season. The
+    same comparison between two arms whose lists were both off read -0.11 ± 0.09, so this is a hint and no more. Step 9
+    grades it with every step on, against a mark (§16).
+- **Tests** (51: `personality.offers.test.ts`, 31, and `personality.character.test.ts`, 20): an offer's worth with the team's
+  side (today's to the byte with nothing said, each need's direction and size, the 25% never passed); a man's past off the
+  contracts book; each score, and the reunion's and the rival's against the real counts; the day's reader; two equal offers,
+  a team's calls and a bidding war with an old coach in them; a GM's verdict, how he knows a man, what a stance says; the
+  view ahead, the market, his own team's table and camp with a man off the list; and the walk (off, left out or false,
+  event for event; the same twice; no signing or trade off a list; in a league with nobody a GM could worry about, the walk
+  without it; stopped and carried on through a save; refused without the league year). The cap check's and the season
+  runner's switch tests cover the two flags.
+- **Switch off = today:** five runs are main's (030d6286) but for timings: two seasons of the stand-in league's walk with
+  every earlier part of this ADR on, every event and the people after each season, once with the money rules and once
+  without them; the season command's `--out` with `--ability-rules --growth curve --personality --offseason-mood
+  --rehab-plans --retirement-watch`; and the cap check's `--out` for two plain years, and for two with `--development
+  --injuries --injured-reserve --personality --holdouts --trade-requests`. The whole suite passes on GitHub's machines at
+  this step's code (every package and calibration's three shards; franchise's 115 test files, 1,842 tests).
+- **Found on the way** (there before this step, with every switch off):
+  - a walk with the trade market on, stopped in the offseason and carried on through a save, already parts from the
+    straight walk on re-signing's first day;
+  - few of our free agents go home. Of the men who sign once the market is open about four in ten go back to the team they
+    had just left (REPORTED, above); of ours 3% do with both switches off, 7% with the players' side on and 6% with both.
+    A lead for the cap work, whose own count of the men teams keep (ADR-085) points the same way.
+- **Not modeled:** the needs §8 left out (market size, home region, the business market, facilities, influence) and the three
+  no offer shows yet; seasons before the copied league's first day, so nobody has an old coach or teammate from the real
+  past; a coach's old men in trades, claims and cut-down day; a trouble of money or loyalty; a hold-in or a retirement watch
+  as something a team hears; a rookie's draft-day reads, whose reputation is drawn anew once he is in the league; a man a
+  team had only in this year's camp, whom it reads through fog like any other; futures signed to a practice squad, which no
+  list stops; men off a list in claims, cut-down day, squads and the season's signings, who are marked down so far that they
+  are taken only when nobody else is there; picks traded on draft day; and the user's own trade desk, which shows the
+  marked-down grade and leaves the deal to the user.

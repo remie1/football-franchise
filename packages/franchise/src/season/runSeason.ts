@@ -55,10 +55,11 @@ import { leagueYearSteps, type LeagueYearConfig } from "../cap/leagueYear.js";
 import type { TradeStepsConfig } from "../trades/market.js";
 import { tradeSteps } from "../trades/steps.js";
 import { draftDayTrades } from "../trades/draftDay.js";
-import { aheadOptionsOf, aheadView, type AheadDurability } from "../cap/ahead.js";
+import { aheadOptionsOf, aheadView, type AheadCharacter, type AheadDurability } from "../cap/ahead.js";
 import { agingSwitches, type AgingOptions } from "../players/aging.js";
 import type { SeatDoubt } from "../cap/seatFuture.js";
 import { moodSteps, type MoodStepsConfig } from "../mood/steps.js";
+import { leagueCharacter } from "../personality/character.js";
 import { personalitySteps, type PersonalityStepsConfig } from "../personality/steps.js";
 import { capBriefingSteps, type CapBriefingConfig } from "../cap/briefings.js";
 import { flatCap } from "../draft/money.js";
@@ -200,6 +201,10 @@ export interface RunSeasonInput {
    * chart through the players' steps.
    * ADR-105 step 4: `rehab` adds rehab plans and rifts (§6; off by default): it needs the players' injuries
    * (`players.injuries`), whose men out four weeks or more choose whose plan they follow.
+   * ADR-105 step 6 (§8; both off by default, both need the league year): `signings` has each man weigh an offer by his
+   * whole sheet, what the team itself is to him beside its terms, and each team call sooner a free agent it has ties to;
+   * `tolerances` has each GM weigh every man of the league by the character tolerances he weighs the draft's prospects by,
+   * in the league year's moves, cut-down day's, the season's and the trade market's.
    */
   personality?: PersonalityStepsConfig;
   /**
@@ -316,11 +321,17 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // league year's durability and the players' injuries on, every view weighs each man's expected games.
   const aheadAging = aheadAgingOf(input.players);
   const aheadDurability = aheadDurabilityOf(input);
-  const withAhead = <C extends { readonly aheadAging?: AgingOptions; readonly aheadDurability?: AheadDurability }>(c: C | undefined): C | undefined => {
+  // ADR-105 §8 (built off): with the GMs' tolerances on, one reader of the league's men's character for every view.
+  const tolerances = input.personality?.tolerances;
+  const aheadCharacter = tolerances ? leagueCharacter({ seed: tolerances.seed, seasonSeed: seed }) : undefined;
+  const withAhead = <C extends { readonly aheadAging?: AgingOptions; readonly aheadDurability?: AheadDurability; readonly aheadCharacter?: AheadCharacter }>(
+    c: C | undefined,
+  ): C | undefined => {
     if (!c) return c;
     const add = {
       ...(aheadAging && !c.aheadAging ? { aheadAging } : {}),
       ...(aheadDurability && !c.aheadDurability ? { aheadDurability } : {}),
+      ...(aheadCharacter && !c.aheadCharacter ? { aheadCharacter } : {}),
     };
     return Object.keys(add).length > 0 ? { ...c, ...add } : c;
   };
@@ -330,11 +341,14 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const rookieDeals = yearIn?.aheadRookieDeals === true;
   const ahead = yearIn && draftIn && yearIn.rate === draftIn.rate && !yearIn.ahead && !draftIn.ahead
     && seasons === (draftIn.aheadSeasons === true) && rookieDeals === (draftIn.aheadRookieDeals === true) && yearIn.aheadAging === draftIn.aheadAging
-    && yearIn.aheadDurability === draftIn.aheadDurability
+    && yearIn.aheadDurability === draftIn.aheadDurability && yearIn.aheadCharacter === draftIn.aheadCharacter
     ? aheadView(yearIn.rate, aheadOptionsOf(yearIn)) : undefined;
   const yearAhead = yearIn && (ahead ? { ...yearIn, ahead } : yearIn);
-  // ADR-102 step 3: the personality switch turns on the sheets' readers in contract talks too.
-  const yearConfig = yearAhead && input.personality ? { ...yearAhead, personality: true } : yearAhead;
+  // ADR-102 step 3: the personality switch turns on the sheets' readers in contract talks too. ADR-105 §8: with `signings`,
+  // every need of the sheet with facts behind it, a division's teams each other's rivals.
+  const wholeSheet = input.personality?.signings === true
+    ? { divisions: new Map(league.structure.divisions.flatMap((d) => d.teams.map((t): [string, string] => [String(t), String(d.id)]))) } : undefined;
+  const yearConfig = yearAhead && input.personality ? { ...yearAhead, personality: true, ...(wholeSheet ? { wholeSheet } : {}) } : yearAhead;
   // ADR-085 step 14: cut-down day prices a man as the league year does, unless the draft brings its own list.
   const priceList = input.draft?.priceList ?? input.leagueYear?.priceList;
   // ADR-085 step 14: one medical read for every signing path, the league year's, unless a step brings its own.
@@ -349,6 +363,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   if (input.personality?.retirement === true && (input.players?.retirement !== "choice" || (input.players.development !== true && input.players.injuries !== true))) {
     throw new Error('runSeason: the retirement watch (personality.retirement) needs players who retire by their own choice (players.retirement "choice", with players.development or players.injuries)');
   }
+  if (input.personality?.signings === true && !input.leagueYear) throw new Error("runSeason: signings by the whole sheet (personality.signings) need the league year");
+  if (tolerances && !input.leagueYear) throw new Error("runSeason: the GMs' tolerances outside the draft (personality.tolerances) need the league year");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
@@ -391,6 +407,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       // ADR-102 step 4: the buzz's public read with the switch, unless the market's own setting says otherwise (§11).
       ...(input.personality && input.trades.personality === undefined ? { personality: true } : {}),
       ...(!input.trades.ahead && ahead ? { ahead } : {}),
+      // ADR-105 §8: a market with no view to share still weighs men by their GMs' tolerances.
+      ...(!input.trades.ahead && !ahead && aheadCharacter ? { ahead: aheadView(input.trades.rate, aheadOptionsOf({ aheadCharacter })) } : {}),
       // The players' lineup test, when the market has none of its own: no GM deals away the side he fields.
       ...(!input.trades.unfilled && playersBase?.unfilled ? { unfilled: playersBase.unfilled } : {}),
       ...(!input.trades.makeClass && draftConfig?.classesAhead ? { makeClass: draftConfig.makeClass } : {}),

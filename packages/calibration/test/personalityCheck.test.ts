@@ -59,6 +59,16 @@ describe("the parts a walk plays", () => {
       .toThrow(/the retirement watch needs players who retire by their own choice/);
   });
 
+  it("refuses signings by the whole sheet and the GMs' tolerances (ADR-105 step 6) without the mood part", () => {
+    const run = (players: object, personalityPart?: "draft") => () => runCapCheck({
+      seed: "parts", file: {} as never, seasons: 1, players: { development: true, ...players }, ...(personalityPart ? { personalityPart } : {}),
+    });
+    expect(run({ wholeSheet: true })).toThrow(/signings by the whole sheet need the players' personality/);
+    expect(run({ wholeSheet: true }, "draft")).toThrow(/signings by the whole sheet need the players' personality/);
+    expect(run({ gmTolerances: true })).toThrow(/the GMs' tolerances outside the draft need the players' personality/);
+    expect(run({ gmTolerances: true }, "draft")).toThrow(/the GMs' tolerances outside the draft need the players' personality/);
+  });
+
   it("an arm's input: the switch on the players for all, the part named for one alone, nothing for none", () => {
     const both = armInput("both");
     expect(withPersonality(both, undefined)).toBe(both);

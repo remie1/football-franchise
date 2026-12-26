@@ -153,6 +153,11 @@ describe("a real-sim season with the players' switches on", () => {
       expect(() => runRealSeason({ seed, season, players: { ...withPersonality, tradeRequests: true } })).toThrow(/trade requests need the trade market/);
     });
 
+    it("refuses signings by the whole sheet and the GMs' tolerances (ADR-105 step 6): the league year is the cap check's walk's", () => {
+      expect(() => runRealSeason({ seed, season, players: { ...withPersonality, wholeSheet: true } })).toThrow(/signings by the whole sheet need contracts and the league year/);
+      expect(() => runRealSeason({ seed, season, players: { ...withPersonality, gmTolerances: true } })).toThrow(/the GMs' tolerances outside the draft need contracts and the league year/);
+    });
+
     it("with rehab plans (ADR-105 step 4) the men badly hurt since camp choose whose plan they follow, and the memory says it ran", () => {
       const out = runRealSeason({ seed, season, players: { ...withPersonality, rehabPlans: true }, staff, stopAfter: week(2), officiating: { kind: "NEW" } });
       const memory = out.run.people!.playerMemory!.personality!;
