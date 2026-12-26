@@ -91,7 +91,7 @@ const RECORDED_POCKET_1_S2_DIGEST = "fnv1a:03754f60";
 const RECORDED_POCKET_1_S3_DIGEST = "fnv1a:c4462712";
 
 describe("the rules this build has (ADR-089 §9)", () => {
-  it("is legacy, pocket-1.s5b, s6l, s7l and s7j, and legacy is the default", () => {
+  it("is legacy, pocket-1.s5b, s6l, s7l, s7j and s8a, and legacy is the default", () => {
     expect(LEGACY_RULES).toBe("legacy");
     expect(POCKET_1_S1_RULES).toBe("pocket-1.s1");
     expect(POCKET_1_S2_RULES).toBe("pocket-1.s2");
