@@ -69,6 +69,7 @@ import { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf } from "./room
 import { stageWeight } from "./stage.js";
 import { readBook } from "./book.js";
 import { characterStep } from "./character.js";
+import { handStep } from "../staff/handStep.js";
 import { campStanceOf, stanceStep } from "./stances.js";
 import { requestStep } from "./requests.js";
 import { isRift, rehabOf, rehabStep } from "./rehab.js";
@@ -140,8 +141,18 @@ export interface PersonalityStepsConfig {
    * (`runSeason`'s `coaching`).
    */
   readonly complaints?: boolean;
-  /** With `complaints`: the human's team, whose coordinators are the human's to answer for. `runSeason` sets it from its `coaching`. */
+  /**
+   * With `complaints` or `presidentsHand`: how the walk's views are kept (the human's team, whose coordinators are the
+   * human's to answer for). `runSeason` sets it from its `coaching`.
+   */
   readonly context?: RelationshipContext;
+  /**
+   * ADR-105 §10.2 (its build step 8): the president's hand (`staff/hand.ts`). `runSeason` hands it to the steps where he may
+   * step in (the league year's, the trade market's, the midseason firings'); here it is the camp stances' (with `holdouts`)
+   * and a step of its own, the last each day, which moves his GM's and his head coach's views of him. It needs the
+   * coaching staff in the walk (`runSeason`'s `coaching`).
+   */
+  readonly presidentsHand?: boolean;
 }
 
 export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[] {
@@ -152,11 +163,12 @@ export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[]
   return [
     week,
     ...(config.retirement === true ? [watchStep(config.cap === undefined ? {} : { cap: config.cap })] : []),
-    ...(config.holdouts === true ? [stanceStep({ market: config.market === true })] : []),
+    ...(config.holdouts === true ? [stanceStep({ market: config.market === true, ...(config.presidentsHand === true ? { presidentsHand: true } : {}) })] : []),
     ...(requests ? [requestStep()] : []),
     ...(config.rehab === true ? [rehabStep()] : []),
     ...(complaints ? [complaintStep(config.context ? { context: config.context } : {})] : []),
     ...(config.tolerances ? [characterStep()] : []),
+    ...(config.presidentsHand === true ? [handStep(config.context)] : []),
   ];
 }
 

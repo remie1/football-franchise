@@ -1,13 +1,14 @@
 /**
  * ADR-105 (players act on their moods): contracts edits B1 and B2, approved by the owner's typed yes of
  * 2026-12-25 ("Yes, make contracts edits B1 and B2"), at the note's build step 1 (§15, §16); and B6, by their
- * typed yes of the same day ("Yes to B6"), at step 2's second half; and B3, by their typed yes of 2026-12-26
- * ("Yes, make contract edits B3 and B4."), at step 7.
+ * typed yes of the same day ("Yes to B6"), at step 2's second half; and B3 and B4, by their typed yes of 2026-12-26
+ * ("Yes, make contract edits B3 and B4."), at steps 7 and 8.
  */
 import { describe, expect, it } from "vitest";
 import {
-  playerId, staffId, teamId,
+  playerId, staffId, teamId, tradeId,
   type Authority, type CalendarStamp, type FranchiseEvent, type NeedId, type PlayerId, type PlayerStance, type ReserveEntry, type StaffId, type TeamId,
+  type TradeId,
 } from "../src/index.js";
 import type { Is, OptionalKeys } from "./typePins.js";
 
@@ -15,6 +16,7 @@ type Taken = Extract<FranchiseEvent, { type: "PLAYER_STANCE_TAKEN" }>["payload"]
 type Ended = Extract<FranchiseEvent, { type: "PLAYER_STANCE_ENDED" }>["payload"];
 type Answered = Extract<FranchiseEvent, { type: "STANCE_ANSWERED" }>["payload"];
 type Complaint = Extract<FranchiseEvent, { type: "UNIT_COMPLAINT" }>["payload"];
+type SteppedIn = Extract<FranchiseEvent, { type: "PRESIDENT_STEPPED_IN" }>["payload"];
 
 const roundTrip = (e: FranchiseEvent) => expect(JSON.parse(JSON.stringify(e))).toEqual(e);
 
@@ -116,6 +118,34 @@ describe("B3: a unit's complaint about its coordinator, and the head coach's ans
     const pins: readonly true[] = [
       true as Is<Complaint, { team: TeamId; seat: "OC" | "DC" | "STC"; coach: StaffId; answer: "FIRED" | "BACKED"; authority: "COACH"; decidedBy: "HUMAN" | "NPC" }>,
       true as Is<OptionalKeys<Complaint>, never>,
+    ];
+    expect(pins.every((p) => p)).toBe(true);
+  });
+});
+
+describe("B4: the president steps in himself (ADR-105 §10.2, Iron Rule 6)", () => {
+  it("names what he did and whom it was about, and a stopped trade's talk", () => {
+    const talks: FranchiseEvent = {
+      type: "PRESIDENT_STEPPED_IN", payload: { team: teamId("T1"), act: "TOOK_OVER_TALKS", subject: playerId("P1"), authority: "PRESIDENT", decidedBy: "NPC" },
+    };
+    const signing: FranchiseEvent = {
+      type: "PRESIDENT_STEPPED_IN", payload: { team: teamId("T2"), act: "OVERRULED_SIGNING", subject: playerId("P2"), authority: "PRESIDENT", decidedBy: "NPC" },
+    };
+    const trade: FranchiseEvent = {
+      type: "PRESIDENT_STEPPED_IN",
+      payload: { team: teamId("T3"), act: "OVERRULED_TRADE", subject: playerId("P3"), talk: tradeId("K1"), authority: "PRESIDENT", decidedBy: "NPC" },
+    };
+    const interim: FranchiseEvent = {
+      type: "PRESIDENT_STEPPED_IN", payload: { team: teamId("T4"), act: "PICKED_INTERIM", subject: staffId("S4"), authority: "PRESIDENT", decidedBy: "NPC" },
+    };
+    for (const e of [talks, signing, trade, interim]) roundTrip(e);
+  });
+
+  it("has exactly ADR-105 §15's shape: the choice is the president's, never a human's", () => {
+    const pins: readonly true[] = [
+      true as Is<SteppedIn["act"], "TOOK_OVER_TALKS" | "OVERRULED_SIGNING" | "OVERRULED_TRADE" | "PICKED_INTERIM">,
+      true as Is<Required<SteppedIn>, { team: TeamId; act: SteppedIn["act"]; subject: PlayerId | StaffId; talk: TradeId; authority: "PRESIDENT"; decidedBy: "NPC" }>,
+      true as Is<OptionalKeys<SteppedIn>, "subject" | "talk">,
     ];
     expect(pins.every((p) => p)).toBe(true);
   });

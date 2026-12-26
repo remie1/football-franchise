@@ -177,7 +177,7 @@ export type TradeTalkStage = "CALL" | "ASKING_PRICE" | "OFFER" | "AGREED" | "PHY
  * allow the deal any more: a piece moved elsewhere, a cap or lineup would break). LOWBALL: the offer was
  * so far short that the other GM hung up. EXPIRED: an offer stood its days unanswered. WINDOW_CLOSED:
  * the trade window closed on it. VETOED: the coach overruled his GM's agreed deal (the coach's seat
- * alone). VOIDED: called off after the physicals.
+ * alone), or the president did (ADR-105 B4). VOIDED: called off after the physicals.
  */
 export type TradeTalkEndReason = "NO_DEAL" | "LOWBALL" | "EXPIRED" | "WINDOW_CLOSED" | "VETOED" | "VOIDED";
 

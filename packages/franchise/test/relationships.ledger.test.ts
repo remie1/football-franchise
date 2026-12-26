@@ -287,7 +287,9 @@ describe("moves and rifts (ADR-084 §5-§6)", () => {
       .toEqual([-5, -15, -12, -15, -8, -12]);
     expect([m.WINNING_SEASON.delta, m.LOSING_SEASON.delta, m.PLAYOFF_WIN.delta]).toEqual([5, -5, 5]);
     const opens = Object.entries(m).filter(([, s]) => "rift" in s && s.rift === "CAN_OPEN").map(([k]) => k).sort();
-    expect(opens).toEqual(["BLAMED_IN_PUBLIC", "CLOSE_FRIEND_FIRED", "FRIEND_FIRED", "NOT_BACKED_IN_CLASH", "PLAY_CALLS_TAKEN", "PROMISE_BROKEN"]);
+    // OVERRULED_BY_PRESIDENT is ADR-105 §10.2's: the president went over his GM's head.
+    expect(opens).toEqual(["BLAMED_IN_PUBLIC", "CLOSE_FRIEND_FIRED", "FRIEND_FIRED", "NOT_BACKED_IN_CLASH", "OVERRULED_BY_PRESIDENT", "PLAY_CALLS_TAKEN", "PROMISE_BROKEN"]);
+    expect(m.OVERRULED_BY_PRESIDENT.delta).toBe(-12);
     const repairs = Object.entries(m).filter(([, s]) => "rift" in s && s.rift === "REPAIRS").map(([k]) => k).sort();
     expect(repairs).toEqual(["DEFENDED_IN_PUBLIC", "EXTENDED", "KEPT_OVER_PRESIDENT", "PROMISE_KEPT", "PROMOTED", "SIT_DOWN_WORKED"]);
     expect(Object.values(m).filter((s) => s.kind === "EVERYDAY").every((s) => Math.abs(s.delta) <= 3)).toBe(true);

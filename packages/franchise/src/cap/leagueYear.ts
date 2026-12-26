@@ -45,12 +45,13 @@ import {
 import { helpOf, pointPriceAt, pushedOut, valueForMoney, type BackupSeats } from "./valueForMoney.js";
 import { seatFuture, type SeatOptions } from "./seatFuture.js";
 import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type LowestPrice, type MarketWindow, type TeamScores } from "./negotiation.js";
-import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
+import { floorShortfall, planWithFloor, presidentOf, teamCapPlan, type CapPlan } from "./leaning.js";
 import { barredAt, outAtCamp, type MedicalRead } from "./medicalRead.js";
 import { secondDealShape } from "./secondDeals.js";
 import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
 import { CAMP_STANCE } from "../personality/rates.js";
 import { isReportingDay, raiseOffered, raiseWanted, seasonAsk, stanceLimit, tableReader, talksThisWeek, volatilityOf } from "../personality/stances.js";
+import { fancied, hasTheTalks, PRESIDENT_HAND, wantsAName, worthToHim } from "../staff/hand.js";
 import { offerReader, type OfferFacts, type OfferReader } from "../personality/offers.js";
 
 /**
@@ -300,6 +301,12 @@ export interface LeagueYearConfig {
    * nobody's ties, as before.
    */
   wholeSheet?: OfferFacts;
+  /**
+   * ADR-105 §10.2 (its build step 8), with `personality`: a hands-on president may take a star's camp talks over himself,
+   * and in the market's opening days sign a man his GM passed on (`staff/hand.ts`). `runSeason` sets it with
+   * `personality.presidentsHand`. Absent, the default: no president steps in.
+   */
+  presidentsHand?: boolean;
   /**
    * ADR-105 §4 (step 9), with `personality`: the players take camp stances, so on camp's reporting day each team's read of
    * whom it would give a new deal or a raise is noted for them (`campWants`). `runSeason` sets it with
@@ -1172,15 +1179,19 @@ function stanceExtensions(
     if (oi < 0) continue;
     const old = book.contracts[oi]!;
     const seen = read(team, p, old);
-    if (seen?.want === undefined || !talksThisWeek(ctx.seed, at, season, id, table(team))) continue;
+    if (seen === undefined) continue;
     const { cs, floor, v, starts, want } = seen;
     const weeks = stance.weeks + 1; // this week's answer counted
+    // §10.2: the president may have taken the talks over: his own read decides, not his GM's rules.
+    const boss = config.presidentsHand === true ? presidentOf(team.id, people.staff) : undefined;
+    const his = boss !== undefined && hasTheTalks(boss, { seed: ctx.seed, season, player: id, weeks, leverage: stance.leverage }) !== undefined ? boss : undefined;
+    if (!his && (want === undefined || !talksThisWeek(ctx.seed, at, season, id, table(team)))) continue;
     const price = askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality);
     // In the season his price has come down for each week he has missed, never under his minimum (this week counted).
     const ask = Math.max(lowestPrice(p, pays?.get(id) ?? 0, floor, config.lowestPrice),
       stance.season === undefined ? price : Math.max(floor, seasonAsk(price, stance.season.missed + 1)));
     // His team's limit this week: its value of him, a little more each week he is not with it.
-    const limit = stanceLimit(v.apy, weeks);
+    const limit = his ? worthToHim(his, v.apy, { seed: ctx.seed, season, player: id }) : stanceLimit(v.apy, weeks);
     // Its plan with nothing kept in reserve: this is what the reserve is for.
     const plan: CapPlan = { ...floorPlan(team.id, season, people.staff, people, book, config.cap), cushion: 0 };
     const carry = adjustedCap(team.id, season, people, config.cap) - config.cap(season);
@@ -1212,7 +1223,7 @@ function stanceExtensions(
       book.contracts.push(deal);
       book.events.push(signedEvent(deal));
     };
-    if (want === "SEASON") {
+    if (!his && want === "SEASON") {
       const pay = apyOf(old);
       const share = raiseWanted({ weeks, volatility: volatilityOf(p) });
       if (ask <= pay || raiseOffered({ weeks, leverage: stance.leverage ?? 1 }) < share) continue;
@@ -1222,9 +1233,10 @@ function stanceExtensions(
       continue;
     }
     if (ask > limit) continue;
+    const pay = his ? Math.round(ask * PRESIDENT_HAND.talks.dearer / 1000) * 1000 : ask;
     // For the years ahead: at least one more than his old deal had left.
     const had = old.years.filter((y) => y.season >= season && !y.voidYear).length;
-    const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, ask, Math.max(v.years, had + 1), cs, config.cap, "EXTENSION"), floor);
+    const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, pay, Math.max(v.years, had + 1), cs, config.cap, "EXTENSION"), floor);
     const left = old.years.filter((y) => y.season >= season).reduce((a, y) => a + proration(y), 0);
     const each = prorate(left, fresh.years.filter((y) => !y.voidYear).length);
     const lastYear = old.years.find((y) => y.season === season);
@@ -1241,7 +1253,8 @@ function stanceExtensions(
     const b = fitting(extra);
     if (b === undefined) continue;
     const carried = Math.max(0, roomIn(b) - extra);
-    if (!fitsNextMarch(offer, b, carried)) continue;
+    // Next year's books are his GM's worry, not a president's with the talks in his hands.
+    if (!his && !fitsNextMarch(offer, b, carried)) continue;
     const worth = offerWorth(p, {
       apy: apyOf(fresh), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
       starts, ownTeam: true, ...teamSide(config, team.id, p, true),
@@ -1758,6 +1771,14 @@ function freeAgency(
   const released: PlayerId[] = [];
   // A player who turned a team down today is not asked again today: the team moves to its next target.
   const turnedDown = new Set<string>();
+  // ADR-105 §10.2: the presidents who go over their GMs' heads for a free agent this spring, on the market's opening day.
+  const bosses = new Map<string, StaffState>();
+  if (config.presidentsHand === true && market.window === "PREMIUM" && ctx.day.day === MARKET.premiumDays[0]) {
+    for (const t of teams) {
+      const boss = presidentOf(t.id, people.staff);
+      if (boss && wantsAName(boss, { seed: ctx.seed, season })) bosses.set(String(t.id), boss);
+    }
+  }
   const graded = new Map<string, number>();
   // "offers", rule 4: the most any team that wanted a man today would pay him, and, of the teams that
   // could not fit him, the most such a team could (the lesser of its room and its limit; not counted
@@ -1913,6 +1934,14 @@ function freeAgency(
         const score = hole + help * ties;
         if (!best || score > best.score) best = { p, contract, score, starts: wouldStart(g, pos, here), limit, ...(cut ? { cut: { i: cut.i, p: cut.p } } : {}) };
       }
+      // §10.2: the president's own man first; his GM shops with what is left.
+      const boss = round === 0 ? bosses.get(String(t.id)) : undefined;
+      const his = boss && hisOffer(t.id, boss, best?.p, room, grade, gradesHere);
+      if (his) {
+        const id = String(his.contract.player);
+        offers.set(id, [...(offers.get(id) ?? []), his]);
+        continue;
+      }
       if (!best) continue;
       const ownTeam = lastTeam.get(String(best.p.bio.id)) === t.id;
       const terms = { winShare: winShareOf(t.id, ctx.state), starts: best.starts, ownTeam, ...teamSide(config, t.id, best.p, ownTeam) };
@@ -1942,7 +1971,6 @@ function freeAgency(
       const top = offersPrice ? winningBid(byId.get(id)!, list, asks.get(id)!) ?? asMade : asMade;
       for (const o of list) if (o.team !== top.team || top.worth < 1) turnedDown.add(`${String(o.team)}|${id}`);
       if (top.worth < 1) continue;
-      const p = byId.get(id)!;
       if (top.cut) {
         const r = releasePlayer(book.contracts[top.cut.i]!, ctx.day);
         book.contracts[top.cut.i] = r.contract;
@@ -1952,14 +1980,12 @@ function freeAgency(
         const gone = String(top.cut.p.bio.id);
         teams = teams.map((t) => (t.id === top.team ? { ...t, roster: t.roster.filter((x) => String(x) !== gone) } : t));
       }
-      book.contracts.push(top.contract);
-      book.events.push(signedEvent(top.contract));
-      signed.add(id);
-      const from = ranOut.get(id);
-      if (from !== undefined && from !== top.team && countsForComp(ctx.day)) {
-        moves.push({ player: p.bio.id, from, to: top.team, apy: apyOf(top.contract), signedAt: ctx.day });
+      sign(top.contract, id);
+      if (top.his) {
+        book.events.push({
+          type: "PRESIDENT_STEPPED_IN", payload: { team: top.team, act: "OVERRULED_SIGNING", subject: top.contract.player, authority: "PRESIDENT", decidedBy: "NPC" },
+        });
       }
-      teams = teams.map((t) => (t.id === top.team ? withDepth({ ...t, roster: [...t.roster, p.bio.id] }, byId, config.rate) : t));
     }
     pool = pool.filter((p) => !signed.has(String(p.bio.id)));
   }
@@ -1990,6 +2016,44 @@ function freeAgency(
     },
     events: book.events,
   };
+
+  /** A free agent signs: his deal goes on the book, his move is kept for the comp picks, and he joins the roster. */
+  function sign(contract: PlayerContract, id: string): void {
+    const p = byId.get(id)!;
+    book.contracts.push(contract);
+    book.events.push(signedEvent(contract));
+    signed.add(id);
+    const from = ranOut.get(id);
+    if (from !== undefined && from !== contract.team && countsForComp(ctx.day)) {
+      moves.push({ player: p.bio.id, from, to: contract.team, apy: apyOf(contract), signedAt: ctx.day });
+    }
+    teams = teams.map((t) => (t.id === contract.team ? withDepth({ ...t, roster: [...t.roster, p.bio.id] }, byId, config.rate) : t));
+  }
+
+  /**
+   * ADR-105 §10.2: the offer a hands-on president has his team make first on the market's opening day (`wantsAName`), before
+   * his GM spends the money: to the biggest star on the market who would start for it, by his own read (`fancied`), worth the
+   * money to his GM or not, for more than the man asks. It may spend next March's free-agency room, as a deal for one of the
+   * team's own may. Undefined when his GM is after the same man already (`gms`), or the team has no room for him: he breaks
+   * no rule.
+   */
+  function hisOffer(team: TeamId, boss: StaffState, gms: PlayerState | undefined, room: number, grade: (p: PlayerState) => number, gradesHere: ReadonlyMap<Position, readonly number[]>): MarketOffer | undefined {
+    const priced = (x: PlayerState) => valuePlayer(x, grade(x), curves, minimumSalary(season, seasonsIn(x, season), config.cap), config.cap(season), config.ahead.value(team, x), termsOf(config));
+    const p = fancied(boss, pool, {
+      price: (x) => asks.get(String(x.bio.id))!, starts: (x) => wouldStart(grade(x), x.bio.position, gradesHere.get(x.bio.position) ?? []), place: (x) => priced(x).percentile,
+    }, config.cap(season), { seed: ctx.seed, season });
+    if (!p || p === gms) return undefined;
+    const ask = asks.get(String(p.bio.id))!;
+    const cs = seasonsIn(p, season);
+    const pay = Math.round(ask * PRESIDENT_HAND.signing.dearer / 1000) * 1000;
+    const contract = [priced(p).years, 1].map((n) => buildOffer(p, team, season, ctx.day, pay, n, cs, config.cap, "VETERAN"))
+      .find((c) => capNumber(c.years[0]!) <= room && secondYearFits(team, c, book, config.cap, plan(team), undefined, true));
+    if (!contract) return undefined;
+    const ownTeam = lastTeam.get(String(p.bio.id)) === team;
+    const terms = { winShare: winShareOf(team, ctx.state), starts: true, ownTeam, ...teamSide(config, team, p, ownTeam) };
+    const worth = offerWorth(p, { ...terms, apy: apyOf(contract), guaranteed: guaranteedShare(contract) }, ask, config.personality);
+    return { team, contract, worth, terms, limit: pay, room, his: true };
+  }
 
   /**
    * "offers", rule 3: the teams that want the same man bid. An offer's worth to him is its money over
@@ -2030,6 +2094,8 @@ interface MarketOffer {
   room: number;
   /** The teammate a swap lets go to make room. */
   cut?: { i: number; p: PlayerState };
+  /** ADR-105 §10.2: the president's own offer, over his GM's head. */
+  his?: true;
 }
 
 function shuffled<T>(xs: readonly T[], seed: string, label: string): T[] {

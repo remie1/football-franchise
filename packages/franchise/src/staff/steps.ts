@@ -30,6 +30,7 @@ import { analyticShare, frontOfficeStyleOf } from "../trades/style.js";
 import { enterFormerPlayers, fromPlayer } from "./formerPlayers.js";
 import { summariseSeason } from "./summarise.js";
 import { seatOf } from "./world.js";
+import { playedForReader } from "./hand.js";
 import { holdPresidentTraits, roomsOf } from "./president.js";
 
 export const STAFF_STEP_PREFIX = "staff:";
@@ -65,6 +66,12 @@ export interface StaffStepsConfig {
    * no step is added.
    */
   readonly president?: boolean;
+  /**
+   * ADR-105 §10.2: with `president`, a hands-on president may put his own man in the chair when his head coach goes in
+   * season (`hand.ts`). `runSeason` sets it with `personality.presidentsHand`. Absent or false: the better of the two
+   * coordinators takes over, as before.
+   */
+  readonly presidentsHand?: boolean;
 }
 
 /** Give a newly seated head coach his depth-chart leanings when the league's head coaches have them (ADR-087 C1). */
@@ -100,11 +107,13 @@ export function staffSteps(config: StaffStepsConfig = {}): DayStep[] {
         if (!coaching || day.day.phase !== "REGULAR_SEASON" || day.day.day !== DAYS_PER_WEEK) return undefined;
         if (coaching.world.season !== day.season) return undefined;
         const records = new Map(day.state.standings.map((r) => [String(r.team), r.overall]));
+        const hand = config.president && config.presidentsHand
+          ? { president: { rooms: roomsOf(people), hand: { playedFor: playedForReader(people.contracts) } } } : president(people);
         const r = runMidseasonWeek({
           world: coaching.world, season: day.season, week: day.day.week, weeks: day.rules.weeksPerSeason, at: day.day,
           records, seed: day.seed, ...(ctx.userTeam !== undefined ? { userTeam: ctx.userTeam } : {}),
           ...(coaching.relationships ? { relationships: { views: coaching.relationships, context: ctx } } : {}),
-          ...president(people),
+          ...hand,
         });
         if (r.events.length === 0) return undefined;
         const world = { ...r.world, staff: withLineups(coaching.world.staff, r.world.staff, day.seed) };

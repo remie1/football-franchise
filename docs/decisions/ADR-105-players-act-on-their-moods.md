@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step. Built so far: steps 1 to 7, with B1, B2, B3 and B6, and step 9's first part (§19).
+  owner's typed yes naming it, at its build step. Built so far: steps 1 to 8, with B1 to B4 and B6, and step 9's first part (§19).
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -1479,3 +1479,96 @@ typed yes of 2026-12-26 ("Yes, make contract edits B3 and B4").
   takes the calls over himself (the talks on who calls the plays belong to ADR-076); a coordinator's quality in how plays go
   (ADR-075 and ADR-076 wait), so today his work shows in his men's growth, the mood and the season-end meeting; the user's own
   answer on the screens (§13); and the news of a complaint, which follows in narrative's own steps.
+
+**Step 8 (2026-12-26): the president's hand (§10.2).** Contracts B4, by the owner's typed yes of 2026-12-26 ("Yes, make contract edits B3 and B4").
+
+- **B4:** `PRESIDENT_STEPPED_IN` as §15 writes it, with the trade talk he ended (`talk`), its shape pinned in
+  `packages/contracts/test/behaviors.test.ts`; `VETOED`'s comment names the president beside the coach.
+- **One switch**, off by default: franchise's `personality.presidentsHand` (it needs the coaches' steps), the walk's
+  `players.presidentsHand`, `--presidents-hand` in the cap check and the season command (`--load` carries on with the
+  save's own). `staff/hand.ts`, its sizes `PRESIDENT_HAND`; `staff/handStep.ts`, the day's last step but the fans' and
+  media's mood. In the season command, which plays no contracts, he only picks interims.
+- **His reach** comes from the hands-on rating ADR-102 step 5 rolled and nothing read until now: nothing at 35 or below,
+  all of it at 100, by the square in between, so the middle president's is 0.05, one at 65's 0.21 and one at 80's 0.48.
+  Every chance below is times it.
+- **A star's talks.** Over a camp stance (a holdout or a hold-in, in camp or on into the season) of a man of the most
+  leverage, he may take the talks over at any week's end (35% a week, all the way hands-on). From then on his own read
+  of the man decides, not his GM's rules (the age he will not go past, his tolerance's line, the camp's read of the
+  53): at his price or above, he pays 8% more than the man asks; below it, the talks break and he has the man
+  shopped. His read is the team's own value of the man, 15% more, with an error, smaller the better he judges people. This
+  season's cap still holds him; next year's books are his GM's worry, not his. In the first draft they held him too, and of
+  12 talks on a test league, every star's talks taken over, 3 ended in a deal, 7 in a trade and 2 in the man giving in, 5 of
+  those 9 for next year's room alone. A tagged man's he leaves alone.
+- **A big signing.** At most once a spring (20%, all the way hands-on), he goes for a name before his GM spends the
+  money: on the market's opening day the first offer his team makes is his, to the biggest star on the market by his own
+  eye, the man who stands highest at his position, whichever it is, among those who ask 4% of the cap or more and would
+  start for his team; for 10% more than the man asks. If his GM is after the same man already he leaves it to him. The team
+  must have the room and a seat, though he spends next March's free-agency room on him as a team does on a man of its own,
+  and the man weighs the offer beside the others he has. Two earlier drafts were worse: picking from what was left at the
+  day's end, his GM had spent the money (of 96 wishes on a test league, 8 ended in a signing); and picking the dearest man,
+  nearly every president of a test league wanted a quarterback, whoever his own was.
+- **A trade.** An agreed deal that sends away a man near the top of his position (the top 7% of the men under contract) he
+  may stop (60%, all the way hands-on), once the physicals are done: the talk ends `VETOED` and both teams keep their
+  men. His word stands until the next camp opens: the man is not for trade, so nobody calls about him, and a GM who was
+  shopping him over a trade request or a camp stance stops (`PersonalityMemory.kept`). Not a man whose talks he took over
+  and broke off himself: that one he wants gone.
+- **The interim head coach.** When a head coach is fired in season (ADR-094), the better head coach of his two
+  coordinators took over until now. **The real count** (COUNTED from the 416 team-season pages' summaries, 2013-25): of 29
+  interims, 12 were one of the two, 4 the special teams' coordinator, 9 a position coach and 4 somebody else, a former
+  player from outside among them. So most presidents pick for themselves here, the hands-off too (nine times in ten, and
+  always for one all the way hands-on). He picks among all the team's coaches the one he likes: his own read of the man as a
+  head coach, how the two men's types go together, a man who played for the team, one who has been a head coach, and plain
+  taste. Only a pick that is not the rule's man is an act. A position coach leaves no seat open; a coordinator's is filled as
+  before.
+- **What it does to the men he steps over:** his GM's view of him falls by 12 and a grudge can open
+  (`OVERRULED_BY_PRESIDENT`); the man he put in the chair thinks the better of him (`HIRED`). The ledger (ADR-084) keeps
+  the GM's and the head coach's views of their president with the switch on, and only then.
+- **He never** fires a coordinator his coach backs (Q6 b), touches the user's own team before the game host has the
+  screens (§13), or breaks a cap or roster rule.
+- **Sizes** (`PRESIDENT_HAND`), every one CHOSEN but the interims' count above: they were set on seven sizing leagues of the
+  stand-in league's walk (`/tmp`, not kept) to land §16's 1 to 5 acts a season and the real share of interims who were not a
+  coordinator. A star is a man in the top fifth of his position by his standing and worth (talks) or the top 7% by talent
+  (trades); his read of a man errs by 8% in the best judge of talent and 28% in the worst; of the coaches he likes the one
+  whose head coach's score, by an interviewer's error halved, comes out best with up to 4 points for how the two men's types
+  go together, 6 for a man who played for the team, 4 for one who has been a head coach, and 5 of plain taste.
+- **The look.** The marks were written down (08:56Z) before a league was played with the switch on. The stand-in league's walk
+  as in step 7's rounds, four seeds of five seasons no size had seen (`s11-look-a` to `d`), once with this step, step 7 and
+  step 9's camp change on and once with the camp change alone.
+
+  | A season | The mark | On | Off |
+  |---|---|---|---|
+  | times a president steps in, league-wide | 1 to 5 | 2.4 ± 0.4 (0 to 7) | - |
+  | each president of hands-on 75 or more; under 50, his interims aside | 0.15 to 0.6; 0.03 or less | 0.47 (on 15 president-seasons); 0.004 | - |
+  | interims who were neither the offensive nor the defensive coordinator | 40% to 75% (real 59%) | 50% of 34 | none |
+  | the four acts, over the 20 seasons | each happens, none over two thirds | 19 interims, 12 talks, 9 trades stopped, 7 signings | - |
+  | the talks he took over: ended in a deal, broken off | a fifth or more each | 8 of 12, 4 of 12 | - |
+  | his own interims: better head coaches than the rule's man, worse | some of each | 10, 9 | - |
+  | teams with a new head coach a year on, a new GM | within 1 of off | 7.7 ± 0.6, 2.0 ± 0.4 | 7.2 ± 0.5, 2.0 ± 0.4 |
+  | head coaches fired in season | within 1 of off | 1.7 | 1.9 |
+  | the most men on a 53; his acts that put a team over the cap | none that off does not have; none | 53; none of 20 | 53; - |
+  | his GM's view of him by the season's end, after he went over him | falls 5 points or more | falls 6.6 ± 1.0 (16 GMs) | the rest rise 0.4 |
+
+  The cap half of the seventh mark was read on two later leagues (`s17-look-a` and `b`, the same code; the four above did not
+  keep the teams' books): the morning after each of 20 acts, 16 teams were under the cap and 4 over it, and those 4 were over
+  before he acted, on interims, who cost no room.
+
+- **The right call** is not always his GM's. Of the 19 interims he picked himself 10 were better head coaches than the
+  coordinator the rule would have taken and 9 worse, half a point better in the middle: he takes a man he likes. The 8 stars
+  he paid himself cost 8% more than they asked; 3 of the 4 he broke with were traded, and 1 played the first game while his
+  team shopped him. The 9 deals he stopped kept a star his GM had
+  agreed to sell. What it costs him every time is his GM: the man he went over thinks 7 points less of him by the season's end.
+- **Tests** (`staff.presidentsHand.test.ts`, 29): his reach; the interims (who may take the chair, whom he likes, when it is
+  told, whose seat stays open); a star's talks (whose, the week he takes them, dearer or broken off, the same week read the
+  same by the two steps that need it); the spring's name (never the man his GM is after, inside the room and the seats); a
+  trade stopped and the man no longer for sale; the views of him, kept only with the switch; and the walk (each act with what
+  it does the same day; stopped and carried on through a save; off, left out or false, event for event; refused without the
+  coaches' steps). The season runner's and the cap check's switch tests cover the flag, and contracts' `behaviors.test.ts` the
+  event.
+- **Switch off = today:** the five runs step 7 was checked by are main's (030d6286) but for timings: two seasons of the stand-in
+  league's walk with every earlier part of this ADR on, every event and the people after each season, once with the money rules and
+  once without them; the season command's `--out`; and the cap check's `--out`, plain and with injured reserve, camp stances and trade
+  requests. Played again once the camp change was in, with steps 7 and 8 both in and off: the same.
+- **Not modeled:** a president who hires or fires over his GM's head (the carousel is his already, ADR-094 and ADR-102 step 5);
+  his hand in the draft; an owner, who stays in the news (Iron Rule 6); the talks over a tagged man, which wait for the
+  season's end; the user's own team, until the game host has the screens (§13); and the news of what he did, which follows in
+  narrative's own steps.

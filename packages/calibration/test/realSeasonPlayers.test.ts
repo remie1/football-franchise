@@ -254,6 +254,18 @@ describe("a real-sim season with the players' switches on", () => {
       expect(() => runRealSeason({ seed, season, players: { ...players, unitComplaints: true } })).toThrow(/units' complaints about their coordinators need personality/);
     });
 
+    it("with the president's hand (ADR-105 step 8) the memory is marked and every head coach has a view of his president, from the first day", () => {
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, presidentsHand: true }, coaching: { world }, stopAfter: week(1), officiating: { kind: "NEW" } });
+      expect(out.run.people!.playerMemory!.personality!.presidentsHand).toBe(true);
+      const presidents = new Set(out.run.people!.staff!.filter((s) => s.role === "PRESIDENT").map((s) => String(s.id)));
+      const headCoaches = out.run.people!.staff!.filter((s) => s.role === "HEAD_COACH" && s.teamId !== undefined).map((s) => String(s.id));
+      expect(headCoaches).toHaveLength(32);
+      const from = new Set(out.run.people!.coaching!.relationships!.filter((v) => "staff" in v.of && presidents.has(String(v.of.staff))).map((v) => String(v.from)));
+      expect(headCoaches.filter((id) => !from.has(id))).toEqual([]);
+      expect(on.run.people!.playerMemory!.personality!.presidentsHand).toBeUndefined();
+      expect(() => runRealSeason({ seed, season, players: { ...players, presidentsHand: true } })).toThrow(/the president's hand needs personality/);
+    });
+
     it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {
       const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
       const rolled = rolledVolatility(file);

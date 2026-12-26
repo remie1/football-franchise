@@ -28,6 +28,8 @@ export interface RelationshipContext {
   userTeam?: TeamId;
   /** The user's main trait (ADR-083). Until it is built, every view of the user rests at 0 (§4). */
   userType?: PersonalityType;
+  /** ADR-105 §10.2: a team's GM and head coach hold a view of their president, who may step in on them. Absent: nobody's view of a president is kept. */
+  presidents?: boolean;
 }
 
 /** What a ledger step hands back: the views after it, and the moves it reported (V2). */
@@ -97,6 +99,16 @@ function expectedViews(world: StaffWorld, ctx: RelationshipContext): Map<string,
       out.set(viewKey(s.id, { staff: gm.id }), { from: s.id, of: { staff: gm.id } });
     }
     if (ctx.userTeam !== undefined && team === String(ctx.userTeam)) out.set(viewKey(gm.id, { user: ctx.userTeam }), { from: gm.id, of: { user: ctx.userTeam } });
+  }
+  // ADR-105 §10.2: the GM and the head coach (never the user, who holds no views) each hold a view of the president.
+  if (ctx.presidents === true) {
+    const bosses = new Map(world.staff.filter((s) => s.role === "PRESIDENT" && s.teamId !== undefined && s.retiredAfter === undefined).map((s) => [String(s.teamId), s]));
+    for (const s of world.staff) {
+      if (s.teamId === undefined || s.retiredAfter !== undefined) continue;
+      const coach = seatOf(s) === "HEAD_COACH" && s.teamId !== ctx.userTeam;
+      const boss = coach || s.role === "GM" ? bosses.get(String(s.teamId)) : undefined;
+      if (boss) out.set(viewKey(s.id, { staff: boss.id }), { from: s.id, of: { staff: boss.id } });
+    }
   }
   return out;
 }

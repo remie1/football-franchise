@@ -75,6 +75,12 @@ describe("the parts a walk plays", () => {
     expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players, personalityPart: "draft" })).toThrow(/units' complaints about their coordinators need the players' personality/);
   });
 
+  it("refuses the president's hand (ADR-105 step 8) without the mood part", () => {
+    const players = { development: true, presidentsHand: true };
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players })).toThrow(/the president's hand needs the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players, personalityPart: "draft" })).toThrow(/the president's hand needs the players' personality/);
+  });
+
   it("an arm's input: the switch on the players for all, the part named for one alone, nothing for none", () => {
     const both = armInput("both");
     expect(withPersonality(both, undefined)).toBe(both);

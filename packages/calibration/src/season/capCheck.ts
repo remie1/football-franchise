@@ -772,6 +772,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   if (input.players?.retirementWatch === true && input.players.retirement !== "choice") throw new Error("cap check: the retirement watch needs players who retire by their own choice (players.retirement)");
   if (input.players?.wholeSheet === true && !mood) throw new Error("cap check: signings by the whole sheet need the players' personality (its mood part)");
   if (input.players?.gmTolerances === true && !mood) throw new Error("cap check: the GMs' tolerances outside the draft need the players' personality (its mood part)");
+  if (input.players?.presidentsHand === true && !mood) throw new Error("cap check: the president's hand needs the players' personality (its mood part)");
   if (input.players?.unitComplaints === true && !mood) throw new Error("cap check: units' complaints about their coordinators need the players' personality (its mood part)");
   const partSetting = (part: "draft" | "president") => (parts.has(part) === mood ? undefined : parts.has(part));
   const draftPart = partSetting("draft");
@@ -920,6 +921,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
           ...(input.players?.tradeRequests === true ? { requests: true } : {}), ...(input.players?.rehabPlans === true ? { rehab: true } : {}),
           ...(input.players?.retirementWatch === true ? { retirement: true } : {}),
           ...(input.players?.unitComplaints === true ? { complaints: true } : {}),
+          ...(input.players?.presidentsHand === true ? { presidentsHand: true } : {}),
           // A man's reputation lasts his career, so it is drawn on the walk's seed, as the doctors' read and the least he signs for are.
           ...(input.players?.wholeSheet === true ? { signings: true } : {}), ...(input.players?.gmTolerances === true ? { tolerances: { seed: input.seed } } : {}),
         },

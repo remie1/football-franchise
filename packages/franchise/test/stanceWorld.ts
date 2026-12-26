@@ -13,7 +13,7 @@ import {
   type LeaguePeople, type PersonalityMemory, type StanceMemory,
 } from "../src/index.js";
 import { emptyMemory } from "../src/players/types.js";
-import type { Rate } from "../src/draft/board.js";
+import { WANTED, type Rate } from "../src/draft/board.js";
 import { SEASON as WALK_SEASON, league, resolve, startingPeople } from "./playersWorld.js";
 
 export const RULES = DEFAULT_LEAGUE_RULES;
@@ -100,6 +100,36 @@ export const withStances = (stances: Record<string, StanceMemory>, extra?: Parti
 export const day = (people: LeaguePeople, d: CalendarStamp, seed?: string, market?: boolean) => stanceStep(market === undefined ? {} : { market }).run(people, ctxAt(d, seed));
 /** The same people with every mood level, so a day's change of mood reads whole. */
 export const calm = (people: LeaguePeople): LeaguePeople => ({ ...people, players: people.players.map((p) => ({ ...p, condition: { ...p.condition, morale: 0 } })) });
+
+// ─── One team's 53, and the star it would extend ──────────────────────────────────────────────────
+
+export const ovrRate: Rate = (p) => p.attributes.values["ovr"] ?? 50;
+/** One team of the 53's shape, every man paid by his rating, and a star receiver, its best, undrafted and still on his first deal, paid far less in the second of its three years. It won every game last season, so it is sure to talk (`tableChance`). */
+export function team53(): LeaguePeople {
+  const men: PlayerState[] = [];
+  const contracts: PlayerContract[] = [];
+  for (const pos of Object.keys(WANTED) as Position[]) {
+    for (let i = 0; i < WANTED[pos]; i++) {
+      const star = pos === "WR" && i === 0;
+      const id = star ? "star" : `${pos}-${i}`;
+      const ovr = star ? 82 : 66 - 2 * i;
+      men.push({
+        bio: { id: playerId(id), displayName: id, position: pos, age: star ? 25 : 27, heightIn: 74, weightLb: 230, draft: "UDFA", creditedSeasons: star ? 3 : 5 },
+        attributes: { kind: "true", values: { ovr }, traits: new Set<string>() },
+        condition: { stamina: 100, morale: 0 }, personality: { needs: {}, type: "quiet" }, teamId: TA.id,
+      });
+      const apy = star ? 2_000_000 : Math.max(minimumSalary(SEASON - 1, 5, cap), 20_000 * Math.max(0, ovr - 50) ** 2);
+      contracts.push(veteranContract({
+        player: playerId(id), team: TA.id, season: SEASON - 1, signedAt: { ...SIGNED, season: SEASON - 2 }, apy, years: 3, bonusShare: 0.2,
+        guaranteedYears: 0, minimum: (k) => minimumSalary(SEASON - 1 + k, 5 + k, cap),
+      }));
+    }
+  }
+  return {
+    teams: [{ ...TA, roster: men.map((p) => p.bio.id), depthChart: {} }], players: men, picks: [], classes: [], freeAgents: [], contracts, deadMoney: [],
+    staff: [gmOf(TA, 17, 0)], playerMemory: { ...emptyMemory(), personality: emptyPersonalityMemory() },
+  };
+}
 
 // ─── The season's walk ────────────────────────────────────────────────────────────────────────────
 

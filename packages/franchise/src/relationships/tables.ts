@@ -96,6 +96,8 @@ export const RELATIONSHIP_MOVES = {
   PLAY_CALLS_TAKEN: { kind: "MOMENT", delta: -15, rift: "CAN_OPEN" },
   BLAMED_IN_PUBLIC: { kind: "MOMENT", delta: -12, rift: "CAN_OPEN" },
   PROMISE_BROKEN: { kind: "MOMENT", delta: -15, rift: "CAN_OPEN" },
+  /** ADR-105 §10.2: the president went over his GM's head: a star's talks, a signing, a trade. */
+  OVERRULED_BY_PRESIDENT: { kind: "MOMENT", delta: -12, rift: "CAN_OPEN" },
   /** Of the user, by each man whose view of the fired man is good... */
   FRIEND_FIRED: { kind: "MOMENT", delta: -8, rift: "CAN_OPEN" },
   /** ... or close. */
