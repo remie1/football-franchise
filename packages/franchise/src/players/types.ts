@@ -8,7 +8,7 @@
  */
 import type { MoodMemory } from "../mood/memory.js";
 import type { PersonalityMemory } from "../personality/memory.js";
-import type { AttrId, CalendarStamp, InjuryBand, PlayerId, Position, TeamId } from "@ff/contracts";
+import type { AttrId, CalendarStamp, InjuryBand, PlayerId, Position, Team, TeamId } from "@ff/contracts";
 
 /** The rating groups of ADR-087 §2.3: what moves each rating. */
 export type RatingGroup = "BODY" | "BODY_PRACTICE" | "OWN_CURVE" | "SKILL" | "SMARTS" | "FIXED";
@@ -101,6 +101,19 @@ export interface InjuredStarter {
   /** Who moved up in his place. */
   readonly cover: PlayerId;
   readonly since: CalendarStamp;
+  /** ADR-110: he is not hurt; an order has him starting elsewhere, and he has his place back when it lets him go. */
+  readonly moved?: boolean;
+}
+
+/** ADR-110: the lineup a user sets by hand for one team (`orderRules.ts`, `orders.ts`). */
+export interface TeamOrders {
+  /** The positions the user holds, the one set last at the end, each with its men, the first one first. Never an empty order. */
+  set: { position: Position; men: PlayerId[] }[];
+  /**
+   * While something has not been told: the chart and the orders as the team knows them, who got his job
+   * back from an injury in the week just played, and the day of the first change.
+   */
+  before?: { chart: Team["depthChart"]; set: TeamOrders["set"]; returned: PlayerId[]; at: CalendarStamp };
 }
 
 /**
@@ -117,6 +130,11 @@ export interface PlayerMemory {
   injuredStarters: InjuredStarter[];
   /** Each current starter's weeks in the job, by `team/position/player`. */
   weeksInJob: Record<string, number>;
+  /**
+   * ADR-110: the lineups set by hand, by team id. Absent while no team has any, so a save in which
+   * nobody has set anything is unchanged.
+   */
+  orders?: Record<string, TeamOrders>;
   /** When each free agent became unsigned (first day seen without a team), by player id. */
   unsignedSince: Record<string, CalendarStamp>;
   /**

@@ -12,7 +12,12 @@
  *                          if larger; heavier in his deal's last year and the year before; a tagged man's at
  *                          least the tag's) times his leverage (his place in his position's talent, less off
  *                          its starting lineup, and his worth), his unhappiness and his volatility, less his
- *                          loyalty bond.
+ *                          loyalty bond, all by what he stands to win: the raise in prospect (`stakeOf`), how
+ *                          long ago he signed his deal himself (`signedShare`),
+ *                          whether his own team would give him a deal or a raise at all, which its league year
+ *                          has noted that morning, and how likely it is to talk before the first game, by last
+ *                          season's record and its course (`tableChance`). Next to nobody gives up his summer
+ *                          for next to nothing.
  *                          One who takes it holds in (reports, does not
  *                          practice) or holds out (stays away), weighing what staying away would cost him
  *                          (`holdoutChance`: camp's fines, a free agent's preseason pay, the bonus his team
@@ -21,9 +26,11 @@
  *                          reporting). A holdout under contract loses the season's accrued credit
  *                          (`accruedLost`). Camp stances are public (`PLAYER_STANCE_TAKEN`).
  *   each week's end        of camp and the preseason: his team answers (GM, `STANCE_ANSWERED`, decided by its
- *                          computer staff until the game host has the screens, §13): it extends him at his
- *                          price, which the league year's step does earlier the same day
- *                          (`stanceExtensions`), shops him (`stanceShopChance`, with the trade market on, whose
+ *                          computer staff until the game host has the screens, §13): once it comes to the table
+ *                          (`tableChance`: sooner the more it won last season) it extends him at his price, or
+ *                          raises this season's pay when it would start him but not buy his next years
+ *                          (`raiseOffered`, `raiseWanted`), which the league year's step does earlier the same day
+ *                          (`stanceExtensions`); else it shops him (`stanceShopChance`, with the trade market on, whose
  *                          list he is then on for less, `requests.ts` `onTheBlock`), or waits. Shopping stands.
  *                          A holdout's fines add up, and a man not extended may give in (`giveInChance`, rising
  *                          with the fines paid and as the first game nears). A president's taking the talks over
@@ -59,6 +66,7 @@
 import {
   attrId, compareStamps, createRng, getAttr, playerId, teamId,
   type CalendarStamp, type FranchiseEvent, type LeagueRules, type NeedId, type PlayerContract, type PlayerState, type PlayerStance, type Position,
+  type StaffState, type Team, type TeamDirection,
 } from "@ff/contracts";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
 import { isDay } from "../season/people.js";
@@ -78,6 +86,7 @@ import { moneyScore } from "./needs.js";
 import { CAMP_STANCE, SEASON_HOLDOUT, WEEKLY_MOOD } from "./rates.js";
 import { stageWeight } from "./stage.js";
 import { readBook, type Book } from "./book.js";
+import { pastRecords } from "../staff/world.js";
 
 export const STANCE_STREAM = "franchise:personality:stance";
 
@@ -151,12 +160,26 @@ export const isTagDeal = (c: PlayerContract): boolean => c.kind === "FRANCHISE_T
 /**
  * §3, §4: the chance he takes a camp stance on the reporting day (`CAMP_STANCE.take`). `grievance` is his money
  * grievance, weighted (0 and up); `leverage` his place in his position's talent, less off the starting lineup
- * and for a worth below the league's yardstick (0 to 1); `mood` -100 to 100; `bond` his loyalty bond, weighted.
+ * and for a worth below the league's yardstick (0 to 1); `mood` -100 to 100; `bond` his loyalty bond, weighted;
+ * `stake` what he stands to win (0 to 1, `stakeOf`), a share of the whole.
  */
-export function campStanceChance(x: { grievance: number; leverage: number; mood: number; volatility: number; bond: number }): number {
+export function campStanceChance(x: { grievance: number; leverage: number; mood: number; volatility: number; bond: number; stake: number }): number {
   const T = CAMP_STANCE.take;
-  return logistic(T.base + T.grievance * x.grievance * x.leverage + T.mood * Math.max(0, -x.mood) / 100
+  return clamp(x.stake, 0, 1) * logistic(T.base + T.grievance * x.grievance * x.leverage + T.mood * Math.max(0, -x.mood) / 100
     + T.volatility * (x.volatility - 50) / 50 - T.bond * Math.max(0, x.bond));
+}
+
+/** §3 (step 9): what a man stands to win by a stance, 0 to 1: the raise in prospect, his worth over what his deal pays him a year, against the league's yardstick for worth. */
+export const stakeOf = (worth: number, pay: number, scale: number): number => clamp((worth - pay) / Math.max(1, scale), 0, 1);
+
+/**
+ * §3 (step 9, `CAMP_STANCE.take.signed`): how much of it counts on a deal he signed as a veteran, by the seasons he has
+ * played under it: he agreed to it himself. All of it on a rookie deal, whose pay the draft set, and on a tag, which he
+ * never asked for.
+ */
+export function signedShare(deal: Pick<PlayerContract, "kind" | "signedAt">, season: number): number {
+  if (deal.kind === "ROOKIE" || deal.kind === "FRANCHISE_TAG" || deal.kind === "TRANSITION_TAG") return 1;
+  return CAMP_STANCE.take.signed[Math.max(0, season - decisionSeason(deal.signedAt) - 1)] ?? 1;
 }
 
 /**
@@ -180,6 +203,37 @@ export function giveInChance(x: { finesShare: number; campGone: number }): numbe
 export function stanceLimit(value: number, weeks: number): number {
   const E = CAMP_STANCE.extend;
   return value * (1 + Math.min(E.most, E.stretch * Math.max(0, weeks)));
+}
+
+/** His volatility, 1 to 99; the typical man's when he has no rating. */
+export const volatilityOf = (p: PlayerState): number => getAttr(p.attributes.values, attrId("volatility"), WEEKLY_MOOD.typicalVolatility);
+
+/** §4, `CAMP_STANCE.table`: the chance his team comes to the table in a week. `won`: its share of last season's games won (a half when unknown); `direction`: the course it has set. */
+export function tableChance(x: { won: number; direction: TeamDirection | undefined }): number {
+  const T = CAMP_STANCE.table;
+  return logistic(T.base + T.record * (x.won - 0.5) + (x.direction === undefined ? 0 : T.course[x.direction]));
+}
+
+/** Each team's `tableChance` this season, by the record its people's careers keep of the last one. */
+export function tableReader(staff: readonly StaffState[] | undefined, season: number): (team: Team) => number {
+  const records = pastRecords(staff, season - 1, season);
+  return (team) => tableChance({ won: records.get(String(team.id))?.get(season - 1)?.share ?? 0.5, direction: team.direction });
+}
+
+/** Does his team come to the table this week (the league year's step, each week's end)? `chance` is its `tableChance`. */
+export const talksThisWeek = (seed: string, day: CalendarStamp, season: number, id: string, chance: number): boolean =>
+  createRng(seed, `${STANCE_STREAM}/table/${season}/${day.phase}/${day.week}/${id}`).next() < chance;
+
+/** §4, `CAMP_STANCE.raise`: the share of the gap between his ask and his pay a team offers a man it wants for this season alone, in the stance's `weeks`th week. */
+export function raiseOffered(x: { weeks: number; leverage: number }): number {
+  const R = CAMP_STANCE.raise;
+  return clamp(R.from + R.step * x.weeks + R.importance * (x.leverage - 0.5), 0, 1);
+}
+
+/** §4, `CAMP_STANCE.raise`: the least share of that gap he takes for coming back to work, in the stance's `weeks`th week. */
+export function raiseWanted(x: { weeks: number; volatility: number }): number {
+  const R = CAMP_STANCE.raise;
+  return clamp(R.want - R.ease * x.weeks + R.volatility * (x.volatility - 50) / 50, R.least, 1);
 }
 
 /** §4: the chance his team shops him this week rather than waits (`CAMP_STANCE.shop`). `importance` is his leverage, 0 to 1; `weeks` the weeks the stance has stood. */
@@ -367,7 +421,6 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
   const book = reporting || week > 0 ? readBook(people, players, season) : undefined;
   let reader: ReturnType<typeof worthReader> | undefined;
   const worths = () => (reader ??= worthReader(book!, players));
-  const volatilityOf = (p: PlayerState) => getAttr(p.attributes.values, attrId("volatility"), WEEKLY_MOOD.typicalVolatility);
   const draw = (what: string) => createRng(ctx.seed, `${STANCE_STREAM}/${what}`).next();
 
   const end = (id: string, s: StanceMemory, how: Ending, bonusTaken = 0) => {
@@ -495,9 +548,14 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
   // Camp's reporting day: who takes a stance.
   if (reporting && book) {
     memory.stances ??= {};
+    // The men their own teams would give a deal or a raise, as the league year read them this morning; no list, no word of it.
+    const wanted = memory.wanted === undefined ? undefined : new Set(memory.wanted);
+    delete memory.wanted;
     const { worth: worthOf, scale } = worths();
+    const table = tableReader(people.staff, season);
     for (const team of people.teams) {
       const teamKey = String(team.id);
+      const talks = 1 - (1 - table(team)) ** campWeeks(rules); // that it comes to the table in some week before the first game
       const coach = headCoachOf(team.id, people.staff);
       for (const pid of team.roster) {
         const id = String(pid);
@@ -514,13 +572,19 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
         if (grievance <= 0) continue;
         const pos = p.bio.position;
         const starter = (team.depthChart[pos] ?? []).slice(0, STARTERS[pos]).some((x) => String(x) === id);
+        const tagged = isTagDeal(deal);
         // His standing and his worth at his position (§3).
         const leverage = (book.talentPlace.get(id) ?? 0) * (starter ? 1 : CAMP_STANCE.take.bench) * Math.min(1, worth / scale);
         const bond = loyaltyBond(p, book, season, lostCoachWeeks(memory, id, teamKey, coach === undefined ? undefined : String(coach.id)));
         const volatility = volatilityOf(p);
+        // A tagged man fights for the long deal the tag keeps from him, whatever this year pays; the rest for the raise in
+        // prospect, less on a deal he signed himself a season or two ago, and where his team can wait him out, or would give
+        // him nothing at all.
+        const least = CAMP_STANCE.take.unwanted;
+        const stake = tagged ? 1 : stakeOf(worth, apyOf(deal), scale) * signedShare(deal, season)
+          * (wanted === undefined ? 1 : least + (1 - least) * (wanted.has(id) ? talks : 0));
         const rng = createRng(ctx.seed, `${STANCE_STREAM}/camp/${season}/${id}`);
-        if (rng.next() >= campStanceChance({ grievance, leverage, mood: p.condition.morale, volatility, bond })) continue;
-        const tagged = isTagDeal(deal);
+        if (rng.next() >= campStanceChance({ grievance, leverage, mood: p.condition.morale, volatility, bond, stake })) continue;
         const accrued = seasonsIn(p, season) - (memory.accruedLost?.[id] ?? 0);
         const stance: PlayerStance = tagged || rng.next() < holdoutChance({
           volatility, grievance, costShare: holdoutCost(deal, season, rules), shortOfFreeAgency: accrued < CAMP_STANCE.freeAgencySeasons,

@@ -15,8 +15,9 @@
  * Coaches (thread "Saves keep coaching staff"): given the staff world, a save keeps every coach,
  * their contracts, each team's staff list and budget, and the staffs' views of each other (ADR-084).
  * `readSave` checks them and hands the world back, ready for the next carousel. The world's season
- * is not stored: it is the one after the last season on anyone's résumé (the carousel writes the
- * season just played onto résumés first), or the save's own season when no résumé has one.
+ * is not stored: it is the one after the last season on the résumé of any job still held (the
+ * carousel writes the season just played onto those first), or the save's own season when none has
+ * one. Ended jobs don't count: a midseason firing puts the season being played on them.
  *
  * Players' development (ADR-087 S1): a save made with development or injuries switched on keeps the
  * players as they are that day (rosters, depth charts, emergency signings, free agents), every event
@@ -36,9 +37,9 @@
 import {
   ATTRIBUTE_REGISTRY_V1, DEFAULT_LEAGUE_RULES, SAVE_FORMAT_VERSION, compareStamps, stampToString,
   type CalendarStamp, type DeadMoneyCharge, type FranchiseEventEnvelope, type LeagueRules, type PlayerContract, type PlayerState, type RelationshipView,
-  type SaveFile, type SeasonRecord, type SeasonState, type StaffMeeting, type StorylineState,
+  type SaveFile, type SeasonRecord, type SeasonState, type StaffMeeting, type StorylineState, type TeamId,
 } from "@ff/contracts";
-import type { StaffWorld } from "../staff/world.js";
+import { currentJob, type StaffWorld } from "../staff/world.js";
 import { peopleFromSave } from "../draft/steps.js";
 import { bookForSave, isEmptyBook, type TradeBook } from "../trades/book.js";
 import type { LeaguePeople } from "../season/people.js";
@@ -97,6 +98,8 @@ export interface MakeSaveInput {
   storylines?: readonly StorylineState[];
   /** ADR-100 S2: the league's finished seasons, oldest first. Absent, none. */
   seasons?: readonly SeasonRecord[];
+  /** ADR-098 H4: the player's franchise, written as given. Absent, the save has none. */
+  campaign?: NonNullable<SaveFile["campaign"]>;
 }
 
 export function makeSave(input: MakeSaveInput): SaveFile {
@@ -138,6 +141,7 @@ export function makeSave(input: MakeSaveInput): SaveFile {
     },
     history: { seasons: [...(input.seasons ?? [])], transactions: [] },
     ...(input.playedWith ? { playedWith: input.playedWith } : {}),
+    ...(input.campaign ? { campaign: input.campaign } : {}),
   };
   // A save that would not load is a bug here, not a surprise later.
   readSave(save);
@@ -292,6 +296,10 @@ export function readSave(input: unknown): LoadedSave {
     }
   }
 
+  if (save.campaign !== undefined && (!isObject(save.campaign) || !teamIds.has(String(save.campaign.team)))) {
+    refuse(`its player's franchise is a team that does not exist (${String(save.campaign?.team)})`);
+  }
+
   const league: League = { seed: save.worldSeed, structure: w.league, teams: w.teams };
   const staff = w.staff.length === 0 && w.staffContracts === undefined && w.relationships === undefined
     ? undefined : readStaff(save);
@@ -370,6 +378,14 @@ export function readSave(input: unknown): LoadedSave {
   return { save, league, rules, ...(staff ? { staff } : {}), ...(development ? { development } : {}) };
 }
 
+/**
+ * The team whose head coach is the player, for the views (ADR-084 §3): its staff hold views of him,
+ * and its seated head coach holds and gets none. A rookie assistant (the training modes) works under
+ * a computer head coach, who holds views like any other, so no team is named then.
+ */
+const userTeamOf = (campaign: SaveFile["campaign"]): TeamId | undefined =>
+  campaign?.mode === "HEAD_COACH" ? campaign.team : undefined;
+
 /** The coaches: everyone once, every team's staff list theirs, every contract and view between real people. */
 function readStaff(save: SaveFile): NonNullable<LoadedSave["staff"]> {
   const w = save.world;
@@ -403,15 +419,18 @@ function readStaff(save: SaveFile): NonNullable<LoadedSave["staff"]> {
     if (!teamIds.has(String(c.team))) refuse(`coach ${String(c.staff)}'s contract is with a team that does not exist (${String(c.team)})`);
   }
 
-  // The season the staffs are set for: the one after the last season on any résumé.
+  // The season the staffs are set for: the one after the last season on any job still held. Only the
+  // carousel writes a season on those, the presidents' among them, who are never let go. A midseason
+  // firing writes the season being played on the jobs it ends, so ended jobs say nothing.
   let last = -Infinity;
-  for (const s of w.staff) for (const j of s.career) for (const x of j.seasons) last = Math.max(last, x.season);
+  for (const s of w.staff) for (const x of currentJob(s)?.seasons ?? []) last = Math.max(last, x.season);
   const season = last === -Infinity ? save.calendar.season : last + 1;
   if (season !== save.calendar.season && season !== save.calendar.season + 1) {
     refuse(`its coaches are set for ${season}, but its date is in ${save.calendar.season}`);
   }
   const world: StaffWorld = { season, teams: w.teams, staff: w.staff, contracts: w.staffContracts! };
   if (w.relationships === undefined) return { world };
-  try { checkViews(w.relationships, world); } catch (e) { refuse(`its coaches' views don't match their staffs (${(e as Error).message.replace(/^relationships: /, "")})`); }
+  const userTeam = userTeamOf(save.campaign);
+  try { checkViews(w.relationships, world, userTeam === undefined ? {} : { userTeam }); } catch (e) { refuse(`its coaches' views don't match their staffs (${(e as Error).message.replace(/^relationships: /, "")})`); }
   return { world, relationships: w.relationships };
 }

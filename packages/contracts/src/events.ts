@@ -1480,6 +1480,8 @@ export type FranchiseEventEnvelope = EventEnvelope<FranchiseEvent>;
  * for calibration, saves and franchise's own checks only. Filter them out before the news desk; the
  * UI never shows them and computer teams' decisions never read them. Fans, the news and other teams
  * learn of these changes only through perception (`PERCEPTION_UPDATED`).
+ * Exception (ADR-109 H12): that a man is healthy again, and who he is, is public. The host may read an `INJURY_HEALED`'s
+ * `player` and nothing else of it.
  */
 export const TRUTH_LAYER_EVENT_TYPES: readonly FranchiseEvent["type"][] = ["RATINGS_CHANGED", "INJURY_HEALED"];
 

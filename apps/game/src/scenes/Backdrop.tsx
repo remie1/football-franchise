@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { Pictures } from "../shell/settings.js";
+import { playsBigFilms } from "./plates.js";
 import type { Scene, SceneOptions } from "./Scene.js";
 import { useLook } from "./useLook.js";
 
@@ -16,10 +17,8 @@ export interface Stage {
 
 /** How long a place takes to fade in or out, in milliseconds (scenes.css). */
 const FADE = 900;
-/** The big films are AV1. A phone, or a browser that can't play those, gets the smaller H.264 ones. */
-const plays = (): boolean => document.createElement("video").canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably";
 
-export function Backdrop<S extends Stage>({ says, make, open, tune, bytes, pictures, still, hidden, over = false, behind = false, onStage }: {
+export function Backdrop<S extends Stage>({ says, make, open, tune, bytes, pictures, still, hidden, over = false, top = false, behind = false, onStage }: {
   says: string;
   /** A new stage on a new canvas. Throws without WebGL 2. */
   make: (canvas: HTMLCanvasElement, options: SceneOptions) => S;
@@ -33,6 +32,8 @@ export function Backdrop<S extends Stage>({ says, make, open, tune, bytes, pictu
   hidden: boolean;
   /** It comes up over a place that is already there, instead of out of the dark. */
   over?: boolean;
+  /** Of the places that lie over another, the one you are in. */
+  top?: boolean;
   /** Behind the menus. */
   behind?: boolean;
   /** The open stage; null when there is none to show; undefined when the open one is being let go. */
@@ -75,7 +76,7 @@ export function Backdrop<S extends Stage>({ says, make, open, tune, bytes, pictu
       else fail("the graphics context was lost");
     });
     try {
-      const made = (stage.current = make(canvas, { still, touch, small: touch || pictures === "LIGHT" || !plays() }));
+      const made = (stage.current = make(canvas, { still, touch, small: touch || pictures === "LIGHT" || !playsBigFilms() }));
       tuned.current(made);
       open(made, (n) => { had += n; if (live) setCome(Math.min(1, had / bytes)); }).then(() => {
         if (!live) return;
@@ -114,7 +115,7 @@ export function Backdrop<S extends Stage>({ says, make, open, tune, bytes, pictu
     );
   }
   return (
-    <div className={`room over ${ready && !hidden ? "up" : ""} ${behind ? "behind" : ""}`}>
+    <div className={`room over ${ready && !hidden ? "up" : ""} ${top ? "top" : ""} ${behind ? "behind" : ""}`}>
       <div ref={box} />
       {!hidden && !ready && <div className="room-wait">{bar}</div>}
     </div>

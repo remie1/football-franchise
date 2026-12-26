@@ -1,0 +1,180 @@
+# ADR-108: Game day at the Stadium: your game, play by play, from the top row
+
+- **Date:** 2026-12-26
+- **Proposed by:** Orchestrator, for `packages/contracts`, `packages/host`, `apps/game` (`ui-layout`) and
+  `assets/scenes`. Thread "Plan the visual game design".
+- **Status:** ACCEPTED. The owner was shown one play in the look below and then typed "Yes, make contracts edit H9"
+  (2026-12-26 02:41Z, this thread). H9 is in, the host fills it, and the Stadium is in the game.
+- **The look, as shown to the owner:** https://claude.ai/artifact/7RmnbQ1oHV92R7uxm2aYvt (the plan:
+  https://claude.ai/artifact/8ArqribrqBTNva1hhicib7)
+- This is step 3 of ADR-106 and step S3 of ADR-098.
+
+> Phase note: no engine or play code changes, and no number of the simulation changes. The host hands over more
+> of what it already plays.
+
+## Provenance of factual claims
+
+| Claim | Source | Kind |
+|---|---|---|
+| The owner picked the top row (with the tunnel) for the Stadium | card, 2026-12-25 13:31Z, this thread | COMPUTED (read) |
+| ADR-098 lists a game, "today's `ff-game` file shape", among the views, and says no view carries a player rating | ADR-098 §4 and H2 | COMPUTED (read) |
+| An `ff-game` file carries every die, target and rating id the game used: 32,540 `CHECK`s in 12 games | 12 exported games, seeds `harbor-*` | COMPUTED |
+| A game is about 136 scrimmage plays, 19 punts, 15 kickoffs and 14 placekicks; its raw events are about 3.5 MB | the same 12 games | COMPUTED |
+| Every scrimmage play already says where all 22 men stand at the snap | `PLAY_START.snap` (ADR-090), present on 1,636 of 1,636 plays of the 12 games | COMPUTED |
+| The season runner already hands each played game's events to its caller | `RealSeasonInput.onGame`, `calibration/src/season/realSeason.ts` | COMPUTED (read) |
+| The words for how open a receiver is, and their bounds | `docs/design/match-engine.md` §8.4 | COMPUTED (read) |
+| A `GamePlay`'s score, clock, spot, down, catches, runs, sacks and interceptions agree with the box score | 84 exported games (72 `legacy`, 6 `pocket-1.s6l`, 6 `pocket-1.s7l`), 16,274 plays; held by `packages/host/test/film.test.ts` | COMPUTED |
+| A filmed game is about 0.7 MB as JSON and 2 MB in memory, and takes about 10 ms to make | the same games | COMPUTED |
+| Every play of those games can be staged, and ends where its film says | 16,274 plays; in about 1 of 100 two men stand in one place for a moment or a man runs faster than a man can | COMPUTED |
+| A game watched whole takes 46 to 58 minutes; its big plays alone (D5), 23 to 41 of them, 6 to 12 | 9 games of the host's own league, seeds `iron-0`, `iron-5`, `iron-9` | COMPUTED |
+| The Stadium's pictures are 8 files, 7,241,568 bytes; 5,054,700 of them come before the first play, 1,952,079 on a phone | `assets/scenes/stadium.json` | COMPUTED |
+| How the men move between those facts, the camera, the crowd | made by eye in the study | CHOSEN, by eye |
+| Twenty yards make a gain a big play | - | CHOSEN, by judgment |
+
+## 1. Need
+
+Game day is where the franchise is won or lost, and today the playable game shows a score. The Stadium shows
+your game being played: the field from the top row, 22 men doing what the engine says they did, and what TV
+puts over it. For that the screens need the played game, and no view hands it over yet.
+
+## 2. Contracts edit H9 (the owner's typed yes, 2026-12-26 02:41Z)
+
+All of it facts anybody in the stands could have seen, plus your own side's call. No dice, no targets, no
+ratings, no openness number (ADR-098 §4). Additions only, in `contracts/src/host.ts`.
+
+**H9a. A window for a played game.** `VIEW` gets the window `GAME`, with a game's id, or none for your last one.
+It answers with a `GameView`: the game (`LeagueGame`), both squads that day (name, position, shirt number, height,
+weight, skin tone), every play in order, the drives, the points of each quarter, and the box score
+(`PlayerGameLine`, ADR-100 S3).
+
+A play (`GamePlay`) has:
+
+- its kind: run, pass, punt, kickoff, field goal, extra point; and from scrimmage its number, from 1, the same as
+  `CallPrompt.play` (a kick has none);
+- how it starts: quarter, clock, down, distance, the spot, who has the ball, the score;
+- both calls in plain football words: concept and formation; coverage, front, personnel and the call's tags. A
+  screen shows the other side's call only when the play is over;
+- where all 22 stand at the snap (`SnapPicture`, ADR-090) and what each was sent to do, as film shows it afterwards
+  (`PlayJob`): a route, a block, a rush, a man or a zone to cover. The league names only the kicker and the
+  returner on a kick;
+- on your own offense, the order the quarterback reads his receivers in (part of your own call) and whom he looks
+  at when. The other side's order and looks are never sent;
+- what happened, in order (`PlayBeat`), with its second after the snap up to the throw, the sack or the run:
+  - before the ball is gone: a receiver held up at the line, how open he is in the engine's five words (no window,
+    covered, tight window, open, wide open), the pocket's state, a rusher loose (how, past whom, and how close he is,
+    in seconds), the quarterback's moves in the pocket and out of it, a hit on him, the sack;
+  - the throw: to whom, what kind of ball, and whether it was on the money, catchable or off; or thrown away, and why;
+  - what became of it: caught, dropped, out of reach, broken up, tipped, picked off;
+  - the runner: who has the ball and through which gap, every block and how it went, a defender outrun, a missed
+    tackle, nobody left in front of him, the tackle;
+  - the kick and its return;
+- how it ends: yards on the field, where the ball is then, clock, score, and whether the ball was lost.
+
+**H9b. The plays travel with a call prompt.** `CallPrompt` gets an optional `played`: the plays since the last
+prompt, in the same shape. While the game waits for your call (ADR-098 §6.2) the host cannot answer a `VIEW`, so
+the prompt has to bring them.
+
+**H9c. A group for a call.** `CallOption` gets an optional `group`, a heading in plain words ("Run", "Play
+action"), because a legal offensive call is one of dozens.
+
+H9b and H9c are for step S4 (the human play-caller). They were agreed with the thread that builds it.
+
+## 3. The design
+
+**D1. One seat.** The camera is the real photo's own camera, in the top row. It turns and zooms like a TV camera
+on a tripod and never leaves its seat, so the stadium stays a photograph.
+
+**D2. The field is a true football field**, painted by code on the photo's grass in the home team's colors, with
+its mark at the middle. Your call is drawn on it before the snap.
+
+**D3. Twenty-two men in 3D, doing what the event stream says.** Everything that decides the play comes from its
+`PlayBeat`s: who is open, who is beaten, who misses, where it ends. Where a man runs between two of them is
+staging, and decides nothing.
+
+**D4. Broadcast look** (ADR-106's second look, `docs/design/art-style.md` §3): score strip, names over the men who
+matter now, a plate for the call and one for the result. The stadium's own light-bulb board shows the same score.
+
+**D5. At your pace.** Play, pause, slow motion, run it again, one play on, on to the next drive, on to the end; or
+big plays only: points, the ball lost, a try at a field goal, a gain of 20 yards or more. Dragging looks around, one
+key goes back to the TV camera. Any play that has been seen can be shown again, and then the game goes on where it
+stood.
+
+**D6. No spoilers.** From Advance until your game is over, no other place in the game says how it ended, and the
+league's other scores of that week are kept back with it. "Skip to the final score" is always there. Inside a play
+the line under the picture marks what has happened only once it has been seen. The franchise is saved when the final
+score is out; a page closed before that plays the same week again, which is the same game.
+
+**D7. Without WebGL 2, without its pictures, or with "still" pictures,** game day is the play log, the drives and the
+box score in the broadcast look; with "still" pictures the field is one click away. For everybody else those pages
+are.
+
+While your game is on you are at the Stadium: the other places cannot be opened, and leaving asks whether to stay
+or to skip to the final score.
+
+**D8. A place for your call.** The lower left, where the call's plate is: the coordinator's call in large, one key
+takes it, the other options one step behind, no time limit (ADR-098 §6.2, step S4).
+
+**D9. The host builds the plays, off the event stream alone** (`packages/host/src/film.ts`; Iron Rule 3). Where the
+stream has no event for a fact (a sack, a tackle, an interception) it is read as the box score reads it. The same
+function serves a call prompt's `played` (H9b), so it is exported and takes a game's events so far. Before a kickoff
+the `GAME` window could answer with both squads and no plays, which step S4 needs to dress the field.
+
+**D10. Your games of this sitting.** The host keeps your own played games in memory. A save holds none, so after a
+load the window says in plain words that the film was not kept.
+
+**D11. What the league does not keep yet, the host hands out:** shirt numbers by the NFL's rule (5-1-2), the numbers
+a position usually wears first, the same every time for the same squad; and a skin tone drawn by the man's id, alike
+at every position. A man with an `Appearance` keeps his own.
+
+**D12. The staging is the screens' own** (`apps/game/src/gameday/`), made from the film alone and without chance: the
+same play is staged alike every time. It runs in a worker of its own, two plays ahead.
+
+**D13. The pictures** are the photo with its painted field taken out, where the sun falls on it, how far away every
+seat is, the near goal posts cut out, a film of the people in front, and one player's body made by our own script:
+`assets/scenes/stadium.json` lists them, and the pack is `stadium-1.tar` in the project folder. The photo's camera
+was measured from its own lines (`gameday/look/stadium.ts`), so another photo needs that measured again.
+
+## 4. Rejected
+
+- *Handing the screens the event stream as it is* (today's `ff-game` shape). It names ratings and carries every
+  die, and each new field of the engine would reach the screens without anybody deciding it. A list of what is
+  told is safer than a list of what is left out.
+- *A free camera flying over the field.* It needs the whole stadium in 3D, which would look worse than the photo.
+- *A number for how open a man is.* The engine's five words say what the stands could see.
+
+## Conjoined mechanisms
+
+None that change a number: this ADR changes no simulation.
+
+## Findings, for the engine's owner
+
+The film and the box score differ in three places, each a rule of the box score's own. Nothing was changed there.
+
+- **One tackle in five is credited to nobody.** The box score reads the tackler off the last contest the runner lost
+  by the dice; a partial tackle or a hit he won by a few points still brings him down, and then no one gets it. The
+  film names the man who brought him down: 5,292 tackles over 72 games, 1,103 of them not in the box score. A sack
+  on a scramble has the same gap under the newer pocket rules. Unruled.
+- **A touchdown catch counts its yards past the goal line.** A route 15 yards deep from the 6 gives a 15-yard
+  touchdown in the box score, 6 on the film and in the drive. Unruled.
+- **A tackle is rolled, and may be credited, after a catch in the end zone.** The film stops at the catch. Unruled.
+
+## Implied scope
+
+- The men the league does not name on a kick (twenty of them) are staged with men of the squads and never named.
+  Coverage and return units come with ADR-104. Unruled.
+- Where the quarterback and the rushers stand, second by second, is in the stream of the newer pocket rules
+  (`POCKET_PLACES`) and not in H9. When those rules become the plain game's, the film should get it: a petition of
+  its own. Unruled.
+- Jersey numbers belong to the league. Until it keeps them, the host hands them out by the NFL's number rules, the
+  same every time for the same squad. A petition of its own. Unruled.
+- Weather and kickoff times are not in the league yet, so night and rain stay the player's own switches (ADR-107
+  D7). Unruled.
+- Watching another team's game, and keeping film in a save. Unruled.
+- Crowd and stadium sound. Unruled.
+- Every team plays in the same stadium, painted in its own colors. A stadium of its own for each city needs a photo
+  and a measured camera each. Unruled.
+
+## Inertness proof
+
+The host watches the games it already plays (`onGame`); the same seed gives the same season with and without it
+(a host test). The golden games are untouched.

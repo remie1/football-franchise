@@ -2,9 +2,11 @@
  * The home team's color on what is painted or worn in it. The pictures were made once, in one paint: green
  * steel in the office, green practice shirts, dark blue on game day. Before a picture or a film frame goes on
  * the graphics card, this finds the old paint by its tint and puts the team's color there, in the light that
- * fell on the old one. So every chip in the paint, every fold and every shadow stays.
+ * fell on the old one. So every chip in the paint, every fold and every shadow stays. After the paint come the
+ * signs: a name or a logo painted on something flat, in the light that falls there.
  */
 import { compile, type Program } from "./gl.js";
+import { homography, type Quad } from "./Scene.js";
 import { ROOM_VERTEX } from "./shaders.js";
 
 /** Red, green, blue as light (not as they are stored): 0 to 1. */
@@ -43,26 +45,61 @@ export function lightOf(hex: string): Light {
   }) as unknown as Light;
 }
 
-/** The paints of one picture, and the color they are to get. */
+/** Something painted on a flat thing in the picture, in the light that falls on it. */
+export interface Sign {
+  /** Clear where nothing is painted. */
+  art: HTMLCanvasElement;
+  /** Its corners in the picture. */
+  at: Quad;
+  /** How light the bare wall is in full light. */
+  old: number;
+  /** The least and the most light the sign takes on. */
+  least?: number;
+  most?: number;
+  /** How much of the wall it covers (1). */
+  strength?: number;
+}
+
+/** The paints of one picture, the color they are to get, and what is painted on it besides. */
 export interface Dress {
   paints: readonly Paint[];
   color: string;
+  /** How much of the height, from the top, is picture (1): a film may hold something else below, which stays as it came. */
+  part?: number;
+  signs?: readonly Sign[];
 }
-/** Undefined when there is nothing to paint or no color to paint it. */
-export function dress(paints: readonly Paint[] | undefined, color: string | undefined): Dress | undefined {
-  if (paints === undefined || paints.length === 0 || color === undefined || !/^#[0-9a-f]{6}$/i.test(color)) return undefined;
-  return { paints, color };
+/** Undefined when there is nothing to paint or no color to paint it, and no sign either. */
+export function dress(paints: readonly Paint[] | undefined, color: string | undefined, { part, signs }: Pick<Dress, "part" | "signs"> = {}): Dress | undefined {
+  const painted = paints !== undefined && paints.length > 0 && color !== undefined && /^#[0-9a-f]{6}$/i.test(color);
+  const signed = signs !== undefined && signs.length > 0;
+  if (!painted && !signed) return undefined;
+  return { paints: painted ? paints : [], color: painted ? color : "#000000", ...(part === undefined ? {} : { part }), ...(signed ? { signs } : {}) };
+}
+
+type Outline = NonNullable<Paint["outline"]>;
+/** The different outlines of a picture's paints, and which of them each paint goes by (-1: none, it goes everywhere). */
+export function outlinesOf(paints: readonly Paint[]): { outlines: Outline[]; channels: number[] } {
+  const outlines: Outline[] = [];
+  const channels = paints.map((p) => {
+    if (p.outline === undefined) return -1;
+    if (!outlines.includes(p.outline)) outlines.push(p.outline);
+    return outlines.indexOf(p.outline);
+  });
+  if (outlines.length > 3) throw new Error("the paints of one picture may have three different outlines at most");
+  return { outlines, channels };
 }
 
 export const PAINT_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 out vec4 o;
-uniform sampler2D uSrc, uWhere, uOver;       // the picture as it came; where the outlined paint can be; what is written over the picture
+uniform sampler2D uSrc, uWhere, uOver;       // the picture as it came; where the outlined paints can be; what is written over the picture
 uniform vec2 uTo;                            // the size of what is made
+uniform float uPart;                         // how much of its height, from the top, is picture
 uniform int uCount;
 uniform bool uOvered;
-uniform bool uBlue[4], uOutlined[4];
+uniform bool uBlue[4];
+uniform int uChannel[4];                     // the outline each paint goes by: the red, green or blue of uWhere; below zero, none
 uniform vec4 uOther[4], uWithin[4], uOld[4]; // the third color: none, all, all, none; its box; how light it is, from where to where it gets too light, and too dark
 uniform vec2 uRed[4], uBoth[4];              // red: all, none; red and the third color together: all, none (gray has 2)
 uniform vec3 uNew[4];
@@ -73,11 +110,11 @@ float light(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 
 void main() {
   ivec2 size = textureSize(uSrc, 0);
-  vec2 p = gl_FragCoord.xy / uTo;
+  vec2 p = gl_FragCoord.xy / uTo, q = vec2(p.x, p.y / uPart);   // q: in the picture, which boxes and outlines go by
   bool same = size == ivec2(uTo);
   vec3 c = same ? texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0).rgb : textureLod(uSrc, p, 0.).rgb, l = lin(c);
   bool some = false;
-  for (int i = 0; i < uCount; i++) some = some || all(greaterThanEqual(p, uWithin[i].xy)) && all(lessThanEqual(p, uWithin[i].zw));
+  for (int i = 0; i < uCount; i++) some = some || all(greaterThanEqual(q, uWithin[i].xy)) && all(lessThanEqual(q, uWithin[i].zw));
   if (some) {
     vec3 around = l * 2.;                    // pictures store color coarser than light, so the tint is read off the points around it too
     for (int i = 0; i < 4; i++) around += lin(textureLod(uSrc, p + (vec2(i % 2, i / 2) * 2. - 1.) * 1.5 / vec2(size), 0.).rgb);
@@ -85,11 +122,11 @@ void main() {
     float y = light(l), left = 1.;           // a point is one paint or another, never more than all of it
     for (int i = 0; i < uCount; i++) {
       vec4 b = uWithin[i], t = uOther[i], w = uOld[i];
-      if (any(lessThan(p, b.xy)) || any(greaterThan(p, b.zw))) continue;
+      if (any(lessThan(q, b.xy)) || any(greaterThan(q, b.zw))) continue;
       float own = max(uBlue[i] ? around.b : around.g, 1e-4), red = around.r / own, other = (uBlue[i] ? around.g : around.b) / own, e = y / w.x;
       float k = left * (1. - smoothstep(uRed[i].x, uRed[i].y, red)) * smoothstep(t.x, t.y, other) * (1. - smoothstep(t.z, t.w, other))
               * (1. - smoothstep(uBoth[i].x, uBoth[i].y, red + other)) * (1. - smoothstep(w.y, w.z, e)) * smoothstep(w.w * .5, w.w, light(around));
-      if (uOutlined[i]) k *= textureLod(uWhere, p, 0.).r;
+      if (uChannel[i] >= 0) k *= textureLod(uWhere, q, 0.)[uChannel[i]];
       left -= k;
       // The new color in the light that fell on the old one; in the sun it brightens toward white, as paint does, and the darkest keeps a little shine.
       vec3 n = uNew[i];
@@ -101,6 +138,48 @@ void main() {
   o = vec4(c, 1.);
 }`;
 
+/** The four corners of a sign, as a strip of two triangles. */
+const SIGN_VERTEX = `#version 300 es
+uniform vec2 uAt[4];
+uniform float uPart;
+void main() {
+  int i = gl_VertexID < 2 ? gl_VertexID : 5 - gl_VertexID;
+  gl_Position = vec4(uAt[i] * vec2(1., uPart) * 2. - 1., 0., 1.);
+}`;
+
+const SIGN_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+out vec4 o;
+uniform sampler2D uSrc, uArt;                // the picture as it came; the sign, premultiplied
+uniform vec2 uTo, uSoft;                     // the size of what is made; how far around a point its light is read for the soft half
+uniform float uPart, uOld, uLeast, uMost, uStrength;
+uniform mat3 uM;                             // from the picture onto the sign
+
+vec3 lin(vec3 c) { return c * (c * (c * .305306 + .682171) + .012523); }
+vec3 srgb(vec3 c) { return max(1.055 * pow(max(c, vec3(0.)), vec3(.4166667)) - .055, vec3(0.)); }
+float light(vec2 p) { return dot(lin(textureLod(uSrc, p, 0.).rgb), vec3(.2126, .7152, .0722)); }
+
+void main() {
+  vec2 p = gl_FragCoord.xy / uTo;
+  vec3 h = uM * vec3(p.x, p.y / uPart, 1.);
+  vec2 u = h.xy / h.z;
+  vec4 a = texture(uArt, u);
+  if (a.a <= 0. || any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) discard;
+  // Half the light of the point itself and half that of its surroundings, both as the picture came.
+  float soft = light(p) * 2.;
+  for (int i = 0; i < 8; i++) {
+    float t = float(i) * .7853982;
+    vec2 d = vec2(cos(t), sin(t)) * uSoft;
+    soft += light(p + d) * .75 + light(p + d * 2.) * .25;
+  }
+  float e = clamp(.5 * light(p) + .5 * soft / 10., uLeast * uOld, uMost * uOld) / uOld, k = a.a * uStrength;
+  vec3 c = lin(a.rgb / a.a) * e / (1. + max(e - 1., 0.) * .6);
+  o = vec4(srgb(c) * k, k);
+}`;
+
+/** How far the soft half of a sign's light reaches, as a part of the picture's width. */
+const SOFT = 0.0022;
 const MASK = [1024, 512] as const;
 
 /** Paints pictures on the graphics card: one pass from the picture as it came into the texture that is shown. */
@@ -110,7 +189,11 @@ export class Painter {
   private readonly source: WebGLTexture;
   private readonly over: WebGLTexture;
   private readonly white: WebGLTexture;
-  private readonly masks = new Map<NonNullable<Paint["outline"]>, WebGLTexture>();
+  private readonly masks = new Map<string, WebGLTexture>();
+  private readonly ids = new Map<Outline, number>();
+  private signer: Program | null = null;
+  private readonly arts = new Map<HTMLCanvasElement, WebGLTexture>();
+  private sharp: EXT_texture_filter_anisotropic | null = null;
 
   /** `corners` is the scene's empty vertex array. */
   constructor(private readonly gl: WebGL2RenderingContext, private readonly corners: WebGLVertexArrayObject) {
@@ -133,25 +216,101 @@ export class Painter {
     return texture;
   }
 
-  /** The outlines as white shapes on black, drawn once. */
-  private mask(outline: NonNullable<Paint["outline"]>): WebGLTexture {
-    let texture = this.masks.get(outline);
+  /** The outlines as shapes on black, drawn once for each set of them: the first in red, the second in green, the third in blue. One alone is white. */
+  private mask(outlines: readonly Outline[]): WebGLTexture {
+    const key = outlines.map((o) => this.ids.get(o) ?? this.ids.set(o, this.ids.size).get(o)!).join(",");
+    let texture = this.masks.get(key);
     if (texture !== undefined) return texture;
     const { gl } = this;
-    const canvas = document.createElement("canvas");
-    [canvas.width, canvas.height] = MASK;
-    const c = canvas.getContext("2d")!;
-    c.fillStyle = "#000";
-    c.fillRect(0, 0, canvas.width, canvas.height);
-    c.fillStyle = "#fff";
-    for (const shape of outline) {
-      c.beginPath();
-      for (const [x, y] of shape) c.lineTo(x * canvas.width, y * canvas.height);
-      c.fill();
+    const sheet = (fill: string): CanvasRenderingContext2D => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = MASK;
+      const c = canvas.getContext("2d")!;
+      c.fillStyle = fill;
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      return c;
+    };
+    const shapes = (outline: Outline): HTMLCanvasElement => {
+      const c = sheet("#000");
+      c.fillStyle = "#fff";
+      for (const shape of outline) {
+        c.beginPath();
+        for (const [x, y] of shape) c.lineTo(x * MASK[0], y * MASK[1]);
+        c.fill();
+      }
+      return c.canvas;
+    };
+    let canvas = shapes(outlines[0]!);
+    if (outlines.length > 1) {
+      const all = sheet("#000");
+      outlines.forEach((outline, i) => {
+        const one = shapes(outline).getContext("2d")!;
+        one.globalCompositeOperation = "multiply";
+        one.fillStyle = ["#f00", "#0f0", "#00f"][i]!;
+        one.fillRect(0, 0, MASK[0], MASK[1]);
+        all.globalCompositeOperation = "lighter";
+        all.drawImage(one.canvas, 0, 0);
+      });
+      canvas = all.canvas;
     }
-    this.masks.set(outline, (texture = this.texture()));
+    this.masks.set(key, (texture = this.texture()));
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     return texture;
+  }
+
+  /** A sign's picture as a texture, made once for as long as it is kept. */
+  private art(canvas: HTMLCanvasElement): WebGLTexture {
+    let texture = this.arts.get(canvas);
+    if (texture !== undefined) return texture;
+    const { gl } = this;
+    this.arts.set(canvas, (texture = this.texture()));
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.sharp ??= gl.getExtension("EXT_texture_filter_anisotropic");
+    if (this.sharp !== null) gl.texParameteri(gl.TEXTURE_2D, this.sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    return texture;
+  }
+
+  /** Let go of every sign's texture but those of these canvases. */
+  keep(arts: readonly HTMLCanvasElement[]): void {
+    for (const [canvas, texture] of this.arts) {
+      if (arts.includes(canvas)) continue;
+      this.gl.deleteTexture(texture);
+      this.arts.delete(canvas);
+    }
+  }
+
+  /** Paint the signs on the picture that is bound to the frame buffer, `wide` by `high`, in the light of the source. */
+  private signs(signs: readonly Sign[], wide: number, high: number, part: number): void {
+    const { gl } = this;
+    this.signer ??= compile(gl, SIGN_VERTEX, SIGN_FRAGMENT);
+    const { program, at } = this.signer;
+    gl.useProgram(program);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1i(at.uSrc ?? null, 0);
+    gl.uniform1i(at.uArt ?? null, 1);
+    gl.uniform2f(at.uTo ?? null, wide, high);
+    gl.uniform2f(at.uSoft ?? null, SOFT, (SOFT * wide) / high);
+    gl.uniform1f(at.uPart ?? null, part);
+    for (const sign of signs) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.art(sign.art));   // making one binds it to the unit that is active
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.source);
+      const m = homography(sign.at, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      gl.uniformMatrix3fv(at.uM ?? null, false, [0, 1, 2].flatMap((c) => m.map((r) => r[c]!)));
+      gl.uniform2fv(at.uAt ?? null, sign.at.flatMap((p) => [...p]));
+      gl.uniform1f(at.uOld ?? null, sign.old);
+      gl.uniform1f(at.uLeast ?? null, sign.least ?? 0);
+      gl.uniform1f(at.uMost ?? null, sign.most ?? 1.6);
+      gl.uniform1f(at.uStrength ?? null, sign.strength ?? 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.disable(gl.BLEND);
   }
 
   /** Give `into` the size `wide` by `high` and draw `src` into it, painted, with `over` written on top. Mipmaps are the caller's. */
@@ -159,8 +318,8 @@ export class Painter {
     const { gl } = this;
     const paints = dress?.paints ?? [];
     gl.activeTexture(gl.TEXTURE0);
-    const outline = paints.find((p) => p.outline !== undefined)?.outline;
-    const where = outline === undefined ? this.white : this.mask(outline);
+    const { outlines, channels } = outlinesOf(paints);
+    const where = outlines.length === 0 ? this.white : this.mask(outlines);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.bindTexture(gl.TEXTURE_2D, this.source);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
@@ -189,13 +348,14 @@ export class Painter {
     gl.uniform1i(u.uWhere ?? null, 1);
     gl.uniform1i(u.uOver ?? null, 2);
     gl.uniform2f(u.uTo ?? null, wide, high);
+    gl.uniform1f(u.uPart ?? null, dress?.part ?? 1);
     gl.uniform1i(u.uOvered ?? null, over === undefined ? 0 : 1);
     gl.uniform1i(u.uCount ?? null, paints.length);
-    if (dress !== undefined) {
+    if (dress !== undefined && paints.length > 0) {
       const color = lightOf(dress.color);
       const gray = color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
       gl.uniform1iv(u.uBlue ?? null, paints.map((p) => (p.of === "blue" ? 1 : 0)));
-      gl.uniform1iv(u.uOutlined ?? null, paints.map((p) => (p.outline === undefined ? 0 : 1)));
+      gl.uniform1iv(u.uChannel ?? null, channels);
       gl.uniform2fv(u.uRed ?? null, paints.flatMap((p) => [...p.red]));
       gl.uniform4fv(u.uOther ?? null, paints.flatMap((p) => [...p.other]));
       gl.uniform4fv(u.uWithin ?? null, paints.flatMap((p) => [...(p.within ?? [0, 0, 1, 1])]));
@@ -208,12 +368,15 @@ export class Painter {
       }));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (dress?.signs !== undefined) this.signs(dress.signs, wide, high, dress.part ?? 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   free(): void {
     const { gl } = this;
     gl.deleteProgram(this.program.program);
+    if (this.signer !== null) gl.deleteProgram(this.signer.program);
+    this.keep([]);
     gl.deleteFramebuffer(this.frame);
     for (const t of [this.source, this.over, this.white, ...this.masks.values()]) gl.deleteTexture(t);
     this.masks.clear();

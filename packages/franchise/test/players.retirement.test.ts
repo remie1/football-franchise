@@ -106,10 +106,10 @@ describe("the option (§12.1)", () => {
 
   it("adds the retire step only with choice, between the week step and the unsigned rule's", () => {
     const steps = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).map((s) => s.id);
-    expect(steps({ injuries: true })).toEqual(["players:week", "players:unsigned"]);
-    expect(steps({ injuries: true, retirement: "unsigned" })).toEqual(["players:week", "players:unsigned"]);
-    expect(steps({ injuries: true, retirement: "choice" })).toEqual(["players:week", "players:retire", "players:unsigned"]);
-    expect(steps({ development: true, retirement: "choice" })).toEqual(["players:week", "players:retire", "players:unsigned"]);
+    expect(steps({ injuries: true })).toEqual(["players:orders", "players:week", "players:unsigned"]);
+    expect(steps({ injuries: true, retirement: "unsigned" })).toEqual(["players:orders", "players:week", "players:unsigned"]);
+    expect(steps({ injuries: true, retirement: "choice" })).toEqual(["players:orders", "players:week", "players:retire", "players:unsigned"]);
+    expect(steps({ development: true, retirement: "choice" })).toEqual(["players:orders", "players:week", "players:retire", "players:unsigned"]);
     expect(steps({ retirement: "choice" })).toEqual([]);
   });
 
@@ -118,7 +118,7 @@ describe("the option (§12.1)", () => {
       day: { season: WORLD_SEASON, phase: "REGULAR_SEASON", week: 3, day: 7 }, season: WORLD_SEASON, seed: "retire-week", rules: RULES, games: [],
       state: { season: WORLD_SEASON, schedule: { season: WORLD_SEASON, games: [], byes: [] }, results: [], standings: [] },
     });
-    const switches = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config)[0]!.run(startingPeople(), ctx())!.people.playerMemory!.switches;
+    const switches = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).find((s) => s.id === "players:week")!.run(startingPeople(), ctx())!.people.playerMemory!.switches;
     expect(switches({ injuries: true, retirement: "choice" })).toStrictEqual({ development: false, injuries: true, retirement: "choice" });
     expect(switches({ injuries: true, retirement: "unsigned" })).toStrictEqual({ development: false, injuries: true });
     expect(switches({ development: true, injuries: true, aging: "ability", injuryRisk: "spot", retirement: "choice" }))
@@ -502,7 +502,7 @@ describe("test 4: the moments (§12.4.6)", () => {
       }
       // Another day of the same week: nothing.
       const other = { ...at, day: at.day === 7 ? 6 : at.day + 1 };
-      expect(playerSteps({ injuries: true, retirement: "choice" })[1]!.run(people, ctx(other))).toBeUndefined();
+      expect(playerSteps({ injuries: true, retirement: "choice" })[2]!.run(people, ctx(other))).toBeUndefined();
     }
   });
 

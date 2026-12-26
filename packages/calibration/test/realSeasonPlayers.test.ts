@@ -11,8 +11,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isTruthLayerEvent, type CalendarStamp, type GameParticipation } from "@ff/contracts";
+import { isTruthLayerEvent, teamId, type CalendarStamp, type GameParticipation, type MatchEvent, type PlayStartSnap, type TeamId } from "@ff/contracts";
+import type { SpecialTeamsPersonnel } from "@ff/engine";
 import { buildLeague, buildStaff } from "@ff/franchise";
+import { nextLineup } from "../src/league/snapshot.js";
 import { peopleResolver, reservePool, runRealSeason } from "../src/season/realSeason.js";
 import { buildGeneratedLeague } from "../src/season/generatedLeague.js";
 import { forSwitches, readStandInFile, rolledVolatility } from "../src/season/standInLeague.js";
@@ -42,7 +44,15 @@ const players = { development: true, injuries: true } as const;
 const week = (n: number): CalendarStamp => ({ season, phase: "REGULAR_SEASON", week: n, day: 7 });
 
 describe("a real-sim season with the players' switches on", () => {
-  const straight = runRealSeason({ seed, season, players, staff, stopAfter: week(2), officiating: { kind: "NEW" } });
+  const week2: { events: readonly { readonly event: MatchEvent }[]; home: TeamId; away: TeamId; kicking: Map<TeamId, SpecialTeamsPersonnel> }[] = [];
+  const straight = runRealSeason({
+    seed, season, players, staff, stopAfter: week(2), officiating: { kind: "NEW" },
+    onGame: ({ events }, game, { home, away }) => {
+      if (game.at.week !== 2) return;
+      week2.push({ events, home: home.team, away: away.team, kicking: new Map([home, away].map((s) => [s.team, s.specialTeams])) });
+    },
+  });
+  const first = runRealSeason({ seed, season, players, staff, stopAfter: week(1), officiating: { kind: "NEW" } });
 
   it("plays its games, grows and hurts players, and labels the players' steps' events", () => {
     const types = new Set(straight.run.events.map((e) => e.event.type));
@@ -66,8 +76,32 @@ describe("a real-sim season with the players' switches on", () => {
     for (const position of ["K", "P", "LS"]) expect(pool.some((p) => p.bio.position === position), position).toBe(true);
   });
 
+  it("says after week 1 who takes the field for every team in its week-2 game (nextLineup, ADR-109)", () => {
+    // The eleven a side sends out the most, from the plays' own snap pictures: three receivers with a tight end and a back; the nickel.
+    expect(week2.length).toBeGreaterThan(10);
+    for (const { events, home, away, kicking } of week2) {
+      for (const side of [home, away]) {
+        const team = first.run.people!.teams.find((t) => t.id === side)!;
+        const picks = nextLineup(team, first.run.people!.players);
+        for (const [unit, has] of [["OFFENSE", true], ["DEFENSE", false]] as const) {
+          const packages = new Map<string, number>();
+          for (const { event } of events) {
+            if (event.type !== "PLAY_START") continue;
+            const { offense, snap } = event.payload as PlayStartSnap & { readonly offense?: { readonly team: TeamId } };
+            if (snap === undefined || (offense?.team === side) !== has) continue;
+            const eleven = snap[has ? "offense" : "defense"].map((m) => String(m.player)).sort().join(" ");
+            packages.set(eleven, (packages.get(eleven) ?? 0) + 1);
+          }
+          const most = [...packages].sort((x, y) => y[1] - x[1])[0]![0];
+          expect(picks.filter((p) => p.unit === unit).map((p) => String(p.player)).sort().join(" "), `${String(side)} ${unit}`).toBe(most);
+        }
+        const { kicker, punter, returner } = kicking.get(side)!;
+        expect(picks.filter((p) => p.unit === "SPECIAL_TEAMS").map((p) => p.player), String(side)).toEqual([kicker, punter, returner]);
+      }
+    }
+  });
+
   it("carried on from week 1 with the people, the steps' events, the day and the crews, gives the straight run, crews included", () => {
-    const first = runRealSeason({ seed, season, players, staff, stopAfter: week(1), officiating: { kind: "NEW" } });
     const second = runRealSeason({
       seed, season, players, staff, stopAfter: week(2), resumeFrom: first.run.state,
       resume: { people: first.run.people!, events: first.run.stepEvents!.map((e) => e.envelope), through: first.run.calendar },
@@ -93,6 +127,31 @@ describe("a real-sim season with the players' switches on", () => {
     // Seated at rest, the views drift nowhere; only the GM and head coach's weekly arguments move them (ADR-094 §6).
     const causes = new Set(coached.run.events.flatMap((e) => (e.event.type === "RELATIONSHIP_CHANGED" ? [e.event.payload.cause] : [])));
     for (const c of causes) expect(["POLITE_DISAGREEMENT", "OPEN_ARGUMENT", "OVERRULED_ON_COURSE"]).toContain(c);
+  });
+
+  it("knows the user's team (ADR-109): views of him, none of the head coach he stands in for, and carried on only when told again", () => {
+    const userTeam = base.teams[0]!.id;
+    const coaching = () => ({ world: buildStaff(base, { firstSeason: season, historySeasons: 0, lineups: true }).world });
+    const whole = runRealSeason({ seed, season, players, coaching: coaching(), userTeam, stopAfter: week(2) });
+    const views = whole.run.people!.coaching!.relationships!;
+    const mine = whole.run.people!.coaching!.world.staff.filter((s) => s.teamId === userTeam);
+    const hc = mine.find((s) => s.role === "HEAD_COACH")!.id;
+    const holders = views.filter((v) => "user" in v.of).map((v) => String(v.from)).sort();
+    expect(holders).toEqual(mine.filter((s) => s.id !== hc && ["OC", "DC", "STC", "GM"].includes(s.role)).map((s) => String(s.id)).sort());
+    expect(views.some((v) => v.from === hc || ("staff" in v.of && v.of.staff === hc))).toBe(false);
+
+    const stopped = runRealSeason({ seed, season, players, coaching: coaching(), userTeam, stopAfter: week(1) });
+    const carried = runRealSeason({
+      seed, season, players, userTeam, stopAfter: week(2), resumeFrom: stopped.run.state,
+      resume: { people: stopped.run.people!, events: stopped.run.stepEvents!.map((e) => e.envelope), through: stopped.run.calendar },
+    });
+    expect(JSON.stringify(carried.run.events)).toBe(JSON.stringify(whole.run.events));
+    expect(JSON.stringify(carried.run.people)).toBe(JSON.stringify(whole.run.people));
+  });
+
+  it("refuses a user team without the players' switches, and one that is not in the league", () => {
+    expect(() => runRealSeason({ seed, season, userTeam: base.teams[0]!.id })).toThrow(/a user team needs the players' switches/);
+    expect(() => runRealSeason({ seed, season, players, userTeam: teamId("NOPE") })).toThrow(/user team NOPE is not in this league/);
   });
 
   it("refuses the flat league, which has no squads", () => {

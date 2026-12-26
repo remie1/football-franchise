@@ -238,7 +238,7 @@ describe("test 1: no position (§12.2.7)", () => {
     // On the position path his listed side decides: listed CB, he gets no offensive share.
     expect(playerWeeks(listedCb, b.ctx, b.reports).get(id)!.playShare).toBe(0);
     // The whole week through the players' steps (coordinator and share included).
-    const [step] = playerSteps({ development: true, ...ABILITY });
+    const step = playerSteps({ development: true, ...ABILITY }).find((s) => s.id === "players:week");
     const ra = step!.run(listedWr, a.ctx)!, rb = step!.run(listedCb, b.ctx)!;
     const after = (r: { people: LeaguePeople }) => grown(r.people.players.find((p) => String(p.bio.id) === id)!);
     expect(after(rb)).toEqual(after(ra));
@@ -633,7 +633,7 @@ describe("the options (§12.1)", () => {
     const people = startingPeople();
     const day: CalendarStamp = { season: 2027, phase: "TRAINING_CAMP", week: 1, day: 7 };
     const ctx: DayStepContext = { day, season: 2027, seed: "memory", rules: RULES, state: { season: 2027, schedule: { season: 2027, games: [], byes: [] }, results: [], standings: [] }, games: [] };
-    const memoryOf = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config)[0]!.run(people, ctx)!.people.playerMemory!.switches;
+    const memoryOf = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).find((s) => s.id === "players:week")!.run(people, ctx)!.people.playerMemory!.switches;
     expect(Object.keys(memoryOf({ development: true, injuries: true })!)).toEqual(["development", "injuries"]);
     expect(memoryOf({ development: true, injuries: false, aging: "position" })).toStrictEqual({ development: true, injuries: false });
     expect(memoryOf({ development: true, injuries: false, ...ABILITY })).toStrictEqual({ development: true, injuries: false, aging: "ability" });
@@ -1030,7 +1030,7 @@ describe("a lasting mark on the ability path (§12.2.1, 'Leaving SKILL')", () =>
     };
     const hurt = (kind: string): LeaguePeople => ({ ...start, players: start.players.map((p) => (String(p.bio.id) === id ? torn(p, kind, since) : p)) });
     const after = (config: Parameters<typeof playerSteps>[0], kind: string) =>
-      playerSteps(config)[0]!.run(hurt(kind), ctx)!.people.players.find((p) => String(p.bio.id) === id)!;
+      playerSteps(config).find((s) => s.id === "players:week")!.run(hurt(kind), ctx)!.people.players.find((p) => String(p.bio.id) === id)!;
     // Against a concussion of the same length (no lasting mark): the same week but for the mark.
     for (const [config, follows] of [[{ development: true, injuries: true, ...ABILITY }, ABILITY_FOLLOWS], [{ development: true, injuries: true }, FOLLOWS]] as const) {
       const marked = after(config, "acl"), plain = after(config, "concussion");

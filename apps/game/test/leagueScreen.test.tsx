@@ -84,12 +84,12 @@ describe("the frame around the places", () => {
   it("names the places and marks the one you are in", () => {
     const html = header(false);
     expect(html).toContain('<nav class="places" aria-label="Places"');
-    expect(html).toContain('<button aria-current="page">The League</button>');
+    expect(html).toContain('<button aria-current="page"><span class="the">The </span>League</button>');
     expect(html).toContain("<button>Office</button>");
   });
 
   it("holds the places and Advance while a week is played", () => {
-    expect(header(true).match(/disabled=""/g)).toHaveLength(2);
+    expect(header(true).match(/disabled=""/g)).toHaveLength(3);
     const foot = renderToStaticMarkup(createElement(Footer, {
       sky: { night: false, rain: false }, onSky: nothing, shut: true, error: null, playing: true, over: false, what: "Bye week",
       onAdvance: nothing, onSave: nothing, onSettings: nothing, onMainMenu: nothing,

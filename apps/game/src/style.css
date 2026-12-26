@@ -195,6 +195,9 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
 .rail-foot { margin-top: auto; }
 .window { padding: 24px 16px; max-width: 900px; min-width: 0; }
 .window .big { font-size: 1.25em; margin: 0; }
+/* a room of the Building on plain paper: as wide as the sheet it is made for */
+.room-page { max-width: 440px; }
+.office .room-page .sub { margin: 0 0 16px; color: var(--warm); }
 .duties { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .duties li { display: flex; gap: 12px; align-items: flex-start; }
 .duties li.locked { opacity: 0.6; }

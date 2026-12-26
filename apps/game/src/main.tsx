@@ -5,6 +5,8 @@ import { App } from "./App.js";
 import "./style.css";
 import "./scenes/scenes.css";
 import "./shell/league.css";
+import "./shell/stadium.css";
+import "./shell/rooms/rooms.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
