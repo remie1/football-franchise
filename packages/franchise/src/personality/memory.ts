@@ -132,6 +132,25 @@ export interface PersonalityMemory {
    * (`personalitySteps({ tolerances })`), so a save carries on under the same rule. Absent: today's.
    */
   publicStances?: Record<string, readonly PublicStance[]>;
+  /**
+   * ADR-105 §10.1 (its build step 7): each team's two units against their coordinators, by team id then seat, kept by the
+   * weekly step. Present (empty at first) when the players may go to their head coach about a coordinator
+   * (`personalitySteps({ complaints: true })`), so a save carries on under the same rule. Absent: today's.
+   */
+  units?: Record<string, Partial<Record<"OC" | "DC", UnitMemory>>>;
+}
+
+/** ADR-105 §10.1: one unit against its coordinator, this season. */
+export interface UnitMemory {
+  /** The coordinator, by staff id, and the season: a new man, or a new season, starts over. */
+  readonly coach: string;
+  readonly season: number;
+  /** The weekly readings in a row its acceptance of him has sat at `COMPLAINT.line` or below. */
+  readonly low: number;
+  /** Its leaders whose own moods have soured, by id, as last read. */
+  readonly leaders: readonly string[];
+  /** The week the head coach last answered them about him (absent: they have not gone this season). */
+  readonly answered?: number;
 }
 
 /** ADR-105 §8: a stance the league heard of, which other teams read a man's character by (`LEAGUE_CHARACTER.stances`). */

@@ -1,18 +1,20 @@
 /**
  * ADR-105 (players act on their moods): contracts edits B1 and B2, approved by the owner's typed yes of
  * 2026-12-25 ("Yes, make contracts edits B1 and B2"), at the note's build step 1 (§15, §16); and B6, by their
- * typed yes of the same day ("Yes to B6"), at step 2's second half.
+ * typed yes of the same day ("Yes to B6"), at step 2's second half; and B3, by their typed yes of 2026-12-26
+ * ("Yes, make contract edits B3 and B4."), at step 7.
  */
 import { describe, expect, it } from "vitest";
 import {
-  playerId, teamId,
-  type Authority, type CalendarStamp, type FranchiseEvent, type NeedId, type PlayerId, type PlayerStance, type ReserveEntry, type TeamId,
+  playerId, staffId, teamId,
+  type Authority, type CalendarStamp, type FranchiseEvent, type NeedId, type PlayerId, type PlayerStance, type ReserveEntry, type StaffId, type TeamId,
 } from "../src/index.js";
 import type { Is, OptionalKeys } from "./typePins.js";
 
 type Taken = Extract<FranchiseEvent, { type: "PLAYER_STANCE_TAKEN" }>["payload"];
 type Ended = Extract<FranchiseEvent, { type: "PLAYER_STANCE_ENDED" }>["payload"];
 type Answered = Extract<FranchiseEvent, { type: "STANCE_ANSWERED" }>["payload"];
+type Complaint = Extract<FranchiseEvent, { type: "UNIT_COMPLAINT" }>["payload"];
 
 const roundTrip = (e: FranchiseEvent) => expect(JSON.parse(JSON.stringify(e))).toEqual(e);
 
@@ -94,6 +96,26 @@ describe("B6: the reserve list's did-not-report kind (ADR-105 §4.1)", () => {
       true as Is<NonNullable<ReserveEntry["kind"]>, "DID_NOT_REPORT">,
       true as Is<OptionalKeys<ReserveEntry>, "returned" | "kind">,
       true as Is<Required<ReserveEntry>, { player: PlayerId; placed: CalendarStamp; returned: CalendarStamp; kind: "DID_NOT_REPORT" }>,
+    ];
+    expect(pins.every((p) => p)).toBe(true);
+  });
+});
+
+describe("B3: a unit's complaint about its coordinator, and the head coach's answer (ADR-105 §10.1, Iron Rule 6)", () => {
+  it("names the coordinator and how his head coach answered, by the computer or the user", () => {
+    const gone: FranchiseEvent = {
+      type: "UNIT_COMPLAINT", payload: { team: teamId("T1"), seat: "DC", coach: staffId("S1"), answer: "FIRED", authority: "COACH", decidedBy: "NPC" },
+    };
+    const kept: FranchiseEvent = {
+      type: "UNIT_COMPLAINT", payload: { team: teamId("T2"), seat: "OC", coach: staffId("S2"), answer: "BACKED", authority: "COACH", decidedBy: "HUMAN" },
+    };
+    for (const e of [gone, kept]) roundTrip(e);
+  });
+
+  it("has exactly ADR-105 §15's shape, nothing left out: the choice is the head coach's", () => {
+    const pins: readonly true[] = [
+      true as Is<Complaint, { team: TeamId; seat: "OC" | "DC" | "STC"; coach: StaffId; answer: "FIRED" | "BACKED"; authority: "COACH"; decidedBy: "HUMAN" | "NPC" }>,
+      true as Is<OptionalKeys<Complaint>, never>,
     ];
     expect(pins.every((p) => p)).toBe(true);
   });
