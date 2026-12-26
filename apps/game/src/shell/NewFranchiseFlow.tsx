@@ -3,7 +3,7 @@
  * seats, confirm. The host lists the league's teams (H5) and starts the franchise; this only asks.
  */
 import { useEffect, useState } from "react";
-import type { Authority, FranchiseMode, HostCommand111 as HostCommand, HostReply, HubView, TeamId } from "@ff/contracts";   // TRIAL (pending111.d.ts)
+import type { Authority, FranchiseMode, HostCommand, HostReply, HubView, TeamId } from "@ff/contracts";
 import { lookOf, type Look } from "../scenes/you.js";
 import { groupTeams, type ListedTeam } from "./teams.js";
 import { TeamMark } from "./TeamMark.js";

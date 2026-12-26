@@ -27,17 +27,14 @@ import type { PlayerMemory, TeamOrders } from "./types.js";
 
 export type { TeamOrders } from "./types.js";
 
-// TRIAL (H17): `range` waits for contracts' `CoachWord`.
-type Seen = CoachWord & { range?: { low: number; high: number } };
-
 /** Who is in line at a position. */
 export interface PositionLine {
   position: Position;
   yours: boolean;
   /** Whose words these are. Absent while nobody holds that job. */
   coach?: StaffId;
-  men: (ManInLine & { says: Seen })[];
-  others: (ManInLine & { says: Seen })[];
+  men: ManInLine[];
+  others: ManInLine[];
 }
 export interface LineupOrders {
   positions: PositionLine[];
@@ -331,7 +328,7 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
       : readBlur({ seed: save.worldSeed, at: save.calendar, team, seat, coordinator, player: players.get(id)!.bio.id, awayAt: position }))] as const));
     /** Whom he measures a man against: the men in line, or all of them when nobody is. */
     const field = men.length > 0 ? men : everyone;
-    const says = (id: string): Seen => {
+    const says = (id: string): CoachWord => {
       const mine = seen.get(id)!;
       const ahead = field.filter((x) => x !== id && seen.get(x)! > mine).map((x) => seen.get(x)!);
       const gap = Math.min(...ahead) - mine;

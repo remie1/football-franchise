@@ -1,12 +1,12 @@
 /** What the frame around the places and the places themselves tell each other. */
-import type { HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
+import type { HostWindow, HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
 import type { BuildingStage } from "../scenes/BuildingStage.js";
 import type { CityStage } from "../scenes/CityStage.js";
 import type { LeagueStage } from "../scenes/LeagueStage.js";
 import type { SpotId } from "../scenes/office.js";
 import type { OfficeStage } from "../scenes/OfficeStage.js";
 import type { YouStage } from "../scenes/YouStage.js";
-import type { HostWindow, ViewOf } from "./useView.js";
+import type { ViewOf } from "./useView.js";
 
 export type PlaceId = "office" | "building" | "city" | "league" | "you";
 /** In the order the header has them. The Stadium stands before the last one, while there is a game of yours to see. */

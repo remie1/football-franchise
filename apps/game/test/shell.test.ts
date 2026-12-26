@@ -3,7 +3,7 @@
  * say what the host's views say and add nothing; settings read back safely; the team list groups.
  */
 import { describe, expect, it } from "vitest";
-import type { HostCommand111 as HostCommand, HostReply, ScheduleRow, TeamId } from "@ff/contracts";   // TRIAL (pending111.d.ts)
+import type { HostCommand, HostReply, ScheduleRow, TeamId } from "@ff/contracts";
 import { createHostClient, type MessagePort } from "../src/shell/hostClient.js";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/shell/settings.js";
 import { groupTeams } from "../src/shell/teams.js";

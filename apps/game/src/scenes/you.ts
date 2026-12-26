@@ -3,7 +3,7 @@
  * look like, what of it wears your team's colors, and what each thing in it opens. The files are listed in
  * `assets/scenes/you.json`; they are not in the repository (docs/design/art-style.md, "The rooms' pictures").
  */
-import type { TeamLabel } from "@ff/contracts";
+import type { CoachLook, TeamLabel } from "@ff/contracts";
 import { dress, type Dress, type Paint } from "./paint.js";
 import type { Box, Framing, Point } from "./Scene.js";
 
@@ -35,7 +35,7 @@ function eyes(...at: [number, number][]): Box {
 }
 
 /** Your look as the host has it. Without one, or with a name these screens don't know, the first of each. */
-export function lookOf(look: { face: string; outfit: string } | undefined): Look {
+export function lookOf(look: CoachLook | undefined): Look {
   return {
     face: FACES.find((f) => f.id === look?.face)?.id ?? "gray",
     outfit: OUTFITS.find((o) => o.id === look?.outfit)?.id ?? "jacket",

@@ -23,7 +23,7 @@ const read = (html: string): string => html.replace(/<[^>]+>/g, "|").replace(/\|
 const LOOKS: Look[] = FACES.flatMap((f) => OUTFITS.map((o) => ({ face: f.id, outfit: o.id })));
 const week = hub(at(10), { nextGame: row("REGULAR", 11) });
 const DRESSED: Look = { face: "beard", outfit: "suit" };
-const withLook = (look: Look): HubView => ({ ...week, you: { ...week.you, look } as HubView["you"] });
+const withLook = (look: Look): HubView => ({ ...week, you: { ...week.you, look } });
 
 describe("the dressing room's files", () => {
   const listed = (JSON.parse(readFileSync(new URL("../../../assets/scenes/you.json", import.meta.url), "utf8")) as { files: { file: string }[] })

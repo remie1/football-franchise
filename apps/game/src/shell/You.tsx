@@ -4,7 +4,7 @@
  * (`stage` null) the same things are a list on a sheet. How you look changes nothing in the game.
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
-import type { HostCommand111 as HostCommand, HubView, You111 } from "@ff/contracts";   // TRIAL (pending111.d.ts)
+import type { HostCommand, HubView } from "@ff/contracts";
 import { SPOTS, colorsOf, faceOf, lookOf, outfitOf, spotOf, type Look, type SpotId } from "../scenes/you.js";
 import type { YouStage } from "../scenes/YouStage.js";
 import { doorSays, shutWords } from "./Building.js";
@@ -59,7 +59,7 @@ export const lookChoice = (look: Look): YouChoice => ({ kind: "LOOK", look: { fa
 
 /** How you look: as the host has it, or as you have just picked it, which shows at once. */
 function useCoach({ stage, hub, open, onSet }: YouProps): Coach {
-  const saved = lookOf((hub.you as You111).look);
+  const saved = lookOf(hub.you.look);
   const [picked, setPicked] = useState<Look | null>(null);
   const [refused, setRefused] = useState(false);
   const look = picked ?? saved;

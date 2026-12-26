@@ -5,7 +5,7 @@
  * pictures stay behind the screens while those change. Every number shown comes from the host.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { HostCommand111 as HostCommand, HostReply, HubView, TeamLabel, You111 } from "@ff/contracts";   // TRIAL (pending111.d.ts)
+import type { HostCommand, HostReply, HubView, TeamLabel } from "@ff/contracts";
 import { Backdrop } from "../scenes/Backdrop.js";
 import { FIRST_BYTES as BUILDING_BYTES } from "../scenes/building.js";
 import { BuildingStage } from "../scenes/BuildingStage.js";
@@ -93,7 +93,7 @@ export function Shell() {
   const openBuilding = useCallback((s: BuildingStage, heard: Heard) => s.open(filesOf("building"), yours!, heard), [yours]);
   const openCity = useCallback((s: CityStage, heard: Heard) => s.open(filesOf("city"), yours!, heard), [yours]);
   const openLeague = useCallback((s: LeagueStage, heard: Heard) => s.open(filesOf("league"), table!.teams, table!.you, heard), [table]);
-  const openYou = useCallback((s: YouStage, heard: Heard) => s.open(filesOf("you"), yours!, lookOf((now.current?.you as You111 | undefined)?.look), heard), [yours]);
+  const openYou = useCallback((s: YouStage, heard: Heard) => s.open(filesOf("you"), yours!, lookOf(now.current?.you.look), heard), [yours]);
   const color = roomColor(screen === "settings" ? back : screen, hub, picked, autosave);
   const wear = useCallback((s: OfficeStage) => s.wear(color), [color]);
   const weather = useCallback((s: LeagueStage) => s.outside(sky), [sky]);

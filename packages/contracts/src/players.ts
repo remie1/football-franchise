@@ -13,7 +13,8 @@ import type { DefensiveDisguiseTendency, StaffJob } from "./staff.js";
  * morale step (true `volatility`) and the retirement review's rating-fall term (true overall,
  * ADR-087 §12.4.3, NEW-1).
  *
- * ADR-110 H13: that same read by the coordinators reaches the screen for your own team, in words and in order only.
+ * ADR-110 H13, H17: that read reaches the screen for your own team, in words, in order and as a range, never as it is. Away
+ * from the position a man is listed at, what is said of him has a draw of its own, which the depth chart does not use.
  */
 export interface TrueAttributes {
   readonly kind: "true";

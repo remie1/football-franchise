@@ -14,7 +14,6 @@
 import {
   DEFAULT_LEAGUE_RULES,
   type CalendarStamp,
-  type Campaign111,
   type CoachLook,
   type Duty,
   type DutyHolder,
@@ -22,10 +21,8 @@ import {
   type GameView,
   type HostChoice,
   type HostCommand,
-  type HostCommand111,
   type HostReply,
   type HostView,
-  type HostView111,
   type NewFranchise,
   type NewsEdition,
   type PlayerState,
@@ -118,7 +115,7 @@ export function createHost(): Host {
     return held;
   };
   const ok = (): HostReply => ({ kind: "OK", hub: hubView(need().save) });
-  const show = (view: HostView111): HostReply => ({ kind: "VIEW", view: view as HostView });   // TRIAL (pending111.d.ts)
+  const show = (view: HostView): HostReply => ({ kind: "VIEW", view });
 
   function start(f: NewFranchise): HostReply {
     if (f.seed.trim() === "") return error("The league needs a seed: any word or number will do.");
@@ -136,7 +133,7 @@ export function createHost(): Host {
       campaign: {
         mode: f.mode, team: f.team, coachName: f.coachName.trim(), seats: [...f.seats], duties, unlocked, flags: {},
         ...(f.look === undefined ? {} : { look: lookOf(f.look) }),
-      } as Campaign111,   // TRIAL (pending111.d.ts)
+      },
     });
     // Open the season without a game played: the schedule and the squads are there when you walk in.
     const opened = playTo(save, save.calendar, NEW_PLAYERS);
@@ -257,12 +254,11 @@ export function createHost(): Host {
    * ADR-110: your order at a position. The next game is played with it; the team hears of it when the week begins.
    * ADR-111 H16: how you look, which changes nothing else.
    */
-  function set(choice: HostChoice | { kind: "LOOK"; look: CoachLook }): HostReply {
+  function set(choice: HostChoice): HostReply {
     if (choice.kind === "DUTY") return error("Handing a job to your staff comes in a later build.");
     const now = need();
     if (choice.kind === "LOOK") {
-      const campaign: Campaign111 = { ...campaignOf(now.save), look: lookOf(choice.look) };
-      held = { ...now, save: { ...now.save, campaign } };
+      held = { ...now, save: { ...now.save, campaign: { ...campaignOf(now.save), look: lookOf(choice.look) } } };
       return ok();
     }
     const why = notYours(now.save);
@@ -292,24 +288,23 @@ export function createHost(): Host {
           case "ADVANCE": return advance();
           case "VIEW": {
             const { save } = need();
-            const asked = command as Extract<HostCommand111, { kind: "VIEW" }>;   // TRIAL (pending111.d.ts)
-            if (asked.window === "NEWS") return news();
-            if (asked.window === "PUBLIC") return show({ window: "PUBLIC", view: publicView(save, known(save, asked.team)) });
             switch (command.window) {
-              case "HUB": return { kind: "VIEW", view: { window: "HUB", view: hubView(save) } };
-              case "SCHEDULE": return { kind: "VIEW", view: { window: "SCHEDULE", view: scheduleView(save, known(save, command.team)) } };
-              case "STANDINGS": return { kind: "VIEW", view: { window: "STANDINGS", view: standingsView(save) } };
-              case "ROSTER": return { kind: "VIEW", view: { window: "ROSTER", view: rosterView(save, known(save, command.team)) } };
-              case "DEPTH_CHART": return { kind: "VIEW", view: { window: "DEPTH_CHART", view: depthChartView(save, known(save, command.team)) } };
+              case "HUB": return show({ window: "HUB", view: hubView(save) });
+              case "SCHEDULE": return show({ window: "SCHEDULE", view: scheduleView(save, known(save, command.team)) });
+              case "STANDINGS": return show({ window: "STANDINGS", view: standingsView(save) });
+              case "ROSTER": return show({ window: "ROSTER", view: rosterView(save, known(save, command.team)) });
+              case "DEPTH_CHART": return show({ window: "DEPTH_CHART", view: depthChartView(save, known(save, command.team)) });
               case "WEEK": {
                 const view = weekView(save, command.week);
-                if (view !== undefined) return { kind: "VIEW", view: { window: "WEEK", view } };
+                if (view !== undefined) return show({ window: "WEEK", view });
                 return error(save.world.season === null ? "No season is laid out yet." : "There are no games in that week.");
               }
-              case "PLAYOFFS": return { kind: "VIEW", view: { window: "PLAYOFFS", view: playoffsView(save) } };
+              case "PLAYOFFS": return show({ window: "PLAYOFFS", view: playoffsView(save) });
               case "GAME": return film(command.game);
-              case "STAFF": return { kind: "VIEW", view: { window: "STAFF", view: staffView(save, known(save, command.team)) } };
-              case "TEAM_LOG": return { kind: "VIEW", view: { window: "TEAM_LOG", view: teamLogView(save, known(save, command.team)) } };
+              case "STAFF": return show({ window: "STAFF", view: staffView(save, known(save, command.team)) });
+              case "TEAM_LOG": return show({ window: "TEAM_LOG", view: teamLogView(save, known(save, command.team)) });
+              case "NEWS": return news();
+              case "PUBLIC": return show({ window: "PUBLIC", view: publicView(save, known(save, command.team)) });
             }
             return error("There is no such window.");
           }

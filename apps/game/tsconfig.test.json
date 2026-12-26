@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": true, "rootDir": "." },
-  "include": ["src", "test", "worker", "../../packages/host/src/pending111.d.ts"]
+  "include": ["src", "test", "worker"]
 }
