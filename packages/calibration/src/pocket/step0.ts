@@ -1701,6 +1701,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     step8bCommand(argv, log);
     return;
   }
+  // ADR-089 M.29, the throwing-window step (AM-31): its own lane, read before `--digests` and `--grade` are anyone else's.
+  if (argv.includes("--window")) {
+    const { windowCommand } = await import("./windowCommand.js");
+    windowCommand(argv, log);
+    return;
+  }
   // ADR-089 step 9 (M.26, AM-30): its own lane, read the same way.
   if (argv[argv.indexOf("--step") + 1] === "9" && argv.includes("--step")) {
     const { step9Command } = await import("./step9Command.js");
