@@ -10,7 +10,8 @@
  * the one place that knows which names this build has, what an absent name means, when a name is
  * written down, and which tunables each name plays.
  *
- *  - **This build has `legacy`, `pocket-1.s5b`, `pocket-1.s6l`, `pocket-1.s7l`, `pocket-1.s7j` and `pocket-1.s8a`** (`ENGINE_RULES`):
+ *  - **This build has `legacy`, `pocket-1.s5b`, `pocket-1.s6l`, `pocket-1.s7l`, `pocket-1.s7j`, `pocket-1.s8a` and `pocket-1.s8b`** (`ENGINE_RULES`):
+ *    `pocket-1.s8b` is `pocket-1.s8a`'s tree with step 8b's situation term (`pocket.situation`, ADR-089 M.22, AM-29);
  *    `pocket-1.s8a` is `pocket-1.s7j`'s tree with step 8a's two situation fixes (`game.situationFixes`, ADR-089 M.20, AM-28);
  *    `pocket-1.s7j` is `pocket-1.s7l`'s tree with the quarterback's judgment (`pocket.judgment`, ADR-089 M.17, AM-27) at
  *    the fitted throwaway base. The last four run the gradual block clock at R = 6 (T6) and are step 5a's, step 6's and step 7's
@@ -234,8 +235,14 @@ export const POCKET_1_S7J_RULES = "pocket-1.s7j";
  */
 export const POCKET_1_S8A_RULES = "pocket-1.s8a";
 
+/**
+ * `pocket-1.s8a`'s tree with step 8b's situation term (`pocket.situation`, the whole rule at all four places; ADR-089 M.22
+ * R68, AM-29). `pocketStepOf` maps it to 7, as `pocket-1.s8a`.
+ */
+export const POCKET_1_S8B_RULES = "pocket-1.s8b";
+
 /** Every engine rules bundle a run, an export or a save may name (`SHAPE_S_RULES` are refused by name). */
-export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S5B_RULES, POCKET_1_S6L_RULES, POCKET_1_S7L_RULES, POCKET_1_S7J_RULES, POCKET_1_S8A_RULES] as const;
+export const ENGINE_RULES = [LEGACY_RULES, POCKET_1_S5B_RULES, POCKET_1_S6L_RULES, POCKET_1_S7L_RULES, POCKET_1_S7J_RULES, POCKET_1_S8A_RULES, POCKET_1_S8B_RULES] as const;
 
 export type EngineRules = (typeof ENGINE_RULES)[number];
 
@@ -278,6 +285,7 @@ export const STAMPED_RULES: readonly StampedRules[] = Object.freeze([
   POCKET_1_S7L_RULES,
   POCKET_1_S7J_RULES,
   POCKET_1_S8A_RULES,
+  POCKET_1_S8B_RULES,
 ]);
 
 /** A rules name that carries an overlay (every stamped name but `legacy`). */
@@ -469,10 +477,22 @@ export interface PocketStep8aOverlay {
   readonly game?: Pick<Tunables["game"], "situationFixes">;
 }
 
+/**
+ * ADR-089 step 8b's block (M.22 R66, M.23), typed from the engine's own `Tunables` as the others are (no new engine name):
+ * `pocket.situation` (the situation term). It is built on `pocket-1.s8a`'s tree, so only step 7's harness tag
+ * `pocket-1.s7` carries it (and step 8b's name once it is built).
+ */
+export interface PocketStep8bOverlay {
+  readonly pocket?: Pick<Tunables["pocket"], "situation">;
+}
+
+/** What `pocket.situation` may carry. */
+export type SituationTermBlock = NonNullable<Tunables["pocket"]["situation"]>;
+
 /** What `game.situationFixes` may carry. */
 export type SituationFixesBlock = NonNullable<Tunables["game"]["situationFixes"]>;
 
-export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay & PocketJudgmentOverlay & PocketStep8aOverlay;
+export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay & PocketJudgmentOverlay & PocketStep8aOverlay & PocketStep8bOverlay;
 
 /** The keys an overlay may carry, in `withOverlay`'s order (the check below keeps it whole). */
 const OVERLAY_KEYS = Object.freeze(["repClock", "approach", "blitzPickup", "pocket", "throwExec", "game"] as const satisfies readonly (keyof PocketOverlay)[]);
@@ -487,7 +507,9 @@ const OVERLAY_POCKET_KEYS = Object.freeze(["climbLane", "contact", "cleanPocket"
 const OVERLAY_DISTANCE_KEY = "places" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
 /** The judgment's block (M.17), apart from the others as the distance build's is, so the refusal that lists the others keeps its words. */
 const OVERLAY_JUDGMENT_KEY = "judgment" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
-const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY | typeof OVERLAY_JUDGMENT_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
+/** Step 8b's block (M.22), apart from the others the same way. */
+const OVERLAY_SITUATION_KEY = "situation" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
+const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY | typeof OVERLAY_JUDGMENT_KEY | typeof OVERLAY_SITUATION_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
 void _everyPocketKeyListed;
 /** The step-8a key under the overlay's `game`. */
 const OVERLAY_GAME_KEYS = Object.freeze(["situationFixes"] as const satisfies readonly (keyof NonNullable<PocketStep8aOverlay["game"]>)[]);
@@ -495,6 +517,8 @@ const _everyGameKeyListed: readonly (typeof OVERLAY_GAME_KEYS)[number][] = [] as
 void _everyGameKeyListed;
 /** Step 8a's block by path, listed apart from `POCKET_BLOCKS` as the distance build's and the judgment's are. */
 const SITUATION_FIXES_KEY = "game.situationFixes";
+/** Step 8b's block by path, listed apart the same way. */
+const SITUATION_TERM_KEY = "pocket.situation";
 /** The step-4 key under the overlay's `throwExec`. */
 const OVERLAY_THROW_EXEC_KEYS = Object.freeze(["motion"] as const satisfies readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[]);
 const _everyThrowExecKeyListed: readonly (typeof OVERLAY_THROW_EXEC_KEYS)[number][] = [] as readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[];
@@ -1226,6 +1250,7 @@ export function pocketStepOf(name: string | undefined): 1 | 2 | 3 | 4 | 5 | 6 | 
     case POCKET_1_S7L_RULES:
     case POCKET_1_S7J_RULES:
     case POCKET_1_S8A_RULES:
+    case POCKET_1_S8B_RULES:
       return 7;
     default:
       return undefined;
@@ -2216,6 +2241,7 @@ function blocksOf(tunables: Tunables): string[] {
     ...(tunables.pocket.judgment === undefined ? [] : ["pocket.judgment"]),
     // Step 8a's (R59), the same way: a tree carrying it is a pocket-1 tree.
     ...(tunables.game.situationFixes === undefined ? [] : [SITUATION_FIXES_KEY]),
+    ...(tunables.pocket.situation === undefined ? [] : [SITUATION_TERM_KEY]),
   ];
 }
 
@@ -2239,7 +2265,8 @@ export function isTodaysLinePlusContact(tunables: Tunables): boolean {
     tunables.pocket.cleanPocket === undefined &&
     tunables.pocket.outs === undefined &&
     tunables.pocket.sight === undefined &&
-    tunables.pocket.feel === undefined
+    tunables.pocket.feel === undefined &&
+    tunables.pocket.situation === undefined
   );
 }
 
@@ -2322,6 +2349,9 @@ function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string,
     if (tunables.game.situationFixes !== undefined) {
       throw new EngineRulesError(`${where}: the situation fixes' block (game.situationFixes) without a block clock (passRush.repClock): never under legacy or on kind T (ADR-089 M.20 R59)`);
     }
+    if (tunables.pocket.situation !== undefined) {
+      throw new EngineRulesError(`${where}: the situation term's block (pocket.situation) without a block clock (passRush.repClock): never under legacy or on kind T (ADR-089 M.22 R66)`);
+    }
     if (tunables.pocket.places !== undefined) {
       throw new EngineRulesError(`${where}: ${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
     }
@@ -2395,6 +2425,37 @@ function assertDials(tunables: Tunables, where: string): void {
   assertStep6Dials(tunables, where);
   assertStep7Dials(tunables, where);
   assertSituationDials(tunables, where);
+  assertSituationTermDials(tunables, where);
+}
+
+/**
+ * Step 8b's block, restated as the engine checks it (`assertSituationTerm`, off the barrel): every leaf stated, no other
+ * key, the three weights and the appeal slope finite, the three mix shares from 0 to 1, the cap a whole number above 0
+ * and each of the four places a boolean.
+ */
+function assertSituationTermDials(tunables: Tunables, where: string): void {
+  const block: unknown = tunables.pocket.situation;
+  if (block === undefined) return;
+  const label = "pocket.situation";
+  const fail = (message: string): never => {
+    throw new EngineRulesError(`${where}: ${message}`);
+  };
+  const exact = (value: unknown, keys: readonly string[], name: string): Readonly<Record<string, unknown>> => {
+    if (!isObject(value) || Object.keys(value).some((k) => !keys.includes(k)) || keys.some((k) => !(k in value))) {
+      fail(`${name} must be an object of exactly ${keys.join(", ")}, got ${JSON.stringify(value)}`);
+    }
+    return value as Readonly<Record<string, unknown>>;
+  };
+  const b = exact(block, ["weights", "distanceCap", "mix", "places", "pointsPerSecond"], label);
+  const weights = exact(b["weights"], ["sticks", "halfEnd", "trailingLate"], `${label}.weights`);
+  const mix = exact(b["mix"], ["sticksFactor", "halfEnd", "trailingLate"], `${label}.mix`);
+  const places = exact(b["places"], ["count", "mustAct", "contact", "deadline"], `${label}.places`);
+  for (const [name, v] of Object.entries(weights)) if (!finiteNumber(v)) fail(`${label}.weights.${name} must be a finite number, got ${String(v)}`);
+  for (const [name, v] of Object.entries(mix)) if (!finiteNumber(v) || v < 0 || v > 1) fail(`${label}.mix.${name} must be a share from 0 to 1, got ${String(v)}`);
+  for (const [name, v] of Object.entries(places)) if (typeof v !== "boolean") fail(`${label}.places.${name} must be true or false, got ${String(v)}`);
+  const cap = b["distanceCap"];
+  if (!finiteNumber(cap) || !Number.isInteger(cap) || !(cap > 0)) fail(`${label}.distanceCap must be a whole number above 0, got ${String(cap)}`);
+  if (!finiteNumber(b["pointsPerSecond"])) fail(`${label}.pointsPerSecond must be a finite number, got ${String(b["pointsPerSecond"])}`);
 }
 
 /** Step 8a's block, restated as the engine checks it (`assertSituationFixes`, off the barrel): both leaves, each a boolean, and no other key. */
@@ -3301,11 +3362,19 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
   // ADR-089 M.12 R30 (AM-25): T6 on each base, as far as the base's own blocks allow. `pocket-1.s5b` carries the places and the
   // push (not the felt pressure, the cone or giving ground), `pocket-1.s6` giving ground too, `pocket-1.s7` every piece.
   // `pocket-1.s6l` and `pocket-1.s7l` carry what `pocket-1.s6` and `pocket-1.s7` do, `pocket-1.s7j` what `pocket-1.s7l` does, and
-  // `pocket-1.s8a` what `pocket-1.s7j` does, with the situation fixes.
+  // `pocket-1.s8a` what `pocket-1.s7j` does, with the situation fixes, and `pocket-1.s8b` what `pocket-1.s8a` does, with the situation term.
   const step6Name = rules === POCKET_1_S6_RULES || rules === POCKET_1_S6L_RULES;
-  const step7Name = rules === POCKET_1_S7_RULES || rules === POCKET_1_S7L_RULES || rules === POCKET_1_S7J_RULES || rules === POCKET_1_S8A_RULES;
-  if (tunables.game.situationFixes !== undefined && rules !== POCKET_1_S7_RULES && rules !== POCKET_1_S8A_RULES) {
+  const step7Name = rules === POCKET_1_S7_RULES || rules === POCKET_1_S7L_RULES || rules === POCKET_1_S7J_RULES || rules === POCKET_1_S8A_RULES || rules === POCKET_1_S8B_RULES;
+  if (tunables.game.situationFixes !== undefined && rules !== POCKET_1_S7_RULES && rules !== POCKET_1_S8A_RULES && rules !== POCKET_1_S8B_RULES) {
     throw new EngineRulesError(`${where}: ${rules} carries no situation fixes (game.situationFixes); step 8a's two fixes are built on ${POCKET_1_S7J_RULES}'s tree and stamped ${POCKET_1_S7_RULES} in the harness (ADR-089 M.20)`);
+  }
+  if (tunables.pocket.situation !== undefined) {
+    if (rules !== POCKET_1_S7_RULES && rules !== POCKET_1_S8B_RULES) {
+      throw new EngineRulesError(`${where}: ${rules} carries no situation term (pocket.situation); step 8b's term is built on pocket-1.s8a's tree and stamped ${POCKET_1_S7_RULES} in the harness (ADR-089 M.22)`);
+    }
+    if (tunables.game.situationFixes === undefined) {
+      throw new EngineRulesError(`${where}: the situation term's block (pocket.situation) without the situation fixes' block (game.situationFixes): it reads the period and the scores that block puts on the play state (ADR-089 M.22 R66)`);
+    }
   }
   if (tunables.pocket.judgment !== undefined && !step7Name) {
     throw new EngineRulesError(`${where}: ${rules} carries no judgment block (pocket.judgment); the quarterback's judgment is built on ${POCKET_1_S7L_RULES}'s tree (ADR-089 M.17)`);
@@ -3367,6 +3436,7 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
     case POCKET_1_S7L_RULES:
     case POCKET_1_S7J_RULES:
     case POCKET_1_S8A_RULES:
+    case POCKET_1_S8B_RULES:
       return;
     default: {
       const unhandled: never = rules;
@@ -3426,9 +3496,10 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
   const { blitzPickup: pickupBlocks, pocket: pocketBlocks, throwExec: throwExecBlocks, game: gameBlocks, ...clockBlocks } = blocks;
   if (pickupBlocks !== undefined) assertOverlayKeys(pickupBlocks, OVERLAY_PICKUP_KEYS, "blitzPickup", where);
   if (pocketBlocks !== undefined) {
-    const { [OVERLAY_DISTANCE_KEY]: _places, [OVERLAY_JUDGMENT_KEY]: _judgment, ...stepBlocks } = pocketBlocks;
+    const { [OVERLAY_DISTANCE_KEY]: _places, [OVERLAY_JUDGMENT_KEY]: _judgment, [OVERLAY_SITUATION_KEY]: _situation, ...stepBlocks } = pocketBlocks;
     void _places;
     void _judgment;
+    void _situation;
     assertOverlayKeys(stepBlocks, OVERLAY_POCKET_KEYS, "pocket", where);
   }
   if (throwExecBlocks !== undefined) assertOverlayKeys(throwExecBlocks, OVERLAY_THROW_EXEC_KEYS, "throwExec", where);
@@ -3825,6 +3896,22 @@ export function situationBundle(fixes: SituationFixesBlock): Tunables {
   return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, situationOverlay(fixes), POCKET_1_S2_FORCING);
 }
 
+/** `pocket-1.s8a`'s overlay with `pocket.situation` on it (ADR-089 step 8b). */
+export function situationTermOverlay(term: SituationTermBlock): PocketOverlay {
+  return { ...POCKET_1_S8A_OVERLAY, pocket: { ...POCKET_1_S8A_OVERLAY.pocket, situation: term } };
+}
+
+/**
+ * Step 8b's harness arms (M.22 R68): `pocket-1.s8a`'s build with the situation term's block, stamped `pocket-1.s7` (the
+ * harness's tag, as step 8a's arms are). No command line names it.
+ */
+export function situationTermBundle(term: SituationTermBlock): Tunables {
+  if (POCKET_1_S5A_LEAVES === undefined) {
+    throw new EngineRulesError(`step 8b's arms are built on ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES), which are not recorded`);
+  }
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, situationTermOverlay(term), POCKET_1_S2_FORCING);
+}
+
 /**
  * The judgment's harness arms (AM-27): `pocket-1.s7l`'s build, as `clockBundle` makes it, with the judgment block, stamped
  * `pocket-1.s7` (the harness's tag, as JFW is). No command line names it.
@@ -3858,13 +3945,29 @@ export const POCKET_1_S8A_OVERLAY: PocketOverlay = deepFreeze(situationOverlay({
 /** `pocket-1.s8a`'s overlay digest (O28), checked every time the bundle is built (K24). */
 export const POCKET_1_S8A_DIGEST = "fnv1a:3bebb6e1";
 
+/** `pocket-1.s8b`'s block: the whole rule at all four places, the harness's V5 (AM-29; `step8bArms.ts`'s V5, which a test ties to it). */
+export const POCKET_1_S8B_TERM: SituationTermBlock = deepFreeze({
+  weights: { sticks: 0.6, halfEnd: -0.35, trailingLate: 0.1 },
+  distanceCap: 10,
+  mix: { sticksFactor: 0.218, halfEnd: 0.1445, trailingLate: 0.074 },
+  places: { count: true, mustAct: true, contact: true, deadline: true },
+  pointsPerSecond: 16,
+});
+
+/** `pocket-1.s8b`'s overlay: `pocket-1.s8a`'s with `pocket.situation`. */
+export const POCKET_1_S8B_OVERLAY: PocketOverlay = deepFreeze(situationTermOverlay(POCKET_1_S8B_TERM));
+
+/** `pocket-1.s8b`'s overlay digest (O28), checked every time the bundle is built (K24). */
+export const POCKET_1_S8B_DIGEST = "fnv1a:c368f888";
+
 let stepSixLBundle: Tunables | undefined;
 let stepSevenLBundle: Tunables | undefined;
 let stepSevenJBundle: Tunables | undefined;
 let stepEightABundle: Tunables | undefined;
+let stepEightBBundle: Tunables | undefined;
 
 /** A named 6-second bundle: Half, Follows and the 5a fit's deltas on the base, `overlay` and must act per rusher, at its recorded digest (K24). */
-function clockBundle(name: typeof POCKET_1_S6L_RULES | typeof POCKET_1_S7L_RULES | typeof POCKET_1_S7J_RULES | typeof POCKET_1_S8A_RULES, overlay: PocketOverlay, recorded: string): Tunables {
+function clockBundle(name: typeof POCKET_1_S6L_RULES | typeof POCKET_1_S7L_RULES | typeof POCKET_1_S7J_RULES | typeof POCKET_1_S8A_RULES | typeof POCKET_1_S8B_RULES, overlay: PocketOverlay, recorded: string): Tunables {
   if (POCKET_1_S5A_LEAVES === undefined) {
     throw new EngineRulesError(`${name} is built on ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES), which are not recorded`);
   }
@@ -3881,7 +3984,7 @@ function clockBundle(name: typeof POCKET_1_S6L_RULES | typeof POCKET_1_S7L_RULES
  * run's tunables, digests and stream are today's by construction); `pocket-1.s5b` is its recorded
  * bundle (ADR-089 M.12 R31: F0, `POCKET_1_S5B_OVERLAY` at `POCKET_1_S5B_DIGEST`), deep-frozen and
  * stamped; `pocket-1.s6l` and `pocket-1.s7l` are H0W's and JFW's trees (`POCKET_1_S6L_OVERLAY`,
- * `POCKET_1_S7L_OVERLAY`), the same way, and `pocket-1.s7j` is `POCKET_1_S7J_OVERLAY` (M.17) and `pocket-1.s8a` is `POCKET_1_S8A_OVERLAY` (M.20). A shape S name (`SHAPE_S_RULES`) is refused by name.
+ * `POCKET_1_S7L_OVERLAY`), the same way, and `pocket-1.s7j` is `POCKET_1_S7J_OVERLAY` (M.17) and `pocket-1.s8a` is `POCKET_1_S8A_OVERLAY` (M.20) and `pocket-1.s8b` is `POCKET_1_S8B_OVERLAY` (M.22). A shape S name (`SHAPE_S_RULES`) is refused by name.
  */
 export function rulesTunables(rules: StampedRules): Tunables {
   if (isShapeSRules(rules)) refuseShapeS(`engine rules ${rules}`);
@@ -3891,6 +3994,7 @@ export function rulesTunables(rules: StampedRules): Tunables {
   if (rules === POCKET_1_S7L_RULES) return (stepSevenLBundle ??= clockBundle(POCKET_1_S7L_RULES, POCKET_1_S7L_OVERLAY, POCKET_1_S7L_DIGEST));
   if (rules === POCKET_1_S7J_RULES) return (stepSevenJBundle ??= clockBundle(POCKET_1_S7J_RULES, POCKET_1_S7J_OVERLAY, POCKET_1_S7J_DIGEST));
   if (rules === POCKET_1_S8A_RULES) return (stepEightABundle ??= clockBundle(POCKET_1_S8A_RULES, POCKET_1_S8A_OVERLAY, POCKET_1_S8A_DIGEST));
+  if (rules === POCKET_1_S8B_RULES) return (stepEightBBundle ??= clockBundle(POCKET_1_S8B_RULES, POCKET_1_S8B_OVERLAY, POCKET_1_S8B_DIGEST));
   throw new EngineRulesError(`no bundle for engine rules ${String(rules)}`);
 }
 
@@ -3914,6 +4018,7 @@ export function engineRulesDigestOf(rules: StampedRules): string | undefined {
   if (rules === POCKET_1_S7L_RULES) return POCKET_1_S7L_DIGEST;
   if (rules === POCKET_1_S7J_RULES) return POCKET_1_S7J_DIGEST;
   if (rules === POCKET_1_S8A_RULES) return POCKET_1_S8A_DIGEST;
+  if (rules === POCKET_1_S8B_RULES) return POCKET_1_S8B_DIGEST;
   const unhandled: never = rules;
   throw new EngineRulesError(`no overlay digest for engine rules ${String(unhandled)}`);
 }

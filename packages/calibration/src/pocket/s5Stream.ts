@@ -58,6 +58,7 @@ import { fromOfApproach } from "./approach.js";
 import { cleanPocketOf, isCleanPickLabel, isScreenRoute, restatedFloorSeconds } from "./cleanPick.js";
 import { BROKEN_PHASES } from "./m6Contact.js";
 import { cleanMoveTicksOf, mustActPartsOf, readS2Play, s2ContextOf, s7SightOf, type LiveThreat, type ReadKind, type S2Context, type S2Play } from "./s2Stream.js";
+import { snapStatesOf } from "./situationShift.js";
 import { escapeRollsBefore, escapesSpentBefore, outsOf, readS6Play, S6_ESCAPE_OUTCOMES, type S6EscapeOutcome, type S6Play } from "./s6Stream.js";
 import { registeredAt, type S7Play } from "./s7Stream.js";
 import { playsOf, throwBarFor, type Dropback } from "./throwClass.js";
@@ -444,8 +445,9 @@ export function escapeOfferedAt(tunables: Tunables, s6: S6Play | undefined, inde
 /** Every PASS play of a game, read for step 5a (and, on a play that reads them, with step 6's facts). */
 export function s5DropbacksOf(events: readonly MatchEventEnvelope[], ctx: S2Context): readonly S5Dropback[] {
   const out: S5Dropback[] = [];
+  const snaps = snapStatesOf(events);
   for (const slice of playsOf(events)) {
-    const play = readS2Play(slice.playId, slice.events);
+    const play = readS2Play(slice.playId, slice.events, snaps.get(slice.playId));
     if (play === undefined) continue;
     const start = slice.events.find((e) => e.event.type === "PLAY_START");
     out.push(readS5Dropback(play, readOrderOf(start?.event.payload), ctx, readS6Play(slice.events, ctx.tunables)));

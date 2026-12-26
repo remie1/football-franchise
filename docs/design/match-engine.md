@@ -1679,6 +1679,12 @@ Each tick held:
   - Pass rush continues (pocket may degrade)
 ```
 
+> **Note (ADR-089 step 8b, M.22; only under the optional `pocket.situation` block, off by default):** the
+> budget set at the snap grows by the situation term `s`, in seconds, from the down, the yards to go, a half's
+> last two minutes and whether the offense trails, centered on the league's mix of situations; a clean
+> move's restated count does not. THROWAWAY's appeal at must act, the contact choice and the pursuit deadline
+> falls by 16 points a second of `s`. Without the block nothing in this section changes.
+
 > **AMENDMENT (July 2026, owner ruling on ADR-046) — the openness gain is CONTEST-CONDITIONED. A
 > flat gain erases the rep that earned it.**
 >

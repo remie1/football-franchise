@@ -2817,6 +2817,303 @@
         ],
         "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault and unrecorded POCKET_1_S8A_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
       }
+    },
+    {
+      "id": "AM-29",
+      "name": "step 8b: the situation term's arms, the centering, the by-down and situation rows, the grade and what is shown",
+      "filedBeforeStep": "8b",
+      "steps": [
+        "8b"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "s8b.thirdDown",
+        "s8b.pressuredThrowawayByDown",
+        "s8b.halfEnd.clean",
+        "s8b.halfEnd.pressured",
+        "s8b.p2sBySituation",
+        "s8b.tttTrailing",
+        "s8b.centring",
+        "s8b.patience"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1104,
+        1106
+      ],
+      "cites": [
+        867,
+        871,
+        879,
+        950
+      ],
+      "record": "ADR-089 M.22 and M.23",
+      "reason": "The owner answered step 8a's grade on 2026-12-26 (card tap): the miss is recorded by name and step 8b starts (R65). Step 8b's engine part is built switched off (fbfe1416, pocket.situation). This entry is filed before the first step-8b arm is played. It files readings R66 to R70 (M.22) and R71 (M.23) word for word, the six arms, the centering, how the clauses are graded and what is shown, with calibration's readings of what the stream is counted as (CHOSEN, under readers). It moves no filed band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-26T11:25:38Z",
+        "words": "Accept and go on"
+      },
+      "rule": {
+        "readings": {
+          "R66": "M.22: R66 (the term's form; CHOSEN, shown). D35's term is one number `s`, in seconds, set at the snap from three pieces: `s = w_sticks x [third or fourth down] x min(yards to go, 10) / 10 + w_half x [a half's last two minutes] + w_trail x [a half's last two minutes and his team behind] - c`. A half's last two minutes are step 8a's flag under `twoMinuteOnHalves`: the last 120 seconds of the second and fourth periods and of every overtime period. The yards to go are step 8a's, so on goal-to-go the yards to the goal line. The score margin enters as behind or not, the only cut §2.4's real rows make. The starting weights are `w_sticks` +0.6 s, `w_half` -0.35 s and `w_trail` +0.1 s, guesses read off a scratch probe and labeled as such, fitted at step 10 (§6.10) as D35 rules. The same `s` is used at §4.9's four places: (1) his count, the time budget, grows by `s` seconds, once at the snap (the reset after a climb is not stretched); (2) must act, (3) the contact choice and (4) the pursuit deadline: the THROWAWAY appeal falls by 16 points a second of `s`, 8 points a half second, the appeal's own slope for a rusher half a second closer (`perUrgencyStep` 8 at the 0.5 s tick). At the deadline RUN's appeal is left alone, so the term moves the balance between the two (§4.6 f's \"both appeals gain the situation term\"; the same number added to both would cancel in the ranked pick). The term reads no rating, so never patience (§4.8). The alarm also offers a throwaway where the throwaway rule allows one, at the judgment's appeal (M.17), but it is not one of the four places and the term leaves it alone: it made 5 of the 699 throwaways on `pocket-1.s8a`'s generated league, seed set 1 (0.7%). The step-8b page said the alarm's menus have no throwaway; that was wrong, and the page is corrected. The term lives in one optional engine block, refused under `legacy`, without the block clock or the rules stamp, without `game.situationFixes` (it reads the period and the scores step 8a put in the play state), or when malformed, and absent from `DEFAULT_TUNABLES` and every named build, so `legacy` (callers v1 to v7) and `pocket-1.s5b` to `.s8a` replay by their pins. No contracts edit is expected: the throwaway appeal's terms and the time budget are engine tunables; `contracts-guardian` confirms at build time, as at step 8a.",
+          "R67": "M.22: R67 (the centering; CHOSEN, shown). `c` is the average of the arm's own pieces over the league's mix of dropbacks, measured once on V0 (the generated league, seed set 1, every dropback the judgment's folds count, goal-to-go included) and kept in the block: third or fourth down on 28.83% of dropbacks, the sticks factor `min(yards to go, 10) / 10` averaging 0.2180 over all dropbacks, a half's last two minutes on 14.45%, and those with his team behind on 7.40%. For the whole rule `c` = 0.6 x 0.2180 - 0.35 x 0.1445 + 0.1 x 0.0740 = 0.0876 s. Each arm is centered on its own pieces (V1, V2 and V4 on the sticks piece alone, 0.1308 s; V3 on the end of a half and behind late, -0.0432 s), so no arm adds anything over the league's mix and step 5a's fitted deltas hold (§4.9). The flat league plays the same `c`; its own mix's average of the term is shown beside. `s8b.centring` is proved from the stream: every V0 dropback's term, recomputed from `PLAY_START.situation`, the period and the score, averages 0 within the shares' rounding; each arm's average over its own dropbacks is shown.",
+          "R68": "M.22: R68 (the arms and the name; CHOSEN, shown). Six arms, both leagues, both seed sets, caller v7 (the frozen caller, the step table's \"at fixed calls\"), at one commit, from a clean tree, cached by source fingerprint: V0, `pocket-1.s8a`; V1, the sticks piece at the three throwaway places only (the step table's \"appeals alone\"); V2, the sticks piece in the count only (\"sticks term alone\", revision 1's budget for the sticks); V3, the end of a half and behind late at all four places (\"score and clock alone\"); V4, the sticks piece at all four places (\"both\"); V5, the whole rule at all four places. V5 is named `pocket-1.s8b` once R-1 has played the golden 50 a league under V0 to V5 in two processes, byte-identical, and `POCKET_1_S8B_PINS` are recorded on V5 before the grade, as `pocket-1.s8a` was.",
+          "R69": "M.22: R69 (how it is graded; CHOSEN, shown). `s8b.thirdDown`, `s8b.pressuredThrowawayByDown`, `s8b.p2sBySituation` and `s8b.tttTrailing` are graded on V5, on the generated league's seed set 1 (D6), with set 2 beside under AM-11's verdict words; the flat league is printed beside, with AM-12's D6 notes against V0. Pressure is the distance count the clock was chosen on, as the judgment's clauses read it (R49), with the registry's count shown beside. The by-down rows are at 7 to 10 to go, goal-to-go left out on both sides (§4.9), third down against first and second together, fourth down shown. The situation rows are §2.4's windows: a half's last two minutes with his team behind, and level or ahead, each against the rest of regulation; overtime is shown, never graded (under 20 dropbacks a seed set). `s8b.halfEnd.clean` and `.pressured` are reported by direction, as filed. `s8b.patience` holds in code (the term's inputs carry no rating) and by the patience probe at fixed situations, as filed. A miss on `s8b.thirdDown` goes to the owner with its numbers, outside the miss rule, and the term stays until the owner says otherwise (line 1104). The replay check: V0 plays `pocket-1.s8a`, so its rows must equal U3's in `reports/adr-089-step8a.json`, each league and seed set; a difference is a fault, and R11 applies.",
+          "R70": "M.22: R70 (what is shown, never graded). Each arm against V0, each league and seed set: the by-down rows at 7 to 10 to go (pressured share, P2S, pressured and clean throwaways, sacks per 100 dropbacks, time to throw clean and pressured) and third down by distance band; each window's rows; the term's average and spread over the league's dropbacks; the throwaways by place (must act, contact, the deadline, the alarm); the league's totals, with P2S against the real 22.0, never graded as a level (R49); and the judgment's pocket rows for V5 against V0.",
+          "R71": "M.23: R71 (three notes on the build; shown). (1) *A fourth offer of a throwaway.* Besides the four places and the alarm, the hemmed-in pick (`pocket.feel.hemmed`, step 7's 2.14) offers THROWAWAY from its own appeals. Like the alarm, it is not one of §4.9's four places, and the term leaves it alone; on `pocket-1.s8a`'s generated league, seed set 1, it made none of the 699 throwaways. R70's throwaways by place count it. (2) *The count moves by ticks.* The budget is compared on the 0.5 s tick, so `s` moves a quarterback's count only when it carries his budget across a tick: a small `s`, such as an early down's -0.09 s, changes nothing for most budgets, and over the league's spread of budgets the count moves by about `s` on average (INFERRED, if budgets fall evenly between ticks). The probes behind the starting weights played on the same tick. (3) *Patience.* \"Never reads patience\" (§4.8, D35) holds for `s`, whose inputs carry no rating. The budget it is added to reads `pocketPatience`, as it has since step 5a, so a patient quarterback's count is stretched or shortened by the same `s` as anyone's."
+        },
+        "build": {
+          "base": "pocket-1.s8a",
+          "name": "pocket-1.s8b",
+          "situation": {
+            "weights": {
+              "sticks": 0.6,
+              "halfEnd": -0.35,
+              "trailingLate": 0.1
+            },
+            "distanceCap": 10,
+            "mix": {
+              "sticksFactor": 0.218,
+              "halfEnd": 0.1445,
+              "trailingLate": 0.074
+            },
+            "places": {
+              "count": true,
+              "mustAct": true,
+              "contact": true,
+              "deadline": true
+            },
+            "pointsPerSecond": 16
+          }
+        },
+        "arms": [
+          {
+            "id": "V0",
+            "what": "pocket-1.s8a as named",
+            "situation": null
+          },
+          {
+            "id": "V1",
+            "what": "the sticks piece at the three throwaway places only",
+            "situation": {
+              "weights": {
+                "sticks": 0.6,
+                "halfEnd": 0,
+                "trailingLate": 0
+              },
+              "distanceCap": 10,
+              "mix": {
+                "sticksFactor": 0.218,
+                "halfEnd": 0.1445,
+                "trailingLate": 0.074
+              },
+              "places": {
+                "count": false,
+                "mustAct": true,
+                "contact": true,
+                "deadline": true
+              },
+              "pointsPerSecond": 16
+            }
+          },
+          {
+            "id": "V2",
+            "what": "the sticks piece in the count only",
+            "situation": {
+              "weights": {
+                "sticks": 0.6,
+                "halfEnd": 0,
+                "trailingLate": 0
+              },
+              "distanceCap": 10,
+              "mix": {
+                "sticksFactor": 0.218,
+                "halfEnd": 0.1445,
+                "trailingLate": 0.074
+              },
+              "places": {
+                "count": true,
+                "mustAct": false,
+                "contact": false,
+                "deadline": false
+              },
+              "pointsPerSecond": 16
+            }
+          },
+          {
+            "id": "V3",
+            "what": "the end of a half and behind late at all four places",
+            "situation": {
+              "weights": {
+                "sticks": 0,
+                "halfEnd": -0.35,
+                "trailingLate": 0.1
+              },
+              "distanceCap": 10,
+              "mix": {
+                "sticksFactor": 0.218,
+                "halfEnd": 0.1445,
+                "trailingLate": 0.074
+              },
+              "places": {
+                "count": true,
+                "mustAct": true,
+                "contact": true,
+                "deadline": true
+              },
+              "pointsPerSecond": 16
+            }
+          },
+          {
+            "id": "V4",
+            "what": "the sticks piece at all four places",
+            "situation": {
+              "weights": {
+                "sticks": 0.6,
+                "halfEnd": 0,
+                "trailingLate": 0
+              },
+              "distanceCap": 10,
+              "mix": {
+                "sticksFactor": 0.218,
+                "halfEnd": 0.1445,
+                "trailingLate": 0.074
+              },
+              "places": {
+                "count": true,
+                "mustAct": true,
+                "contact": true,
+                "deadline": true
+              },
+              "pointsPerSecond": 16
+            }
+          },
+          {
+            "id": "V5",
+            "what": "the whole rule at all four places; pocket-1.s8b once named",
+            "situation": {
+              "weights": {
+                "sticks": 0.6,
+                "halfEnd": -0.35,
+                "trailingLate": 0.1
+              },
+              "distanceCap": 10,
+              "mix": {
+                "sticksFactor": 0.218,
+                "halfEnd": 0.1445,
+                "trailingLate": 0.074
+              },
+              "places": {
+                "count": true,
+                "mustAct": true,
+                "contact": true,
+                "deadline": true
+              },
+              "pointsPerSecond": 16
+            }
+          }
+        ],
+        "play": "Every arm on both leagues (the flat league's 496 games and the generated league's 272) and both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint in data-cache/pocket-step8b/. V1 to V5 before the name are stamped pocket-1.s7 at their own overlay digests, as step 8a's harness arms were.",
+        "r1": "The golden 50 games a league under V0 to V5 with no cache, in two processes, byte-identical; V0 also equal to POCKET_1_S8A_PINS and V5, played as the named build pocket-1.s8b, equal to the harness's V5 with the rules name set aside. POCKET_1_S8B_PINS are recorded on V5 from it before the grade.",
+        "grading": {
+          "clauses": [
+            {
+              "id": "s8b.thirdDown",
+              "arms": [
+                "V5"
+              ],
+              "kind": "graded",
+              "statistic": "third-down P2S less first-and-second-down P2S, at least 3 points"
+            },
+            {
+              "id": "s8b.pressuredThrowawayByDown",
+              "arms": [
+                "V5"
+              ],
+              "kind": "graded",
+              "statistic": "third-down pressured throwaways less first-and-second-down, below 0"
+            },
+            {
+              "id": "s8b.p2sBySituation",
+              "arms": [
+                "V5"
+              ],
+              "kind": "graded",
+              "statistic": "each half-end window's P2S less the rest's, within 3 points (both windows)"
+            },
+            {
+              "id": "s8b.tttTrailing",
+              "arms": [
+                "V5"
+              ],
+              "kind": "graded",
+              "statistic": "(half-end trailing less rest) less (half-end level or ahead less rest) time to throw, above 0"
+            },
+            {
+              "id": "s8b.halfEnd.clean",
+              "arms": [
+                "V5"
+              ],
+              "kind": "reported",
+              "statistic": "clean throwaways per 100 clean dropbacks, each half-end window and both together, less the rest's"
+            },
+            {
+              "id": "s8b.halfEnd.pressured",
+              "arms": [
+                "V5"
+              ],
+              "kind": "reported",
+              "statistic": "pressured throwaways per 100 pressured dropbacks, the same"
+            },
+            {
+              "id": "s8b.centring",
+              "arms": [
+                "V0"
+              ],
+              "kind": "structural"
+            },
+            {
+              "id": "s8b.patience",
+              "arms": [
+                "V5"
+              ],
+              "kind": "structural"
+            }
+          ],
+          "gradedLeague": "gen",
+          "gradedSet": 1,
+          "besideSet": 2,
+          "verdicts": "AM-11's words: PASS or FAIL on the generated league's seed set 1, PASS (split) or FAIL (split) when seed set 2 reads the other way. The flat league is printed beside.",
+          "d6": "AM-12's D6 note: flat's statistic moving against gen's, each against V0 on seed set 1, is recorded beside the clause and sent to the owner; the verdict stands.",
+          "miss": "A miss on s8b.thirdDown goes to the owner with its numbers, outside the miss rule, and the term stays until the owner says otherwise.",
+          "replay": "V0 plays pocket-1.s8a, so step 8a's own folds on V0's games must give U3's rows in reports/adr-089-step8a.json, each league and seed set; a difference is a fault (R11) and the grade refuses."
+        },
+        "readers": {
+          "pressure": "CHOSEN: the new count (the distance count the clock was chosen on, R49) is the graded one; the registry's count (a worst POCKET_STATUS not CLEAN) is shown beside. P2S is sacks on pressured dropbacks over pressured dropbacks; sacks and throwaways are the judgment fold's.",
+          "byDown": "CHOSEN: 7 to 10 to go, goal-to-go left out (ballOn plus distance below 100) on both sides; early is first and second together. Third down by distance band 1-2, 3-4, 5-6, 7-10 and 11 or more, goal-to-go left out.",
+          "windows": "CHOSEN: section 2.4's windows as situationWindowOf reads them: half-end is 120 s or less in the second or fourth period, trailing or level or ahead on the score at the snap; the rest is every other regulation snap outside the first and third quarters' ends, as section 2.4's table has it. The first and third quarters' ends and overtime are shown.",
+          "score": "The score at a snap is the last SCORE's home and away, read for the offense named by PLAY_START.offense.team against GAME_START's home.",
+          "release": "CHOSEN: time to throw is the mean over attempts (THROW or THROWAWAY) of THROW.releaseSeconds, or the tick where the event carries none (P8 widens THROW only), as the registry's situation row reads it.",
+          "term": "s is recomputed per dropback from PLAY_START.situation's down, distance and clockSeconds, the period and the score, with the cap 10; its average and spread use the arm's weights and the block's mix (V0 reads V5's weights).",
+          "centring": "CHOSEN: s8b.centring passes when V0's generated league seed set 1 gives shares that round to 0.2180, 0.1445 and 0.0740 (four places), and the recomputed s with V5's weights averages 0 within the shares' rounding (0.00005 times the sum of the weights' sizes).",
+          "patience": "CHOSEN: s8b.patience holds by construction at 8b: the term's inputs carry no rating, and s is recomputed from the stream with no player among its inputs. 8b plays no patience probe. The filed 'the patience probe runs at fixed situations' is a requirement on step 10's probes: an arm pair that raises or lowers pocketPatience is compared at the same down, distance, window and score, so that s is equal on both sides.",
+          "places": "A throwaway's place is read from its rollRef's label: :movement must act, :contact the contact choice, :deadline the pursuit deadline, :alarm the alarm, :hemmed the hemmed-in pick; no rollRef is the clock; any other label is other."
+        },
+        "shown": [
+          "each arm against V0, each league and seed set: the by-down rows at 7 to 10 to go (pressured share, P2S, pressured and clean throwaways, sacks per 100 dropbacks, time to throw clean and pressured), both counts",
+          "third down by distance band",
+          "each window's rows",
+          "the term's average and spread over each league's dropbacks",
+          "the throwaways by place",
+          "the league's totals, with P2S against the real 22.0, never graded as a level (R49)",
+          "the judgment's pocket rows for V5 against V0"
+        ],
+        "records": [
+          "reports/adr-089-step8b.md",
+          "reports/adr-089-step8b.json"
+        ],
+        "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference and unrecorded POCKET_1_S8B_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
+      }
     }
   ]
 }
