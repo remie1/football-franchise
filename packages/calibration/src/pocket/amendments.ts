@@ -142,8 +142,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * `fnv1a:7d18775c` to `fnv1a:44d28316` (AM-1 to AM-29); step 8a's view, cut after AM-28, stays `fnv1a:7d18775c`.
  * AM-30 (step 9: ADR-089 M.26, R75 to R81), filed before step 9's first arm, moved the whole file and the views from 9 on from
  * `fnv1a:44d28316` to `fnv1a:2d04b529` (AM-1 to AM-30); step 8b's view, cut after AM-29, stays `fnv1a:44d28316`.
+ * AM-31 (the throwing-window step: ADR-089 M.29, R84 to R89), filed before the step's first arm, moved the whole file and the
+ * views from 10 on from `fnv1a:2d04b529` to `fnv1a:d97a768e` (AM-1 to AM-31). The window step has no id of its own, so the
+ * entry is filed before step 10; step 9's view, cut after AM-30, stays `fnv1a:2d04b529`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:2d04b529";
+export const AMENDMENTS_DIGEST = "fnv1a:d97a768e";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
