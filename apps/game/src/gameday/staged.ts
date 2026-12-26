@@ -1,0 +1,237 @@
+/**
+ * A play, ready to be shown: who is where with which body at every moment, where the ball is, where to look and whose
+ * name belongs on the picture.
+ */
+import type { GameMan, GamePlay, TeamId } from "@ff/contracts";
+import { LIES, bounces, flightAt, isPlace, placeOn, rolls, under, type Flight, type Point } from "./ball.js";
+import { HZ, embody, stanceAt, type Figure, type Frame, type Lay, type Stance, type Track } from "./body.js";
+import { blur, clamp, ease, lerp } from "./math.js";
+import type { Man } from "./man.js";
+import { officiate } from "./officials.js";
+import type { Spot } from "./path.js";
+import { FROM, type Moment, type Named, type Play } from "./play.js";
+import type { Skeleton, Vec } from "./skeleton.js";
+import { stage } from "./stage.js";
+import type { Squads } from "./units.js";
+
+/** The field in yards: x from the far end line (0) to the near one (120), y from the near sideline (0) to the far one. */
+export const FIELD = { long: 120, wide: 160 / 3, goals: [10, 110] } as const;
+/** How a team's measure lies on the field: which way it goes, and the x its yards count from. */
+export interface FieldLay extends Lay {
+  right: boolean;
+}
+/** The home team has the near end zone in front of it in the first and third quarters, the far one in the others. */
+export function layOf(film: GamePlay, home: TeamId): FieldLay {
+  const { ball, period, yardsToGo } = film.start;
+  const right = (ball === home) === (period % 2 === 1);
+  const middle = FIELD.wide / 2;
+  return right
+    ? { right, about: 0, x: (u) => FIELD.goals[1] - yardsToGo + u, y: (r) => middle - r }
+    : { right, about: Math.PI, x: (u) => FIELD.goals[0] + yardsToGo - u, y: (r) => middle + r };
+}
+
+/** One of the 29: a player of one of the teams, or an official. */
+export interface Body {
+  who: GameMan | undefined;
+  frame: Frame;
+  track: Track;
+  figure: Figure | undefined;
+}
+export interface BodyNow extends Stance {
+  body: Body;
+  size: number;
+}
+/** The ball, in field yards; `dir` is the way its nose points. */
+export interface BallNow {
+  at: Vec;
+  dir: Vec;
+  spin: number;
+}
+export interface View {
+  x: number;
+  y: number;
+  z: number;
+  wide: number;
+}
+
+/** The hands and the chest of the body, in its own meters. */
+const RIGHT_HAND: Vec = [0.545, 0.02, 1.005];
+const LEFT_HAND: Vec = [-0.545, 0.02, 1.005];
+const TUCKED: Vec = [0.19, 0.135, 1.2];
+const mix = (a: Vec, b: Vec, k: number): Vec => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+const long = (a: Vec): Vec => {
+  const l = Math.hypot(...a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+
+export class Staged {
+  readonly play: Play;
+  readonly lay: FieldLay;
+  readonly bodies: readonly Body[];
+  /** From the huddle to the end of the scene, in seconds from the snap (or the kick); `end` is when the ball is dead. */
+  readonly from = FROM;
+  readonly to: number;
+  readonly end: number;
+  readonly moments: readonly Moment[];
+  private readonly looks: Float32Array;
+  private readonly bones = new Float32Array(14 * 12);
+
+  constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeleton: Skeleton) {
+    this.lay = layOf(film, home);
+    // the home team's bench is on the near sideline
+    const near = this.lay.right ? 1 : -1;
+    const ball = film.start.ball === home ? near : -near;
+    this.play = stage(film, squads, { ball: ball as 1 | -1, other: -ball as 1 | -1 });
+    this.end = this.play.end;
+    this.to = this.play.to;
+    this.moments = this.play.moments();
+    const crew = officiate(this.play, (t) => under(this.play.flights, this.place, t));
+    this.bodies = [
+      ...this.play.men.map((man, i) => ({ who: man.who, frame: man, track: this.play.tracks[i]!, figure: undefined })),
+      ...crew.men.map((man, i) => ({ who: undefined, frame: man, track: crew.tracks[i]!, figure: undefined })),
+    ];
+    this.looks = this.follow();
+  }
+  private readonly place = (man: Man, t: number): Spot => placeOn(this.play.tracks[this.play.men.indexOf(man)]!, FROM, t);
+
+  /** His body at every moment, made the first time it is asked for. */
+  figureOf(body: Body): Figure {
+    return (body.figure ??= embody(body.frame, body.track, this.skeleton, this.lay, FROM));
+  }
+
+  now(body: Body, t: number): BodyNow {
+    const figure = this.figureOf(body);
+    return { body, size: figure.size, ...stanceAt(figure, (t - FROM) * HZ) };
+  }
+  private bodyOf(man: Man): Body {
+    return this.bodies[this.play.men.indexOf(man)]!;
+  }
+
+  // ---- the ball
+
+  /** Where he has the ball at a moment, and which way its nose points: in both hands, in his right, or under his arm. */
+  private holds(man: Man, t: number): { at: Vec; dir: Vec } {
+    const { play, skeleton } = this;
+    const { carry } = play;
+    const s = this.now(this.bodyOf(man), t);
+    const m = skeleton.local(s.pose, this.bones);
+    const on = (bone: number, p: Vec): Vec => {
+      const o = bone * 12;
+      const local: Vec = [0, 1, 2].map((r) => m[o + r * 4]! * p[0] + m[o + r * 4 + 1]! * p[1] + m[o + r * 4 + 2]! * p[2] + m[o + r * 4 + 3]!) as Vec;
+      return skeleton.place(local, s.x, s.y, s.turn, s.size, s.lift);
+    };
+    const right = on(skeleton.bone.foreR, RIGHT_HAND);
+    const both = mix(right, on(skeleton.bone.foreL, LEFT_HAND), 0.5);
+    const facing = (turn: number, up: number): Vec => long([Math.cos(s.turn + turn), Math.sin(s.turn + turn), up]);
+    if (carry !== undefined && man === carry.man && t > carry.takes && !(carry.way === -1 && this.film.kind === "PASS" && man.side === "ball")) {
+      const tucks = ease((t - carry.takes - 0.04) / 0.26);
+      const held = { at: mix(both, on(skeleton.bone.chest, TUCKED), tucks), dir: facing(0.1, 0.35) };
+      // over the goal line he holds it up
+      const up = carry.scores ? ease((t - carry.end - 0.8) / 0.4) : 0;
+      return up > 0 ? { at: mix(held.at, right, up), dir: facing(0.3, 0.35 + up) } : held;
+    }
+    const act = this.bodyOf(man).track.act[clamp(Math.round((t - FROM) * HZ), 0, this.bodyOf(man).track.length - 1)]!;
+    if (act === "pass") {
+      const k = this.bodyOf(man).track.k[clamp(Math.round((t - FROM) * HZ), 0, this.bodyOf(man).track.length - 1)]!;
+      return { at: mix(both, right, ease(k * 2.5)), dir: facing(lerp(1.1, 0.1, ease(k - 1)), 0.45) };
+    }
+    if (act === "hand") return { at: right, dir: facing(1.2, 0.1) };
+    return { at: both, dir: facing(0.9, 0.3) };
+  }
+  private point([u, r, z]: Point): Vec {
+    return [this.lay.x(u), this.lay.y(r), z];
+  }
+  private onFlight(flight: Flight, nth: number, t: number): BallNow {
+    const { flights } = this.play;
+    const ahead = this.lay.right ? 1 : -1;
+    const at = (end: Man | Point, when: number): Vec => (isPlace(end) ? this.point(end) : this.holds(end, when).at);
+    if (flight.kind === "held") {
+      const { at: held, dir } = this.holds(flight.by, t);
+      const since = t - flight.from;
+      const before = flights[nth - 1];
+      // out of one man's hands into another's
+      if (since < 0.14 && before?.kind === "held") return { at: mix(this.holds(before.by, t).at, held, ease(since / 0.14)), dir, spin: 0.6 };
+      return { at: held, dir, spin: 0.6 };
+    }
+    if (flight.kind === "loose") {
+      const since = Math.max(0, t - flight.from);
+      const k = rolls(since);
+      const [x, y] = this.point([flight.at[0] + flight.going[0] * k, flight.at[1] + flight.going[1] * k, 0]);
+      const quick = Math.hypot(...flight.going) * Math.exp(-1.4 * since);
+      const turned = 5 * Math.hypot(...flight.going) * k;
+      const z = flight.stood === true ? flight.at[2] : LIES + bounces(since, flight.rises);
+      if (flight.stood === true) return { at: [x, y, z], dir: long([-0.12 * ahead, 0, 1]), spin: 0 };
+      const settles = ease(quick / 2);
+      return { at: [x, y, z], dir: long([Math.cos(turned) * ahead, 0.35, Math.sin(turned) * settles]), spin: 0.6 };
+    }
+    const T = flight.to - flight.from;
+    const k = clamp((t - flight.from) / T, 0, 1);
+    const [a, b] = [at(flight.out, flight.from), at(flight.into, flight.to)];
+    const place = mix(a, b, k);
+    place[2] += 4 * flight.high * k * (1 - k);
+    const going: Vec = [(b[0] - a[0]) / T, (b[1] - a[1]) / T, (b[2] - a[2]) / T + (4 * flight.high * (1 - 2 * k)) / T];
+    if (flight.tumbles !== true) return { at: place, dir: long(going), spin: (t - flight.from) * 55 };
+    // end over end
+    const flat = Math.hypot(going[0], going[1]) || 1;
+    const over = (t - flight.from) * 13 + 1.5;
+    return { at: place, dir: [(Math.cos(over) * going[0]) / flat, (Math.cos(over) * going[1]) / flat, Math.sin(over)], spin: 0.6 };
+  }
+  /** Where the ball is; nowhere once it has been put away for the next play. */
+  ball(t: number): BallNow | undefined {
+    const { flights, carry } = this.play;
+    const { flight, nth } = flightAt(flights, t);
+    const over = t - this.end;
+    if (t < 0) {
+      const first = flights[0]!;
+      const rests = first.kind === "flies" && isPlace(first.out) ? first.out : ([0, 0, LIES] as const);
+      const ahead = this.lay.right ? 1 : -1;
+      return { at: this.point(rests), dir: this.film.kind === "KICKOFF" ? long([-0.2 * ahead, 0, 1]) : [ahead, 0, 0.05], spin: 0.6 };
+    }
+    const now = this.onFlight(flight, nth, t);
+    if (flight.kind !== "held" || carry?.scores === true || over < 1.75) return now;
+    // he drops it where he was brought down, on his way up
+    const from = this.onFlight(flight, nth, this.end + 1.75).at;
+    const fell = clamp((over - 1.75) / 0.4, 0, 1);
+    return over > 3.6 ? undefined : { at: [from[0], from[1], Math.max(LIES, lerp(from[2], LIES, fell * fell))], dir: now.dir[2] > 0.9 ? [1, 0, 0] : [now.dir[0], now.dir[1], 0.1], spin: 0.6 };
+  }
+
+  // ---- what to look at
+
+  /** The camera's work for the whole scene, worked out before it starts so that it can lead the action. */
+  private follow(): Float32Array {
+    const n = Math.ceil((this.to - FROM) * 30) + 1;
+    const want = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const { at, z, wide } = this.play.watch(FROM + i / 30);
+      want.set([this.lay.x(at[0]), this.lay.y(at[1]) - 1, z, wide], i * 4);
+    }
+    return blur(want, 11, 4);
+  }
+  view(t: number): View {
+    const n = this.looks.length / 4;
+    const f = clamp((t - FROM) * 30, 0, n - 1.001);
+    const i = Math.floor(f);
+    const at = (j: number): number => lerp(this.looks[i * 4 + j]!, this.looks[i * 4 + 4 + j]!, f - i);
+    return { x: at(0), y: at(1), z: at(2), wide: at(3) };
+  }
+  /** Names over the men who matter now, each once, with where to put it. */
+  names(t: number): (Named & { x: number; y: number; z: number })[] {
+    const out = new Map<Man, Named>();
+    for (const n of this.play.named(t)) {
+      if (n.k <= 0.01) continue;
+      const had = out.get(n.man);
+      if (had === undefined) out.set(n.man, { ...n });
+      else {
+        had.k = Math.max(had.k, n.k);
+        if (n.note !== undefined && n.k > 0.5) had.note = n.note;
+      }
+    }
+    return [...out.values()].map((n) => {
+      const body = this.bodyOf(n.man);
+      const { x, y, size } = this.now(body, t);
+      const act = body.track.act[clamp(Math.round((t - FROM) * HZ), 0, body.track.length - 1)]!;
+      const low = act === "fall" || act === "tumble" || act === "floored";
+      return { ...n, x, y, z: 2.24 * size - (low ? 0.9 : 0) };
+    });
+  }
+}

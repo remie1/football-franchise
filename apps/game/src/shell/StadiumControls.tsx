@@ -1,0 +1,84 @@
+/** The buttons under the picture on game day, and the line that shows where in the play it is (ADR-108 D5). */
+import { useEffect, useRef, type ReactNode } from "react";
+import type { DayNow, GameDay } from "../gameday/GameDay.js";
+import { clamp } from "../gameday/math.js";
+import type { Moment, What } from "../gameday/play.js";
+
+const ICONS = {
+  play: <path d="M7.5 4.5 19 12 7.5 19.5z" />,
+  pause: <path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" />,
+  again: <><path d="M12 5a7 7 0 1 1-6.6 4.7" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M12.6 1.4v7.2L7.4 5z" /></>,
+  slow: <><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M10.9 7h2.2v4.5l3.2 1.9-1.1 1.9-4.3-2.6z" /></>,
+  big: <path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" />,
+  names: <path d="M3 5h18v10h-7.2L12 18.4 10.2 15H3zm3.4 3v1.8h11.2V8zm0 3.2v1.6h7v-1.6z" fillRule="evenodd" />,
+  tv: <path d="M3 7h12v3.2L21 7v10l-6-3.2V17H3z" />,
+  next: <path d="M5.5 4.8 15.6 12 5.5 19.2zM16.6 5h2.6v14h-2.6z" />,
+  drive: <path d="M2.8 5.6 10.6 12l-7.8 6.4zM10.6 5.6l7.8 6.4-7.8 6.4zM19 5.6h2.4v12.8H19z" />,
+} as const;
+/** A button with a picture and a word. The word goes where there is no room for it. `keys` is what presses it. */
+function Button({ icon, name, keys, pressed, className = "", onClick }: { icon: keyof typeof ICONS; name: string; keys: string; pressed?: boolean; className?: string; onClick: () => void }) {
+  return (
+    <button type="button" className={className} aria-label={name} title={`${name} (${keys})`} {...(pressed === undefined ? {} : { "aria-pressed": pressed })} onClick={onClick}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[icon]}</svg><span>{name}</span>
+    </button>
+  );
+}
+
+export function Controls({ day, now, last }: { day: GameDay; now: DayNow; /** The play that is on is the last one. */ last: boolean }) {
+  const next = now.back ? "Back to the game" : last ? "Final score" : now.big ? "Next big play" : "Next play";
+  return (
+    // A press of the mouse leaves the keyboard where it was, so that the space bar goes on stopping and starting the play.
+    <nav className="day-controls" aria-label="The play" onMouseDown={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }}>
+      <Button icon={now.playing ? "pause" : "play"} name={now.playing ? "Pause" : "Play"} keys="space" className="bare" onClick={() => day.run()} />
+      <Button icon="again" name="Run it again" keys="R" onClick={() => day.again()} />
+      <Button icon="slow" name="Slow motion" keys="S" pressed={now.slow} onClick={() => day.slower()} />
+      <TimeLine day={day} line={now.line} />
+      {now.held && <Button icon="tv" name="TV camera" keys="Esc" onClick={() => day.tv()} />}
+      <Button icon="names" name="Names" keys="N" pressed={now.names} onClick={() => day.naming()} />
+      <Button icon="big" name="Big plays only" keys="B" pressed={now.big} onClick={() => day.bigger()} />
+      <Button icon="next" name={next} keys="right arrow" className="on" onClick={() => day.next()} />
+      <Button icon="drive" name="Next drive" keys="D" onClick={() => day.nextDrive()} />
+    </nav>
+  );
+}
+
+const WORDS: Record<What, string> = {
+  SNAP: "Snap", HANDOFF: "Handoff", THROW: "Throw", THROWN_AWAY: "Thrown away", RUNS: "Runs", KICK: "Kick", CATCH: "Catch", DROPPED: "Dropped", BROKEN_UP: "Broken up", INCOMPLETE: "Incomplete",
+  PICKED_OFF: "Picked off", SACK: "Sack", TACKLE: "Tackle", TOUCHDOWN: "Touchdown", SAFETY: "Safety", GOOD: "Good", NO_GOOD: "No good", TOUCHBACK: "Touchback", DOWNED: "Downed",
+};
+/** How long before a moment the play starts again when that is pressed, in seconds. */
+const before = (what: What): number => (what === "SNAP" || what === "KICK" ? 1.2 : what === "TACKLE" ? 1.6 : 0.9);
+/** Two words closer than this, as a part of the line, would run into each other. */
+const ROOM = 0.1;
+
+function TimeLine({ day, line }: { day: GameDay; line: DayNow["line"] }) {
+  const slide = useRef<HTMLInputElement>(null);
+  // It moves with every frame, so it goes round React.
+  useEffect(() => {
+    day.onTime = (t) => {
+      const input = slide.current;
+      if (input === null || day.now.line === undefined) return;
+      const { from, to } = day.now.line;
+      input.value = String(clamp(t, from, to));
+      input.style.setProperty("--at", `${(clamp((t - from) / (to - from), 0, 1) * 100).toFixed(2)}%`);
+    };
+    return () => { day.onTime = undefined; };
+  }, [day]);
+  const { from, to, moments } = line ?? { from: 0, to: 1, moments: [] as readonly Moment[] };
+  let said = -1;
+  const marks: ReactNode[] = moments.map(({ t, what }) => {
+    const at = (t - from) / (to - from);
+    const quiet = at - said < ROOM;
+    if (!quiet) said = at;
+    return (
+      <button key={`${what}${t}`} type="button" className={quiet ? "quiet" : ""} aria-label={`From just before: ${WORDS[what]}`} title={WORDS[what]}
+        style={{ left: `calc(8px + (100% - 16px) * ${at.toFixed(4)})` }} onClick={() => { day.tv(); day.seek(t - before(what), true); }}>{WORDS[what]}</button>
+    );
+  });
+  return (
+    <div className="time-line">
+      <input ref={slide} type="range" aria-label="Where in the play" min={from} max={to} step={0.01} defaultValue={from} onInput={(e) => day.seek(Number(e.currentTarget.value))} />
+      <div>{marks}</div>
+    </div>
+  );
+}

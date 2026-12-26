@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { Pictures } from "../shell/settings.js";
+import { playsBigFilms } from "./plates.js";
 import type { Scene, SceneOptions } from "./Scene.js";
 import { useLook } from "./useLook.js";
 
@@ -16,8 +17,6 @@ export interface Stage {
 
 /** How long a place takes to fade in or out, in milliseconds (scenes.css). */
 const FADE = 900;
-/** The big films are AV1. A phone, or a browser that can't play those, gets the smaller H.264 ones. */
-const plays = (): boolean => document.createElement("video").canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably";
 
 export function Backdrop<S extends Stage>({ says, make, open, tune, bytes, pictures, still, hidden, over = false, behind = false, onStage }: {
   says: string;
@@ -75,7 +74,7 @@ export function Backdrop<S extends Stage>({ says, make, open, tune, bytes, pictu
       else fail("the graphics context was lost");
     });
     try {
-      const made = (stage.current = make(canvas, { still, touch, small: touch || pictures === "LIGHT" || !plays() }));
+      const made = (stage.current = make(canvas, { still, touch, small: touch || pictures === "LIGHT" || !playsBigFilms() }));
       tuned.current(made);
       open(made, (n) => { had += n; if (live) setCome(Math.min(1, had / bytes)); }).then(() => {
         if (!live) return;

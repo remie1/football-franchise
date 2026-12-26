@@ -197,6 +197,8 @@ export class View implements Plate {
   }
 }
 
+/** Whether this browser plays the big films, which are AV1. The small ones are H.264, for everybody. */
+export const playsBigFilms = (): boolean => document.createElement("video").canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably";
 /** A looping film played from memory. Muted, so that a page may start it by itself. */
 export async function openFilm(file: Promise<Blob>): Promise<HTMLVideoElement> {
   const v = document.createElement("video");

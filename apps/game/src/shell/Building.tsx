@@ -4,14 +4,15 @@
  * the one bold thing on the screen (style guide §5). Windows ask the host for their view each time
  * they open, so they always show the league as it stands.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HostCommand, HostReply, HostWindow, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
 import { downloadSave } from "./saves.js";
-import { weekAhead } from "../scenes/notes.js";
+import { finalWord, weekAhead } from "../scenes/notes.js";
 import { Playoffs } from "./leagueWindows.js";
 import { ScoresPage } from "./ScoresPage.js";
 import { TeamFolder, TeamTitle } from "./TeamFolder.js";
 import { TeamMark } from "./TeamMark.js";
+import type { StadiumDoor } from "./useStadium.js";
 import { useView, type Send } from "./useView.js";
 import { DepthChart, Duties, Roster, Schedule, Standings, nextGameTitle, noGameWord } from "./windows.js";
 import { opponentWord, recordWord, resultWord, whenWord } from "./words.js";
@@ -28,8 +29,9 @@ const WINDOWS: { window: HostWindow; label: string; group: string }[] = [
 /** Where a team's folder was opened from, in the words of the button back. */
 const BACK: Partial<Record<HostWindow, string>> = { WEEK: "the scores", STANDINGS: "the standings", PLAYOFFS: "the playoffs" };
 
-export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMenu }: {
+export function Building({ hub: latest, stadium, send, error, onWeekPlayed, onSettings, onMainMenu }: {
   hub: HubView;
+  stadium: StadiumDoor;
   send: (c: HostCommand) => Promise<HostReply>;
   error: string | null;
   onWeekPlayed: (hub: HubView) => void;
@@ -40,6 +42,9 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
   const [team, setTeam] = useState<TeamLabel | null>(null);
   const [week, setWeek] = useState<SeasonWeek>();
   const [playing, setPlaying] = useState(false);
+  // While a week is played the desk keeps the news it had: your own game comes first.
+  const [hub, setHub] = useState(latest);
+  useEffect(() => { if (!playing) setHub(latest); }, [playing, latest]);
   // The team's name the folder was opened from. Its page stays behind the folder, so it can take the keyboard back.
   const from = useRef<HTMLElement | null>(null);
 
@@ -60,11 +65,13 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
   async function advance() {
     setPlaying(true);
     const r = await send({ kind: "ADVANCE" });
-    setPlaying(false);
     if (r.kind === "OK") {
+      const last = r.hub.lastGame !== undefined && r.hub.lastGame.game !== hub.lastGame?.game ? r.hub.lastGame : undefined;
+      const seen = last !== undefined && (await stadium.visit(last.game, finalWord(hub.you.team, last, recordWord(r.hub.record)), () => onWeekPlayed(r.hub)));
       setWeek(undefined);   // the scores open at the week just played
-      onWeekPlayed(r.hub);
+      if (!seen) onWeekPlayed(r.hub);
     }
+    setPlaying(false);
   }
 
   async function saveToFile() {
@@ -93,6 +100,7 @@ export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMen
               {WINDOWS.filter((w) => w.group === g).map((w) => (
                 <button key={w.window} aria-current={win === w.window ? "page" : undefined} onClick={() => open(w.window)}>{w.label}</button>
               ))}
+              {g === "This week" && stadium.again !== undefined && <button onClick={stadium.again}>Your last game</button>}
             </div>
           ))}
           <div className="rail-foot">

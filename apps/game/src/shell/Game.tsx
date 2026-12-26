@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HubView, ScheduleRow, TeamId } from "@ff/contracts";
-import { comesNext, standingWord, weekAhead } from "../scenes/notes.js";
+import { comesNext, finalWord, standingWord, weekAhead } from "../scenes/notes.js";
 import type { LeagueStage } from "../scenes/LeagueStage.js";
 import type { OfficeStage } from "../scenes/OfficeStage.js";
 import type { SpotId } from "../scenes/office.js";
@@ -15,14 +15,16 @@ import { League } from "./League.js";
 import { Office } from "./Office.js";
 import type { News, Open, Place, PlaceId, Sky, TableTeams, Views } from "./place.js";
 import { downloadSave } from "./saves.js";
+import type { StadiumDoor } from "./useStadium.js";
 import { ask, type Send } from "./useView.js";
 import { recordWord, whenWord } from "./words.js";
 
 const VIEWS = ["SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART"] as const;
 
-export function Game({ office, league, place, onPlace, onTable, sky, onSky, hub: latest, send, error, still, onWeekPlayed, onSettings, onMainMenu }: {
+export function Game({ office, league, stadium, place, onPlace, onTable, sky, onSky, hub: latest, send, error, still, onWeekPlayed, onSettings, onMainMenu }: {
   office: OfficeStage | undefined;
   league: LeagueStage | null | undefined;
+  stadium: StadiumDoor;
   place: PlaceId;
   onPlace: (place: PlaceId) => void;
   onTable: (table: TableTeams) => void;
@@ -107,14 +109,17 @@ export function Game({ office, league, place, onPlace, onTable, sky, onSky, hub:
     close();
     setPlaying(true);
     const yours = hub.nextGame !== undefined && comesNext(hub.calendar, hub.nextGame.at) ? hub.nextGame : undefined;
+    if (yours !== undefined) stadium.expect();
     try {
       const [r] = await Promise.all([send({ kind: "ADVANCE" }), here.current?.kickoff(yours)]);
       if (r.kind !== "OK") return;
+      const last = r.hub.lastGame !== undefined && r.hub.lastGame.game !== hub.lastGame?.game ? r.hub.lastGame : undefined;
+      // Your game comes first, and nothing else says how the week went before you have seen the end of it.
+      const seen = last !== undefined && (await stadium.visit(last.game, finalWord(hub.you.team, last, recordWord(r.hub.record)), () => onWeekPlayed(r.hub)));
       await here.current?.whistle();
       await tell(r.hub);
-      onWeekPlayed(r.hub);
-      const last = r.hub.lastGame;
-      if (!gone.current && last !== undefined && last.game !== hub.lastGame?.game) {
+      if (!seen) onWeekPlayed(r.hub);
+      if (!gone.current && last !== undefined && !seen) {
         setFinal(last);
         await new Promise<void>((ok) => { endFinal.current = ok; setTimeout(ok, 6000); });
         if (!gone.current) setFinal(null);
@@ -138,7 +143,7 @@ export function Game({ office, league, place, onPlace, onTable, sky, onSky, hub:
   return (
     <div ref={frame} className={`desk-room ${at === "league" ? "at-league" : ""} ${pushed ? "pushed" : ""} ${playing ? "playing" : ""} ${onAir ? "on-air" : ""}`}>
       <div className="shade" />
-      <Header hub={hub} record={record} ahead={ahead.title} place={place} playing={playing} onPlace={goTo} />
+      <Header hub={hub} record={record} ahead={ahead.title} place={place} playing={playing} onPlace={goTo} onStadium={stadium.again} />
       {at === "office" && office !== undefined && (
         <Office ref={here} stage={office} hub={hub} views={views ?? {}} open={open?.in === "office" ? open.at : null} onOpen={openSpot}
           send={send} night={sky.night} still={still} playing={playing} onTeam={visit} />

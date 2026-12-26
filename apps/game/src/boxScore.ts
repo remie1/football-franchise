@@ -76,17 +76,21 @@ const TABLES: readonly TableSpec[] = [
   },
 ];
 
+/** One team's lines as tables, the busiest man of each first; no table without a row. */
+export function boxTables(lines: readonly BoxScoreLine[], name: (player: string) => string): BoxTable[] {
+  return TABLES.map((spec) => ({
+    title: spec.title,
+    columns: spec.columns,
+    rows: lines
+      .filter(spec.include)
+      .sort((a, b) => spec.order(b) - spec.order(a))
+      .map((l) => ({ player: name(l.player), cells: spec.cells(l) })),
+  })).filter((t) => t.rows.length > 0);
+}
+
 export function readBoxScore(file: GameFile): TeamBox[] {
-  return [file.away, file.home].map((team) => {
-    const lines = file.statlines.filter((l) => l.team === team.id);
-    const tables = TABLES.map((spec) => ({
-      title: spec.title,
-      columns: spec.columns,
-      rows: lines
-        .filter(spec.include)
-        .sort((a, b) => spec.order(b) - spec.order(a))
-        .map((l) => ({ player: nameOf(file, l.player), cells: spec.cells(l) })),
-    })).filter((t) => t.rows.length > 0);
-    return { team, tables };
-  });
+  return [file.away, file.home].map((team) => ({
+    team,
+    tables: boxTables(file.statlines.filter((l) => l.team === team.id), (player) => nameOf(file, player)),
+  }));
 }
