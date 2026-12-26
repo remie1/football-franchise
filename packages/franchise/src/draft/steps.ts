@@ -43,7 +43,8 @@ import type { LowestPrice } from "../cap/negotiation.js";
 import { draftOrder, draftPicks, settleConditions } from "./order.js";
 import { placeSeasonEnding, reserveSeasonEnd, reserveWeek } from "./reserve.js";
 import { campViews, type CampRead } from "./campRead.js";
-import { didNotReport, gamesNotReported } from "../personality/didNotReport.js";
+import { awayMen, gamesNotReported } from "../personality/didNotReport.js";
+import { serveNow } from "../personality/offFieldStep.js";
 import { teamsPlayingNextWeek, type PlayerStepsConfig } from "../players/steps.js";
 import { bookFromSave } from "../trades/book.js";
 
@@ -304,8 +305,10 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
         const at = ctx.rules.cutdown ?? DEFAULT_LEAGUE_RULES.cutdown!;
         if (!isDay(ctx.day, at)) return undefined;
         // Step 15 part 2: the men out for the season go on injured reserve first, off the 53.
-        const placed = reserve ? placeSeasonEnding(people, ctx.day, ctx.rules) : undefined;
-        const before = placed?.people ?? people;
+        // ADR-105 §11: so do the suspended men, on their own list.
+        const here = serveNow(people, ctx.day);
+        const placed = reserve ? placeSeasonEnding(here, ctx.day, ctx.rules) : undefined;
+        const before = placed?.people ?? here;
         // ADR-085 step 13: who makes the 53 is judged ahead, through the GM's eyes, as the market judges
         // him; the depth charts stay on today's ratings.
         ahead.setToday({ at: ctx.day, people: before, rules: ctx.rules });
@@ -371,7 +374,7 @@ export function creditSeason(people: LeaguePeople, state: SeasonState, season: n
   }
   const missed = gamesNotReported(people.teams, state);
   const onA53 = new Map<string, TeamId>();
-  for (const t of people.teams) for (const id of [...t.roster, ...didNotReport(t)]) onA53.set(String(id), t.id);
+  for (const t of people.teams) for (const id of [...t.roster, ...awayMen(t)]) onA53.set(String(id), t.id);
   return people.players.map((p) => {
     const team = onA53.get(String(p.bio.id));
     if (team === undefined) return p;

@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step. Built so far: steps 1 to 8, with B1 to B4 and B6, and step 9's first part (§19).
+  owner's typed yes naming it, at its build step. Built so far: steps 1 to 8 and 10, with B1 to B6, and step 9's first part (§19).
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -1572,3 +1572,75 @@ typed yes of 2026-12-26 ("Yes, make contract edits B3 and B4").
   his hand in the draft; an owner, who stays in the news (Iron Rule 6); the talks over a tagged man, which wait for the
   season's end; the user's own team, until the game host has the screens (§13); and the news of what he did, which follows in
   narrative's own steps.
+
+**Step 10 (2026-12-26): off-field marks and the public (§11).** Contracts B5, by the owner's typed yes of 2026-12-26 ("Yes, make contracts edit B5.").
+
+- **B5:** the rating `offFieldRisk`, the four kinds, the four events and the reserve list's second kind, as §15 writes them, their
+  shapes pinned in `packages/contracts/test/behaviors.test.ts` and the registry's (`registryV7.test.ts`). The registry goes to
+  version 7; a save of an earlier one reads 50 until the switch rolls him his own.
+- **One switch**, off by default: franchise's `personality.offField` (it needs the players' week), the walk's `players.offField`,
+  `--off-field` in the cap check and the season command (`--load` carries on with the save's own). `personality/offField.ts` (the
+  rules), `personality/offFieldStep.ts` (the days), sizes `OFF_FIELD` in `personality/rates.ts`; the public's side is
+  `mood/steps.ts`'s, with the fans' and media's mood on.
+- **Each man's risk** is rolled the first day the switch is on, on his own stream, for made-up men and stand-ins alike, never from a
+  real man's record (Q2 a, Q4 b): 40 in the middle, a spread of 18. A rookie's is rolled the day he is first seen.
+- **A mark** can come out at any week's end of the year, at the real league's rates (§11), a man's share of them by his risk: the
+  rate doubles every 9 points or so. The drug policies catch older men more, as they do in the league; trouble with the law does
+  not read his age, and nothing reads his position.
+- **His GM answers trouble with the law** the day it comes out: he stands by the man or lets him go. What moves it, in log-odds: how
+  grave it is, his marks before it, how likely the team reads the next one to be, how much it needs him, and the GM's tolerance
+  for such things, a key of his own beside his three others (ADR-102 §7). Drugs and betting are the league's to answer.
+- **The league suspends** him at once under the drug policies and over betting, and 4 to 30 weeks later over the gravest matters with
+  the law, for the real lengths by kind. **His own team** may suspend him itself, for a game or three, when his unhappiness has
+  boiled over, likelier once its season is lost.
+- **A suspended man** is on his team's reserve list (the kind `SUSPENDED`) from cut-down day until his games are served, off the 53
+  and unpaid, his season's credit with them. He trains on his own. What he still owes when the season ends he owes the next.
+- **The public:** fans and media think less of a man the day it comes out, the graver the more; half as much is left a season later. A
+  team that signs or trades for him, whatever it pays, loses some of both, by what is still held against him. Other teams' GMs read his marks as they
+  read the rest of his character, with `--gm-tolerances` on.
+- **Sizes** (`OFF_FIELD`): the rates, the lengths, the drug policies' age and how much a man's risk matters are §11's counts. CHOSEN:
+  the spread of the risk, the weeks before a ruling, how grave each kind is held to be, the GM's answer (nobody has a usable count
+  of how often teams let a man go after an arrest), the boiling point, and the public's points.
+- **The look.** The marks were written down (12:50Z) before a league was graded. Four fresh leagues of five seasons (`s15-look-a` to `d`), the
+  stand-in league's walk as in step 9's looks with the fans' and media's mood on, each once with the switch on and once off:
+
+  | A season | The mark | Real | On | Off |
+  |---|---|---|---|---|
+  | men with a team the league suspends | 7 to 15 | 10.8 | 8.6 ± 0.6 (4 to 13) | none |
+  | for drugs; trouble with the law; gambling | 4 to 8; 2.5 to 7; 0.3 to 2 | 5.8; 4.6; 1.0 | 4.5; 3.0; 1.0 | |
+  | men their own teams suspend | 0.5 to 3, never over 7 | 1.5 | 2.0 ± 0.3 (0 to 4), 29 of 41 from week 9 on | none |
+  | the middle suspension, in games | 3 to 6 | 6, half of them 3 to 6 | 4 | |
+  | per 1,000 men listed: under 25; 25 to 28; 29 or older | the oldest 1.5 times the youngest or more | 2.7; 3.7; 6.4 | 2.9; 3.4; 5.3 | |
+  | a man suspended before against the rest | 3 to 17 times as often | about 8, on 3 men | **2.0, on 2 men: missed** | |
+  | GMs' answers to trouble with the law: let go | 15% to 50% (CHOSEN) | no usable count | 28% of 633; the tolerant half 21%, the strict 36% | |
+  | the most men on a 53; suspended men who played | 53; none | | 53; none in 339,500 player-games | 53 |
+  | a team that signs or trades for a marked man within a season | its fans like it less that day | | 2.2 points less, where other arrivals gain it 3.5 | |
+  | signings; releases; trades | within the noise of off | | 2,811; 1,567; 86 | 2,805; 1,565; 88 |
+  | head coaches fired; GMs fired | within the noise of off | | 6.0 ± 0.4; 1.6 | 5.0 ± 0.5; 1.6 |
+
+  **The miss** is one man. Two of the 276 seasons that followed a man's first suspension brought another, and three would have
+  been inside the mark. The rule gives the suspended men a risk about six times the rest's. Counting men with no team when the
+  league ruled, whom the real lists cannot show, it is 10 of 493 seasons, five times. The real eight times rests on three men
+  itself, so nothing was resized. That same count of men with no team puts the league's own total at 13.4 a season; the real 10.8
+  had a team when they served and ours are counted the day the league rules, so the like number lies between 8.6 and 13.4.
+
+- **The right call** is not always the same one. Of 364 men stood by, with a season or more to see what came of it, 17% were in trouble
+  again and 18% were suspended later; of 137 let go, 22% and 35%, and seven in ten of them signed with another team. So a team that
+  lets a man go is right about one in three or so and loses a man who would have been no trouble the rest of the time; the men it
+  lets go matter less to it (a place of .34 against .51 for the men it keeps), and a tolerant GM keeps more of both kinds.
+- **Tests** (`personality.offField.test.ts`, 35): a man's risk and what it does to his rate; each kind's rate and lengths over a year; the
+  GM's answer, a star's and a spare man's, and his tolerance; the boiling man; the games served; the step (the first day's rolls, a
+  week's marks and answers, the league's ruling, the list from cut-down day, back once served, a man signed while he serves, what
+  he owes the next season, the same day twice); practice and call-ups; the public (the man, the team that signs or trades for him,
+  not his own team's new deal); and the walk (a suspended man plays in none of his team's
+  games; stopped and carried on through a save; off, left out or false, event for event; refused without the players' week). The
+  season runner's and the cap check's switch tests cover the flag, and contracts' tests the rating and the events. The new rating
+  moves four pinned tables (its group's digests, the count of fixed ratings, the old save's table), each kept with a test that
+  taking it out gives the old pin back; a save of version 6 loads at version 7 with every man at 50 until the switch rolls him.
+- **Switch off = today:** the five runs step 7 was checked by, on steps 7 and 8's code with and without this step, are the same but
+  for timings: two seasons of the stand-in league's walk with every earlier part of this ADR on, every event and the people after
+  each season, once with the money rules and once without them; the season command's `--out` with every switch it takes; and the
+  cap check's `--out`, plain and with injured reserve, camp stances, trade requests and steps 6 to 8's switches.
+- **Not modeled:** the exempt list (a man paid but kept away while his case runs); the guarantees a suspension voids and the pay a team
+  saves on the cap while he serves; trouble in college, which the draft's red flags do not name yet; that arrests are commoner in
+  the offseason; an appeal; and the news of a mark, which follows in narrative's own steps.

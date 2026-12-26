@@ -31,15 +31,21 @@ import {
 import { seasonsIn } from "../draft/cutdown.js";
 import { emptyMemory } from "../players/types.js";
 import type { DayStep } from "../season/people.js";
-import { emptyPersonalityMemory, type PublicStance } from "./memory.js";
-import { LEAGUE_CHARACTER } from "./rates.js";
+import { emptyPersonalityMemory, type PersonalityMemory, type PublicStance } from "./memory.js";
+import { offFieldLine, offFieldTolerance, readRisk, riskDraws, riskOf } from "./offField.js";
+import { LEAGUE_CHARACTER, OFF_FIELD } from "./rates.js";
 
 export interface LeagueCharacterInput {
   /** The walk's own seed: a man's reputation is drawn once for his career, not once a season. */
   readonly seed: string;
   /** The season's seed: a GM who holds no tolerances yet draws the ones he will hold (`tolerancesOf`). */
   readonly seasonSeed: string;
+  /** ADR-105 §11: off-field marks are on, so a GM weighs a man's off-field risk too, his own men's by a read as well. Absent or false: he never does. */
+  readonly offField?: boolean;
 }
+
+/** The error (1 SD) of what the whole league has heard of a man: a rookie's as blurry as a prospect's, sharper with his years. */
+export const heardError = (p: PlayerState, season: number): number => CHARACTER.read.public / Math.sqrt(1 + seasonsIn(p, season) / LEAGUE_CHARACTER.reputation.seasons);
 
 /** The view ahead's character reader, with the reads behind it. */
 export interface LeagueCharacter extends AheadCharacter {
@@ -53,7 +59,8 @@ interface Now {
   readonly spring: number;
   readonly staff: readonly StaffState[] | undefined;
   readonly stances: Readonly<Record<string, readonly PublicStance[]>> | undefined;
-  readonly gms: Map<string, { readonly tolerances: Tolerances; readonly sd: number }>;
+  readonly marks: PersonalityMemory["marks"];
+  readonly gms: Map<string, { readonly tolerances: Tolerances; readonly sd: number; readonly offField: number }>;
   readonly men: WeakMap<PlayerState, Man>;
 }
 
@@ -71,6 +78,7 @@ export function leagueCharacter(input: LeagueCharacterInput): LeagueCharacter {
   // One draw a man for his career, and one a team, man and league year.
   const reputations = new Map<string, CharacterRead>();
   let scouted = new Map<string, CharacterRead>();
+  let risks = new Map<string, [number, number]>();
   // The men each team had last season do not change once that season is over.
   const known = new Map<number, ReadonlyMap<string, ReadonlySet<string>>>();
 
@@ -78,16 +86,23 @@ export function leagueCharacter(input: LeagueCharacterInput): LeagueCharacter {
     const season = decisionSeason(at);
     const spring = springSeasonOf(at, at.season);
     const stances = people.playerMemory?.personality?.publicStances;
-    if (now?.season === season && now.spring === spring && now.staff === people.staff && now.stances === stances) return now;
-    if (now?.season !== season) scouted = new Map();
+    const marks = input.offField === true ? people.playerMemory?.personality?.marks : undefined;
+    if (now?.season === season && now.spring === spring && now.staff === people.staff && now.stances === stances && now.marks === marks) return now;
+    if (now?.season !== season) { scouted = new Map(); risks = new Map(); }
     if (!known.has(spring)) known.set(spring, knownMen(people.contracts, spring));
-    return (now = { season, spring, staff: people.staff, stances, gms: new Map(), men: new WeakMap() });
+    return (now = { season, spring, staff: people.staff, stances, marks, gms: new Map(), men: new WeakMap() });
   };
 
   const gmHere = (n: Now, team: TeamId) => {
     const key = String(team);
     let g = n.gms.get(key);
-    if (!g) n.gms.set(key, (g = { tolerances: tolerancesOf(gmOf(team, n.staff), input.seasonSeed), sd: scoutsError(readAccuracyOf(team, n.staff)) }));
+    if (!g) {
+      const gm = gmOf(team, n.staff);
+      n.gms.set(key, (g = {
+        tolerances: tolerancesOf(gm, input.seasonSeed), sd: scoutsError(readAccuracyOf(team, n.staff)),
+        offField: input.offField === true ? offFieldLine(offFieldTolerance(gm, input.seasonSeed)) : Infinity,
+      }));
+    }
     return g;
   };
 
@@ -102,7 +117,7 @@ export function leagueCharacter(input: LeagueCharacterInput): LeagueCharacter {
     const id = String(p.bio.id);
     let z = reputations.get(id);
     if (!z) reputations.set(id, (z = characterDraws(input.seed, `character/reputation/${id}`)));
-    const sd = CHARACTER.read.public / Math.sqrt(1 + seasonsIn(p, n.season) / LEAGUE_CHARACTER.reputation.seasons);
+    const sd = heardError(p, n.season);
     const out = {} as Record<CharacterTrait, Estimate>;
     for (const t of CHARACTER_TRAITS) out[t] = measured(priorEstimate(t), truth[t] + sd * z[t], sd);
     for (const { stance } of n.stances?.[id] ?? []) {
@@ -126,14 +141,25 @@ export function leagueCharacter(input: LeagueCharacterInput): LeagueCharacter {
     });
   };
 
+  /** ADR-105 §11: what `team` takes his off-field risk for. */
+  const riskBy = (n: Now, team: string, p: PlayerState, scouts: number): number => {
+    const id = String(p.bio.id);
+    const key = `${team}|${id}`;
+    let z = risks.get(key);
+    if (!z) risks.set(key, (z = riskDraws(input.seed, n.season, team, id)));
+    return readRisk({ risk: riskOf(p), marks: n.marks?.[id] ?? [], season: n.season, heard: heardError(p, n.season), scouts, z });
+  };
+
   const verdict = (team: TeamId, p: PlayerState, today: AheadContext) => {
     const n = nowOf(today);
     const man = manOf(n, p);
     const key = String(team);
     let v = man.by.get(key);
     if (!v) {
-      const { tolerances } = gmHere(n, team);
-      const { sum, most } = pastLines(readBy(n, team, p, man), (k) => gmLine(k, tolerances[k]));
+      const { tolerances, sd, offField } = gmHere(n, team);
+      const past = pastLines(readBy(n, team, p, man), (k) => gmLine(k, tolerances[k]));
+      const by = input.offField === true ? riskBy(n, key, p, p.teamId === team ? OFF_FIELD.read.own * sd : sd) - offField : -Infinity;
+      const sum = past.sum + Math.max(0, by), most = Math.max(past.most, by);
       const off = most >= CHARACTER.off;
       man.by.set(key, (v = { mark: CHARACTER.mark * sum + (off && p.teamId !== team ? LEAGUE_CHARACTER.off : 0), off }));
     }

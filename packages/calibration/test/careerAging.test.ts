@@ -43,9 +43,9 @@ describe("the ability groups (§12.2.1)", () => {
     const named = Object.values(ABILITY_GROUP_COPY).flat();
     expect(new Set(named).size).toBe(named.length);
     expect([...REGISTRY].sort()).toEqual(named.filter((x) => x !== "disguise").sort());
-    expect(REGISTRY).toHaveLength(61);
+    expect(REGISTRY).toHaveLength(62);
     expect(REGISTRY).not.toContain("disguise");
-    expect(ABILITY_GROUP_COPY.FIXED).toEqual(["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"]);
+    expect(ABILITY_GROUP_COPY.FIXED).toEqual(["volatility", "discipline", "footballIdentity", "bodyControl", "leadership", "offFieldRisk"]);
     expect(ABILITY_GROUP_OF.elusiveness).toBe("QUICKNESS");
     expect(ABILITY_GROUP_OF.acceleration).toBe("SPEED");
     expect(ABILITY_GROUP_OF.awareness).toBe("SMARTS");

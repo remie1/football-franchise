@@ -145,13 +145,16 @@ export function pocketFeelRating(rng: Rng, talent: number): number {
 /** Ratings `rateAttributes`' loop leaves for their own forks, after it (Pocket Feel, ADR-102's three). */
 const AFTER_THE_LOOP: ReadonlySet<string> = new Set<string>([POCKET_FEEL.id, ...PERSONALITY_RATING_IDS]);
 
+/** ADR-105 §11: hidden, and rolled by franchise's off-field step for every man alike, so no generator or importer gives it. */
+const NOT_ROLLED: ReadonlySet<string> = new Set<string>(["offFieldRisk"]);
+
 /** Every active rating for one player at one position. */
 export function rateAttributes(rng: Rng, position: Position, talent: number, m: Measurements): AttributeMap {
   const profile = PROFILES[position];
   const physical = physicalRatings(m, () => gauss(rng));
   const out: AttributeMap = {};
   for (const id of ACTIVE) {
-    if (AFTER_THE_LOOP.has(id)) continue; // their own values, after the loop
+    if (AFTER_THE_LOOP.has(id) || NOT_ROLLED.has(id)) continue; // their own values, after the loop, or none
     if ((PHYSICAL as readonly string[]).includes(id)) out[id] = physical[id]!;
     else if (id in UNIVERSAL) out[id] = tierRating(rng, UNIVERSAL[id]!, talent);
     else if (isDrawnAtCore(position, id)) out[id] = tierRating(rng, TIERS.core, talent);

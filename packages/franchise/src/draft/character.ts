@@ -156,15 +156,22 @@ export const holdsTolerances = (s: Pick<StaffState, "attributes">): boolean =>
  * keep it, as `holdTradeTraits` does. The same people when every seated GM holds them, or there is no staff.
  */
 export function holdCharacterTolerances(people: LeaguePeople, seed: string): LeaguePeople {
+  return holdOnGms(people, (gm) => {
+    if (holdsTolerances(gm)) return undefined;
+    const tol = tolerancesOf(gm, seed);
+    return Object.fromEntries(CHARACTER_KINDS.map((k) => [TOLERANCE_KEYS[k], tol[k]]));
+  });
+}
+
+/** The people with each seated GM holding what `keys` gives him among his ratings; the same people when it gives nobody anything. */
+export function holdOnGms(people: LeaguePeople, keys: (gm: StaffState) => Readonly<Record<string, number>> | undefined): LeaguePeople {
   const staff = people.staff;
   if (!staff || staff.length === 0) return people;
   const changed = new Map<string, StaffState>();
   for (const t of people.teams) {
     const gm = gmOf(t.id, staff);
-    if (!gm || holdsTolerances(gm)) continue;
-    const tol = tolerancesOf(gm, seed);
-    const keys = Object.fromEntries(CHARACTER_KINDS.map((k) => [TOLERANCE_KEYS[k], tol[k]]));
-    changed.set(String(gm.id), { ...gm, attributes: { ...gm.attributes, ...keys } });
+    const more = gm && keys(gm);
+    if (gm && more) changed.set(String(gm.id), { ...gm, attributes: { ...gm.attributes, ...more } });
   }
   if (changed.size === 0) return people;
   const swap = (list: readonly StaffState[]): StaffState[] => list.map((s) => changed.get(String(s.id)) ?? s);
