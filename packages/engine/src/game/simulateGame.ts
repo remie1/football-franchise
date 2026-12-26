@@ -67,7 +67,7 @@ import { crewOnRecord, officiatingGameOf } from "../officials/officials.js";
 import { groundingAfterPlay } from "../sim/grounding.js";
 import { rollD100 } from "../rolls.js";
 import { simulatePlay } from "../sim/play.js";
-import { assertNoDeletedBlockClock, playsTodaysLine } from "../sim/pocketRules.js";
+import { assertNoDeletedBlockClock, pocketRulesOf, playsTodaysLine } from "../sim/pocketRules.js";
 import { reduceStatlines } from "../stats/statline.js";
 import type { StatLine } from "../stats/statline.js";
 import { TUNABLES } from "../tunables.js";
@@ -181,6 +181,8 @@ export function simulateGame(
   }
   // ADR-089 M.12: tunables naming the deleted sudden block clock are refused before the first snap.
   assertNoDeletedBlockClock(tunables);
+  // ADR-089 M.17: a judgment block the rules refuse is refused before the first snap, not at the first pass play.
+  if (tunables.pocket.judgment !== undefined) pocketRulesOf(tunables);
 
   const gameRng = createRng(seed, `game:${String(state.gameId)}`);
   const log = new GameEventLog(state.gameId, state.at, state.nextEventSeq);

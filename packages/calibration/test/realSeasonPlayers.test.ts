@@ -153,6 +153,32 @@ describe("a real-sim season with the players' switches on", () => {
       expect(() => runRealSeason({ seed, season, players: { ...withPersonality, tradeRequests: true } })).toThrow(/trade requests need the trade market/);
     });
 
+    it("with rehab plans (ADR-105 step 4) the men badly hurt since camp choose whose plan they follow, and the memory says it ran", () => {
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, rehabPlans: true }, staff, stopAfter: week(2), officiating: { kind: "NEW" } });
+      const memory = out.run.people!.playerMemory!.personality!;
+      expect(memory.rehabPlans).toBe(true);
+      const plans = Object.entries(memory.rehab ?? {});
+      expect(plans.length).toBeGreaterThan(5);
+      const hurt = new Map(out.run.people!.players.map((p) => [String(p.bio.id), p.condition.injury]));
+      for (const [id, plan] of plans) expect(hurt.get(id)?.since, id).toEqual(plan.since);
+      expect(on.run.people!.playerMemory!.personality!.rehabPlans).toBeUndefined();
+      expect(on.run.people!.playerMemory!.personality!.rehab).toBeUndefined();
+      expect(() => runRealSeason({ seed, season, players: { ...players, rehabPlans: true } })).toThrow(/rehab plans need personality/);
+      expect(() => runRealSeason({ seed, season, players: { development: true, personality: true, rehabPlans: true } })).toThrow(/rehab plans need the players' injuries/);
+    });
+
+    it("with the retirement watch (ADR-105 step 5) the season's memory says it runs, and nobody is heard before the offseason", () => {
+      const choice = { ...withPersonality, retirement: "choice" as const };
+      const out = runRealSeason({ seed, season, players: { ...choice, retirementWatch: true }, staff, stopAfter: week(1), officiating: { kind: "NEW" } });
+      const memory = out.run.people!.playerMemory!.personality!;
+      expect(memory.retirementWatch).toBe(true);
+      expect(memory.watches).toBeUndefined();
+      expect(out.run.events.some((e) => e.event.type === "PLAYER_STANCE_TAKEN")).toBe(false);
+      expect(on.run.people!.playerMemory!.personality!.retirementWatch).toBeUndefined();
+      expect(() => runRealSeason({ seed, season, players: { ...players, retirement: "choice", retirementWatch: true } })).toThrow(/the retirement watch needs personality/);
+      expect(() => runRealSeason({ seed, season, players: { ...withPersonality, retirementWatch: true } })).toThrow(/the retirement watch needs players who retire by their own choice/);
+    });
+
     it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {
       const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
       const rolled = rolledVolatility(file);

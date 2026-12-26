@@ -49,16 +49,15 @@ import { decisionSeason } from "../cap/ahead.js";
 import { STARTERS } from "../draft/board.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { headCoachOf } from "../players/lineup.js";
-import { readSheet } from "../players/sheet.js";
 import { emptyMemory } from "../players/types.js";
 import { rating } from "../staff/ratings.js";
 import { tradeWindowOpen } from "../trades/window.js";
 import { didNotReport } from "./didNotReport.js";
 import type { PersonalityMemory, RequestMemory, StanceMemory } from "./memory.js";
-import { loyaltyScore } from "./needs.js";
+import { loyaltyBond, lostCoachWeeks } from "./bond.js";
 import { TRADE_REQUEST, WEEKLY_MOOD } from "./rates.js";
-import { stageWeight } from "./stage.js";
 import { readBook, type Book } from "./book.js";
+import { watchOf } from "./leaving.js";
 import { campStanceOf } from "./stances.js";
 
 export const REQUEST_STREAM = "franchise:personality:request";
@@ -329,8 +328,10 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
         const newStance = stance !== undefined && compareStamps(stance.since, day) === 0;
         if (p === undefined || memory.requests[id] !== undefined || g === undefined || g.team !== teamKey || g.low < R.weeks
           || (g.weighed === g.low && !newStance) || p.condition.morale >= R.line) continue;
-        const tie = memory.ties[id];
-        const lost = tie && tie.team === teamKey ? (tie.coach !== undefined && tie.coach !== coachId ? WEEKLY_MOOD.loyalty.lostWeeks : tie.lost) : 0;
+        // §3: one stance at a time but a camp stance's: a man rehabbing his own way (§6), or thinking about retiring (§7), does not ask too.
+        const rehab = memory.rehab?.[id];
+        if ((rehab !== undefined && rehab.team === teamKey && rehab.plan === "OWN") || watchOf(memory, id, teamKey) !== undefined) continue;
+        const lost = lostCoachWeeks(memory, id, teamKey, coachId);
         const veteran = p.bio.age >= R.veteranAge;
         const turned = team.stance === "SELL" || team.direction === "REBUILD";
         const camp = stance !== undefined;
@@ -338,10 +339,10 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
           need === "championshipWindow" ? veteran && turned : need === "loyalty" ? lost > 0 : need === "money" ? camp : true);
         if (found === undefined) continue;
         const b = bookNow();
-        // His seasons here, as the weekly step reads them (his credited seasons without the contracts book).
-        const seasonsHere = b ? Math.max(0, season - (b.since.get(id) ?? season)) : (p.bio.creditedSeasons ?? 0);
-        const bond = loyaltyScore(seasonsHere, lost) * (readSheet(p, true).needs.loyalty ?? 1) * stageWeight("loyalty", p.bio.age);
-        const chance = requestChance({ grievance: found.grievance, leverage: leverageOf(team, p, b, stance), mood: p.condition.morale, volatility: volatilityOf(p), bond });
+        const chance = requestChance({
+          grievance: found.grievance, leverage: leverageOf(team, p, b, stance), mood: p.condition.morale, volatility: volatilityOf(p),
+          bond: loyaltyBond(p, b, season, lost),
+        });
         g.weighed = g.low;
         if (createRng(ctx.seed, `${REQUEST_STREAM}/ask/${season}/${day.phase}/${day.week}/${day.day}/${id}`).next() >= chance) continue;
         const r: RequestMemory = { team: teamKey, stance: "TRADE_REQUEST", cause: found.cause, public: false, since: day, weeks: 0, fines: 0 };

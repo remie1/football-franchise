@@ -198,6 +198,8 @@ export interface RunSeasonInput {
    * ADR-105 step 3: `requests` adds trade requests (§5; off by default): it needs the trade market (`trades`),
    * which shops a man his team agrees to move, and a head coach's promise of playing time reaches the depth
    * chart through the players' steps.
+   * ADR-105 step 4: `rehab` adds rehab plans and rifts (§6; off by default): it needs the players' injuries
+   * (`players.injuries`), whose men out four weeks or more choose whose plan they follow.
    */
   personality?: PersonalityStepsConfig;
   /**
@@ -343,6 +345,10 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     throw new Error("runSeason: camp stances (personality.holdouts) need the players' week (players.development or players.injuries), which brings a holdout back to the 53");
   }
   if (input.personality?.requests === true && !input.trades) throw new Error("runSeason: trade requests (personality.requests) need the trade market, which shops a man his team agrees to move");
+  if (input.personality?.rehab === true && input.players?.injuries !== true) throw new Error("runSeason: rehab plans (personality.rehab) need the players' injuries (players.injuries)");
+  if (input.personality?.retirement === true && (input.players?.retirement !== "choice" || (input.players.development !== true && input.players.injuries !== true))) {
+    throw new Error('runSeason: the retirement watch (personality.retirement) needs players who retire by their own choice (players.retirement "choice", with players.development or players.injuries)');
+  }
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
@@ -400,8 +406,12 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     } : draftWith) : []),
     // ADR-103 step 3: the coach's GM, with the books as the day left them, before the personality and mood read the day.
     ...(input.briefings ? capBriefingSteps({ ...input.briefings, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
-    // ADR-105 §4: with the trade market on, a team may shop a man over his camp stance.
-    ...(input.personality ? personalitySteps({ ...input.personality, market: input.trades !== undefined }) : []),
+    // ADR-105 §4: with the trade market on, a team may shop a man over his camp stance. §7: the retirement watch weighs
+    // his money ahead against the cap the players' own steps do.
+    ...(input.personality ? personalitySteps({
+      ...input.personality, market: input.trades !== undefined,
+      ...(input.personality.retirement === true && playersConfig?.cap ? { cap: playersConfig.cap } : {}),
+    }) : []),
     ...(input.mood ? moodSteps(input.mood) : []),
   ];
   if (steps.length > 0 && !input.people) throw new Error("runSeason: daySteps, the players' steps, the coaches', the league year, the trades and the draft need people");

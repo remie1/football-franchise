@@ -98,6 +98,68 @@ export interface PersonalityMemory {
    * the depth chart, by player id, while he stays with that team, until the season's end.
    */
   promises?: Record<string, { team: string; points: number }>;
+  /**
+   * ADR-105 §6 (its build step 4): present when the men hurt four weeks or more weigh whose rehab plan they follow
+   * (`personalitySteps({ rehab: true })`), so a save carries on under the same rule. Absent: today's.
+   */
+  rehabPlans?: true;
+  /** ADR-105 §6: each hurt man's plan when it is not his team's doctors' own, by player id (absent or empty = none). */
+  rehab?: Record<string, RehabMemory>;
+  /**
+   * ADR-105 §6: the men who had a rehab rift, by player id, with the team it was with and the season (the decision
+   * season) it began in; `public` once the league knew. That team reads him lower for `REHAB.read.seasons` seasons more.
+   */
+  rifts?: Record<string, RiftMemory>;
+  /**
+   * ADR-105 §7 (its build step 5): present when football identity and mood weigh in who retires, and men are heard
+   * thinking about it (`personalitySteps({ retirement: true })`), so a save carries on under the same rule. Absent:
+   * today's.
+   */
+  retirementWatch?: true;
+  /** ADR-105 §7: each man heard thinking about retiring, by player id, until he decides (absent or empty = none). */
+  watches?: Record<string, WatchMemory>;
+  /** ADR-105 §7: the men their team talked round, by player id: camp is lighter for them on that team. */
+  rest?: Record<string, { team: string }>;
+}
+
+/** ADR-105 §7: one man heard thinking about retiring (the stance `RETIREMENT_WATCH`). */
+export interface WatchMemory {
+  /** His team the day it was heard, by id: the one that answers him. */
+  team: string;
+  /** His team's answer: it sat down with him and offered him rest, or it plans for his exit. */
+  answer: "TALK" | "WAIT";
+  /** What his team's talk takes off his log-odds of stopping (absent: no talk). */
+  stays?: number;
+}
+
+/** ADR-105 §6: a rehab rift, as his team remembers it. */
+export interface RiftMemory {
+  team: string;
+  season: number;
+  public?: true;
+}
+
+/** ADR-105 §6: one hurt man's rehab plan: shared with his team's doctors, or his own (the stance `OWN_REHAB`). */
+export interface RehabMemory {
+  /** The team he was hurt on, by id. */
+  team: string;
+  plan: "SHARED" | "OWN";
+  /** The day he was hurt (his injury's `since`), which tells this injury from a later one. */
+  since: CalendarStamp;
+  /** The week's ends it has stood. */
+  weeks: number;
+  /** His own way: the head coach's answer. */
+  answer?: "AGREE_PLAN" | "INSIST";
+  /** His own way: the league knows. */
+  public?: true;
+  /** A rift's fines so far, dollars. */
+  fines?: number;
+  /** A rift his second doctor's advice stands behind, so his team cannot fine him. */
+  backed?: true;
+  /** He was one of his position's starters the day he was hurt: in a rift his voice in the room is a starter's still. */
+  starter?: true;
+  /** The weeks his plan takes past the team's date are drawn, once, a week before it, and on his injury. */
+  late?: true;
 }
 
 /** ADR-105 §5: one man's recent grievance against his team, which a trade request reads. */

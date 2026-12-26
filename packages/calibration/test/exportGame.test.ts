@@ -185,7 +185,7 @@ describe("export-game command", () => {
     }
     for (const bad of ["pocket-1", "default", "pocket-1.s5b@fnv1a:69a7cc48", "pocket-1.s2@fnv1a:03754f60", `pocket-1.s3@${POCKET_1_S3_DIGEST}`, "pocket-1.s5", "pocket-1.s5c", "pocket-1.s9", "B3", "C1", "D3", "H0", "heels"]) {
       expect(() => parseExportArgs(["--seed", "a", "--engine-rules", bad]), bad).toThrow(
-        /^--engine-rules must be one of legacy, pocket-1\.s5b, pocket-1\.s6l, pocket-1\.s7l$/,
+        /^--engine-rules must be one of legacy, pocket-1\.s5b, pocket-1\.s6l, pocket-1\.s7l, pocket-1\.s7j$/,
       );
     }
     expect(() => parseExportArgs(["--seed", "a", "--engine-rules"])).toThrow(/requires a value/);

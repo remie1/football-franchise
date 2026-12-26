@@ -1,0 +1,111 @@
+/* The League's pages and a team's folder. The colors come from around them: paper on the desk and on plain
+   paper, the broadcast's inside `.air`. */
+
+/* ── a team's name that opens its folder ── */
+.office .team-link { min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.office button.team-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.office .sheet .team-link { min-height: 28px; }
+
+.office .rail button { min-height: 40px; }
+
+/* ── the row of pages ── */
+.subnav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.office .subnav button { min-height: 44px; padding: 8px 2px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--warm); font: 700 1rem/1.2 "Courier Prime", "Courier New", monospace; }
+.office .subnav button:hover { color: var(--ink); }
+.office .subnav button[aria-current="page"] { border-bottom-color: var(--ink); color: var(--ink); }
+.office .air .subnav button { font: 700 1.25rem/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ── the week ── */
+.week-picker { display: flex; align-items: center; justify-content: center; gap: 4px; color: inherit; }
+.week-picker button, .week-picker select { min-height: 44px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.week-picker button { width: 44px; padding: 0; font-size: 1.5rem; line-height: 1; }
+.week-picker select { padding: 0 8px; text-align: center; text-align-last: center; }
+.week-picker button:disabled { opacity: 0.3; cursor: default; }
+.week-picker :is(button, select):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.week-picker option { background: #f6f1e5; color: #2b2723; }
+.week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-bottom: 16px; }
+.week-bar p { margin: 0; color: var(--warm); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+
+/* ── the games ── */
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.game { padding: 8px 16px; border: 1px solid var(--rule); background: var(--pad); }
+.game.mine { border-color: var(--ink); background: var(--mine, var(--pad)); font-weight: 700; }
+.game > p { margin: 0 0 2px; color: var(--warm); font-size: 0.8125rem; font-weight: 400; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; line-height: 1.25; }
+.office .side .team-link { min-height: 44px; }
+.side b { min-width: 2ch; font-size: 1.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.side.winner b { color: var(--green); }
+.side.loser { color: var(--warm); }
+.side .record { color: var(--warm); font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.air .side b { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-size: 2rem; }
+.off-week { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin-top: 24px; }
+.office .off-week h2 { margin: 0; }
+.off-week ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0; padding: 0; list-style: none; }
+.off-week li { display: flex; align-items: center; min-height: 44px; }
+.off-week li.mine { font-weight: 700; }
+.office .air :is(.off-week h2, .rounds h2) { color: var(--warm); font: 700 1.125rem/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; }
+
+/* ── the playoffs ── */
+.not-yet { max-width: 34em; margin: 0 auto; line-height: 1.6; }
+.champions { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; margin: 0 0 32px; text-align: center; }
+.office button.champions { text-align: center; }
+.champions span { font: 700 1.75rem/1.2 "Courier Prime", "Courier New", monospace; text-wrap: balance; }
+.air .champions span { font: 700 2.75rem/1.1 "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; }
+.playoffs { container-type: inline-size; }
+.bracket { display: grid; gap: 24px; align-items: start; }
+.rounds { display: flex; flex-direction: column; gap: 24px; }
+.office .rounds h2 { margin: 0 0 8px; }
+.rounds .games { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.sheet.seeds caption { padding-top: 0; }
+.air .seeds caption { font: 700 1.25rem/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: 0.02em; }
+.sheet.seeds :is(th, td) { height: 44px; padding-inline: 8px; text-align: left; }
+.sheet.seeds :is(th, td):first-child { width: 2.5em; text-align: right; }
+.sheet.seeds :is(th, td):last-child { width: 1%; text-align: right; }
+.sheet.seeds thead th { height: auto; }
+.sheet.seeds tr.gone td { color: var(--warm); font-weight: 400; }
+.sheet.seeds tr.gone .mark { opacity: 0.6; }
+@container (min-width: 620px) {
+  .bracket { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rounds { grid-column: 1 / -1; }
+}
+/* the first conference, the rounds, the second */
+@container (min-width: 1000px) {
+  .bracket { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .rounds { grid-column: 2; grid-row: 1; }
+  .rounds + .seeds { grid-column: 1; grid-row: 1; }
+  .rounds + .seeds + .seeds { grid-column: 3; grid-row: 1; }
+}
+
+/* ── a team's folder ── */
+.window.league { max-width: 1240px; }
+.window.league .divisions-table { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.folder { max-width: 900px; }
+.office .folder-back { min-height: 44px; margin-bottom: 16px; }
+.folder-title { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.office .folder-title h1 { margin: 0; line-height: 1.15; }
+.folder-title p { margin: 0; }
+.folder > .subnav { margin-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.folder > .subnav button { margin-bottom: -1px; }
+/* it stays at the top of the sheet of paper, over the space its first line keeps */
+.paper .folder > .subnav { position: sticky; top: calc(-1 * var(--head)); z-index: 1; background: rgb(from var(--pad) r g b / 0.996); }
+
+@media (max-width: 640px) {
+  .office .team-link, .office .rail button { min-height: 44px; }
+  .office .sheet .team-link { min-height: 28px; }
+  .week-bar { justify-content: center; }
+  .air header { gap: 4px 12px; padding-top: 12px; }
+  .office .air h1 { flex: 1; font-size: 1.5rem; }
+  .air header > button { order: 1; }
+  .air header .subnav { order: 3; width: 100%; }
+  .air header span { order: 2; width: 100%; margin: 0; font-size: 0.875rem; }
+  .air-page { padding-top: 16px; }
+  .champions span, .air .champions span { font-size: 1.75rem; }
+}
+/* a phone held sideways: the head of the pages in one row */
+@media (max-height: 560px) {
+  .air header { gap: 4px 16px; padding-top: 8px; }
+  .office .air h1 { font-size: 1.5rem; }
+  .air header span { display: none; }
+  .air header > button { margin-left: auto; }
+  .air-page { padding-top: 12px; }
+}

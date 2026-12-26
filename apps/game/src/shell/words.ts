@@ -2,7 +2,7 @@
  * Plain words for what the host's views say (Spec #8 §7: plain, active, football-native). Wording
  * only: every number shown is one the host sent.
  */
-import type { CalendarStamp, Duty, DutyHolder, FranchiseMode, ScheduleRow, WinLossTie } from "@ff/contracts";
+import type { CalendarStamp, Duty, DutyHolder, FranchiseMode, GameKind, LeagueGame, ScheduleRow, SeasonWeek, TeamId, WeekView, WinLossTie } from "@ff/contracts";
 
 const DUTY_WORDS: Record<Duty, { name: string; what: string }> = {
   PREP: { name: "Opponent prep", what: "Film study and the week's game plan" },
@@ -66,3 +66,39 @@ const KIND_WORDS: Record<string, string> = {
 };
 /** The game's round for a playoff game, "" for a regular-season one. */
 export const kindWord = (row: ScheduleRow): string => KIND_WORDS[row.kind] ?? row.kind;
+
+const ROUND_WORDS: Record<Exclude<GameKind, "REGULAR" | "PRESEASON">, string> = {
+  WILD_CARD: "Wild card round", DIVISIONAL: "Divisional round", CONFERENCE_FINAL: "Conference finals", CHAMPIONSHIP: "Championship",
+};
+/** "Week 5", "Wild card round", "Preseason, week 2". */
+export const weekName = ({ kind, week }: SeasonWeek): string =>
+  kind === "REGULAR" ? `Week ${week}` : kind === "PRESEASON" ? `Preseason, week ${week}` : ROUND_WORDS[kind];
+
+/** A game's place in a team's week. A played one names the winner the host names. */
+function gameWord(game: LeagueGame, team: TeamId): string {
+  const home = game.home.team === team;
+  const them = `the ${(home ? game.away : game.home).name}`;
+  if (game.result === undefined) return game.neutral ? `Against ${them}, on neutral ground` : home ? `Home to ${them}` : `At ${them}`;
+  const { away, home: ours, winner } = game.result;
+  const score = `${Math.max(away, ours)}-${Math.min(away, ours)}`;
+  if (winner === undefined) return `Tied ${them}, ${score}`;
+  return `${winner === team ? "Beat" : "Lost to"} ${them}, ${score}`;
+}
+
+/** What a team does in a week, in a few words; "" when the week has nothing to say of it. */
+export function teamWeek(view: WeekView, team: TeamId): string {
+  const game = view.games.find((g) => g.away.team === team || g.home.team === team);
+  if (game !== undefined) return gameWord(game, team);
+  if (view.off.some((t) => t.team === team)) return view.week.kind === "REGULAR" || view.week.kind === "PRESEASON" ? "Bye week" : "First round off";
+  return view.out.includes(team) ? "Out of the playoffs" : "";
+}
+
+const counted = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** "14 games to play, 4 teams off", "3 of 16 games played". */
+export function gamesWord({ games, off }: WeekView): string {
+  const played = games.filter((g) => g.result !== undefined).length;
+  const what = played === 0 ? `${counted(games.length, "game")} to play`
+    : played === games.length ? `${counted(played, "game")} played`
+    : `${played} of ${counted(games.length, "game")} played`;
+  return off.length === 0 ? what : `${what}, ${counted(off.length, "team")} off`;
+}

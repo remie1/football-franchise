@@ -192,8 +192,8 @@ export { CONTACT_ROLL_SETS, WEAR } from "./players/wear.js";
 export { depthChartWeek, type DepthWeekInput, type DepthWeekResult, type WeekHope } from "./players/depthChart.js";
 export { unsignedDay, drawPatience, forget, type UnsignedInput, type UnsignedResult } from "./players/unsigned.js";
 export {
-  FREE_AGENT_CHANCE, FREE_AGENT_CHANCE_DEALS, HURT_RETIRE, LET_GO_STOP, OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_CHANCE_DEALS, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, hasDealAhead, hurtThisSeason, momentChance, ownMoment, ownRetirements, pushHurt,
-  STARTER_SHARE, bestProfile, mostCharted, retirementChance, retirementInputs, retirementRule, reviewOf, reviewSeason, startedIn,
+  FREE_AGENT_CHANCE, FREE_AGENT_CHANCE_DEALS, HURT_RETIRE, LET_GO_STOP, OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_CHANCE_DEALS, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, hasDealAhead, hurtThisSeason, momentChance, ownMoment, ownRetirements, pushEach, pushHurt,
+  STARTER_SHARE, bestProfile, mostCharted, retirementChance, retirementInputs, retirementRule, reviewOf, reviewSeason, startedIn, yearlyChances,
   type OwnRetirementInput, type OwnRetirementResult, type OwnTiming, type RetirementChanceModel, type RetirementInputs, type RetirementRule,
 } from "./players/retirement.js";
 export { lineupFor, teamLineup, type Lineup } from "./players/lineup.js";
@@ -289,8 +289,11 @@ export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfi
 
 // ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
 export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
-export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, ROOM, SEASON_HOLDOUT, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
-export { emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type RequestMemory, type StanceMemory } from "./personality/memory.js";
+export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, REHAB, RETIREMENT_WATCH, ROOM, SEASON_HOLDOUT, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
+export {
+  emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type RehabMemory, type RequestMemory, type RiftMemory,
+  type StanceMemory, type WatchMemory,
+} from "./personality/memory.js";
 export {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
   spiteScore, windowScore, winningScore, type NeedTerm,
@@ -308,6 +311,17 @@ export {
   REQUEST_STREAM, causeOf, isRequestMoment, isTalkable, onTheBlock, promisedPlayingTime, publicChance, requestChance, requestMoments,
   requestOf, requestStep, shopChance, talkChance,
 } from "./personality/requests.js";
+// ADR-105 step 4: rehab plans and rifts.
+export {
+  REHAB_STREAM, agreeChance, doubtChance, gamesAtStake, isRift, ownWayChance, rehabFine, rehabOf, rehabStep, riftGiveInChance, riftPublicChance,
+  sharedChance,
+} from "./personality/rehab.js";
+export { holdsRift, riftShare } from "./personality/rift.js";
+// ADR-105 step 5: who stops, and the retirement watch.
+export {
+  WATCH_DAY, WATCH_STREAM, answerTalkChance, restShare, stopLean, stopPushes, talkStays, watchCause, watchChance, watchStep, type WatchStepConfig,
+} from "./personality/watch.js";
+export { leavingShare, plansForExit, watchOf } from "./personality/leaving.js";
 export {
   CHARACTER, CHARACTER_KINDS, CHARACTER_TRAITS, KIND_TRAITS, PRIOR, TOLERANCE_KEYS, TOLERANCE_STREAM,
   concern, draftCharacter, drawTolerances, gmLine, holdCharacterTolerances, holdsTolerances, readAccuracyOf, tolerancesOf,

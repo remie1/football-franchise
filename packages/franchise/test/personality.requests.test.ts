@@ -509,6 +509,26 @@ describe("the trade market, for a man his team agreed to shop (§5, Q12 a)", () 
     expect(valueTo(other, p, c, false)).toBe(valueTo(c0.sideOf(c0.people.teams[0]!), p, c0, false));
   });
 
+  it("weighs a man it had a rehab rift with (§6) without its ties to him too, that season and the next, and at no discount", () => {
+    const p = base.players.find((x) => x.bio.id === asked)!;
+    const value = (rifts: PersonalityMemory["rifts"], own = true) => {
+      const people = withRequest();
+      const personality = { ...memoryOf(people), ...(rifts ? { rifts } : {}) };
+      const c = contextOf({ ...people, playerMemory: { ...people.playerMemory!, personality } });
+      // The rating is the market's own here, so only his team's ties to him can move.
+      return valueTo(c.sideOf(c.people.teams.find((t) => t.id === (own ? holder.id : base.teams[0]!.id))!), p, c, own);
+    };
+    const rift = (season: number, team = String(holder.id)) => ({ [String(asked)]: { team, season } });
+    const c = contextOf(withRequest({ answer: "SHOP" }));
+    const untied = valueTo(c.sideOf(c.people.teams.find((t) => t.id === holder.id)!), p, c, true);
+    expect(value(rift(SEASON))).toBeLessThan(value(undefined));
+    expect(value(rift(SEASON))).toBeLessThanOrEqual(untied); // no ties, and its own lower read of him
+    expect(value(rift(SEASON - 1))).toBe(value(rift(SEASON)));
+    expect(value(rift(SEASON - 2))).toBe(value(undefined));
+    expect(value(rift(SEASON, String(base.teams[0]!.id)))).toBe(value(undefined));
+    expect(value(rift(SEASON), false)).toBe(value(undefined, false));
+  });
+
   it("his team calls more, and every call it makes shops him first while he is there", () => {
     const callsBy = (people: LeaguePeople) => {
       const events = marketDay(contextOf(people), createRng("market", "requests"), 80);

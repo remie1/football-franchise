@@ -1,0 +1,15 @@
+{
+  "schema": "assets/MANIFEST_SCHEMA.md v0",
+  "guideVersion": "STYLE_GUIDE v1",
+  "id": "league",
+  "class": "scene",
+  "pack": "league-1.tar",
+  "reviewStatus": "approved",
+  "note": "The League's map table, picked by the owner on 2026-12-25. Made with Magnific (Nano Banana 3) from our own prompts, enlarged with Topaz Photo AI. The scout's car was taken out, and the map was made from those pictures.",
+  "files": [
+    {"file": "table-clouds.jpg", "what": "clouds from above, for the mist when it rains", "dimensions": [1024, 576], "bytes": 151047, "sha256": "dd1b13e9692b6dfe33c15e98326a4ac928c595c8263bd44df25eae7d5c1c85d0"},
+    {"file": "table-day.jpg", "what": "the map table by day", "dimensions": [4624, 2601], "bytes": 3134337, "sha256": "9a2243f186d2b8a2201776c993330468750018e6b3d983afb8e544e8b845ee7c"},
+    {"file": "table-maps.png", "what": "how near everything is, the black water, and below them the cities' lights", "dimensions": [1360, 1530], "bytes": 377228, "sha256": "ff41b7a34d1af6cc50e7e13a2880d3d9bd51cf64fceb76a893e88960333abf40"},
+    {"file": "table-night.jpg", "what": "the map table at night, under its lamp", "dimensions": [4624, 2601], "bytes": 2886977, "sha256": "4800286e5553ad72dcfc5d8eb102fdba3af1121be1d4089a8aaa358d932f7ab4"}
+  ]
+}

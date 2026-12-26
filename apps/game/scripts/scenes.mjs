@@ -3,7 +3,7 @@
  * file against its list in `assets/scenes/`. The pictures are not in the repository (assets/scenes/README.md);
  * without them the game shows its screens on plain paper.
  *
- *   pnpm --filter game scenes -- <office-1.tar, or the folder it was unpacked to>
+ *   pnpm --filter game scenes -- <a place's pack, such as office-1.tar, or the folder it was unpacked to>
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -16,7 +16,7 @@ const lists = fileURLToPath(new URL("../../../assets/scenes/", import.meta.url))
 const pub = fileURLToPath(new URL("../public/scenes/", import.meta.url));
 const given = process.argv.slice(2).find((a) => a !== "--");
 if (given === undefined) {
-  console.error("Say where the pictures are: pnpm --filter game scenes -- <office-1.tar, or the folder it was unpacked to>");
+  console.error("Say where the pictures are: pnpm --filter game scenes -- <a place's pack, such as office-1.tar, or the folder it was unpacked to>");
   process.exit(1);
 }
 const from = resolve(process.env.INIT_CWD ?? ".", given);   // pnpm runs this in apps/game; the path is as typed

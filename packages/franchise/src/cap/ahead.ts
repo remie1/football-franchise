@@ -57,6 +57,8 @@ import type { AgingOptions } from "../players/aging.js";
 import { expectedAvailability } from "../players/availability.js";
 import { injuryRecordRead } from "../players/injuryRecord.js";
 import { expectedOverallAt, expectedOverallPath, yearWeeks } from "../players/development.js";
+import { leavingShare } from "../personality/leaving.js";
+import { holdsRift, riftShare } from "../personality/rift.js";
 import type { LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
 import type { SeatDoubt } from "./seatFuture.js";
@@ -703,19 +705,35 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     return line;
   };
 
+  /** How `team` judges him before any rehab rift or retirement watch: his grade today, his change over its years, and with a GM who reads durability the games he is expected to play. */
+  const judge = (team: TeamId | undefined, p: PlayerState): number => {
+    const today = base(p);
+    if (!now || !judgesAhead(p)) return today;
+    if (!durability) return today + changeOver(team, p, yearsFor(team, p, now), now);
+    const role = roleFor(team, p, now);
+    const judged = today + changeOver(team, p, role.years, now);
+    // His points over the replacement grade count for the games he is expected to play.
+    return judged - (1 - durabilityOf(p, role, now)) * Math.max(0, judged - REPLACEMENT_GRADE);
+  };
+
   const view: AheadView = {
     setToday(ctx) {
       now = ctx;
     },
     judgesAhead,
     rate(team, p) {
-      const today = base(p);
-      if (!now || !judgesAhead(p)) return today;
-      if (!durability) return today + changeOver(team, p, yearsFor(team, p, now), now);
-      const role = roleFor(team, p, now);
-      const judged = today + changeOver(team, p, role.years, now);
-      // His points over the replacement grade count for the games he is expected to play.
-      return judged - (1 - durabilityOf(p, role, now)) * Math.max(0, judged - REPLACEMENT_GRADE);
+      const judged = judge(team, p);
+      const memory = now?.people.playerMemory?.personality;
+      if (!now || (memory?.rifts === undefined && memory?.watches === undefined)) return judged;
+      const id = String(p.bio.id);
+      // ADR-105 §6: a man it had a rehab rift with this season or last is read lower, his points over the replacement
+      // grade counting for a few weeks fewer (no man has a rift with the switch off).
+      const rift = team !== undefined && holdsRift(memory, id, String(team), decisionSeason(now.at))
+        ? riftShare(gmNow(now, team), (now.rules ?? DEFAULT_LEAGUE_RULES).weeksPerSeason) : 0;
+      // ADR-105 §7: and so is a man thinking about retiring, by the share of such men who go, but by a team that talked
+      // to him (nobody is with the switch off).
+      const less = Math.min(1, rift + leavingShare(memory, id, team === undefined ? undefined : String(team)));
+      return less === 0 ? judged : judged - less * Math.max(0, judged - REPLACEMENT_GRADE);
     },
     forTeam(team) {
       return (p) => view.rate(team, p);

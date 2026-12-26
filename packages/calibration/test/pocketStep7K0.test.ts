@@ -745,7 +745,7 @@ describe("what the gate reads, piece by piece (plan §10.3)", () => {
     // Since FL1 the committed view holds AM-15's Go on, AM-16 and AM-17, since FL2 AM-18 and AM-19 too
     // (the relocated 5b's readings and guard, which step 7's gate does not read), and since FL3 both halves' readings.
     const committedFacts = step7ViewFacts(amendmentsAtStep(whole(), "7"));
-    expect(committedFacts.ids).toEqual(whole().entries.filter((e) => e.filedBeforeStep !== "5b").map((e) => e.id));
+    expect(committedFacts.ids).toEqual(whole().entries.filter((e) => e.filedBeforeStep !== "5b" && e.filedBeforeStep !== "8a").map((e) => e.id));
     expect([committedFacts.guard, committedFacts.mirror, committedFacts.toFill]).toEqual(["AM-16", "AM-17", []]);
     expect(committedFacts.firstHalf?.answers).toEqual({ neverRises: "TWO_SE", stepUpSack: "A2" });
     expect(committedFacts.secondHalf?.answers).toEqual({ tackleBox: "ONE_RATING", grounding: "CALL", guessTick: "TO_THE_TENTH" });
@@ -888,7 +888,7 @@ describe("the pins (plan §3.1 item 4): step 7's was null until FL3 and is the s
   it("step 5b's pin is its view, the whole file; it is still held by the owner's Wait", () => {
     const file = whole();
     expect(amendmentsDigest(amendmentsAtStep(file, "5b"))).toBe(STEP5B_AMENDMENTS_PIN);
-    expect(STEP5B_AMENDMENTS_PIN).toBe(AMENDMENTS_DIGEST);
+    expect(STEP5B_AMENDMENTS_PIN).toBe("fnv1a:d717bedb"); // AM-27 (before 8a) is outside 5b's view
     expect(step5GateRefusal("5b", step5GateState())).toBe(`ADR-089 step 5b: refused before anything plays (the gate, plan §9 item 10): ${STEP5B_WAIT_REFUSAL}. Nothing has played and no cache was made`);
   });
 });

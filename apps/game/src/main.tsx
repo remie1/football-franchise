@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import "./style.css";
 import "./scenes/scenes.css";
+import "./shell/league.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

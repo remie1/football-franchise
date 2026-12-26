@@ -134,8 +134,10 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * `fnv1a:2009c737`; its folds are of F0, H0W and JFW, which the revision does not move.
  * AM-26 (the second grading's fixes after its faulted run: Appendix M, M.13), filed before 5b and before the re-play, moved the whole file
  * and 5b's view from `fnv1a:16147f9c` to `fnv1a:d717bedb` (AM-1 to AM-26).
+ * AM-27 (the quarterback's judgment: ADR-089 M.17, R45 to R51), filed before step 8a and before any of its arms, moved the whole file and
+ * the views from 8a on from `fnv1a:d717bedb` to `fnv1a:0d711e0f` (AM-1 to AM-27); 5b's view and pin stay `fnv1a:d717bedb`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:d717bedb";
+export const AMENDMENTS_DIGEST = "fnv1a:0d711e0f";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

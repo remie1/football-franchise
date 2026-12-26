@@ -43,6 +43,22 @@ describe("the parts a walk plays", () => {
       .toThrow(/trade requests need the trade market/);
   });
 
+  it("refuses rehab plans (ADR-105 step 4) without the mood part, and without the injuries they are for", () => {
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { injuries: true, rehabPlans: true } })).toThrow(/rehab plans need the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { injuries: true, rehabPlans: true }, personalityPart: "president" }))
+      .toThrow(/rehab plans need the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { development: true, personality: true, rehabPlans: true } }))
+      .toThrow(/rehab plans need the players' injuries/);
+  });
+
+  it("refuses the retirement watch (ADR-105 step 5) without the mood part, and without players who retire by their own choice", () => {
+    const players = { development: true, injuries: true, retirement: "choice" as const, retirementWatch: true };
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players })).toThrow(/the retirement watch needs the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players, personalityPart: "draft" })).toThrow(/the retirement watch needs the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players: { development: true, injuries: true, personality: true, retirementWatch: true } }))
+      .toThrow(/the retirement watch needs players who retire by their own choice/);
+  });
+
   it("an arm's input: the switch on the players for all, the part named for one alone, nothing for none", () => {
     const both = armInput("both");
     expect(withPersonality(both, undefined)).toBe(both);

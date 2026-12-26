@@ -312,13 +312,15 @@ function moodDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePeo
         join(board, memory, team, String(e.payload.player), "BIG_CONTRACT");
         pend(team, "BIG_CONTRACT");
       }
-    } else if (e.type === "PLAYER_STANCE_TAKEN" && e.payload.stance === "TRADE_REQUEST" && e.payload.public) {
-      // ADR-105 §5: the watch list hears a public trade request.
+    } else if (e.type === "PLAYER_STANCE_TAKEN" && e.payload.public
+      && (e.payload.stance === "TRADE_REQUEST" || e.payload.stance === "OWN_REHAB" || e.payload.stance === "RETIREMENT_WATCH")) {
+      // ADR-105 §5, §6, §7: the watch list hears a public trade request, a rehab rift gone public, and a man thinking about retiring.
       const team = String(e.payload.team);
       const board = boards.get(team);
       if (!board || String(players.get(String(e.payload.player))?.teamId ?? "") !== team) continue;
-      join(board, memory, team, String(e.payload.player), "TRADE_REQUEST");
-      pend(team, "TRADE_REQUEST");
+      const cause = e.payload.stance === "OWN_REHAB" ? "REHAB_RIFT" : e.payload.stance;
+      join(board, memory, team, String(e.payload.player), cause);
+      pend(team, cause);
     } else if (e.type === "STANCE_ANSWERED" && e.payload.stance === "HOLDOUT" && day.phase === "REGULAR_SEASON") {
       // ADR-105 §4.1: a holdout into the season is on it each week his team answers him.
       const team = String(e.payload.team);
