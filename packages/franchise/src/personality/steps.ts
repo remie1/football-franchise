@@ -23,7 +23,8 @@
  *                       memory says it ran (`offseason: true`), so a save carries on under the same rule.
  * With `holdouts` (ADR-105 §4, its build step 2) a second day step follows, camp's holdouts and hold-ins
  * (`stances.ts`), so it reads the week's moods; with `requests` trade requests (`requests.ts`, §5), and with `rehab`
- * the rehab plans of the men out four weeks or more (`rehab.ts`, §6), whose plans the weekly step reads.
+ * the rehab plans of the men out four weeks or more (`rehab.ts`, §6), whose plans the weekly step reads. With
+ * `retirement` the retirement watch comes first of these (`watch.ts`, §7).
  *
  * Each man's move is his own: his sheet's needs (read with the switch on, `readSheet`), weighted by his
  * career stage (`stageWeight`), his volatility and his body control; his team's results, depth chart,
@@ -46,6 +47,7 @@ import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js"
 import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
 import { decisionSeason } from "../cap/ahead.js";
 import { STARTERS } from "../draft/board.js";
+import type { CapForSeason } from "../draft/money.js";
 import { sideOf, type Side } from "../players/depthChart.js";
 import { headCoachOf } from "../players/lineup.js";
 import { readSheet } from "../players/sheet.js";
@@ -64,6 +66,7 @@ import { readBook } from "./book.js";
 import { campStanceOf, stanceStep } from "./stances.js";
 import { requestStep } from "./requests.js";
 import { isRift, rehabOf, rehabStep } from "./rehab.js";
+import { watchStep } from "./watch.js";
 
 export { emptyPersonalityMemory, type PersonalityMemory };
 
@@ -100,6 +103,17 @@ export interface PersonalityStepsConfig {
    * injuries (`runSeason`'s `players.injuries`).
    */
   readonly rehab?: boolean;
+  /**
+   * ADR-105 §7 (its build step 5): football identity and mood weigh in who retires by his own choice, group totals held,
+   * and men are heard thinking about it (`watch.ts`), the first of the steps after the weekly one. It needs retiring by
+   * choice (`runSeason`'s `players.retirement`).
+   */
+  readonly retirement?: boolean;
+  /**
+   * With `retirement`: the cap by season a man's money ahead is weighed against, as the players' steps weigh it.
+   * `runSeason` sets it from theirs.
+   */
+  readonly cap?: CapForSeason;
 }
 
 export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[] {
@@ -108,6 +122,7 @@ export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[]
   const week: DayStep = { id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx, offseason, requests) };
   return [
     week,
+    ...(config.retirement === true ? [watchStep(config.cap === undefined ? {} : { cap: config.cap })] : []),
     ...(config.holdouts === true ? [stanceStep({ market: config.market === true })] : []),
     ...(requests ? [requestStep()] : []),
     ...(config.rehab === true ? [rehabStep()] : []),
