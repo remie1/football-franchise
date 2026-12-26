@@ -52,7 +52,7 @@ import type { GameSnapshot, GameSummary, Tunables } from "@ff/engine";
 import { buildLeague, runSeason, type GameResolver, type League, type SeasonRun } from "@ff/franchise";
 import type { CallerVersion } from "../caller/anticipate.js";
 import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../caller/frozenTendencies.js";
-import { runOneGame } from "../harness/runGame.js";
+import { runOneGame, type CallerWrap, type GameCallers } from "../harness/runGame.js";
 import type { SimGameObservation } from "../metrics/collect.js";
 import type { PlayerOverride } from "../pocket/ratingOverride.js";
 import { buildFixture, type GameFixture } from "../harness/schedule.js";
@@ -248,8 +248,23 @@ export interface SeasonGamePassThrough {
   readonly ratings?: readonly PlayerOverride[];
 }
 
+/**
+ * ADR-098 §6.3, step S4: the game host's hook. Called once for every game the season plays, with the
+ * game, the callers it would be played with and a replay of the same game (`CallerWrap`); it returns
+ * the callers to play it with, the same ones for every game but the user's. Absent, every game is
+ * played exactly as before.
+ */
+export type SeasonCallerWrap = (callers: GameCallers, game: ScheduledGame, replay: Parameters<CallerWrap>[1]) => GameCallers;
+
+/** `runOneGame`'s hook for one game, written only where given. */
+function wrapFor(wrap: SeasonCallerWrap | undefined, game: ScheduledGame): { readonly wrapCallers?: CallerWrap } {
+  return wrap === undefined ? {} : { wrapCallers: (callers, replay) => wrap(callers, game, replay) };
+}
+
 export interface RealSimOptions {
   readonly callerVersion?: CallerVersion;
+  /** ADR-098 §6.3: see `SeasonCallerWrap`. */
+  readonly wrapCaller?: SeasonCallerWrap;
   readonly rules?: LeagueRules;
   /**
    * The rated league whose teams play: its team ids must be the franchise league's. Absent, the
@@ -315,6 +330,7 @@ export function realSimResolver(league: League, opts: RealSimOptions = {}): (gam
       fourthDown: FROZEN_FOURTH_DOWN,
       ...(opts.callerVersion === undefined ? {} : { callerVersion: opts.callerVersion }),
       ...passThrough(opts.game),
+      ...wrapFor(opts.wrapCaller, game),
     });
     // The result first, then the watcher (review NPC-N2): nothing the watcher does reaches it.
     const result = resultOf(game, seed, observation.summary);
@@ -381,6 +397,7 @@ export function peopleResolver(rated: AnyProvenancedLeague, opts: Omit<RealSimOp
       fourthDown: FROZEN_FOURTH_DOWN,
       ...(opts.callerVersion === undefined ? {} : { callerVersion: opts.callerVersion }),
       ...passThrough(opts.game),
+      ...wrapFor(opts.wrapCaller, game),
     });
     // The result and the who-played report first, then the watcher (review NPC-N2): the report
     // feeds development and injuries, and so later games, and nothing the watcher does reaches it.
@@ -453,6 +470,8 @@ export interface RealSeasonInput {
    * from one has to be told again.
    */
   readonly userTeam?: TeamId;
+  /** ADR-098 §6.3: the game host's hook on every game's callers; see `SeasonCallerWrap`. Absent, today's games. */
+  readonly wrapCaller?: SeasonCallerWrap;
   /** With `players`: the coaches (their coordinators teach, their head coaches set the depth charts). */
   readonly staff?: readonly StaffState[];
   /**
@@ -547,7 +566,10 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   } else if (rosters === "standin") {
     ({ league, rated } = buildStandInLeague(base, input.standIn!, input.players));
   }
-  const caller = input.callerVersion === undefined ? {} : { callerVersion: input.callerVersion };
+  const caller = {
+    ...(input.callerVersion === undefined ? {} : { callerVersion: input.callerVersion }),
+    ...(input.wrapCaller === undefined ? {} : { wrapCaller: input.wrapCaller }),
+  };
   // ADR-089 step 0: the watcher and the pass-through, threaded as `caller` is; absent, nothing.
   const games = {
     ...(input.onGame === undefined ? {} : { onGame: input.onGame }),
