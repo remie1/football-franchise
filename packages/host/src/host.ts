@@ -6,8 +6,9 @@
  * line give the same games for the same seed.
  *
  * S1 plays the made-up league (`buildLeague`): the stand-in league cannot be saved yet (ADR-088 R5,
- * the season command refuses it too). Growth, injuries and mood stay off, as the command's default.
- * The engine rules are `legacy`. Calls (H3) and choices (SET) are answered "not yet" until S4 and S2.
+ * the season command refuses it too). In a new franchise the men grow, age and get hurt, by the command's rules for
+ * `--development --injuries` (ADR-109 D4); a save goes on under its own. Mood stays off. The engine rules are `legacy`.
+ * Of your choices (SET) it takes the lineup (ADR-110); duties and calls (H3) are answered "not yet".
  */
 import {
   DEFAULT_LEAGUE_RULES,
@@ -16,9 +17,11 @@ import {
   type DutyHolder,
   type GameId,
   type GameView,
+  type HostChoice,
   type HostCommand,
   type HostReply,
   type NewFranchise,
+  type PlayerState,
   type SaveFile,
   type TeamId,
 } from "@ff/contracts";
@@ -28,12 +31,15 @@ import {
   officiatingFor,
   runRealSeason,
   savePlayedWith,
+  seasonAging,
+  seasonPlayers,
   seasonToPlay,
 } from "@ff/calibration/host";
-import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
+import { buildLeague, buildStaff, makeSave, readSave, setLineupOrder } from "@ff/franchise";
 import { gameView } from "./film.js";
-import { menOf } from "./men.js";
-import { depthChartView, hubView, leagueGame, playoffsView, rosterView, scheduleView, standingsView, teamLabel, weekView } from "./views.js";
+import { menOf, numbered } from "./men.js";
+import { depthChartView, notYours, rosterView, staffView, teamLogView } from "./team.js";
+import { campaignOf, hubView, leagueGame, playoffsView, scheduleView, standingsView, teamLabel, teamOf, weekView } from "./views.js";
 
 /** Every duty, in Spec #8 §3's order. */
 export const DUTIES: readonly Duty[] = ["PREP", "PRACTICE", "PLAY_CALLING", "IN_GAME", "ROSTER", "SCOUTING", "CONTRACTS", "MEDIA", "PLAYER_TALKS"];
@@ -51,16 +57,29 @@ export function startingDuties(f: NewFranchise): { duties: { duty: Duty; holder:
 
 /** The host's whole memory between commands. */
 interface Held {
-  /** The save as the last week left it. */
+  /** The save as the last week left it, with the lineup you have set since. */
   save: SaveFile;
   /** ADR-108: your games played since you sat down, in order. A save holds no film. */
   films: Map<GameId, GameView>;
+  /** ADR-109 D8: every team's last game since then. Whom you meet next is sometimes known only once the week is over. */
+  lastGames: Map<TeamId, GameView>;
 }
 
 const CREATED_BY = "game host";
 
+/** What the players of a new franchise do (ADR-109 D4): the season command's rules with `--development --injuries`. */
+const ON = { development: true, injuries: true };
+const NEW_PLAYERS = seasonPlayers({ loaded: false, ...ON, aging: seasonAging({}, { load: false, ...ON }) });
+
+/** The steps whose events a save keeps, as the season command's. */
+const STEP_PREFIXES = ["players:", "staff:", "meeting:", "mood:", "personality:"];
+
 /** Traits are a Set; JSON gets them as a list (as the season command writes them). */
 const listTraits = (_k: string, v: unknown): unknown => (v instanceof Set ? [...v] : v);
+
+/** A save with a number on every shirt (ADR-109 D6): a new league's, an older save's, and that of a man signed this week. */
+const withNumbers = (save: SaveFile): SaveFile =>
+  ({ ...save, world: { ...save.world, players: numbered(save.worldSeed, save.world.teams, save.world.players) } });
 
 /**
  * The day the next ADVANCE plays to: the end of the next week, regular season then playoffs. The last week
@@ -96,15 +115,16 @@ export function createHost(): Host {
     const league = buildLeague(f.seed);
     if (!league.teams.some((t) => t.id === f.team)) return error(`There is no team ${String(f.team)} in this league.`);
     const season = seasonToPlay({ rosters: "generated" });
-    const staff = { world: buildStaff(league, { firstSeason: season }).world };
+    // Each head coach has his own leanings when he sets his depth chart (ADR-087 C1).
+    const staff = { world: buildStaff(league, { firstSeason: season, lineups: true }).world };
+    const { duties, unlocked } = startingDuties(f);
     const save = makeSave({
       league, calendar: { season, phase: "PRESEASON", week: 1, day: 1 }, season: null, createdBy: CREATED_BY,
       playedWith: savePlayedWith(DEFAULT_CALLER_VERSION, LEGACY_RULES), rules: DEFAULT_LEAGUE_RULES, staff,
+      campaign: { mode: f.mode, team: f.team, coachName: f.coachName.trim(), seats: [...f.seats], duties, unlocked, flags: {} },
     });
-    const { duties, unlocked } = startingDuties(f);
-    save.campaign = { mode: f.mode, team: f.team, coachName: f.coachName.trim(), seats: [...f.seats], duties, unlocked, flags: {} };
     // Open the season without a game played: the schedule and the squads are there when you walk in.
-    held = { save: playTo(save, save.calendar).save, films: new Map() };
+    held = { save: playTo(save, save.calendar, NEW_PLAYERS).save, films: new Map(), lastGames: new Map() };
     return ok();
   }
 
@@ -120,60 +140,109 @@ export function createHost(): Host {
     return { kind: "TEAMS", seed, teams };
   }
 
-  /** Play a save's season on to the end of a day, as `--load` then `--stop-after` would: the new save, and your games on the way. */
-  function playTo(save: SaveFile, stopAfter: CalendarStamp): { save: SaveFile; films: GameView[] } {
-    const yours = save.campaign?.team;
-    const films: ((after: SaveFile) => GameView)[] = [];
+  /**
+   * Play a save's season on to the end of a day, as `--load` then `--stop-after` would: the new save, and the games on
+   * the way. A new franchise says what its players do (`fresh`); a save knows it itself.
+   */
+  function playTo(save: SaveFile, stopAfter: CalendarStamp, fresh?: typeof NEW_PLAYERS): { save: SaveFile; films: GameView[] } {
     const loaded = readSave(JSON.parse(JSON.stringify(save, listTraits)));
-    const played = loaded.save.world.season ?? undefined;
+    const { calendar, campaign, worldSeed: seed, world } = loaded.save;
+    const played = world.season ?? undefined;
     const officiating = officiatingFor(played === undefined ? undefined : loaded.save);
+    const saved = loaded.development?.people.playerMemory?.switches;
+    const players = fresh ?? seasonPlayers({ loaded: true, ...(saved ? { saved } : {}), development: false, injuries: false, aging: {} });
+    // In the rookie season the team has a head coach of its own, and you are not him.
+    const userTeam = campaign?.mode === "HEAD_COACH" ? campaign.team : undefined;
+    const coaching = loaded.staff;
+    const films: ((after: SaveFile) => GameView)[] = [];
     const { league, rated, run } = runRealSeason({
-      seed: loaded.save.worldSeed, season: loaded.save.calendar.season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: loaded.league,
+      seed, season: calendar.season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: loaded.league,
       rules: loaded.rules,
       ...(played ? { resumeFrom: played } : {}),
       ...(officiating ? { officiating } : {}),
+      ...(players ? { players, ...(coaching ? { coaching } : {}), ...(userTeam === undefined ? {} : { userTeam }) } : {}),
+      ...(loaded.development ? { resume: {
+        people: { ...loaded.development.people, ...(coaching ? { staff: coaching.world.staff, coaching } : {}) },
+        events: loaded.development.events, through: calendar,
+      } } : {}),
       stopAfter,
       onGame: ({ events, statlines }, game, { home, away }) => {
-        if (yours === undefined || (game.home !== yours && game.away !== yours)) return;
-        const men = [...menOf(away.team, away.players), ...menOf(home.team, home.players)];
-        films.push((after) => gameView({ game: leagueGame(after, game), men, events, lines: statlines, yours }));
+        // In the screens' words at once: a film takes a fifth of the room its game's events do.
+        const yours = campaign?.team === game.home || campaign?.team === game.away ? campaign.team : undefined;
+        const film = gameView({ game: leagueGame(save, game), men: [], events, lines: statlines, ...(yours === undefined ? {} : { yours }) });
+        films.push((after) => {
+          const now = new Map(after.world.players.map((p) => [p.bio.id, p.bio]));
+          const men = [away, home].flatMap(({ team, players: squad }) => menOf(seed, team, Object.values(squad).map(({ bio }) => now.get(bio.id) ?? bio)));
+          return { ...film, game: leagueGame(after, game), men };
+        });
       },
     });
-    const next = makeSave({
-      league, calendar: run.calendar, season: run.state, createdBy: CREATED_BY, playedWith: savePlayedWith(DEFAULT_CALLER_VERSION, LEGACY_RULES),
-      rules: loaded.rules, ...(rated === undefined ? {} : { players: rated.league.players }),
-      ...(loaded.staff ? { staff: loaded.staff } : {}),
-      ...(run.officiating ? { officiating: run.officiating } : {}),
-    });
-    if (save.campaign) next.campaign = save.campaign;
+    const people = players ? run.people : undefined;
+    if (people !== undefined && people.playerMemory === undefined) throw new Error("the players' steps left no memory to save");
+    const staff = people?.coaching ?? loaded.staff;
+    const men: PlayerState[] | undefined = people?.players ?? rated?.league.players;
+    const next = withNumbers(makeSave({
+      league: people ? { ...league, teams: people.teams } : league, calendar: run.calendar, season: run.state, createdBy: CREATED_BY,
+      playedWith: savePlayedWith(DEFAULT_CALLER_VERSION, LEGACY_RULES), rules: loaded.rules,
+      ...(men ? { players: men } : {}), ...(staff ? { staff } : {}), ...(run.officiating ? { officiating: run.officiating } : {}),
+      ...(people?.playerMemory ? { development: {
+        events: (run.stepEvents ?? []).filter((e) => STEP_PREFIXES.some((prefix) => e.step.startsWith(prefix))).map((e) => e.envelope),
+        depthMemory: people.playerMemory,
+      } } : {}),
+      ...(people?.meetings ? { meetings: people.meetings } : {}),
+      ...(campaign ? { campaign } : {}),
+    }));
     if (save.calls) next.calls = save.calls;
     return { save: next, films: films.map((film) => film(next)) };
   }
 
   /** Play to the end of the next week, and keep the new save. */
   function advance(): HostReply {
-    const { save, films } = need();
+    const { save, films, lastGames } = need();
     if (save.world.season?.bracket?.champion !== undefined) return error("The season is over. The offseason comes in a later build.");
     const played = playTo(save, nextStop(save.calendar, save.leagueRules.weeksPerSeason));
-    held = { save: played.save, films: new Map([...films, ...played.films.map((f) => [f.game.game, f] as const)]) };
+    held = {
+      save: played.save,
+      films: new Map([...films, ...played.films.filter((f) => f.yours !== undefined).map((f) => [f.game.game, f] as const)]),
+      lastGames: new Map([...lastGames, ...played.films.flatMap((f) => [[f.game.away.team, f], [f.game.home.team, f]] as const)]),
+    };
     return ok();
   }
 
-  /** H9: one of your games, or your last one. */
+  /** H9: one of your games, your last one, or (H12) the last one of the team you meet next. */
   function film(asked: GameId | undefined): HostReply {
-    const { save, films } = need();
-    const view = asked === undefined ? [...films.values()].at(-1) : films.get(asked);
+    const { save, films, lastGames } = need();
+    const next = hubView(save).nextGame?.opponent.team;
+    const theirs = next === undefined ? undefined : lastGames.get(next);
+    const view = asked === undefined ? [...films.values()].at(-1) : films.get(asked) ?? (theirs?.game.game === asked ? theirs : undefined);
     if (view !== undefined) return { kind: "VIEW", view: { window: "GAME", view } };
-    const { games } = scheduleView(save);
-    const row = asked === undefined ? games.filter((g) => g.result !== undefined).at(-1) : games.find((g) => g.game === asked);
-    if (row === undefined) return error(asked === undefined ? "You have not played a game yet." : "Only your own games are filmed.");
-    return error(row.result === undefined ? "That game has not been played yet." : "That game was played before you sat down today, and its film is not kept.");
+    const played = (team?: TeamId): GameId[] => scheduleView(save, team).games.filter((g) => g.result !== undefined).map((g) => g.game);
+    const mine = played();
+    if (asked === undefined && mine.length === 0) return error("You have not played a game yet.");
+    if (asked === undefined || mine.includes(asked) || (next !== undefined && played(next).at(-1) === asked)) {
+      return error("That game was played before you sat down today, and its film is not kept.");
+    }
+    if (scheduleView(save).games.some((g) => g.game === asked)) return error("That game has not been played yet.");
+    return error("There is film of your own games, and of the last one your next opponent played.");
+  }
+
+  /** ADR-110: your order at a position. The next game is played with it; the team hears of it when the week begins. */
+  function set(choice: HostChoice): HostReply {
+    if (choice.kind === "DUTY") return error("Handing a job to your staff comes in a later build.");
+    const now = need();
+    const why = notYours(now.save);
+    if (why !== undefined) return error(why);
+    const { team } = campaignOf(now.save);
+    const { roster } = teamOf(now.save, team);
+    if (choice.order.some((id) => !roster.includes(id))) return error("Only the men on your active roster can play.");
+    held = { ...now, save: setLineupOrder(now.save, team, choice.position, choice.order) };
+    return ok();
   }
 
   function load(text: string): HostReply {
     const loaded = readSave(text);
     if (loaded.save.campaign === undefined) return error("This save has no coach in it (it was made by the command line), so there is no franchise to carry on.");
-    held = { save: loaded.save, films: new Map() };
+    held = { save: withNumbers(loaded.save), films: new Map(), lastGames: new Map() };
     return ok();
   }
 
@@ -201,10 +270,12 @@ export function createHost(): Host {
               }
               case "PLAYOFFS": return { kind: "VIEW", view: { window: "PLAYOFFS", view: playoffsView(save) } };
               case "GAME": return film(command.game);
+              case "STAFF": return { kind: "VIEW", view: { window: "STAFF", view: staffView(save, known(save, command.team)) } };
+              case "TEAM_LOG": return { kind: "VIEW", view: { window: "TEAM_LOG", view: teamLogView(save, known(save, command.team)) } };
             }
             return error("There is no such window.");
           }
-          case "SET": return error("Changing that comes in a later build (ADR-098 step S2).");
+          case "SET": return set(command.choice);
           case "CALL": return error("Calling plays comes in a later build (ADR-098 step S4).");
         }
       } catch (e) {

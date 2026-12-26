@@ -192,6 +192,8 @@ export { timeLossShare, type ExpectedInput } from "./players/injuries.js";
 // ADR-087 §12.3.6 (AB6): wear from contact taken, counted on the ability path; `perContact` 0 (no wear) by default.
 export { CONTACT_ROLL_SETS, WEAR } from "./players/wear.js";
 export { depthChartWeek, type DepthWeekInput, type DepthWeekResult, type WeekHope } from "./players/depthChart.js";
+// ADR-110: a team's lineup set by hand.
+export { lineupOrders, setLineupOrder, type LineupOrders, type PositionLine, type TeamOrders } from "./players/orders.js";
 export { unsignedDay, drawPatience, forget, type UnsignedInput, type UnsignedResult } from "./players/unsigned.js";
 export {
   FREE_AGENT_CHANCE, FREE_AGENT_CHANCE_DEALS, HURT_RETIRE, LET_GO_STOP, OWN_MOMENTS, RETIREMENT_CHANCE, RETIREMENT_CHANCE_DEALS, RETIREMENT_STREAM, ageRate, cashOwed, chanceByAgeBand, countStarts, hasDealAhead, hurtThisSeason, momentChance, ownMoment, ownRetirements, pushEach, pushHurt,

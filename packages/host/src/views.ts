@@ -1,18 +1,11 @@
 /**
- * ADR-098 H2 and ADR-107 H6-H8: the views the host hands the screens, read off the save. Public facts only: names,
- * ages, positions, depth spots, results. No player ratings (ADR-098 §4), and no number the host
- * would have to work out by a domain's rules: contracts' cap hits wait until franchise hands one.
+ * ADR-098 H2 and ADR-107 H6-H8: your desk and the league as the host hands them to the screens, read off the save. Public
+ * facts only. `team.ts` has one team's men and coaches.
  */
 import type {
-  DepthChartView,
   HubView,
   LeagueGame,
-  PlayerId,
-  PlayerState,
   PlayoffsView,
-  Position,
-  RosterRow,
-  RosterView,
   SaveFile,
   ScheduleRow,
   ScheduleView,
@@ -25,12 +18,12 @@ import type {
   WeekView,
 } from "@ff/contracts";
 
-function campaignOf(save: SaveFile): NonNullable<SaveFile["campaign"]> {
+export function campaignOf(save: SaveFile): NonNullable<SaveFile["campaign"]> {
   if (save.campaign === undefined) throw new Error("this save has no franchise");
   return save.campaign;
 }
 
-function teamOf(save: SaveFile, id: TeamId): Team {
+export function teamOf(save: SaveFile, id: TeamId): Team {
   const t = save.world.teams.find((x) => x.id === id);
   if (t === undefined) throw new Error(`the save has no team ${String(id)}`);
   return t;
@@ -134,7 +127,7 @@ function knockedOut(save: SaveFile, week = Infinity): Set<TeamId> {
 }
 
 /** How a team stands in the playoffs (H8); undefined until the field is set. */
-function playoffPlace(save: SaveFile, team: TeamId): HubView["playoffs"] {
+export function playoffPlace(save: SaveFile, team: TeamId): HubView["playoffs"] {
   const bracket = save.world.season?.bracket;
   if (bracket === undefined) return undefined;
   if (!bracket.seeds.some((s) => s.teams.includes(team)) || knockedOut(save).has(team)) return "OUT";
@@ -205,46 +198,5 @@ export function playoffsView(save: SaveFile): PlayoffsView {
     })),
     rounds: rounds.map(({ week, of }) => ({ week, games: of.map((g) => leagueGame(save, g)) })),
     ...(bracket?.champion === undefined ? {} : { champion: labelOf(save, bracket.champion) }),
-  };
-}
-
-function playersById(save: SaveFile): Map<string, PlayerState> {
-  return new Map(save.world.players.map((p) => [String(p.bio.id), p]));
-}
-
-/** A team's men (H6): yours unless another is named. */
-export function rosterView(save: SaveFile, team: TeamId = campaignOf(save).team): RosterView {
-  const t = teamOf(save, team);
-  const people = playersById(save);
-  const row = (id: string, status: RosterRow["status"]): RosterRow[] => {
-    const p = people.get(id);
-    return p === undefined ? [] : [{ player: p.bio.id, name: p.bio.displayName, position: p.bio.position, age: p.bio.age, status }];
-  };
-  return {
-    team: teamLabel(t),
-    players: [
-      ...t.roster.flatMap((id) => row(String(id), "ACTIVE")),
-      ...(t.reserve ?? []).flatMap((id) => row(String(id), "RESERVE")),
-      ...(t.practiceSquad ?? []).flatMap((id) => row(String(id), "PRACTICE_SQUAD")),
-    ],
-  };
-}
-
-/** A team's depth chart (H6): yours unless another is named. Only your own can ever be changed. */
-export function depthChartView(save: SaveFile, team: TeamId = campaignOf(save).team): DepthChartView {
-  const c = campaignOf(save);
-  const t = teamOf(save, team);
-  const people = playersById(save);
-  const roster = c.duties.find((d) => d.duty === "ROSTER");
-  return {
-    team: teamLabel(t),
-    positions: (Object.entries(t.depthChart) as [Position, PlayerId[] | undefined][]).map(([position, ids]) => ({
-      position,
-      players: (ids ?? []).flatMap((id) => {
-        const p = people.get(String(id));
-        return p === undefined ? [] : [{ player: p.bio.id, name: p.bio.displayName }];
-      }),
-    })),
-    editable: team === c.team && roster?.holder === "YOU" && c.unlocked.includes("ROSTER"),
   };
 }

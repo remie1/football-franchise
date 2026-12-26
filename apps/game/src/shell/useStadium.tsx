@@ -1,10 +1,11 @@
 /**
  * The way to the Stadium, for whoever plays a week: its pictures are sent for before your game, it comes up over everything once
- * the game has been played, and the last one of this sitting can be seen again.
+ * the game has been played, and a game there is film of can be seen again.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { GameId, GameView } from "@ff/contracts";
+import type { GameId, GameView, HubView } from "@ff/contracts";
 import { sendFor } from "../gameday/files.js";
+import { keepFilm, readFilm, rowKey, viewKey } from "./films.js";
 import { STADIUM_FILES, Stadium, type OnField } from "./Stadium.js";
 import { ask, type Send } from "./useView.js";
 
@@ -18,6 +19,17 @@ export interface StadiumDoor {
   visit(game: GameId, word: string, out: () => void): Promise<boolean>;
   /** Back to your last game of this sitting; absent before there was one. */
   again: (() => void) | undefined;
+  /** See a kept game again (films.ts). */
+  watch(film: string): void;
+  /** You are there, or on the way there or back. */
+  up: boolean;
+}
+
+/** The way back to your last game: that of this sitting, or else the film of it, if one was kept. */
+export function lastGameDoor(door: StadiumDoor, hub: HubView, films: ReadonlySet<string>): (() => void) | undefined {
+  if (door.again !== undefined) return door.again;
+  const key = hub.lastGame === undefined ? "" : rowKey(hub.you.team, hub.lastGame);
+  return films.has(key) ? () => door.watch(key) : undefined;
 }
 interface Visit {
   view: GameView;
@@ -44,6 +56,8 @@ export function useStadium(send: Send, { field, small }: { field: OnField; small
   const asks = useRef(send);
   asks.current = send;
   const keys = useRef<Element | null>(null);
+  // Counts what has been asked for, so that a film that is slow to read does not come up over something newer.
+  const turn = useRef(0);
 
   const stage = visit?.stage;
   useEffect(() => {
@@ -57,9 +71,11 @@ export function useStadium(send: Send, { field, small }: { field: OnField; small
     setVisit({ view, word, seen, stage: "COMING", out, left });
   }, []);
   const show = useCallback(async (game: GameId, word: string, out: () => void): Promise<boolean> => {
+    turn.current++;
     const view = await ask(asks.current, "GAME", { game });
     if (view === undefined) return false;
     setLast({ view, word });
+    void keepFilm({ key: viewKey(view), view, word });   // not waited for: the week goes on
     await new Promise<void>((left) => enter(view, word, false, out, left));
     return true;
   }, [enter]);
@@ -70,13 +86,20 @@ export function useStadium(send: Send, { field, small }: { field: OnField; small
     // the keyboard goes back to where it was
     requestAnimationFrame(() => { if (keys.current instanceof HTMLElement) keys.current.focus({ preventScroll: true }); });
   };
-  const clear = useCallback(() => { setVisit(null); setLast(undefined); }, []);
+  const watch = (key: string): void => {
+    const mine = ++turn.current;
+    if (field === "YES") sendFor(STADIUM_FILES, small);
+    void readFilm(key).then((film) => { if (film !== undefined && turn.current === mine) enter(film.view, film.word, true, () => {}, () => {}); });
+  };
+  const clear = useCallback(() => { turn.current++; setVisit(null); setLast(undefined); }, []);
 
   return {
     door: {
-      expect: () => { if (field === "YES") sendFor(STADIUM_FILES, small); },
+      expect: () => { turn.current++; if (field === "YES") sendFor(STADIUM_FILES, small); },
       visit: show,
       again: last === undefined ? undefined : () => enter(last.view, last.word, true, () => {}, () => {}),
+      watch,
+      up: visit !== null,
     },
     covers: stage === "HERE",
     stadium: visit === null ? null : <Stadium key={String(visit.view.game.game)} view={visit.view} word={visit.word} seen={visit.seen} field={field} small={small} leaving={visit.stage === "LEAVING"} onFinal={visit.out} onLeave={leave} />,

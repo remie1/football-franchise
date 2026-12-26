@@ -6,6 +6,12 @@
  * coach names the starters (franchise's `STARTERS` per position); below them the order is his
  * coordinators' read. Ties go by id.
  *
+ * **A lineup set by hand** (ADR-110; `orderRules.ts`): a position the user holds is not the head
+ * coach's to decide. Its line is the user's order, hurt men passed over and back in their places when
+ * fit, and its changes are labelled as his (`decidedBy: "HUMAN"`). A man an order gives a job
+ * elsewhere in his unit is away from his other positions: the staff fill in for him without a label
+ * and give him his place back when he returns. A team without orders is untouched by any of this.
+ *
  * - **Grades** (kept in memory, last four each). A game grade from this week's who-played report
  *   (P4): his contests won against lost, pulled toward even when the sample is small or he played
  *   few snaps; 50 is even. A practice grade every week his team practises, for every healthy rostered
@@ -55,7 +61,11 @@ import { STARTERS } from "../draft/board.js";
 import { clamp, currentJob, normal, seatOf } from "../staff/world.js";
 import { isAvailable } from "./injuries.js";
 import { hasQuickHook, headCoachOf, teamLineup, type Lineup } from "./lineup.js";
-import type { InjuredStarter, PlayerMemory, PositionBattle } from "./types.js";
+import {
+  POSITIONS, SIDE_SEAT, awayBy, battleWinner, byId, byRead as sortByRead, cleanOrders, handOutJobs, nobodyAway, onRecord, orderOf, settle, sideOf, unitOf,
+  yourLine, type Away, type OrderList,
+} from "./orderRules.js";
+import type { InjuredStarter, PlayerMemory, PositionBattle, TeamOrders } from "./types.js";
 import { LINEUP_HOPES } from "../winNow/lineupHopes.js";
 
 export interface DepthWeekInput {
@@ -235,19 +245,14 @@ export const MORALE = {
 
 // ─── The calendar and the sides ───────────────────────────────────────────────────────────────
 
-const POSITIONS = Object.keys(STARTERS) as Position[];
-const OFFENSE: ReadonlySet<Position> = new Set(["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]);
-const SPECIAL: ReadonlySet<Position> = new Set(["K", "P", "LS"]);
-export type Side = "offense" | "defense" | "special";
-export const sideOf = (p: Position): Side => (OFFENSE.has(p) ? "offense" : SPECIAL.has(p) ? "special" : "defense");
-export const SIDE_SEAT: Readonly<Record<Side, "OC" | "DC" | "STC">> = { offense: "OC", defense: "DC", special: "STC" };
+export { SIDE_SEAT, sideOf, type Side } from "./orderRules.js";
 
 /** Weeks a team in its year practises (§3's table); in the playoffs, only the teams that played that week (see `weekGrades`). */
 const PRACTICE_PHASES: ReadonlySet<CalendarPhase> = new Set(["OFF_ROOKIES_OTAS", "TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON", "PLAYOFFS"]);
 /** Weeks the head coach names his starters. */
 const DECIDING_PHASES: ReadonlySet<CalendarPhase> = new Set(["TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON", "PLAYOFFS"]);
 /** Camp and preseason: every non-injury change is open competition. */
-const OPEN_PHASES: ReadonlySet<CalendarPhase> = new Set(["TRAINING_CAMP", "PRESEASON"]);
+export const OPEN_PHASES: ReadonlySet<CalendarPhase> = new Set(["TRAINING_CAMP", "PRESEASON"]);
 /** Mid-season, where a benching can be sudden. */
 const SEASON_PHASES: ReadonlySet<CalendarPhase> = new Set(["REGULAR_SEASON", "PLAYOFFS"]);
 
@@ -258,8 +263,6 @@ const roundTo = (x: number, decimals: number) => {
   const k = 10 ** decimals;
   return Math.round(x * k) / k;
 };
-/** Plain code-point order, the same on every machine. */
-const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const keepLast = (xs: number[]) => xs.slice(-GRADES.keep);
 
 /** The highest-scoring id, ties to the lower id. Undefined when there are none. */
@@ -388,6 +391,9 @@ interface TeamWeek {
   readonly look: (id: string) => { read: number; view: number };
   /** ADR-094 §9: a younger close challenger gets the spot this week. */
   readonly youthLook: boolean;
+  /** ADR-110: the user's orders for this team (empty: none), and the men they take from a position. */
+  readonly orders: OrderList;
+  readonly away: Away;
   /** ADR-094 §9: the starter this week's shake-up benches, if any (one a team). */
   shake?: { position: Position; starter: string } | undefined;
 }
@@ -415,7 +421,7 @@ export function lookOf(
 
 function makeTeamWeek(
   input: DepthWeekInput, team: Team, seats: ReadonlyMap<string, StaffState>,
-  shared: Omit<TeamWeek, "input" | "team" | "lineup" | "formCoach" | "quickHook" | "deciding" | "recorded" | "byPosition" | "look" | "youthLook" | "shake">,
+  shared: Omit<TeamWeek, "input" | "team" | "lineup" | "formCoach" | "quickHook" | "deciding" | "recorded" | "byPosition" | "look" | "youthLook" | "orders" | "away" | "shake">,
   played: ReadonlySet<string>,
 ): TeamWeek {
   const { at, seed, ownerTeam } = input;
@@ -459,8 +465,14 @@ function makeTeamWeek(
   const prefix = `${String(team.id)}/`;
   const recorded = new Set(Object.keys(input.memory.weeksInJob).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length).split("/")[0]!));
 
+  // ADR-110: men who have left the roster go from the orders, and this week's fit men get their jobs.
+  const onRoster = new Set(team.roster.map(String));
+  const orders = cleanOrders(input.memory.orders?.[String(team.id)]?.set ?? [], (id) => onRoster.has(id));
+  const fit = (id: string) => isAvailable(shared.players.get(id)!) && input.out?.has(id) !== true;
+  const away = orders.length === 0 ? nobodyAway : awayBy(handOutJobs(orders, fit, (id) => shared.players.get(id)?.bio.position));
+
   return {
-    ...shared, input, team, lineup, look, recorded, byPosition,
+    ...shared, input, team, lineup, look, recorded, byPosition, orders, away,
     youthLook: hope?.youthLook === true,
     formCoach: lineup.form >= COACH.formCoachFrom,
     quickHook: !owner && hasQuickHook(headCoachOf(team.id, input.staff)),
@@ -468,8 +480,11 @@ function makeTeamWeek(
   };
 }
 
+/** What a labelled change writes to: the team, the working players and the events. */
+export type Labeled = Pick<TeamWeek, "players" | "events"> & { readonly team: Pick<Team, "id"> };
+
 /** Move a player's morale by a situation's amount, scaled by his true volatility, and say so. */
-function moveMorale(t: TeamWeek, id: string, amount: number, reason: DepthChartSituation): void {
+function moveMorale(t: Labeled, id: string, amount: number, reason: DepthChartSituation): void {
   if (amount === 0) return;
   const p = t.players.get(id)!;
   const volatility = getAttr(p.attributes.values, attrId("volatility"), MORALE.typicalVolatility);
@@ -481,7 +496,10 @@ function moveMorale(t: TeamWeek, id: string, amount: number, reason: DepthChartS
 }
 
 /** A labelled chart change (E5), then its morale: the hit for the one who lost the spot, the lift for the one who gained it. */
-function change(t: TeamWeek, position: Position, situation: DepthChartSituation, up: string | undefined, down: string | undefined): void {
+export function change(
+  t: Labeled, position: Position, situation: DepthChartSituation, up: string | undefined, down: string | undefined,
+  decidedBy: "NPC" | "HUMAN" = "NPC",
+): void {
   const pid = (id: string): PlayerId => t.players.get(id)!.bio.id;
   t.events.push({
     type: "DEPTH_CHART_CHANGED",
@@ -489,7 +507,7 @@ function change(t: TeamWeek, position: Position, situation: DepthChartSituation,
       team: t.team.id, position,
       ...(up !== undefined ? { up: pid(up) } : {}),
       ...(down !== undefined ? { down: pid(down) } : {}),
-      situation, authority: "COACH", decidedBy: "NPC",
+      situation, authority: "COACH", decidedBy,
     },
   });
   if (down !== undefined) moveMorale(t, down, MORALE_HIT[situation], situation);
@@ -508,9 +526,11 @@ function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
   const n = STARTERS[position];
   const here = t.byPosition.get(position) ?? [];
   const onRoster = new Set(here);
-  const available = here.filter((id) => fitThisWeek(t, id));
+  // ADR-110: a man an order has taken elsewhere is not available here, though he is neither hurt nor benched.
+  const away = t.away(position);
+  const available = here.filter((id) => fitThisWeek(t, id) && !away.has(id));
   const isFit = new Set(available);
-  const byRead = (ids: readonly string[]) => [...ids].sort((a, b) => t.look(b).read - t.look(a).read || byId(a, b));
+  const byRead = (ids: readonly string[]) => sortByRead(ids, (id) => t.look(id).read);
   const chartOf = (slots: readonly (string | undefined)[]) => {
     const starters = slots.filter((id): id is string => id !== undefined);
     const rest = byRead(available.filter((id) => !starters.includes(id)));
@@ -538,9 +558,23 @@ function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
     if (entry.team !== team.id || entry.position !== position) continue;
     const back = String(entry.player);
     if (!onRoster.has(back)) continue;
-    if (!isFit.has(back)) { t.injuredStarters.push(entry); continue; }
+    const { moved, ...injured } = entry;
+    if (away.has(back)) { t.injuredStarters.push({ ...injured, moved: true }); continue; }
+    if (!isFit.has(back)) { t.injuredStarters.push(injured); continue; }
     if (slots.includes(back)) continue;
     const cover = String(entry.cover);
+    if (moved) {
+      // Given back by the orders: his place from his cover (else a free one, else the weakest), and nothing to tell.
+      const unsettled = slots.filter((id): id is string => id !== undefined && !placed.has(id));
+      let i = unsettled.includes(cover) ? slots.indexOf(cover) : free();
+      const target = i >= 0 ? undefined : bestOf(unsettled, (id) => -t.look(id).view);
+      if (target !== undefined) i = slots.indexOf(target);
+      if (i < 0) { t.injuredStarters.push(entry); continue; }
+      const out = slots[i];
+      if (out !== undefined) benched.add(out);
+      slots[i] = back; placed.add(back);
+      continue;
+    }
     // A free place first (the place of a starter hurt this week, or one never filled): nobody loses it.
     const hole = slots.indexOf(undefined);
     if (hole >= 0 || slots.length < n) {
@@ -568,18 +602,20 @@ function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
 
   // 2. Starters hurt: the best of the rest moves up (INJURY_COVER), and the starter is remembered for his return.
   //    Where a starter back from injury has already taken the place (1.), he is the cover; his return said so.
+  //    A starter who is away (ADR-110) is filled in for the same way, but without a label.
   incumbents.forEach((id, i) => {
     if (isFit.has(id)) return;
+    const moved = away.has(id);
+    const remember = (cover: string) => t.injuredStarters.push({
+      team: team.id, position, player: t.players.get(id)!.bio.id, cover: t.players.get(cover)!.bio.id, since: at, ...(moved ? { moved } : {}),
+    });
     const filler = slots[i];
-    if (filler !== undefined) {
-      t.injuredStarters.push({ team: team.id, position, player: t.players.get(id)!.bio.id, cover: t.players.get(filler)!.bio.id, since: at });
-      return;
-    }
+    if (filler !== undefined) { remember(filler); return; }
     const cover = bestOf(challengers(), (c) => t.look(c).view);
     if (cover === undefined) return;
     slots[i] = cover; placed.add(cover);
-    t.injuredStarters.push({ team: team.id, position, player: t.players.get(id)!.bio.id, cover: t.players.get(cover)!.bio.id, since: at });
-    change(t, position, "INJURY_COVER", cover, id);
+    remember(cover);
+    if (!moved) change(t, position, "INJURY_COVER", cover, id);
   });
 
   // 3. A spot left by a player who has gone, or never filled: the best of the rest, unlabelled.
@@ -611,7 +647,7 @@ function positionWeek(t: TeamWeek, position: Position): PlayerId[] {
     if (!ends) t.battles.push(open);
     else {
       const filled = slots.filter((id): id is string => id !== undefined);
-      const starter = [...filled].reverse().find((id) => inBattle(open, id)) ?? filled[filled.length - 1];
+      const starter = battleWinner(filled, open);
       if (starter !== undefined) {
         t.events.push({ type: "POSITION_BATTLE_ENDED", payload: { team: team.id, position, starter: t.players.get(starter)!.bio.id, authority: "COACH", decidedBy: "NPC" } });
       }
@@ -709,8 +745,8 @@ function shakeTarget(t: TeamWeek): TeamWeek["shake"] {
   let worst: { position: Position; starter: string; grade: number } | undefined;
   for (const position of POSITIONS) {
     const n = STARTERS[position];
-    if (n === 0) continue;
-    const here = (t.byPosition.get(position) ?? []).filter((id) => fitThisWeek(t, id));
+    if (n === 0 || orderOf(t.orders, position) !== undefined) continue;
+    const here = (t.byPosition.get(position) ?? []).filter((id) => fitThisWeek(t, id) && !t.away(position).has(id));
     const chart = (t.team.depthChart[position] ?? []).map(String).filter((id) => here.includes(id));
     const starters = chart.slice(0, n);
     const rest = here.filter((id) => !starters.includes(id));
@@ -753,6 +789,73 @@ function withChart(team: Team, listed: ReadonlyMap<Position, PlayerId[]>): Team 
   return same ? team : { ...team, depthChart: chart };
 }
 
+// ─── A position of yours (ADR-110) ────────────────────────────────────────────────────────────
+
+/** The line of a position the user holds, by this week's fitness. */
+function yourPositionLine(t: TeamWeek, position: Position): string[] {
+  const roster = new Set(t.team.roster.map(String));
+  const chart = (t.team.depthChart[position] ?? []).map(String).filter((id) => roster.has(id));
+  const claim = new Set([
+    ...onRecord(t.input.memory.weeksInJob, t.team.id, position, chart),
+    ...t.input.memory.injuredStarters.filter((e) => e.team === t.team.id && e.position === position).map((e) => String(e.player)),
+  ]);
+  return yourLine({
+    order: orderOf(t.orders, position) ?? [],
+    home: t.byPosition.get(position) ?? [],
+    ready: (id) => fitThisWeek(t, id) && !t.away(position).has(id),
+    claim,
+    read: (id) => t.look(id).read,
+  });
+}
+
+/** A position of yours after the week: who is told what, the record of weeks in the job, and any open battle's end. */
+function settleYours(t: TeamWeek, position: Position, listed: ReadonlyMap<Position, PlayerId[]>): void {
+  const n = STARTERS[position];
+  if (n === 0) return;
+  const { team, input } = t;
+  const { at, memory } = input;
+  const roster = new Set(team.roster.map(String));
+  const starters = (p: Position) => (listed.get(p) ?? []).slice(0, STARTERS[p]).map(String);
+  const oldChart = (team.depthChart[position] ?? []).map(String).filter((id) => roster.has(id));
+  const battle = memory.battles.find((b) => b.team === team.id && b.position === position);
+  const now = starters(position);
+  const settled = settle({
+    team: team.id, position, at, now,
+    was: onRecord(memory.weeksInJob, team.id, position, oldChart),
+    weekly: true,
+    open: OPEN_PHASES.has(at.phase) || battle !== undefined,
+    remembered: memory.injuredStarters.filter((e) => e.team === team.id && e.position === position),
+    onRoster: (id) => roster.has(id),
+    fit: (id) => fitThisWeek(t, id),
+    away: t.away(position),
+    startsElsewhere: (id) => POSITIONS.some((p) => p !== position && unitOf(p) === unitOf(position) && starters(p).includes(id)),
+    justReturned: () => false,
+    formDropped: (id) => formDropped(t.grades[id]),
+    change: (situation, up, down) => change(t, position, situation, up, down, "HUMAN"),
+  });
+  t.injuredStarters.push(...settled.remembered);
+  const jobKey = (id: string) => `${String(team.id)}/${position}/${id}`;
+  for (const id of settled.held) t.weeksInJob[jobKey(id)] = memory.weeksInJob[jobKey(id)] ?? 0;
+  for (const id of now) t.weeksInJob[jobKey(id)] = (memory.weeksInJob[jobKey(id)] ?? 0) + 1;
+  const winner = battle === undefined ? undefined : battleWinner(now, battle);
+  if (winner !== undefined) {
+    t.events.push({ type: "POSITION_BATTLE_ENDED", payload: { team: team.id, position, starter: t.players.get(winner)!.bio.id, authority: "COACH", decidedBy: "HUMAN" } });
+  }
+}
+
+/** The orders after the week's cleaning: a team with no order and nothing untold has no entry, and with no entry there are no orders. */
+function withCleanOrders(memory: PlayerMemory, teams: readonly Team[]): PlayerMemory {
+  if (memory.orders === undefined) return memory;
+  const rosters = new Map(teams.map((t) => [String(t.id), new Set(t.roster.map(String))]));
+  const orders: Record<string, TeamOrders> = {};
+  for (const [team, held] of Object.entries(memory.orders)) {
+    const set = cleanOrders(held.set, (id) => rosters.get(team)?.has(id) !== false);
+    if (set.length > 0 || held.before !== undefined) orders[team] = { ...held, set };
+  }
+  const { orders: _was, ...rest } = memory;
+  return Object.keys(orders).length === 0 ? rest : { ...memory, orders };
+}
+
 // ─── The week ─────────────────────────────────────────────────────────────────────────────────
 
 /** One week's depth charts for every team (§3.1). */
@@ -773,7 +876,11 @@ export function depthChartWeek(input: DepthWeekInput): DepthWeekResult {
     if (t.deciding && input.at.phase === "REGULAR_SEASON" && input.hopes?.get(String(team.id))?.shakeUp === true
       && !(input.ownerTeam !== undefined && team.id === input.ownerTeam)) t.shake = shakeTarget(t);
     const listed = new Map<Position, PlayerId[]>();
-    for (const position of POSITIONS) listed.set(position, positionWeek(t, position));
+    const yours = POSITIONS.filter((position) => orderOf(t.orders, position) !== undefined);
+    for (const position of yours) listed.set(position, yourPositionLine(t, position).map((id) => t.players.get(id)!.bio.id));
+    for (const position of POSITIONS) if (!yours.includes(position)) listed.set(position, positionWeek(t, position));
+    // Settled once every line is known, since a man may start elsewhere in his unit.
+    for (const position of yours) settleYours(t, position, listed);
     return withChart(team, listed);
   });
 
@@ -781,6 +888,6 @@ export function depthChartWeek(input: DepthWeekInput): DepthWeekResult {
     teams,
     players: input.players.map((p) => players.get(String(p.bio.id))!),
     events,
-    memory: { ...input.memory, grades, battles, injuredStarters, weeksInJob },
+    memory: withCleanOrders({ ...input.memory, grades, battles, injuredStarters, weeksInJob }, input.teams),
   };
 }

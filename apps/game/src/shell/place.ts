@@ -1,9 +1,10 @@
 /** What the frame around the places and the places themselves tell each other. */
-import type { HostView, HostWindow, HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
+import type { HostWindow, HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
 import type { SpotId } from "../scenes/office.js";
+import type { ViewOf } from "./useView.js";
 
-export type PlaceId = "office" | "league";
-export const PLACE_NAMES: readonly (readonly [PlaceId, string])[] = [["office", "Office"], ["league", "The League"]];
+export type PlaceId = "office" | "building" | "league";
+export const PLACE_NAMES: readonly (readonly [PlaceId, string])[] = [["office", "Office"], ["building", "The Building"], ["league", "The League"]];
 
 /** One hour and one weather for all places. */
 export interface Sky {
@@ -17,11 +18,11 @@ export interface TableTeams {
   you: TeamId;
 }
 
-/** What is picked up, in either place. "office" in the League is the League Office. */
-export type Open = { in: "office"; at: SpotId } | { in: "league"; at: TeamId | "office" };
+/** What is picked up, in any place. "office" in the League is the League Office; in the Building, a room or a shut door by its name. */
+export type Open = { in: "office"; at: SpotId } | { in: "league"; at: TeamId | "office" } | { in: "building"; at: string };
 
 /** The league's news: how you stand, and what the windows of your own team show. */
-export type Views = { [W in Exclude<HostWindow, "HUB">]?: Extract<HostView, { window: W }>["view"] };
+export type Views = { [W in Exclude<HostWindow, "HUB">]?: ViewOf<W> };
 
 /** What a place does while a week is played. Each resolves when you have seen enough. */
 export interface Place {

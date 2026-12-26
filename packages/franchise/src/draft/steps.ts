@@ -478,7 +478,8 @@ export function peopleFromSave(save: SaveFile): LeaguePeople {
     classes: w.draft?.classes ?? [],
     ...(w.draft?.heldProspects?.length ? { heldProspects: w.draft.heldProspects } : {}),
     freeAgents: w.players.filter((p) => p.teamId === undefined && p.bio.draft !== "PROSPECT").map((p) => p.bio.id),
-    contracts: w.contracts,
+    // A league without the money side saves an empty book; the meeting would take everyone off it for leaving.
+    ...(w.contracts.length > 0 ? { contracts: w.contracts } : {}),
     ...(w.deadMoney?.length ? { deadMoney: w.deadMoney } : {}),
     ...(w.draft?.freeAgentMoves.length ? { freeAgentMoves: w.draft.freeAgentMoves } : {}),
     ...(w.staff.length > 0 ? { staff: w.staff } : {}),

@@ -124,7 +124,7 @@ describe("the option (§12.13)", () => {
     const people = startingPeople();
     const day: CalendarStamp = { season: 2027, phase: "TRAINING_CAMP", week: 1, day: 7 };
     const ctx: DayStepContext = { day, season: 2027, seed: "memory", rules: RULES, state: { season: 2027, schedule: { season: 2027, games: [], byes: [] }, results: [], standings: [] }, games: [] };
-    const memoryOf = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config)[0]!.run(people, ctx)!.people.playerMemory!.switches;
+    const memoryOf = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).find((s) => s.id === "players:week")!.run(people, ctx)!.people.playerMemory!.switches;
     expect(memoryOf({ development: true, injuries: false, ...CURVE })).toStrictEqual({ development: true, injuries: false, aging: "ability", growth: "curve" });
     expect(memoryOf({ development: true, injuries: false, ...ABILITY, growth: "standard" })).toStrictEqual({ development: true, injuries: false, aging: "ability" });
   });

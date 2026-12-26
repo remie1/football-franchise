@@ -3,6 +3,8 @@
  * injuries is switched on.
  *
  * On a day with games, after them: each game's injuries, drawn at the final whistle (§5.2).
+ * First, every day: a lineup the user has changed by hand is told to his team (`players:orders`,
+ * ADR-110; `orders.ts`), so on the day after the change. With nothing untold it does nothing.
  * On each week's last day (day 7), after that day's games, in this order:
  *   healing → practice and away-from-football injuries → the development week → the depth chart →
  *   emergency signings, so every team with a game next week can field a side for it. With injured
@@ -43,6 +45,7 @@ import { nextDay } from "../calendar/clock.js";
 import { ABILITY_FOLLOWS, abilityRules, agingSwitches, chartSpots, weekSide, type AgingOptions, type AgingRule } from "./aging.js";
 import { depthChartWeek, readBlur } from "./depthChart.js";
 import { snapPlanWeek } from "./snapPlan.js";
+import { tellingStep } from "./orders.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
 import { reportedMen, returnDidNotReport } from "../personality/didNotReport.js";
 import { campStanceWeek, offChartForStances } from "../personality/stances.js";
@@ -583,7 +586,8 @@ function comebackWeek(people: LeaguePeople, ctx: DayStepContext, unfilled: Playe
 /**
  * The players' day steps for `runSeason` (§10). With both switches off, only the side check
  * (`sideCheckStep`, every day) when the season runner brings its lineup rule, else none. With either
- * on, the week, the own-choice days and the unsigned rule, then the side check for the days between
+ * on, the telling of hand-set lineups (ADR-110; first, every day), the week, the own-choice days and
+ * the unsigned rule, then the side check for the days between
  * the weeks' last days when the runner brings its lineup rule (ADR-086 §16, amended 2026-12-19).
  */
 export function playerSteps(config: PlayerStepsConfig): DayStep[] {
@@ -788,6 +792,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
 
   // ADR-086 §16 (amended 2026-12-19): the side check on the days between the weeks' last days, last.
   const side = config.unfilled ? [sideCheckStep(config.unfilled, config, false)] : [];
-  return retirement === "choice" ? [week, retire, unsigned, ...side] : [week, unsigned, ...side];
+  const telling = tellingStep(`${PLAYER_STEP_PREFIX}orders`);
+  return retirement === "choice" ? [telling, week, retire, unsigned, ...side] : [telling, week, unsigned, ...side];
 }
 

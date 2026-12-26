@@ -46,9 +46,9 @@ describe("the side check with the players' switches off (ADR-086 §16)", () => {
 
   it("comes last with either switch on when the runner brings its lineup rule, and not without it", () => {
     const ids = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).map((s) => s.id.slice(PLAYER_STEP_PREFIX.length));
-    expect(ids({ injuries: true, unfilled: noQb })).toEqual(["week", "unsigned", "side-check"]);
-    expect(ids({ development: true, retirement: "choice", unfilled: noQb })).toEqual(["week", "retire", "unsigned", "side-check"]);
-    expect(ids({ injuries: true })).toEqual(["week", "unsigned"]);
+    expect(ids({ injuries: true, unfilled: noQb })).toEqual(["orders", "week", "unsigned", "side-check"]);
+    expect(ids({ development: true, retirement: "choice", unfilled: noQb })).toEqual(["orders", "week", "retire", "unsigned", "side-check"]);
+    expect(ids({ injuries: true })).toEqual(["orders", "week", "unsigned"]);
   });
 
   it("changes nothing when every team can field a side", () => {

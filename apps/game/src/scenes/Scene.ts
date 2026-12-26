@@ -44,6 +44,8 @@ export interface Shot {
   /** How much of a walk it is (1), and how far out of focus the rest gets (1). */
   walk?: number;
   soft?: number;
+  /** On a narrow screen the whole picture shrinks into the part of the height that is left free, instead of standing behind what covers it. */
+  fit?: boolean;
   /** Nothing is in focus: the room is only a backdrop. */
   haze?: boolean;
   /** Be there at once. */
@@ -71,6 +73,8 @@ export interface SceneOptions {
   small?: boolean;
   /** A phone or a tablet: smaller pictures, and only those that are showing are kept. */
   touch?: boolean;
+  /** The canvas carries several places, so freeing one of them leaves the graphics context alone. */
+  shared?: boolean;
 }
 
 const DUST = 90;
@@ -124,6 +128,8 @@ export interface Maps {
   depth: Float32Array;
   upper: Uint8Array;
   lower: Uint8Array;
+  /** All its pixels, for a map that holds more than these. */
+  raw: Uint8ClampedArray;
 }
 
 export abstract class Scene {
@@ -138,6 +144,9 @@ export abstract class Scene {
   protected readonly still: boolean;
   protected readonly small: boolean;
   protected readonly touch: boolean;
+  private readonly shared: boolean;
+  /** Who waits for the camera to come so far in. */
+  private waiting?: { to: number; ok: () => void }[] | undefined;
   protected readonly most: number;
   protected readonly dust: Program;
   /** A vertex array with nothing in it, for what is drawn from the vertex's number alone. */
@@ -177,13 +186,14 @@ export abstract class Scene {
   private settled = false;
 
   /** Throws when the browser has no WebGL 2. */
-  constructor(readonly canvas: HTMLCanvasElement, { still = false, small = false, touch = false }: SceneOptions = {}) {
+  constructor(readonly canvas: HTMLCanvasElement, { still = false, small = false, touch = false, shared = false }: SceneOptions = {}) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (gl === null) throw new Error("this browser has no WebGL 2");
     this.gl = gl;
     this.still = still;
     this.small = small;
     this.touch = touch;
+    this.shared = shared;
     this.most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, touch ? 3072 : 8192);
     this.dust = compile(gl, DUST_VERTEX, DUST_FRAGMENT);
     this.corners = gl.createVertexArray()!;
@@ -216,6 +226,14 @@ export abstract class Scene {
     }
     return f;
   }
+  /** Fetch files the place will want, one at a time, when there is nothing else to do. */
+  async ahead(files: readonly string[]): Promise<void> {
+    for (const src of files) {
+      await new Promise<void>((ok) => { if (typeof requestIdleCallback === "function") requestIdleCallback(() => ok(), { timeout: 2000 }); else setTimeout(ok, 200); });
+      if (this.gone) return;
+      await this.file(src).catch(() => {});
+    }
+  }
   /** A looping film that comes in two sizes: AV1 for computers, and a smaller H.264 one for phones and for browsers without AV1. */
   film(src: string): Promise<HTMLVideoElement> {
     return openFilm(this.file(`${src}${this.small ? "-small" : ""}.mp4`));
@@ -227,11 +245,12 @@ export abstract class Scene {
   async picture(src: string, heard?: (bytes: number) => void, flat: PremultiplyAlpha = "none"): Promise<ImageBitmap> {
     return createImageBitmap(await this.file(src, heard), { premultiplyAlpha: flat, colorSpaceConversion: "none" });
   }
-  /** A picture no wider than this graphics card (or phone) should hold. */
-  protected async plate(src: string, heard?: (bytes: number) => void): Promise<ImageBitmap> {
+  /** A picture no wider than this graphics card (or phone) should hold; `share` of that, for one that shows only a part of the place's width. */
+  protected async plate(src: string, heard?: (bytes: number) => void, share = 1): Promise<ImageBitmap> {
     const a = await this.picture(src, heard);
-    if (a.width <= this.most) return a;
-    const b = await createImageBitmap(a, { resizeWidth: this.most, resizeHeight: Math.round((this.most * a.height) / a.width), resizeQuality: "high" });
+    const most = Math.round(this.most * share);
+    if (a.width <= most) return a;
+    const b = await createImageBitmap(a, { resizeWidth: most, resizeHeight: Math.round((most * a.height) / a.width), resizeQuality: "high" });
     a.close();
     return b;
   }
@@ -288,7 +307,7 @@ export abstract class Scene {
       upper[i] = px[i * 4 + 2]!;
       lower[i] = px[(i + n) * 4]!;
     }
-    return { w, h, depth, upper, lower };
+    return { w, h, depth, upper, lower, raw: px };
   }
   /** A texture of one number at each point of a map. */
   protected mapTexture({ w, h }: Maps, inner: number, type: number, data: ArrayBufferView, mips: boolean): WebGLTexture {
@@ -330,6 +349,41 @@ export abstract class Scene {
     this.pan = this.touch ? [start[0], start[1]] : [this.want[0], this.want[1]];
     if (this.touch) this.want = [this.pan[0], this.pan[1]];
   }
+  /** Come up where another place stood: as sharp as it was, and looking where the mouse was, so that nothing jumps. */
+  takeUp(from: Scene): void {
+    this.detail = from.detail;
+    this.settled = from.settled;
+    this.before = null;
+    this.beats = [];
+    if (this.touch) return;   // there is no mouse: each place stays where a finger left it
+    this.want = [from.want[0], from.want[1]];
+    this.pan = [this.want[0], this.want[1]];
+  }
+  /** Settles once the camera has come this far in (0 to 1), has been called back, or nothing is drawn any more. */
+  arrived(to: number): Promise<void> {
+    if (this.covered || this.come >= to || this.walkTo === 0) return Promise.resolve();
+    return new Promise((ok) => (this.waiting ??= []).push({ to, ok }));
+  }
+  /** How far the camera has come: into a shot, or across from another one. */
+  private get come(): number {
+    return this.glide === null ? this.walked : Math.min(this.walked, this.glide.t);
+  }
+  private answer(all: boolean): void {
+    this.waiting = this.waiting?.filter((w) => {
+      if (!all && this.come < w.to && this.walkTo !== 0) return true;
+      w.ok();
+      return false;
+    });
+  }
+  /** Copy what shows now onto a flat canvas, at this share of its size. */
+  snapshot(into: HTMLCanvasElement, share: number): void {
+    if (!this.ready) return;
+    this.step(0);   // the picture on the graphics card can be read only right after it is drawn
+    into.width = Math.round(this.canvas.width * share);
+    into.height = Math.round(this.canvas.height * share);
+    into.getContext("2d")?.drawImage(this.canvas, 0, 0, into.width, into.height);
+  }
+
   /** Move in on something, or (with null) step back to where the whole place shows. */
   push(shot: Shot | null, cut = false): void {
     if (shot !== null) {
@@ -387,19 +441,23 @@ export abstract class Scene {
     const seen = (zoom: number): Point => (screen > ratio ? [1 / zoom, ratio / screen / zoom] : [screen / ratio / zoom, 1 / zoom]);
     this.resting = seen(larger);
     const zoom = shot?.zoom ?? 1.55;
-    const span = seen(larger * lerp(1, shot?.clear ? lerp(1, zoom, 0.5) : zoom, e));
+    const [top, low] = shot?.clear ?? [0, 1];
+    // A shot that is to fit shrinks the picture into the free part of the height, a little under what covers it at the top.
+    const fit = shot?.fit === true && !!shot.clear;
+    const head = fit ? top * 0.62 : top;
+    const nearer = !shot?.clear ? zoom : fit ? Math.max(low - head + 0.05, screen / ratio / 0.98) / larger : lerp(1, zoom, 0.5);
+    const span = seen(larger * lerp(1, nearer, e));
     // Where the screen shows only part of the place, the view can go across the rest of it (a room rests toward the desk, not the ceiling).
     const spare = (s: number): number => Math.max(0, 0.5 - s / 2 - 0.03);
     this.spare = [spare(this.resting[0]), spare(this.resting[1])];
     const to = shot?.at ?? [0.5, 0.5];
-    const [top, low] = shot?.clear ?? [0, 1];
     const aim: Point = [to[0] - (shot?.clear ? 0 : shot?.side ?? 0) * span[0], to[1] - ((top + low) / 2 - 0.5) * span[1]];
     const middle = (i: 0 | 1): number => {
       const s = span[i];
       const from = 0.5 + clamp(this.pan[i] + (i === 1 ? lean : 0), -1, 1) * this.spare[i];
       const edge = s * 0.5 + 0.004;
       // Up and down the picture may end where something lies over it: under the header, and under the sheet of paper.
-      const least = i === 1 ? edge - lerp(0, top, e) * s : edge;
+      const least = i === 1 ? edge - lerp(0, head, e) * s : edge;
       const greatest = i === 1 ? 1 - edge + (1 - lerp(1, low, e)) * s : 1 - edge;
       return clamp(lerp(from, aim[i], e), s > 1 ? least : Math.min(least, 0.5), Math.max(greatest, s > 1 ? least : 0.5));
     };
@@ -418,6 +476,7 @@ export abstract class Scene {
     }
     this.draw();
     for (const f of this.frames) f(dt);
+    this.answer(false);
   }
 
   // ---- drawing ----
@@ -481,6 +540,7 @@ export abstract class Scene {
   pause(): void {
     cancelAnimationFrame(this.raf);
     this.cover(true);
+    this.answer(true);
   }
   private cover(on: boolean): void {
     this.covered = on;
@@ -491,9 +551,11 @@ export abstract class Scene {
     cancelAnimationFrame(this.raf);
     const { gl } = this;
     this.frames.clear();
+    this.answer(true);
     this.release();
     gl.deleteTexture(this.blank);
     gl.deleteProgram(this.dust.program);
+    if (this.shared) { gl.deleteVertexArray(this.corners); return; }
     // The canvas is thrown away with the scene, and a browser allows only so many contexts at once.
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }

@@ -10,7 +10,8 @@ import { lookOf, office, onTv, type Outside, type Spot } from "./office.js";
 import { stopFilm } from "./plates.js";
 import { markUrl } from "./marks.js";
 import { dress } from "./paint.js";
-import { AIR_SIZE, BOARD_SIZE, CANVAS_FONTS, PAGE_SIZE, drawAir, drawBoard, drawSeason, type Draw } from "./writing.js";
+import { canvasFonts, type Draw } from "./pens.js";
+import { AIR_SIZE, BOARD_SIZE, PAGE_SIZE, drawAir, drawBoard, drawSeason } from "./writing.js";
 
 /** The host's views that the room's things show. */
 export interface OfficeViews {
@@ -60,9 +61,7 @@ export class OfficeStage {
   /** Open the room behind the start screen. `heard` follows the loading, in bytes. */
   async open(base: string, heard: (bytes: number) => void): Promise<void> {
     this.base = base;
-    const fonts = Promise.all(CANVAS_FONTS.map((f) => document.fonts.load(f).catch(() => [])));
-    const soon = Promise.race([fonts, new Promise((ok) => setTimeout(ok, 3000))]);
-    await Promise.all([this.scene.load(office(base), this.look(), heard), soon]);
+    await Promise.all([this.scene.load(office(base), this.look(), heard), canvasFonts()]);
     if (this.gone) return;
     this.scene.push(BACKDROP, true);
     this.scene.run();

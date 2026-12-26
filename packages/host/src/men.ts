@@ -1,9 +1,8 @@
 /**
- * ADR-108: a man as he looks from the stands. The league keeps his height and weight; it does not keep a shirt number
- * yet, and draws no one's `Appearance`, so the host hands both out: by the man and his squad alone, so the same squad
- * always wears the same numbers.
+ * ADR-108: a man as he looks from the stands. The league keeps his height and weight, and the number on his shirt once
+ * the host has handed him one (ADR-109 D6). It draws no one's `Appearance` yet, so the host hands out his skin tone too.
  */
-import { createRng, type GameMan, type PlayerId, type PlayerState, type Position, type TeamId } from "@ff/contracts";
+import { createRng, type GameMan, type PlayerBio, type PlayerId, type PlayerState, type Position, type Team, type TeamId } from "@ff/contracts";
 
 const span = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -38,28 +37,52 @@ const NUMBERS: Readonly<Record<Position, { usual: readonly number[]; allowed: re
   LS: { usual: span(40, 49), allowed: [...LINE, ...BACK] },
 };
 
+/** A number nobody in `taken` wears: one his position usually has, else one it may have, else any that is left. */
+function freeNumber(seed: string, { id, position }: PlayerBio, taken: ReadonlySet<number>): number {
+  const { usual, allowed } = NUMBERS[position];
+  const free = [usual, allowed, span(0, 99)].map((ns) => ns.filter((n) => !taken.has(n))).find((ns) => ns.length > 0);
+  if (free === undefined) throw new Error("more than a hundred men on one team");
+  return createRng(seed, `number/${String(id)}`).pick(free);
+}
+
+/** These men's numbers: each keeps his own; if two have the same, it is the first one's. A man without one gets a free one. */
+function numbersOf(seed: string, men: readonly PlayerBio[]): Map<PlayerId, number> {
+  const numbers = new Map<PlayerId, number>();
+  const taken = new Set<number>();
+  const give = (id: PlayerId, n: number): void => void (numbers.set(id, n), taken.add(n));
+  for (const { id, number } of men) if (number !== undefined && !taken.has(number)) give(id, number);
+  for (const man of men) if (!numbers.has(man.id)) give(man.id, freeNumber(seed, man, taken));
+  return numbers;
+}
+
+/**
+ * ADR-109 D6: the league's men, everybody on a team with a number of his own. He has it for good; a man who leaves keeps
+ * it in his record and wears it at his next team too, unless somebody there has it (a team lists its newest man last).
+ */
+export function numbered(seed: string, teams: readonly Team[], players: readonly PlayerState[]): PlayerState[] {
+  const people = new Map(players.map((p) => [p.bio.id, p.bio]));
+  const numbers = new Map(teams.flatMap((t) =>
+    [...numbersOf(seed, [...t.roster, ...(t.reserve ?? []), ...(t.practiceSquad ?? [])].flatMap((id) => people.get(id) ?? []))]));
+  return players.map((p) => {
+    const number = numbers.get(p.bio.id);
+    return number === undefined || number === p.bio.number ? p : { ...p, bio: { ...p.bio, number } };
+  });
+}
+
 /** How many men of a hundred have each of `Appearance.skinTone`'s ten tones, over the league: a guess, the same at every position. */
 const TONES = [3, 8, 10, 9, 8, 10, 14, 16, 14, 8];
 
-function skinTone(id: PlayerId): number {
-  let left = createRng(String(id), "skin tone").next() * TONES.reduce((a, b) => a + b, 0);
+function skinTone(seed: string, id: PlayerId): number {
+  let left = createRng(seed, `skin tone/${String(id)}`).next() * TONES.reduce((a, b) => a + b, 0);
   const tone = TONES.findIndex((n) => (left -= n) < 0);
   return tone < 0 ? TONES.length : tone + 1;
 }
 
-/** A team's whole squad that day, each with a number of his own. */
-export function menOf(team: TeamId, squad: Readonly<Record<string, PlayerState>>): GameMan[] {
-  const taken = new Set<number>();
-  const number = (id: PlayerId, position: Position): number => {
-    const { usual, allowed } = NUMBERS[position];
-    const free = [usual, allowed, span(0, 99)].map((ns) => ns.filter((n) => !taken.has(n))).find((ns) => ns.length > 0);
-    if (free === undefined) throw new Error(`${String(team)} has more than a hundred men`);
-    const n = createRng(String(id), "number").pick(free);
-    taken.add(n);
-    return n;
-  };
-  return Object.values(squad).map(({ bio }) => bio).sort((a, b) => (a.id < b.id ? -1 : 1)).map((bio) => ({
-    player: bio.id, team, name: bio.displayName, position: bio.position, number: number(bio.id, bio.position),
-    heightIn: bio.heightIn, weightLb: bio.weightLb, skinTone: bio.appearance?.skinTone ?? skinTone(bio.id),
+/** A team's whole squad that day, in whole inches and pounds (a man grows by fractions of one). A man who has no number yet gets one for the day. */
+export function menOf(seed: string, team: TeamId, squad: readonly PlayerBio[]): GameMan[] {
+  const numbers = numbersOf(seed, squad);
+  return [...squad].sort((a, b) => (a.id < b.id ? -1 : 1)).map((bio) => ({
+    player: bio.id, team, name: bio.displayName, position: bio.position, number: numbers.get(bio.id)!,
+    heightIn: Math.round(bio.heightIn), weightLb: Math.round(bio.weightLb), skinTone: bio.appearance?.skinTone ?? skinTone(seed, bio.id),
   }));
 }

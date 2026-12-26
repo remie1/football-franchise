@@ -318,7 +318,7 @@ describe("the spot path's lengths and marks in the players' steps (§12.1)", () 
   });
   const switches = (config: Parameters<typeof playerSteps>[0]) => {
     const people = startingPeople();
-    return playerSteps(config)[0]!.run(people, ctx(people))!.people.playerMemory!.switches;
+    return playerSteps(config).find((s) => s.id === "players:week")!.run(people, ctx(people))!.people.playerMemory!.switches;
   };
 
   it("records healing by age only as off, and only on the spot path, where it acts", () => {
@@ -386,7 +386,7 @@ describe("the durability slope in the players' steps (ADR-087's AB9 refit, step 
     day: { season: WORLD_SEASON, phase: "REGULAR_SEASON", week: 3, day: 7 }, season: WORLD_SEASON, seed: "durability-slope-week", rules: RULES, games: [],
     state: { season: WORLD_SEASON, schedule: { season: WORLD_SEASON, games: [], byes: [] }, results: [], standings: [] },
   });
-  const switches = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config)[0]!.run(startingPeople(), ctx())!.people.playerMemory!.switches;
+  const switches = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).find((s) => s.id === "players:week")!.run(startingPeople(), ctx())!.people.playerMemory!.switches;
   const json = (x: unknown) => JSON.stringify(x, (_k, v: unknown) => (v instanceof Set ? [...v] : v));
   const GROUP = { development: true, injuries: true } as const;
   const SPOT_ON = { ...GROUP, injuryRisk: "spot" } as const;
