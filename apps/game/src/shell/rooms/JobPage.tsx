@@ -1,6 +1,6 @@
 /** A job of the lineup on the paper: who is in line for it, what your coordinator says, and your order for it (ADR-110). */
 import { useLayoutEffect, useRef, useState } from "react";
-import type { HubView, ManInLine, PlayerId, Position, PositionOrder, RosterRow } from "@ff/contracts";
+import type { ManInLine, PlayerId, Position, PositionOrder, RosterRow } from "@ff/contracts";
 import type { Views } from "../place.js";
 import { coachSays, doesWord, missing, moved, orderAt, putIn, stepIns, without, yourJob } from "./lineup.js";
 import { namer, NOT_TOLD, ROLE_WORDS, stepWord, untoldAt } from "./staff.js";
@@ -22,10 +22,9 @@ interface Ready {
   name: (man: PlayerId) => string;
 }
 
-function InLine({ ready, position, hub, views, onMove, onBack }: {
+function InLine({ ready, position, views, onMove, onBack }: {
   ready: Ready;
   position: Position;
-  hub: HubView;
   views: Views;
   onMove: (man: PlayerId, by: -1 | 1) => void;
   onBack: (man: PlayerId, from: Position) => void;
@@ -42,7 +41,9 @@ function InLine({ ready, position, hub, views, onMove, onBack }: {
         const man = roster.get(m.player);
         const job = yourJob(depth, m.player);
         const elsewhere = job !== undefined && job !== position ? job : undefined;
-        const does = elsewhere === undefined ? doesWord(depth, man, m.player, position, hub) : "";
+        // On both sides of the ball.
+        const too = elsewhere !== undefined && starting.has(m.player);
+        const does = elsewhere === undefined || too ? doesWord(depth, man, m.player, position) : "";
         const who = name(m.player);
         return (
           <li key={String(m.player)} className={i === edge && i < order.men.length - 1 ? "edge" : ""}>
@@ -53,7 +54,7 @@ function InLine({ ready, position, hub, views, onMove, onBack }: {
               {order.coach !== undefined && <p>{coachSays(m.says)}</p>}
               {elsewhere !== undefined && (
                 <p className="away">
-                  Starts at {positionWord(elsewhere)}, where you put him.
+                  Starts at {positionWord(elsewhere)}{too ? " too" : ""}, where you put him.
                   <button type="button" aria-label={`Bring ${who} back`} onClick={() => onBack(m.player, elsewhere)}>Bring him back</button>
                 </p>
               )}
@@ -71,11 +72,10 @@ function InLine({ ready, position, hub, views, onMove, onBack }: {
   );
 }
 
-function Others({ ready, needed, hub, views, onPut }: {
+function Others({ ready, needed, views, onPut }: {
   ready: Ready;
   /** Nobody in line can play. */
   needed: boolean;
-  hub: HubView;
   views: Views;
   onPut: (man: ManInLine) => void;
 }) {
@@ -90,7 +90,7 @@ function Others({ ready, needed, hub, views, onPut }: {
   const line = (m: ManInLine, says: boolean) => {
     const man = roster.get(m.player);
     const listed = man === undefined ? "" : capital(positionWord(man.position));
-    const does = man === undefined ? "" : doesWord(views.DEPTH_CHART!, man, m.player, man.position, hub);
+    const does = man === undefined ? "" : doesWord(views.DEPTH_CHART!, man, m.player, man.position);
     return (
       <li key={String(m.player)}>
         <span className="number">{man?.number}</span>
@@ -115,9 +115,8 @@ function Others({ ready, needed, hub, views, onPut }: {
   );
 }
 
-export function JobPage({ position, hub, views, onOrder, onBack }: {
+export function JobPage({ position, views, onOrder, onBack }: {
   position: Position;
-  hub: HubView;
   /** With your order as you are making it. */
   views: Views;
   onOrder: OnOrder;
@@ -137,7 +136,7 @@ export function JobPage({ position, hub, views, onOrder, onBack }: {
   const [asked, setAsked] = useState<boolean>();
   const open = nobody || asked === true;
   const eleven = depth.lineup.some((l) => l.spot === position);
-  const told = untoldAt(hub, views, position);
+  const told = untoldAt(views, position);
   const ready: Ready = { order, roster, name };
 
   const page = useRef<HTMLDivElement>(null);
@@ -182,7 +181,7 @@ export function JobPage({ position, hub, views, onOrder, onBack }: {
       </header>
       {!eleven && <p>Not on the field in your usual eleven.</p>}
       <p>{order.yours ? "You set this job. It stays this way until you give it back." : "Your staff sets this job after every game. Move a man, and it is yours."}</p>
-      {stepIns(views).filter((s) => s.position === position).map((s) => <p key={String(s.man.player)}>{stepWord(s, short)}</p>)}
+      {stepIns(depth).filter((s) => s.position === position).map((s) => <p key={String(s.man.player)}>{stepWord(s, short)}</p>)}
       {told.length > 0 && (
         <div className="told" role="status">
           {told.map((say) => <p key={say}>{say}</p>)}
@@ -191,11 +190,11 @@ export function JobPage({ position, hub, views, onOrder, onBack }: {
       )}
       <h3>In line</h3>
       {order.coach !== undefined && <p className="meta whose-word">What {order.coach.name}, your {ROLE_WORDS[order.coach.role].toLowerCase()}, says</p>}
-      <InLine ready={ready} position={position} hub={hub} views={views} onMove={move} onBack={bringBack} />
+      <InLine ready={ready} position={position} views={views} onMove={move} onBack={bringBack} />
       {nobody ? <h3>Nobody healthy is left here.</h3> : (
         <button type="button" className="job-more" aria-expanded={open} onClick={() => setAsked(!open)}>Somebody else</button>
       )}
-      {open && <Others ready={ready} needed={nobody} hub={hub} views={views} onPut={put} />}
+      {open && <Others ready={ready} needed={nobody} views={views} onPut={put} />}
       {order.yours && (
         <div className="give-back">
           <button type="button" className="job-more" onClick={() => { back.current!.focus(); onOrder(position, []); }}>Give it back to your staff</button>

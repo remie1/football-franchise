@@ -1,7 +1,6 @@
 /** How an injury is told in the men's rooms. Wording only, but for how long a man is out in all, which adds two counts the host sent. */
-import type { CalendarStamp, HubView, InjuryNote, SeasonWeek } from "@ff/contracts";
-import { noGameLeft } from "../words.js";
-import { backShort, capital, weekPhrase, weeksWord } from "./words.js";
+import type { CalendarStamp, InjuryNote, SeasonWeek } from "@ff/contracts";
+import { capital, weekPhrase, weeksWord } from "./words.js";
 
 /** Whose man he is: yours ("if you get there") or another team's. */
 export type Side = "you" | "they";
@@ -79,11 +78,8 @@ export function sinceWords({ since, where }: InjuryNote, now: CalendarStamp): st
   return since.phase === "PLAYOFFS" ? `since practice in ${ROUNDS[since.week]?.week ?? "the playoffs"}` : `since practice in week ${since.week}`;
 }
 
-/** He has no game left to come back for: the host gives no week, or only a playoff round your team will not play. */
-export function lostSeason({ plays, back }: InjuryNote, hub: HubView, side: Side): boolean {
-  if (plays) return false;
-  return back === undefined || (side === "you" && back.kind !== "REGULAR" && noGameLeft(hub));
-}
+/** He has no game left to come back for. */
+export const lostSeason = ({ plays, back }: InjuryNote): boolean => !plays && back === undefined;
 
 /** "week 16", "the divisional round, if you get there". */
 export function backWords(back: SeasonWeek, side: Side): string {
@@ -94,16 +90,12 @@ export function backWords(back: SeasonWeek, side: Side): string {
 }
 
 /** What comes of it, for a man who has just gone down or whose page is open: "Out five weeks, due back for week 16." */
-export function outcome(injury: InjuryNote, hub: HubView, side: Side): string {
+export function outcome(injury: InjuryNote, now: CalendarStamp, side: Side): string {
   if (injury.plays) return "He plays through it.";
-  if (lostSeason(injury, hub, side) || injury.back === undefined) return "Out for the season.";
+  if (injury.back === undefined) return "Out for the season.";
   const due = `due back for ${backWords(injury.back, side)}.`;
-  return thisWeek(injury.since, hub.calendar) ? `Out ${weeksWord(injury.weeks)}, ${due}` : capital(due);
+  return thisWeek(injury.since, now) ? `Out ${weeksWord(injury.weeks)}, ${due}` : capital(due);
 }
-
-/** On a board or in a table: "plays", "wk 16", "playoffs", "season". */
-export const shortBack = (injury: InjuryNote, hub: HubView, side: Side): string =>
-  (lostSeason(injury, hub, side) ? "season" : backShort(injury));
 
 /** A week's place in the season's count; the playoffs go on where the regular season stopped. */
 const count = ({ phase }: CalendarStamp, week: number): number => (phase === "PLAYOFFS" ? REGULAR_WEEKS + week : week);

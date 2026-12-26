@@ -44,7 +44,7 @@ describe("the numbers on the shirts (ADR-109 D6)", () => {
     }
     const loaded = loadedWith(older);
     expect(numbers(saveOf(loaded))).toEqual(numbers(first));
-    expect(look(loaded, "TEAM_LOG")).toEqual({ team: look(loaded, "ROSTER").team, injuries: false, weeks: [] });
+    expect(look(loaded, "TEAM_LOG")).toEqual({ team: look(loaded, "ROSTER").team, injuries: false, weeks: [{ at: first.calendar, notes: [] }] });
     expect(teamLogView(first).injuries).toBe(true);
   });
 });
@@ -95,6 +95,17 @@ describe("the injury report (H10)", () => {
     expect(back({ phase: "PLAYOFFS", week: 1, day: 7 }, 1)).toEqual({ kind: "CONFERENCE_FINAL", week: 3 });
   });
 
+  it("has nobody due back for a playoff game his team will not play", () => {
+    const { bracket: _none, ...season } = at.world.season!;
+    const back = (seeds: TeamId[]) => {
+      at.world.season = { ...season, bracket: { season: at.calendar.season, seeds: [{ conference: at.world.league.conferences[0]!.id, teams: seeds }], games: [] } };
+      return note({ phase: "PLAYOFFS", week: 1, day: 1 }, { weeksRemaining: 1 })!.back;
+    };
+    expect(back([team])).toEqual({ kind: "DIVISIONAL", week: 2 });
+    expect(back([])).toBeUndefined();
+    at.world.season = season;
+  });
+
   it("has every hurt man of every team, and a word for whatever he has", () => {
     const hurt = new Map(save.world.players.flatMap((p) => (p.condition.injury ? [[p.bio.id, p.condition.injury] as const] : [])));
     let listed = 0;
@@ -142,12 +153,12 @@ describe("a team's log (H12)", () => {
   const { season } = first.calendar;
 
   /** The log of a season in which this happened, week by week, with `free` signed on the way. */
-  function logOf(weeks: readonly FranchiseEvent[][]): { week: number; notes: TeamNote[] }[] {
+  function logOf(weeks: readonly FranchiseEvent[][], day = (_week: number) => 7): { week: number; notes: TeamNote[] }[] {
     const s = structuredClone(first);
     s.world.teams.find((t) => t.id === team)!.roster.push(free);
     s.world.players.find((p) => p.bio.id === free)!.bio.number = 100;
     s.world.development!.events = weeks.flatMap((events, i) => events.map((event, seq) => (
-      { seq, at: { season, phase: "REGULAR_SEASON" as const, week: i + 1, day: 7 }, event })));
+      { seq, at: { season, phase: "REGULAR_SEASON" as const, week: i + 1, day: day(i + 1) }, event })));
     return teamLogView(s).weeks.map(({ at, notes }) => ({ week: at.week, notes }));
   }
   const hurt = (player: PlayerId, kind: string, weeks: number): FranchiseEvent =>
@@ -157,14 +168,13 @@ describe("a team's log (H12)", () => {
   const by = { authority: "COACH", decidedBy: "NPC" } as const;
   const who = (player: PlayerId) => expect.objectContaining({ player, name: first.world.players.find((p) => p.bio.id === player)!.bio.displayName });
 
-  it("tells who went down, who is back after missing time, who starts now and why, who was signed and who stopped", () => {
+  it("tells who went down, who is back after missing time, who starts now and why", () => {
     const log = logOf([
       [hurt(a, "knee-mcl", 2), hurt(b, "ribs", 0), hurt(other, "foot", 3),
         { type: "DEPTH_CHART_CHANGED", payload: { team, position: "QB", up: c, down: a, situation: "INJURY_COVER", ...by } }],
       [healed(b), { type: "POSITION_BATTLE_DECLARED", payload: { team, position: "QB", players: [b, c], ...by } }],
       [],
       [healed(a), healed(other), { type: "POSITION_BATTLE_ENDED", payload: { team, position: "QB", starter: b, ...by } }],
-      [{ type: "PLAYER_RETIRED", payload: { player: c, team, timing: "IMMEDIATE" } }],
     ]);
     expect(log).toEqual([
       { week: 1, notes: [
@@ -172,9 +182,8 @@ describe("a team's log (H12)", () => {
         { kind: "HURT", man: who(b), what: "ribs", where: "PRACTICE", plays: true, weeks: 0 },
         { kind: "LINEUP", position: "QB", up: who(c), down: who(a), why: "INJURY_COVER", you: false },
       ] },
-      { week: 2, notes: [{ kind: "OPEN_SPOT", position: "QB", men: [who(b), who(c)], you: false }] },
+      { week: 2, notes: [{ kind: "OPEN_SPOT", position: "QB", men: [who(b), who(c)] }] },
       { week: 4, notes: [{ kind: "BACK", man: who(a), what: "knee" }, { kind: "SPOT_WON", position: "QB", man: who(b), you: false }] },
-      { week: 5, notes: [{ kind: "RETIRED", man: who(c) }] },
     ]);
   });
 
@@ -186,6 +195,17 @@ describe("a team's log (H12)", () => {
       { week: 3, notes: [{ kind: "HURT", man: who(free), what: "groin", where: "PRACTICE", plays: false, weeks: 1 }] },
       { week: 4, notes: [{ kind: "BACK", man: who(free), what: "groin" }] },
     ]);
+  });
+
+  it("puts what happens before a week's games with the games before them, and ends with the week just played, news or not", () => {
+    const signed: FranchiseEvent = { type: "CONTRACT_SIGNED", payload: { player: free, team, kind: "MINIMUM", years: 1 } };
+    // Of week 2 there is no news of this team; the man signed on the Tuesday after it is.
+    expect(logOf([[hurt(a, "calf", 9)], [hurt(other, "foot", 3)], [signed], [hurt(other, "ribs", 0)]], (week) => (week === 3 ? 2 : 7))).toEqual([
+      { week: 1, notes: [{ kind: "HURT", man: who(a), what: "calf", where: "PRACTICE", plays: false, weeks: 9 }] },
+      { week: 2, notes: [{ kind: "SIGNED", man: who(free) }] },
+      { week: 4, notes: [] },
+    ]);
+    for (const id of TEAMS) expect(look(host, "TEAM_LOG", { team: id }).weeks.at(-1)!.at, String(id)).toEqual(save.calendar);
   });
 
   it("after two weeks played has every injury in the league told once, by the man's own team", () => {

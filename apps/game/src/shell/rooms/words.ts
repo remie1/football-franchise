@@ -31,7 +31,7 @@ export function lastNames(all: Iterable<Named>): (man: Named) => string {
 
 /** In a sentence: "week 16", "the wild card round". */
 export const weekPhrase = (at: SeasonWeek): string => (at.kind === "REGULAR" ? weekName(at).toLowerCase() : `the ${weekName(at).toLowerCase()}`);
-/** On a board: how a hurt man stands. "plays", "wk 16", "playoffs", "season" when his is over. */
+/** On a board or in a table: how a hurt man stands. "plays", "wk 16", "playoffs", "season" when his is over. */
 export function backShort({ plays, back }: InjuryNote): string {
   if (plays) return "plays";
   if (back === undefined) return "season";

@@ -6,11 +6,11 @@ import { bare, dry, ghosts, INK, line, PEN, word, type Draw, type Size } from ".
 import { Pages } from "../leagueWindows.js";
 import { TeamName } from "../TeamMark.js";
 import { useView } from "../useView.js";
-import { backWords, cause, lostSeason, outcome, injuryName, shortBack, thisWeek, type Side } from "./hurt.js";
+import { backWords, cause, lostSeason, outcome, injuryName, thisWeek, type Side } from "./hurt.js";
 import { byPosition } from "./locker.js";
 import type { PaperProps, Room, RoomNews } from "./room.js";
 import { Rows, type Row } from "./Rows.js";
-import { lastNames, positionWord } from "./words.js";
+import { backShort, lastNames, positionWord } from "./words.js";
 
 export type Hurt = RosterRow & { injury: InjuryNote };
 export const isHurt = (man: RosterRow): man is Hurt => man.injury !== undefined;
@@ -45,13 +45,13 @@ export function board({ hub, views }: RoomNews): Board | undefined {
   const roster = views.ROSTER;
   if (roster === undefined) return undefined;
   const hurt = roster.players.filter(isHurt);
-  const coming = hurt.filter((m) => !lostSeason(m.injury, hub, "you")).sort(soonest);
+  const coming = hurt.filter((m) => !lostSeason(m.injury)).sort(soonest);
   const shown = coming.length > ROWS ? coming.slice(0, ROWS - 1) : coming;
   const name = lastNames(roster.players);
   const { title } = weekAhead(hub);
   return {
     week: title === "The playoffs" || title === "Season over" ? "" : title.toLowerCase(),
-    men: shown.map((m) => ({ number: m.number, name: name(m), what: m.injury.what, back: shortBack(m.injury, hub, "you"), plays: m.injury.plays })),
+    men: shown.map((m) => ({ number: m.number, name: name(m), what: m.injury.what, back: backShort(m.injury), plays: m.injury.plays })),
     more: coming.length - shown.length,
     season: hurt.length - coming.length,
   };
@@ -117,10 +117,10 @@ export function report(roster: RosterView, log: TeamLogView | undefined, hub: Hu
   const hurt = roster.players.filter(isHurt);
   const fresh = hurt.filter((m) => thisWeek(m.injury.since, calendar));
   const older = hurt.filter((m) => !fresh.includes(m));
-  const coming = older.filter((m) => !m.injury.plays && !lostSeason(m.injury, hub, side));
-  const notes = log?.weeks.filter((w) => thisWeek(w.at, calendar)).flatMap((w) => w.notes) ?? [];
+  const coming = older.filter((m) => !m.injury.plays && !lostSeason(m.injury));
+  const notes = log?.weeks.at(-1)?.notes ?? [];
   const groups = [
-    { title: "Hurt this week", rows: fresh.map((m) => row(m, `${cause(m.injury, calendar)} ${outcome(m.injury, hub, side)}`)) },
+    { title: "Hurt this week", rows: fresh.map((m) => row(m, `${cause(m.injury, calendar)} ${outcome(m.injury, calendar, side)}`)) },
     {
       title: "Back this week",
       rows: notes.flatMap((n) => (n.kind === "BACK" ? [{ id: String(n.man.player), what: `${n.man.name}, ${positionWord(n.man.position)}`, say: `${injuryName(n.what)}. Healthy again.` }] : [])),
@@ -133,7 +133,7 @@ export function report(roster: RosterView, log: TeamLogView | undefined, hub: Hu
     },
     {
       title: "Out for the season",
-      rows: byPosition(older.filter((m) => lostSeason(m.injury, hub, side))).map((m) => row(m, cause(m.injury, calendar))),
+      rows: byPosition(older.filter((m) => lostSeason(m.injury))).map((m) => row(m, cause(m.injury, calendar))),
     },
   ];
   return groups.filter((g) => g.rows.length > 0);

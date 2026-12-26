@@ -127,7 +127,7 @@ function knockedOut(save: SaveFile, week = Infinity): Set<TeamId> {
 }
 
 /** How a team stands in the playoffs (H8); undefined until the field is set. */
-function playoffPlace(save: SaveFile, team: TeamId): HubView["playoffs"] {
+export function playoffPlace(save: SaveFile, team: TeamId): HubView["playoffs"] {
   const bracket = save.world.season?.bracket;
   if (bracket === undefined) return undefined;
   if (!bracket.seeds.some((s) => s.teams.includes(team)) || knockedOut(save).has(team)) return "OUT";

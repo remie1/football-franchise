@@ -33,7 +33,7 @@ import type {
 } from "@ff/contracts";
 import { nextLineup } from "@ff/calibration/host";
 import { lineupOrders } from "@ff/franchise";
-import { campaignOf, hubView, teamLabel, teamOf } from "./views.js";
+import { campaignOf, hubView, playoffPlace, teamLabel, teamOf } from "./views.js";
 
 type People = ReadonlyMap<PlayerId, PlayerState>;
 const peopleOf = (save: SaveFile): People => new Map(save.world.players.map((p) => [p.bio.id, p]));
@@ -53,22 +53,24 @@ const injuryWords = (kind: string): string => INJURIES[kind] ?? kind;
 /** The playoffs' weeks. The week before the championship has no game. */
 const PLAYOFF_WEEKS: Readonly<Record<number, GameKind>> = { 1: "WILD_CARD", 2: "DIVISIONAL", 3: "CONFERENCE_FINAL", 5: "CHAMPIONSHIP" };
 
-/** The first week with games once a man has missed `weeks` more. Undefined when the season is over by then. */
-function backFor({ calendar, leagueRules: { weeksPerSeason } }: SaveFile, weeks: number): SeasonWeek | undefined {
+/** The first week with games once a man of this team has missed `weeks` more. Undefined when his team's season is over by then. */
+function backFor(save: SaveFile, team: TeamId, weeks: number): SeasonWeek | undefined {
+  const { calendar, leagueRules: { weeksPerSeason } } = save;
   // The weeks played so far, the playoffs' after the regular season's; a week's games are on its last day.
   const over = calendar.phase === "PLAYOFFS" ? weeksPerSeason + calendar.week - (calendar.day < 7 ? 1 : 0)
     : calendar.phase === "REGULAR_SEASON" ? calendar.week - (calendar.day < 7 ? 1 : 0) : 0;
   const week = over + weeks + 1;
   if (week <= weeksPerSeason) return { kind: "REGULAR", week };
+  if (playoffPlace(save, team) === "OUT") return undefined;
   const round = Object.keys(PLAYOFF_WEEKS).map(Number).find((w) => w >= week - weeksPerSeason);
   return round === undefined ? undefined : { kind: PLAYOFF_WEEKS[round]!, week: round };
 }
 
-function injuryNote(save: SaveFile, { condition: { injury } }: PlayerState): InjuryNote | undefined {
+function injuryNote(save: SaveFile, team: TeamId, { condition: { injury } }: PlayerState): InjuryNote | undefined {
   if (injury === undefined) return undefined;
   const { kind, since, setting, playable } = injury;
   const weeks = playable ? 0 : Math.ceil(injury.weeksRemaining);
-  const back = playable ? undefined : backFor(save, weeks);
+  const back = playable ? undefined : backFor(save, team, weeks);
   return { what: injuryWords(kind), since, where: setting, plays: playable, weeks, ...(back === undefined ? {} : { back }) };
 }
 
@@ -84,7 +86,7 @@ export function rosterView(save: SaveFile, team: TeamId = campaignOf(save).team)
     const { position, age, draft } = p.bio;
     // A man who grows does so by fractions of a pound.
     const size = { heightIn: Math.round(p.bio.heightIn), weightLb: Math.round(p.bio.weightLb) };
-    const injury = injuryNote(save, p);
+    const injury = injuryNote(save, team, p);
     return [{ ...named(p), position, age, status, ...size, draft, ...(injury === undefined ? {} : { injury }) }];
   });
   return {
@@ -120,11 +122,41 @@ function ordersOf(save: SaveFile, team: TeamId): PositionOrder[] {
   });
 }
 
+/** Whom your orders have in the lineup, and who starts only because you have the man ahead of him play another position (H13). */
+function withYours(lineup: readonly LineupSpot[], orders: readonly PositionOrder[]): LineupSpot[] {
+  const placed = lineup.map((l): LineupSpot => {
+    const order = orders.find((o) => o.position === l.spot);
+    return order?.yours === true && order.men.some((m) => m.player === l.man?.player) ? { ...l, yours: true } : l;
+  });
+  const covers = new Map<LineupSpot, LineupSpot["standsInFor"]>();
+  for (const { position, yours, men } of orders) {
+    if (yours) continue;
+    const line = men.map((m) => m.player);
+    const place = ({ man }: LineupSpot): number => (man !== undefined && line.includes(man.player) ? line.indexOf(man.player) : line.length);
+    const byPlace = (a: LineupSpot, b: LineupSpot): number => place(a) - place(b);
+    const here = placed.filter((l) => l.spot === position && l.man !== undefined).sort(byPlace);
+    // A man can start on both sides of the ball, so he is away from his job here only when he plays another on this one.
+    const away = placed.filter((l) => l.yours === true && l.unit === here[0]?.unit && place(l) < line.length).sort(byPlace);
+    // Each of them is made up for by one of the last who start.
+    const last = here.slice(Math.max(0, here.length - away.length));
+    last.forEach((l, i) => {
+      const gone = away[i]!;
+      if (place(gone) < place(l)) covers.set(l, { man: gone.man!, at: gone.spot as Position });
+    });
+  }
+  return placed.map((l) => {
+    const standsInFor = covers.get(l);
+    return standsInFor === undefined ? l : { ...l, standsInFor };
+  });
+}
+
 /** A team's depth chart (H6) and the lineup of its next game (H12): yours unless another is named. Only your own can ever be changed. */
 export function depthChartView(save: SaveFile, team: TeamId = campaignOf(save).team): DepthChartView {
   const t = teamOf(save, team);
   const people = peopleOf(save);
   const editable = team === campaignOf(save).team && notYours(save) === undefined;
+  const lineup = lineupOf(t, people);
+  const orders = editable ? ordersOf(save, team) : undefined;
   return {
     team: teamLabel(t),
     positions: (Object.entries(t.depthChart) as [Position, PlayerId[] | undefined][]).map(([position, ids]) => ({
@@ -135,8 +167,7 @@ export function depthChartView(save: SaveFile, team: TeamId = campaignOf(save).t
       }),
     })),
     editable,
-    lineup: lineupOf(t, people),
-    ...(editable ? { orders: ordersOf(save, team) } : {}),
+    ...(orders === undefined ? { lineup } : { lineup: withYours(lineup, orders), orders }),
   };
 }
 
@@ -156,11 +187,10 @@ export function teamLogView(save: SaveFile, team: TeamId = campaignOf(save).team
     return p === undefined ? undefined : named(p);
   };
   const events = development?.events ?? [];
-  // Who is on the team when a thing happens to him: its men of today, less those who joined later, with those who left since.
+  // Who is on the team when a thing happens to him: its men of today, less those who joined later. Nobody leaves during a season.
   const here = new Set<PlayerId>([...t.roster, ...(t.reserve ?? []), ...(t.practiceSquad ?? [])]);
   for (const { event: e } of [...events].reverse()) {
     if (e.type === "CONTRACT_SIGNED" && e.payload.team === team) here.delete(e.payload.player);
-    else if (e.type === "PLAYER_RETIRED" && e.payload.team === team) here.add(e.payload.player);
   }
 
   /** The men who are missing time, wherever they are, and with what. */
@@ -190,7 +220,7 @@ export function teamLogView(save: SaveFile, team: TeamId = campaignOf(save).team
       }
       case "POSITION_BATTLE_DECLARED":
         return e.payload.team !== team ? undefined
-          : { kind: "OPEN_SPOT", position: e.payload.position, men: e.payload.players.flatMap((id) => man(id) ?? []), you: e.payload.decidedBy === "HUMAN" };
+          : { kind: "OPEN_SPOT", position: e.payload.position, men: e.payload.players.flatMap((id) => man(id) ?? []) };
       case "POSITION_BATTLE_ENDED": {
         const who = e.payload.team === team ? man(e.payload.starter) : undefined;
         return who && { kind: "SPOT_WON", position: e.payload.position, man: who, you: e.payload.decidedBy === "HUMAN" };
@@ -201,31 +231,30 @@ export function teamLogView(save: SaveFile, team: TeamId = campaignOf(save).team
         const who = man(e.payload.player);
         return who && { kind: "SIGNED", man: who };
       }
-      case "PLAYER_RETIRED": {
-        if (e.payload.team !== team) return undefined;
-        here.delete(e.payload.player);
-        const who = man(e.payload.player);
-        return who && { kind: "RETIRED", man: who };
-      }
       default: return undefined;
     }
   };
 
   const weeks: TeamLogView["weeks"] = [];
-  // Games are on a week's last day: what happens before it belongs to the week whose games are over (ADR-110 D8).
-  const add = (at: CalendarStamp, note: TeamNote): void => {
+  const notesOf = (at: CalendarStamp): TeamNote[] => {
     const last = weeks.at(-1);
-    if (last !== undefined && (at.day < 7 || (last.at.phase === at.phase && last.at.week === at.week))) last.notes.push(note);
-    else weeks.push({ at, notes: [note] });
+    if (last !== undefined && last.at.season === at.season && last.at.phase === at.phase && last.at.week === at.week) return last.notes;
+    weeks.push({ at, notes: [] });
+    return weeks.at(-1)!.notes;
   };
+  // Games are on a week's last day: what happens before it belongs to the week whose games are over (ADR-110 D8). Something
+  // happens in the league after every week's games: men grow.
+  let over: CalendarStamp | undefined;
   for (const { at, event } of events) {
+    if (over === undefined || at.day === 7) over = at;
     const note = told(event);
-    if (note !== undefined) add(at, note);
+    if (note !== undefined) notesOf(over).push(note);
   }
+  const now = notesOf(calendar.day === 7 ? calendar : over ?? calendar);
   if (team === campaignOf(save).team && notYours(save) === undefined) {
     for (const event of lineupOrders(save, team).untold) {
       const note = told(event);
-      if (note?.kind === "LINEUP" || note?.kind === "SPOT_WON") add(calendar, { ...note, untold: true });
+      if (note?.kind === "LINEUP" || note?.kind === "SPOT_WON") now.push({ ...note, untold: true });
     }
   }
   return { team: teamLabel(t), injuries: development !== undefined, weeks };

@@ -69,25 +69,25 @@ describe("who stands beside whom", () => {
   it("crosses out the man back soonest first, each man once, a nose tackle beside the tackles", () => {
     const starters = [spot("DT", man("Preston", "DT"), false, "DEFENSE"), spot("DT", man("Farley", "DT"), false, "DEFENSE")];
     const roster = [hurt("Late", "DT", "knee", 6, 16), hurt("Done", "NT", "back", 30), hurt("Soon", "NT", "groin", 1, 12), fit("Wilder", "DT")];
-    expect(lineupLines(now, views(starters, roster)).map((l) => l.out?.player)).toEqual(["Soon", "Late"]);
+    expect(lineupLines(views(starters, roster)).map((l) => l.out?.player)).toEqual(["Soon", "Late"]);
   });
   it("keeps the outside linebackers from the inside ones, and one safety from the other", () => {
     const starters = [["OLB", "Garner"], ["MLB", "Moss"], ["FS", "Hale"], ["SS", "Barlow"]].map(([p, n]) => spot(p as Position, man(n!, p as Position), false, "DEFENSE"));
     const roster = [hurt("Inside", "ILB", "groin", 1, 12), hurt("Outside", "OLB", "knee", 6, 16), hurt("Strong", "SS", "back", 30)];
-    expect(lineupLines(now, views(starters, roster)).map((l) => l.out?.player)).toEqual(["Outside", "Inside", undefined, "Strong"]);
+    expect(lineupLines(views(starters, roster)).map((l) => l.out?.player)).toEqual(["Outside", "Inside", undefined, "Strong"]);
   });
   it("counts the fewest weeks first among those whose season is over", () => {
-    const lines = lineupLines(now, views([spot("C", man("Houston", "LG"), true)], [hurt("Mann", "C", "back", 34), hurt("Winston", "C", "concussion", 30)]));
+    const lines = lineupLines(views([spot("C", man("Houston", "LG"), true)], [hurt("Mann", "C", "back", 34), hurt("Winston", "C", "concussion", 30)]));
     expect(lines[0]!.out?.player).toBe("Winston");
   });
   it("else names the next healthy man, never a starter and nobody twice", () => {
     const wr = ["Vance", "Gibbs"].map((n) => spot("WR", man(n, "WR")));
-    const lines = lineupLines(now, views(wr, [hurt("Out", "QB", "hand", 2, 13)], [], { WR: ["Vance", "Gibbs", "Porter"] }));
+    const lines = lineupLines(views(wr, [hurt("Out", "QB", "hand", 2, 13)], [], { WR: ["Vance", "Gibbs", "Porter"] }));
     expect(lines.map((l) => l.next?.player)).toEqual(["Porter", undefined]);
   });
   it("colors a new man green and a hurt one orange, and gives the kickers no third word", () => {
     const lineup = [spot("LT", man("Banks", "RT"), true), spot("TE", man("Chapman", "TE")), spot("QB", man("Woodard", "QB")), spot("K", man("Pope", "K"), false, "SPECIAL_TEAMS")];
-    const lines = lineupLines(now, views(lineup, [hurt("Woodard", "QB", "ankle", 0)], [change("STARTER_RETURNS", man("Chapman", "TE"))], { K: ["Pope", "Leg"] }));
+    const lines = lineupLines(views(lineup, [hurt("Woodard", "QB", "ankle", 0)], [change("STARTER_RETURNS", man("Chapman", "TE"))], { K: ["Pope", "Leg"] }));
     expect(lines.map((l) => l.tone)).toEqual(["new", "new", "hurt", "same"]);
     expect(lines[3]!.next).toBeUndefined();
   });
@@ -109,13 +109,12 @@ describe("this week in the lineup", () => {
     expect(says(views([], [], [change(why, tate)]))).toEqual([`Tight end|STAFF|${alone}`]);
   });
   it("tells when the man covered for is due back, if he is", () => {
-    const line = (hayesNow: RosterRow, h = now) => says(views([], [hayesNow], [change("INJURY_COVER", tate, hayes)]), h)[0];
+    const line = (hayesNow: RosterRow) => says(views([], [hayesNow], [change("INJURY_COVER", tate, hayes)]))[0];
     expect(line(hurt("Hayes", "TE", "concussion", 3, 14))).toBe("Tight end|STAFF|Tate starts for Hayes (concussion), who is due back for week 14.");
     expect(line(hurt("Hayes", "TE", "back", 30))).toBe("Tight end|STAFF|Tate starts for Hayes (back), who is out for the season.");
     expect(line(hurt("Hayes", "TE", "ankle", 0))).toBe("Tight end|STAFF|Tate starts for Hayes (ankle).");
     const january = { ...hurt("Hayes", "TE", "concussion", 3), injury: { ...hurt("Hayes", "TE", "concussion", 3).injury!, back: { kind: "DIVISIONAL", week: 2 } as const } };
     expect(line(january)).toBe("Tight end|STAFF|Tate starts for Hayes (concussion), who is due back for the divisional round, if you get there.");
-    expect(line(january, done)).toBe("Tight end|STAFF|Tate starts for Hayes (concussion), who is out for the season.");
   });
   it("says a man is out when nobody came up, and stamps your own decisions", () => {
     expect(says(views([], [], [change("FORM", undefined, hayes, true)]))).toEqual(["Tight end|YOU|Hayes is out of the lineup."]);
@@ -129,19 +128,16 @@ describe("this week in the lineup", () => {
     expect(says(lost)).toEqual(["Center|STAFF|Houston moves over from left guard. Winston (concussion) is out for the season."]);
     expect(says(views([spot("RT", man("Hooper", "RG"), true)]))).toEqual(["Right tackle|STAFF|Hooper moves over from right guard."]);
   });
-  it("tells of open and won spots, signings and retirements", () => {
+  it("tells of open and won spots and of signings", () => {
     const [vance, burke, fenton] = [man("Vance", "WR"), man("Burke", "WR"), man("Fenton", "WR")];
-    const open = (men: ManName[]): TeamNote => ({ kind: "OPEN_SPOT", position: "WR", men, you: false });
+    const open = (men: ManName[]): TeamNote => ({ kind: "OPEN_SPOT", position: "WR", men });
     expect(says(views([], [], [open([vance, burke])]))).toEqual(["Wide receiver|STAFF|The job is open: Vance against Burke."]);
     expect(says(views([], [], [open([vance, burke, fenton])]))).toEqual(["Wide receiver|STAFF|Vance, Burke and Fenton are fighting for the job."]);
     const won: TeamNote = { kind: "SPOT_WON", position: "WR", man: burke, you: true };
     expect(says(views([], [], [won]))).toEqual(["Wide receiver|YOU|Burke won the job."]);
     expect(says(views([], [], [change("OPEN_COMPETITION", burke, vance, false, "WR"), won]))).toHaveLength(1);
     const warren = man("Warren", "RG", 60);
-    expect(says(views([], [], [{ kind: "SIGNED", man: warren }, { kind: "RETIRED", man: warren }]))).toEqual([
-      "Al Warren, right guard||Signed. He wears number 60.",
-      "Al Warren, right guard||Retired.",
-    ]);
+    expect(says(views([], [], [{ kind: "SIGNED", man: warren }]))).toEqual(["Al Warren, right guard||Signed. He wears number 60."]);
   });
   it("tells before the first game what came of every job in camp, and leaves out the turns on the way", () => {
     const [vance, burke, tackle] = [man("Vance", "WR"), man("Burke", "WR"), man("Banks", "RT")];
@@ -150,7 +146,7 @@ describe("this week in the lineup", () => {
       TEAM_LOG: { team: US, injuries: true, weeks: weeks.map((notes, i) => ({ at: at(i + 1, "TRAINING_CAMP"), notes })) },
     });
     const opening = hub(at(1, "PRESEASON", 2027, 1), { nextGame: row("REGULAR", 1, { home: false }) });
-    const open = (position: Position, ...men: ManName[]): TeamNote => ({ kind: "OPEN_SPOT", position, men, you: false });
+    const open = (position: Position, ...men: ManName[]): TeamNote => ({ kind: "OPEN_SPOT", position, men });
     expect(says(camp(
       [open("WR", vance, burke), change("INJURY_COVER", tate, hayes)],
       [change("OPEN_COMPETITION", burke, vance, false, "WR"), change("INJURY_COVER", man("Hooper", "RG"), tackle, false, "RT")],
@@ -167,10 +163,11 @@ describe("this week in the lineup", () => {
     expect(says(v)).toEqual(["Quarterback||Nobody healthy is left. A man will be signed before the game."]);
     expect(says(v, done)).toEqual(["Quarterback||Nobody healthy is left."]);
   });
-  it("reads the week just played, or the last one written before a week's games", () => {
-    const v: Views = { DEPTH_CHART: chart([]), TEAM_LOG: log([change("FORM", tate, hayes)], 9) };
-    expect(changeRows(now, v)).toHaveLength(0);
-    expect(changeRows(hub(at(1, "PRESEASON", 2027, 1)), v)).toHaveLength(1);
+  it("reads the week just played, the last of the log", () => {
+    const week9 = log([change("FORM", tate, hayes)], 9);
+    const rows = (of: TeamLogView) => changeRows(now, { DEPTH_CHART: chart([]), TEAM_LOG: of });
+    expect(rows(week9)).toHaveLength(1);
+    expect(rows({ ...week9, weeks: [...week9.weeks, { at: at(10), notes: [] }] })).toHaveLength(0);
   });
   it("says there are none, and nothing at all while the views are on their way", () => {
     const paper = (v: Views) => read(renderToStaticMarkup(<ThisWeek hub={now} views={v} />));
@@ -267,16 +264,16 @@ describe("the walls", () => {
     // The offense stays left of the line down the middle.
     for (const w of written.filter((x) => x.left < 940 && x.y > 150)) expect(w.right, w.text).toBeLessThanOrEqual(950);
   });
-  it("writes when a man is back, and that his season is over once yours is", () => {
-    const rhodes = fit("Rhodes", "CB", { injury: { what: "back", since: at(1), where: "GAME", plays: false, weeks: 2, back: { kind: "CONFERENCE_FINAL", week: 3 } } });
-    const v = views([spot("CB", man("Odom", "CB"), false, "DEFENSE")], [rhodes]);
-    const words = (h: HubView): string[] => {
+  it("writes when a man is back, or that his season is over", () => {
+    const rhodes = hurt("Rhodes", "CB", "back", 2);
+    const words = (h: HubView, out: RosterRow): string[] => {
       const { c, words: all } = canvas();
-      drawLineup(c, { hub: h, views: v });
+      drawLineup(c, { hub: h, views: views([spot("CB", man("Odom", "CB"), false, "DEFENSE")], [out]) });
       return all.map((w) => w.text);
     };
-    expect(words(hub(at(18, "REGULAR_SEASON"), { playoffs: "IN", nextGame: row("WILD_CARD", 1) }))).toEqual(expect.arrayContaining(["Rhodes", "playoffs"]));
-    expect(words(done)).toEqual(expect.arrayContaining(["Rhodes", "season", "as it stands"]));
+    const january = { ...rhodes, injury: { ...rhodes.injury!, back: { kind: "CONFERENCE_FINAL", week: 3 } as const } };
+    expect(words(hub(at(18, "REGULAR_SEASON"), { playoffs: "IN", nextGame: row("WILD_CARD", 1) }), january)).toEqual(expect.arrayContaining(["Rhodes", "playoffs"]));
+    expect(words(done, rhodes)).toEqual(expect.arrayContaining(["Rhodes", "season", "as it stands"]));
   });
   it("draws an empty board and a bare screen with nothing to go on", () => {
     const board = canvas();

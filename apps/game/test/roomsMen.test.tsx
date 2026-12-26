@@ -4,11 +4,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { DepthChartView, HubView, InjuryNote, LineupSpot, ManName, PlayerId, Position, RosterRow, RosterView, TeamLogView, TeamNote } from "@ff/contracts";
 import type { Views } from "../src/shell/place.js";
-import { backWords, cause, lostSeason, outcome, shortBack, sinceWords, stampName, thisWeek, weeksOut } from "../src/shell/rooms/hurt.js";
+import { backWords, cause, lostSeason, outcome, sinceWords, stampName, thisWeek, weeksOut } from "../src/shell/rooms/hurt.js";
 import { draftWord, locker, paperOrder, placeThisWeek, season, stalls } from "../src/shell/rooms/locker.js";
 import { board as rehabBoard, longRoad, rehab, road } from "../src/shell/rooms/rehab.js";
 import type { PaperProps, Room } from "../src/shell/rooms/room.js";
 import { board, Report, report, training } from "../src/shell/rooms/training.js";
+import { backShort } from "../src/shell/rooms/words.js";
 import { THEM, US, at, hub, row, week } from "./officeViews.js";
 
 // The papers move the sheet and the keyboard in layout effects, which React says do nothing when there is no page.
@@ -99,24 +100,22 @@ describe("how an injury is told", () => {
     expect(thisWeek(at(17), OUT.calendar)).toBe(false);
   });
   it("says what comes of it", () => {
-    expect(outcome(hurt(), HUB, "you")).toBe("Out five weeks, due back for week 16.");
-    expect(outcome(hurt({ since: at(5) }), HUB, "you")).toBe("Due back for week 16.");
-    expect(outcome(hurt({ plays: true, weeks: 0 }), HUB, "you")).toBe("He plays through it.");
-    expect(outcome(seasonOver(), HUB, "you")).toBe("Out for the season.");
+    expect(outcome(hurt(), NOW, "you")).toBe("Out five weeks, due back for week 16.");
+    expect(outcome(hurt({ since: at(5) }), NOW, "you")).toBe("Due back for week 16.");
+    expect(outcome(hurt({ plays: true, weeks: 0 }), NOW, "you")).toBe("He plays through it.");
+    expect(outcome(seasonOver(), NOW, "you")).toBe("Out for the season.");
   });
   it("names a playoff round with its condition, for you and for them", () => {
     expect(backWords(week("DIVISIONAL", 2), "you")).toBe("the divisional round, if you get there");
     expect(backWords(week("CONFERENCE_FINAL", 3), "they")).toBe("the conference final, if they get there");
     expect(backWords(week("REGULAR", 12), "they")).toBe("week 12");
   });
-  it("gives no playoff week to a team that is out", () => {
-    const injury = hurt({ back: week("CONFERENCE_FINAL", 3) });
-    expect(lostSeason(injury, OUT, "you")).toBe(true);
-    expect(outcome(injury, OUT, "you")).toBe("Out for the season.");
-    expect(shortBack(injury, OUT, "you")).toBe("season");
-    expect(lostSeason(injury, HUB, "you")).toBe(false);
-    expect(lostSeason(injury, OUT, "they")).toBe(false);
-    expect(shortBack(injury, HUB, "you")).toBe("playoffs");
+  it("has a word or two for a board", () => {
+    const words = (injury: InjuryNote) => [lostSeason(injury), backShort(injury)];
+    expect(words(hurt())).toEqual([false, "wk 16"]);
+    expect(words(hurt({ back: week("CONFERENCE_FINAL", 3) }))).toEqual([false, "playoffs"]);
+    expect(words(seasonOver())).toEqual([true, "season"]);
+    expect(words(hurt({ plays: true, weeks: 0 }))).toEqual([false, "plays"]);
   });
   it("counts the weeks since and the weeks to come, and camp as long", () => {
     expect(weeksOut(hurt(), NOW)).toBe(5);

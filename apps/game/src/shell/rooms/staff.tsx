@@ -5,7 +5,7 @@
 import type { CoachJob, CoachRow, HubView, InjuryNote, LineupSpot, ManName, PlayerId, Position, RosterRow, StaffRole, StaffView, TeamLogView, TeamNote } from "@ff/contracts";
 import type { Views } from "../place.js";
 import { noGameLeft, recordWord } from "../words.js";
-import { backWords, lostSeason } from "./hurt.js";
+import { backWords } from "./hurt.js";
 import { listedFor, missing, orderAt, stepIns, type StepIn } from "./lineup.js";
 import { Rows, type Row } from "./Rows.js";
 import { capital, lastNames, positionWord, spotWord } from "./words.js";
@@ -27,12 +27,11 @@ const settled = (notes: readonly TeamNote[]): TeamNote[] => notes.filter((n, i) 
 });
 
 /** What the log says of the week that has just been played; before the first game, all that camp has settled. */
-export function weekNotes(hub: HubView, log: TeamLogView | undefined): readonly TeamNote[] {
-  if (log === undefined) return [];
-  if (!log.weeks.some(({ at }) => at.phase === "REGULAR_SEASON" || at.phase === "PLAYOFFS")) return settled(log.weeks.flatMap((w) => w.notes));
-  const { phase, week, day } = hub.calendar;
-  const played = day < 7 ? log.weeks.at(-1) : log.weeks.find((w) => w.at.phase === phase && w.at.week === week);
-  return played?.notes ?? [];
+export function weekNotes(log: TeamLogView | undefined): readonly TeamNote[] {
+  const last = log?.weeks.at(-1);
+  if (log === undefined || last === undefined) return [];
+  const played = last.at.phase === "REGULAR_SEASON" || last.at.phase === "PLAYOFFS";
+  return played ? last.notes : settled(log.weeks.flatMap((w) => w.notes));
 }
 
 export interface LineupLine {
@@ -54,12 +53,12 @@ const soonest = (a: RosterRow, b: RosterRow): number => {
 };
 
 /** The lineup line by line, in the host's order. Each man stands beside one spot only. */
-export function lineupLines(hub: HubView, views: Views): LineupLine[] {
+export function lineupLines(views: Views): LineupLine[] {
   const lineup = views.DEPTH_CHART?.lineup ?? [];
   const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
   const newcomers = new Set([
-    ...weekNotes(hub, views.TEAM_LOG).flatMap((n) => (n.kind === "LINEUP" && n.up !== undefined ? [n.up.player] : [])),
-    ...stepIns(views).map((s) => s.man.player),
+    ...weekNotes(views.TEAM_LOG).flatMap((n) => (n.kind === "LINEUP" && n.up !== undefined ? [n.up.player] : [])),
+    ...stepIns(views.DEPTH_CHART).map((s) => s.man.player),
   ]);
   const starting = new Set(lineup.flatMap((s) => (s.man === undefined ? [] : [s.man.player])));
   const hurt = [...roster.values()].filter((m) => missing(m) && m.status !== "PRACTICE_SQUAD").sort(soonest);
@@ -93,19 +92,18 @@ export function namer(views: Views): (man: { player: PlayerId; name: string }) =
 // --- this week -----------------------------------------------------------------------------------
 
 /** "is due back for week 16", "is out for the season", or nothing for a man who plays. */
-function returnWord(injury: InjuryNote, hub: HubView): string {
-  if (injury.plays) return "";
-  if (injury.back === undefined || lostSeason(injury, hub, "you")) return "is out for the season";
-  return `is due back for ${backWords(injury.back, "you")}`;
+function returnWord({ plays, back }: InjuryNote): string {
+  if (plays) return "";
+  return back === undefined ? "is out for the season" : `is due back for ${backWords(back, "you")}`;
 }
 
 type Name = (man: { player: PlayerId; name: string }) => string;
 
-function fillInWord(line: LineupLine, man: ManName, name: Name, hub: HubView): string {
+function fillInWord(line: LineupLine, man: ManName, name: Name): string {
   const moves = `${name(man)} moves over from ${positionWord(man.position)}.`;
   const injury = line.out?.injury;
   if (line.out === undefined || injury === undefined) return moves;
-  return `${moves} ${name(line.out)} (${injury.what}) ${returnWord(injury, hub)}.`;
+  return `${moves} ${name(line.out)} (${injury.what}) ${returnWord(injury)}.`;
 }
 
 export const stepWord = ({ man, position, away, to }: StepIn, name: Name): string =>
@@ -131,7 +129,7 @@ function yourWord({ position, up, down, why, untold }: LineupNote, name: Name): 
   return why === "SUDDEN" ? `You prefer ${a} to ${b}.${sudden}` : `You give ${a} the job over ${b}.`;
 }
 
-export function lineupWord(note: LineupNote, name: Name, injuryOf: (man: ManName) => InjuryNote | undefined, hub: HubView): string | undefined {
+export function lineupWord(note: LineupNote, name: Name, injuryOf: (man: ManName) => InjuryNote | undefined): string | undefined {
   const yours = note.you ? yourWord(note, name) : undefined;
   if (yours !== undefined) return yours;
   const { up, down, why } = note;
@@ -143,7 +141,7 @@ export function lineupWord(note: LineupNote, name: Name, injuryOf: (man: ManName
       if (down === undefined) return `${a} steps in for a hurt man.`;
       const injury = injuryOf(down);
       if (injury === undefined) return `${a} starts for ${b}.`;
-      const back = returnWord(injury, hub);
+      const back = returnWord(injury);
       return `${a} starts for ${b} (${injury.what})${back === "" ? "" : `, who ${back}`}.`;
     }
     case "STARTER_RETURNS": return b === undefined ? `${a} is healthy and back in the lineup.` : `${a} is healthy and has his job back from ${b}.`;
@@ -157,12 +155,12 @@ export function lineupWord(note: LineupNote, name: Name, injuryOf: (man: ManName
 }
 
 /** The sentences for what you have changed at a job and nobody has been told. */
-export function untoldAt(hub: HubView, views: Views, position: Position): string[] {
+export function untoldAt(views: Views, position: Position): string[] {
   const name = namer(views);
   const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
-  return weekNotes(hub, views.TEAM_LOG).flatMap((n) => {
+  return weekNotes(views.TEAM_LOG).flatMap((n) => {
     if (!isUntold(n)) return [];
-    if (n.kind === "LINEUP" && n.position === position) return lineupWord(n, name, (m) => roster.get(m.player)?.injury, hub) ?? [];
+    if (n.kind === "LINEUP" && n.position === position) return lineupWord(n, name, (m) => roster.get(m.player)?.injury) ?? [];
     return n.kind === "SPOT_WON" && n.position === position ? [`You give ${name(n.man)} the job.`] : [];
   });
 }
@@ -183,22 +181,21 @@ export function changeRows(hub: HubView, views: Views): ChangeRow[] {
   const name = namer(views);
   const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
   const injuryOf = (man: ManName): InjuryNote | undefined => roster.get(man.player)?.injury;
-  const lines = lineupLines(hub, views);
-  const notes = weekNotes(hub, views.TEAM_LOG);
+  const lines = lineupLines(views);
+  const notes = weekNotes(views.TEAM_LOG);
   const rows: ChangeRow[] = [];
   /** Who is already said to be filling in for whom. */
   const covered = new Set<string>();
-  const steps = stepIns(views);
-  const stepped = new Set(steps.map((s) => s.man.player));
+  const steps = stepIns(views.DEPTH_CHART);
 
   lines.forEach((line, i) => {
-    const { man, fillsIn, spot } = line.spot;
+    const { man, fillsIn, spot, yours, standsInFor } = line.spot;
     if (man === undefined) {
       const signed = noGameLeft(hub) ? "" : " A man will be signed before the game.";
       rows.push({ id: `empty-${i}`, what: capital(spotWord(spot)), say: `Nobody healthy is left.${signed}` });
-    } else if (fillsIn && !stepped.has(man.player) && !yourOwn(views, spot, man.player)) {
+    } else if (fillsIn && yours !== true && standsInFor === undefined) {
       covered.add(`${man.player} ${line.out?.player ?? ""}`);
-      rows.push({ id: `fill-${i}`, what: capital(spotWord(spot)), stamp: "STAFF", say: fillInWord(line, man, name, hub) });
+      rows.push({ id: `fill-${i}`, what: capital(spotWord(spot)), stamp: "STAFF", say: fillInWord(line, man, name) });
     }
   });
 
@@ -213,7 +210,7 @@ export function changeRows(hub: HubView, views: Views): ChangeRow[] {
     switch (n.kind) {
       case "LINEUP": {
         if (n.why === "INJURY_COVER" && n.up !== undefined && n.down !== undefined && covered.has(`${n.up.player} ${n.down.player}`)) return;
-        const say = lineupWord(n, name, injuryOf, hub);
+        const say = lineupWord(n, name, injuryOf);
         if (say !== undefined) rows.push({ id, what: capital(positionWord(n.position)), stamp, say, ...untold });
         return;
       }
@@ -228,18 +225,9 @@ export function changeRows(hub: HubView, views: Views): ChangeRow[] {
         return;
       case "SIGNED":
         rows.push({ id, what: signed(n.man), say: `Signed. He wears number ${n.man.number}.` });
-        return;
-      case "RETIRED":
-        rows.push({ id, what: signed(n.man), say: "Retired." });
     }
   });
   return rows;
-}
-
-/** A job your own order gave the man. */
-function yourOwn(views: Views, spot: Spot, player: PlayerId): boolean {
-  const order = spot === "KR" ? undefined : orderAt(views.DEPTH_CHART, spot);
-  return order?.yours === true && order.men.some((m) => m.player === player);
 }
 
 export function ThisWeek({ hub, views }: { hub: HubView; views: Views }) {
@@ -319,7 +307,7 @@ export function lineupFoot(hub: HubView, views: Views): string {
 }
 
 export function LineupPage({ hub, views, onOpen = () => {} }: { hub: HubView; views: Views; onOpen?: (position: Position, key: string) => void }) {
-  const lines = lineupLines(hub, views);
+  const lines = lineupLines(views);
   if (lines.length === 0) return null;
   const depth = views.DEPTH_CHART!;
   const job = (position: Spot): { position?: Position; yours: boolean } => {

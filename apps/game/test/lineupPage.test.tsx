@@ -37,18 +37,20 @@ const fit = (name: string, position: Position, extra: Partial<RosterRow> = {}): 
 const injury = (what: string, weeks: number, back?: number): InjuryNote => ({
   what, since: at(1), where: "GAME", plays: weeks === 0, weeks, ...(back === undefined ? {} : { back: { kind: "REGULAR", week: back } }),
 });
-const spot = (s: LineupSpot["spot"], m: ManName | undefined, fillsIn = false): LineupSpot =>
-  ({ unit: "OFFENSE", spot: s, ...(m === undefined ? {} : { man: m }), fillsIn });
+const spot = (s: LineupSpot["spot"], m: ManName | undefined, fillsIn = false, extra: Partial<LineupSpot> = {}): LineupSpot =>
+  ({ unit: "OFFENSE", spot: s, ...(m === undefined ? {} : { man: m }), fillsIn, ...extra });
 const inLine = (name: string, says: CoachWord = { place: 1 }) => ({ player: id(name), says });
 const order = (position: Position, men: string[], others: string[] = [], yours = false): PositionOrder => ({
   position, yours, coach: { role: "OC", name: "Gerald Stone" }, men: men.map((n) => inLine(n)), others: others.map((n) => inLine(n)),
 });
 
 /** Banks of the right side starts on the left by your order; Hooper of the guards takes his place. */
+const banksLeft = spot("LT", man("Banks", "RT"), true, { yours: true });
+const hooperRight = spot("RT", man("Hooper", "RG"), true, { standsInFor: { man: man("Banks", "RT"), at: "LT" } });
 const roster = [fit("Banks", "RT"), fit("Hale", "LT", { injury: injury("knee", 3, 14) }), fit("Hooper", "RG"), fit("Stone", "QB"), fit("Randle", "QB")];
 const depth = (extra: Partial<DepthChartView> = {}): DepthChartView => ({
   team: US, editable: true, positions: [],
-  lineup: [spot("LT", man("Banks", "RT"), true), spot("RT", man("Hooper", "RG"), true), spot("QB", man("Stone", "QB"))],
+  lineup: [banksLeft, hooperRight, spot("QB", man("Stone", "QB"))],
   orders: [order("LT", ["Banks", "Hale"], ["Hooper"], true), order("RT", ["Banks"], ["Hooper"]), order("QB", ["Stone", "Randle"])],
   ...extra,
 });
@@ -106,7 +108,7 @@ describe("the coach's word", () => {
 });
 
 describe("what a man does this week", () => {
-  const does = (name: string, here: Position, men = roster, chart = depth()) => doesWord(chart, men.find((m) => m.name === `Al ${name}`), id(name), here, now);
+  const does = (name: string, here: Position, men = roster, chart = depth()) => doesWord(chart, men.find((m) => m.name === `Al ${name}`), id(name), here);
   it("says where he starts or fills in, naming the job only when it is another", () => {
     expect(does("Banks", "LT")).toBe("Starts");
     expect(does("Banks", "RT")).toBe("Starts at left tackle");
@@ -127,16 +129,14 @@ describe("what a man does this week", () => {
 describe("who steps in", () => {
   const step = "Hooper steps in at right tackle while Banks plays left tackle.";
   it("is the man behind the one you sent away, told on the page and written in green", () => {
-    expect(stepIns(views()).map((s) => [s.man.player, s.away.player, s.to])).toEqual([["Hooper", "Banks", "LT"]]);
+    expect(stepIns(depth()).map((s) => [s.position, s.man.player, s.away.player, s.to])).toEqual([["RT", "Hooper", "Banks", "LT"]]);
     const rows = changeRows(now, views()).map((r) => `${r.what as string}|${r.stamp}|${r.say as string}`);
     expect(rows).toEqual([`Right tackle|STAFF|${step}`]);
-    expect(lineupLines(now, views()).find((l) => l.spot.spot === "RT")!.tone).toBe("new");
+    expect(lineupLines(views()).find((l) => l.spot.spot === "RT")!.tone).toBe("new");
   });
-  it("is nobody where you have set the job yourself, or before orders are sent", () => {
-    const yours = depth({ orders: [order("LT", ["Banks"], [], true), order("RT", ["Banks"], [], true)] });
-    expect(stepIns(views(yours))).toEqual([]);
-    const { orders: _, ...plain } = depth();
-    expect(stepIns(views(plain))).toEqual([]);
+  it("is nobody where the host names none, and before the depth chart is there", () => {
+    expect(stepIns(depth({ lineup: [banksLeft] }))).toEqual([]);
+    expect(stepIns(undefined)).toEqual([]);
   });
 });
 
@@ -176,7 +176,7 @@ describe("this week, your changes", () => {
 describe("the page of the lineup", () => {
   const page = (v: Views, h: HubView = now) => renderToStaticMarkup(<LineupPage hub={h} views={v} />);
   it("opens every job with orders, the returner's excepted, and marks yours", () => {
-    const chart = depth({ lineup: [spot("LT", man("Banks", "RT"), true), spot("QB", man("Stone", "QB")), { unit: "SPECIAL_TEAMS", spot: "KR", man: man("Stone", "QB"), fillsIn: false }] });
+    const chart = depth({ lineup: [banksLeft, spot("QB", man("Stone", "QB")), { unit: "SPECIAL_TEAMS", spot: "KR", man: man("Stone", "QB"), fillsIn: false }] });
     const html = page(views(chart));
     expect(html.match(/<button/g)).toHaveLength(2);
     expect(html).toContain('data-position="LT"');
@@ -197,7 +197,7 @@ describe("the page of the lineup", () => {
 });
 
 describe("a job's page", () => {
-  const job = (position: Position, v: Views = views()) => renderToStaticMarkup(<JobPage position={position} hub={now} views={v} onOrder={() => {}} onBack={() => {}} />);
+  const job = (position: Position, v: Views = views()) => renderToStaticMarkup(<JobPage position={position} views={v} onOrder={() => {}} onBack={() => {}} />);
   it("says whose job it is, who is in line, and offers to give it back", () => {
     const text = read(job("LT"));
     expect(text).toContain("|The whole lineup|Left tackle|YOU|You set this job. It stays this way until you give it back.|In line|What Gerald Stone, your offensive coordinator, says|50|Al Banks|Starts|His first choice.|");
@@ -217,6 +217,16 @@ describe("a job's page", () => {
     expect(text).toContain("|Starts at left tackle, where you put him.|Bring him back|");
     expect(text).not.toContain("Give it back");
   });
+  it("says so of a man who plays on both sides of the ball", () => {
+    const tate = man("Tate", "CB");
+    const chart = depth({
+      lineup: [spot("WR", tate, true, { yours: true }), spot("CB", tate, false, { unit: "DEFENSE" })],
+      orders: [order("WR", ["Tate"], [], true), order("CB", ["Tate"])],
+    });
+    expect(read(job("CB", views(chart, [], [fit("Tate", "CB")])))).toContain("|Al Tate|Starts|His first choice.|Starts at wide receiver too, where you put him.|Bring him back|");
+    expect(read(job("WR", views(chart, [], [fit("Tate", "CB")])))).toContain("|Al Tate|Starts|His first choice.|");
+    expect(placeThisWeek(fit("Tate", "CB"), { team: US, players: [] }, chart)).toBe("Starts at cornerback and at wide receiver, where you put him.");
+  });
   it("opens everybody else when nobody healthy is in line", () => {
     const chart = depth({ orders: [order("LT", ["Hale"], ["Hooper", "Banks"])] });
     const text = read(job("LT", views(chart)));
@@ -225,7 +235,8 @@ describe("a job's page", () => {
   });
   it("has a word for each of the others who comes close, and one for all the rest", () => {
     const far: CoachWord = { place: 2, gap: "WELL_BEHIND" };
-    const line = (others: PositionOrder["others"]) => read(job("LT", views(depth({ orders: [{ ...order("LT", ["Hale"]), others }] }))));
+    const lineup = [spot("LT", man("Banks", "RT"), true)];
+    const line = (others: PositionOrder["others"]) => read(job("LT", views(depth({ lineup, orders: [{ ...order("LT", ["Hale"]), others }] }))));
     const mixed = line([inLine("Hooper"), inLine("Banks", far)]);
     expect(mixed).toContain("|Would be his first choice here.|Put him here|Show everybody|");
     expect(mixed).not.toContain("Al Banks");
@@ -306,7 +317,7 @@ describe("the whiteboard", () => {
     expect(circled.length).toBeGreaterThan(board.length);
     expect(drawn((c) => drawLineup(c, news(depth()), { position: "FB" }))).toEqual(board);
   });
-  const next = depth({ lineup: [spot("LT", man("Banks", "RT"), true), spot("RT", man("Hooper", "RG"), true), spot("QB", man("Randle", "QB"))] });
+  const next = depth({ lineup: [banksLeft, hooperRight, spot("QB", man("Randle", "QB"))] });
   const turn = (t: number) => drawn((c) => { turnLineup(c, news(depth()), news(next), {}, null, t); });
   it("starts as it was and ends as it is, drawn the same", () => {
     expect(turn(0)).toEqual(board);

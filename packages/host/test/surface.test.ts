@@ -1,8 +1,8 @@
 /**
  * ADR-098 X1 (Charter Amendment 15): the host imports from other domains only the names ADR-098 §5
  * lists, and from calibration only through `@ff/calibration/host`. Any other name is a new
- * exception, which needs its own ADR: `nextLineup` and its type came with ADR-109 (Charter Amendment 17), the lineup's
- * two functions with ADR-110 (Charter Amendment 18).
+ * exception, which needs its own ADR: `nextLineup` came with ADR-109 (Charter Amendment 17), the lineup's two functions
+ * with ADR-110 (Charter Amendment 18).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +12,7 @@ const PERMITTED: Record<string, ReadonlySet<string>> = {
   "@ff/calibration/host": new Set([
     "runRealSeason", "RealSeasonInput", "seasonToPlay", "officiatingFor", "readStandInFile", "CALLER_VERSIONS",
     "DEFAULT_CALLER_VERSION", "CallerVersion", "readAgingFlag", "seasonAging", "seasonPlayers", "AgingFlags",
-    "savePlayedWith", "seasonRules", "LEGACY_RULES", "rulesTunables", "nextLineup", "LineupPick",
+    "savePlayedWith", "seasonRules", "LEGACY_RULES", "rulesTunables", "nextLineup",
   ]),
   "@ff/franchise": new Set(["buildLeague", "buildStaff", "makeSave", "readSave", "setLineupOrder", "lineupOrders"]),
   "@ff/narrative": new Set(["createNewsDesk", "formatEdition"]),

@@ -1,14 +1,14 @@
 /** The Locker Room: your squad, a man's own page, and the numbers on the shirt and over the stalls. */
 import { useLayoutEffect, useRef, useState } from "react";
-import type { DepthChartView, HubView, InjuryNote, PlayerId, Position, RosterRow, RosterView, TeamLogView } from "@ff/contracts";
+import type { DepthChartView, HubView, InjuryNote, LineupSpot, PlayerId, Position, RosterRow, RosterView, TeamLogView } from "@ff/contracts";
 import { AIR, wild, type Draw, type Size } from "../../scenes/pens.js";
 import { Pages } from "../leagueWindows.js";
 import { noGameLeft } from "../words.js";
-import { awayWords, cause, injuryName, lostSeason, outcome, shortBack, stampName } from "./hurt.js";
-import { listedFor, yourJob } from "./lineup.js";
+import { awayWords, cause, injuryName, lostSeason, outcome, stampName } from "./hurt.js";
+import { jobsOf, listedFor } from "./lineup.js";
 import type { Look, PaperProps, Room, RoomNews } from "./room.js";
 import { Rows, type Row } from "./Rows.js";
-import { capital, lastNames, positionWord, spotWord, weeksWord } from "./words.js";
+import { backShort, capital, lastNames, positionWord, spotWord, weeksWord } from "./words.js";
 
 // --- the squad's order ------------------------------------------------------------------------------
 
@@ -93,14 +93,15 @@ export function placeThisWeek(man: RosterRow, roster: RosterView, depth: DepthCh
   if (man.injury !== undefined && !man.injury.plays) return "";
   if (man.status === "PRACTICE_SQUAD") return "On the practice squad.";
   if (man.status === "RESERVE") return "On a reserve list.";
-  const spots = depth.lineup.filter((l) => l.man?.player === man.player);
-  const first = spots.find((l) => l.spot !== "KR");
-  const returns = spots.some((l) => l.spot === "KR");
-  const job = yourJob(depth, man.player);
-  if (job !== undefined && !listedFor(job).includes(man.position)) {
-    return `Starts at ${positionWord(job)}, where you put him${returns ? ", and returns kicks" : ""}.`;
+  const returns = depth.lineup.some((l) => l.spot === "KR" && l.man?.player === man.player);
+  // His own job first, for a man who plays on both sides of the ball.
+  const away = (l: LineupSpot): boolean => !listedFor(l.spot).includes(man.position);
+  const jobs = jobsOf(depth, man.player).sort((a, b) => Number(away(a)) - Number(away(b)));
+  if (jobs.length > 0) {
+    const does = jobs.some((l) => !l.fillsIn || l.yours === true) ? "Starts" : "Fills in";
+    const put = jobs.some((l) => l.yours === true && away(l)) ? ", where you put him" : "";
+    return `${does} ${jobs.map((l) => `at ${spotWord(l.spot)}`).join(" and ")}${put}${returns ? `${put === "" ? "" : ","} and returns kicks` : ""}.`;
   }
-  if (first !== undefined) return `${first.fillsIn ? "Fills in" : "Starts"} at ${spotWord(first.spot)}${returns ? " and returns kicks" : ""}.`;
   if (returns) return "Returns kicks.";
   for (const { position, players } of depth.positions) {
     const at = players.findIndex((p) => p.player === man.player);
@@ -159,7 +160,6 @@ function noteWords(note: Note, man: PlayerId, name: Name, ended: boolean): strin
     case "BACK": return "Healthy again.";
     case "SPOT_WON": return `Wins the job at ${positionWord(note.position)}.`;
     case "SIGNED": return "Signed.";
-    default: return "";
   }
 }
 
@@ -197,8 +197,8 @@ function ManPage({ man, roster, depth, log, hub, onBack }: {
   // With no game left to play there is no lineup to have a place in.
   const done = noGameLeft(hub);
   const place = done || depth === undefined ? "" : placeThisWeek(man, roster, depth);
-  const hurt = man.injury === undefined ? "" : `${cause(man.injury, hub.calendar)} ${outcome(man.injury, hub, "you")}`;
-  const over = man.injury !== undefined && lostSeason(man.injury, hub, "you") ? man.injury : undefined;
+  const hurt = man.injury === undefined ? "" : `${cause(man.injury, hub.calendar)} ${outcome(man.injury, hub.calendar, "you")}`;
+  const over = man.injury !== undefined && lostSeason(man.injury) ? man.injury : undefined;
   const lines = log === undefined ? [] : season(man.player, log, roster, over);
   const draft = draftWord(man);
   const coming = done || log === undefined ? "" : untoldWords(man.player, log, roster);
@@ -241,7 +241,7 @@ function Squad({ men, hub, unit, onPick }: { men: readonly RosterRow[]; hub: Hub
                   <td>{m.number}</td>
                   <td>
                     <button type="button" className="man-name" data-man={String(m.player)} onClick={() => onPick(m.player)}>{m.name}</button>
-                    {m.injury !== undefined && <small>{m.injury.what}, {shortBack(m.injury, hub, "you")}</small>}
+                    {m.injury !== undefined && <small>{m.injury.what}, {backShort(m.injury)}</small>}
                   </td>
                   <td>{m.position}</td>
                   <td>{m.age}</td>

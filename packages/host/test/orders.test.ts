@@ -4,7 +4,7 @@
  * rules of an order are franchise's own tests (`players.orders.test.ts`).
  */
 import { describe, expect, it } from "vitest";
-import type { HostReply, PlayerId, Position, PositionOrder, SaveFile, TeamNote } from "@ff/contracts";
+import type { HostReply, LineupSpot, PlayerId, Position, PositionOrder, SaveFile, TeamNote } from "@ff/contracts";
 import type { Host } from "../src/index.js";
 import { depthChartView, notYours } from "../src/team.js";
 import { loadedWith, look, ok, play, saveOf, team, textOf } from "./play.js";
@@ -15,7 +15,8 @@ const save = JSON.parse(week1) as SaveFile;
 const set = (h: Host, position: Position, order: readonly PlayerId[]): HostReply => h.handle({ kind: "SET", choice: { kind: "DEPTH_CHART", position, order: [...order] } });
 const lineAt = (h: Host, position: Position): PositionOrder => look(h, "DEPTH_CHART").orders!.find((o) => o.position === position)!;
 const inLine = (h: Host, position: Position): PlayerId[] => lineAt(h, position).men.map((m) => m.player);
-const onTheBoard = (h: Host, spot: Position): (PlayerId | undefined)[] => look(h, "DEPTH_CHART").lineup.filter((s) => s.spot === spot).map((s) => s.man?.player);
+const spotsAt = (h: Host, spot: Position): LineupSpot[] => look(h, "DEPTH_CHART").lineup.filter((s) => s.spot === spot);
+const onTheBoard = (h: Host, spot: Position): (PlayerId | undefined)[] => spotsAt(h, spot).map((s) => s.man?.player);
 const fit = (h: Host): Set<PlayerId> => new Set(look(h, "ROSTER").players.filter((p) => p.status === "ACTIVE" && p.injury?.plays !== false).map((p) => p.player));
 /** The men of a position who can play, in line. */
 const fitInLine = (h: Host, position: Position): PlayerId[] => { const can = fit(h); return inLine(h, position).filter((id) => can.has(id)); };
@@ -47,6 +48,10 @@ describe("setting your lineup (ADR-110)", () => {
     expect(onTheBoard(h, "LT")).toEqual([rightTackle]);
     expect(onTheBoard(h, "RT")).not.toContain(rightTackle);
     expect([lineAt(h, "QB").yours, lineAt(h, "LT").yours, lineAt(h, "RT").yours]).toEqual([true, true, false]);
+    // The board says which men are yours, and for whom his backup starts.
+    expect(look(h, "DEPTH_CHART").lineup.filter((s) => s.yours).map((s) => s.spot)).toEqual(["LT", "QB"]);
+    expect(look(h, "DEPTH_CHART").lineup.filter((s) => s.standsInFor !== undefined)).toEqual(spotsAt(h, "RT"));
+    expect(spotsAt(h, "RT")[0]!.standsInFor).toMatchObject({ man: { player: rightTackle }, at: "LT" });
     const eleven = look(h, "DEPTH_CHART").lineup.filter((s) => s.unit === "OFFENSE").map((s) => s.man!.player).sort();
 
     // Until the week begins only you know. It is in the log of the week just played, as what will be told.

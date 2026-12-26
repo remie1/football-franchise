@@ -2,10 +2,9 @@
  * Setting the lineup (ADR-110), in pure functions: which order a tap sends, and what the papers say of a man in line.
  * Who starts is the host's word: `lineup` says it, `orders` says only who is in line.
  */
-import type { CoachWord, DepthChartView, HubView, InjuryNote, LineupSpot, ManName, PlayerId, Position, PositionOrder, RosterRow } from "@ff/contracts";
-import type { Views } from "../place.js";
-import { backWords, injuryName, lostSeason } from "./hurt.js";
-import { capital, positionWord } from "./words.js";
+import type { CoachWord, DepthChartView, InjuryNote, LineupSpot, ManName, PlayerId, Position, PositionOrder, RosterRow } from "@ff/contracts";
+import { backWords, injuryName } from "./hurt.js";
+import { capital, spotWord } from "./words.js";
 
 /** Which listed positions a spot of the lineup takes its men from. The returner's is nobody's own. */
 export function listedFor(spot: LineupSpot["spot"]): readonly Position[] {
@@ -16,21 +15,17 @@ export function listedFor(spot: LineupSpot["spot"]): readonly Position[] {
 
 export const missing = (man: RosterRow | undefined): boolean => man?.injury !== undefined && !man.injury.plays;
 
-/** The job a man has in the next game, the returner's aside. */
-export const startsAt = (depth: DepthChartView, player: PlayerId): LineupSpot | undefined =>
-  depth.lineup.find((l) => l.spot !== "KR" && l.man?.player === player);
+/** The jobs a man has in the next game, the returner's aside: two when he plays on both sides of the ball. */
+export const jobsOf = (depth: DepthChartView, player: PlayerId): LineupSpot[] =>
+  depth.lineup.filter((l) => l.spot !== "KR" && l.man?.player === player);
 
 export const orderAt = (depth: DepthChartView | undefined, position: Position): PositionOrder | undefined =>
   depth?.orders?.find((o) => o.position === position);
 
-const inLine = (order: PositionOrder, player: PlayerId): boolean => order.men.some((m) => m.player === player);
-
 /** The job where one of your orders has him starting; nothing when your staff put him where he is, or he has none. */
 export function yourJob(depth: DepthChartView, player: PlayerId): Position | undefined {
-  const spot = startsAt(depth, player)?.spot;
-  if (spot === undefined || spot === "KR") return undefined;
-  const order = orderAt(depth, spot);
-  return order?.yours === true && inLine(order, player) ? spot : undefined;
+  const spot = jobsOf(depth, player).find((l) => l.yours === true)?.spot;
+  return spot === "KR" ? undefined : spot;
 }
 
 // --- what a tap sends ---------------------------------------------------------------------------
@@ -96,23 +91,23 @@ export function coachSays({ place, gap, practice, games }: CoachWord, other = fa
 
 // --- what a man does this week -------------------------------------------------------------------
 
-function awayWord(injury: InjuryNote, hub: HubView): string {
-  const what = injuryName(injury.what);
-  return lostSeason(injury, hub, "you") || injury.back === undefined ? `${what}, out for the season` : `${what}, back for ${backWords(injury.back, "you")}`;
+function awayWord({ what, back }: InjuryNote): string {
+  return `${injuryName(what)}, ${back === undefined ? "out for the season" : `back for ${backWords(back, "you")}`}`;
 }
 
 /**
  * "Starts", "Starts at left tackle", "Fills in at right tackle", "Knee, back for week 14", "Ankle, plays through it", or
  * nothing for a man on the bench. `here` is the job that needs no naming.
  */
-export function doesWord(depth: DepthChartView, man: RosterRow | undefined, player: PlayerId, here: Position, hub: HubView): string {
+export function doesWord(depth: DepthChartView, man: RosterRow | undefined, player: PlayerId, here: Position): string {
   const injury = man?.injury;
-  if (injury !== undefined && !injury.plays) return awayWord(injury, hub);
-  const spot = startsAt(depth, player);
+  if (injury !== undefined && !injury.plays) return awayWord(injury);
+  const jobs = jobsOf(depth, player);
+  const job = jobs.find((l) => l.spot === here) ?? jobs[0];
   const words: string[] = [];
-  if (spot !== undefined && spot.spot !== "KR") {
-    const verb = spot.fillsIn && yourJob(depth, player) === undefined ? "Fills in" : "Starts";
-    words.push(spot.spot === here ? verb : `${verb} at ${positionWord(spot.spot)}`);
+  if (job !== undefined) {
+    const verb = job.fillsIn && job.yours !== true ? "Fills in" : "Starts";
+    words.push(job.spot === here ? verb : `${verb} at ${spotWord(job.spot)}`);
   }
   if (injury !== undefined) words.push(`${capital(injury.what === "back" ? "back injury" : injury.what)}, plays through it`);
   return words.join(" · ");
@@ -133,23 +128,6 @@ export interface StepIn {
  * The men who start a job of your staff's only because an order of yours has a man ahead of them playing another: the
  * log has no note of them.
  */
-export function stepIns(views: Views): StepIn[] {
-  const depth = views.DEPTH_CHART;
-  if (depth?.orders === undefined) return [];
-  const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
-  return depth.orders.filter((o) => !o.yours).flatMap((order) => {
-    const position = order.position;
-    const line = order.men.map((m) => m.player);
-    const rank = (player: PlayerId): number => (line.includes(player) ? line.indexOf(player) : line.length);
-    const starters = depth.lineup.flatMap((l) => (l.spot === position && l.man !== undefined ? [l.man] : [])).sort((a, b) => rank(a.player) - rank(b.player));
-    const away = line.flatMap((player) => {
-      const to = missing(roster.get(player)) ? undefined : yourJob(depth, player);
-      const man = depth.lineup.find((l) => l.spot !== "KR" && l.man?.player === player)?.man;
-      return to === undefined || to === position || man === undefined ? [] : [{ man, to }];
-    });
-    // Each man who is away is made up for by one of the last who start.
-    const last = starters.slice(Math.max(0, starters.length - away.length));
-    return away.filter(({ man }, i) => last[i] !== undefined && rank(man.player) < rank(last[i]!.player))
-      .map(({ man, to }, i) => ({ position, man: last[i]!, away: man, to }));
-  });
-}
+export const stepIns = (depth: DepthChartView | undefined): StepIn[] =>
+  (depth?.lineup ?? []).flatMap(({ spot, man, standsInFor }) =>
+    (spot === "KR" || man === undefined || standsInFor === undefined ? [] : [{ position: spot, man, away: standsInFor.man, to: standsInFor.at }]));

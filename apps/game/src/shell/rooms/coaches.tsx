@@ -7,13 +7,12 @@ import { Pages } from "../leagueWindows.js";
 import type { Views } from "../place.js";
 import { useView } from "../useView.js";
 import { isNeutral, noGameLeft } from "../words.js";
-import { shortBack } from "./hurt.js";
 import { JobPage } from "./JobPage.js";
 import { orderAt } from "./lineup.js";
 import type { Look, PaperProps, Press, Room, RoomNews } from "./room.js";
 import { useOrders } from "./useOrders.js";
 import { lineupLines, LineupPage, namer, StaffPage, ThisWeek, type LineupLine } from "./staff.js";
-import { weekPhrase } from "./words.js";
+import { backShort, weekPhrase } from "./words.js";
 
 // --- the door ------------------------------------------------------------------------------------
 
@@ -133,13 +132,13 @@ function nameCell(entry: LineupLine, yours: boolean, text: string | undefined, x
   };
 }
 
-function thirdCell(hub: HubView, entry: LineupLine, name: ReturnType<typeof namer>, x: number, y: number, end: number, i: number): Cell {
+function thirdCell(entry: LineupLine, name: ReturnType<typeof namer>, x: number, y: number, end: number, i: number): Cell {
   const at = x + THIRD;
   const room = end - THIRD;
   const injury = entry.out?.injury;
   if (entry.out !== undefined && injury !== undefined) {
     const who = name(entry.out);
-    const back = shortBack(injury, hub, "you");
+    const back = backShort(injury);
     return { key: `out ${who} ${back}`, x: at, y, most: room, wide: () => room, draw: (c) => crossed(c, who, back, at, y, room, i) };
   }
   const next = entry.next === undefined ? undefined : name(entry.next);
@@ -152,18 +151,17 @@ function thirdCell(hub: HubView, entry: LineupLine, name: ReturnType<typeof name
 }
 
 /** The rows of the two columns, the offense's first. */
-export function boardRows({ hub, views }: RoomNews): BoardRow[] {
-  const lines = lineupLines(hub, views);
+export function boardRows({ views }: RoomNews): BoardRow[] {
+  const lines = lineupLines(views);
   const name = namer(views);
   return COLUMNS.flatMap(([title, x, end], side) => lines.filter((l) => l.spot.unit === title).map((entry, at) => {
     const i = at + side * 20;
     const y = TOP + at * STEP + wild(i) * 5;
-    const { spot, man } = entry.spot;
-    const yours = spot !== "KR" && orderAt(views.DEPTH_CHART, spot)?.yours === true;
+    const { man, yours } = entry.spot;
     return {
       line: entry, x, end, y, at,
-      name: nameCell(entry, yours, man === undefined ? undefined : name(man), x, y, i),
-      third: thirdCell(hub, entry, name, x, y, end, i),
+      name: nameCell(entry, yours === true, man === undefined ? undefined : name(man), x, y, i),
+      third: thirdCell(entry, name, x, y, end, i),
     };
   }));
 }
@@ -310,7 +308,7 @@ function Paper({ hub, views, send, look, onLook, onSet }: PaperProps) {
   };
   return (
     <div ref={box} className="folder steady">
-      {position !== undefined ? <JobPage key={position} position={position} hub={hub} views={shown} onOrder={onOrder} onBack={() => onLook({})} /> : (
+      {position !== undefined ? <JobPage key={position} position={position} views={shown} onOrder={onOrder} onBack={() => onLook({})} /> : (
         <>
           <Pages label="The Coaches' Room's pages" pages={PAGES} page={page} onPick={setPage} />
           <CoachesPage page={page} hub={hub} views={shown} onOpen={open} />

@@ -17,8 +17,8 @@ export function longRoad({ hub, views }: RoomNews): { due: Hurt[]; next: Hurt[] 
   const men = (views.ROSTER?.players ?? []).filter(isHurt)
     .filter((m) => !m.injury.plays && weeksOut(m.injury, hub.calendar) >= LONG);
   return {
-    due: men.filter((m) => !lostSeason(m.injury, hub, "you")).sort((a, b) => a.injury.weeks - b.injury.weeks),
-    next: byPosition(men.filter((m) => lostSeason(m.injury, hub, "you"))),
+    due: men.filter((m) => !lostSeason(m.injury)).sort((a, b) => a.injury.weeks - b.injury.weeks),
+    next: byPosition(men.filter((m) => lostSeason(m.injury))),
   };
 }
 
