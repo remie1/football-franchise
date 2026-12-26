@@ -2239,6 +2239,407 @@
           "d": "QB_HIT.seen against the reader, generated league seed set 2: 0 mismatches for JFW (3,819 hits carrying seen, 116 on blocked men and not compared), J0W (3,909; 108) and J0 (2,946; 287). The 20 cells the faulted run flagged for S-24 or S-27 pass: their 17 arm-sets re-played on both leagues carry no structural fault."
         }
       }
+    },
+    {
+      "id": "AM-27",
+      "name": "the quarterback's judgment: the arms and probes, the throwaway fit, the predictions and the grade",
+      "filedBeforeStep": "8a",
+      "steps": [
+        "8a",
+        "8b",
+        "9",
+        "10"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "s10.dial.runFirst",
+        "acc.qbSpread",
+        "acc.cleanThrowaways",
+        "s10.fittingOrder"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1125
+      ],
+      "cites": [
+        1128,
+        1156
+      ],
+      "record": "ADR-089 M.17",
+      "reason": "The owner ruled on 2026-12-16 (card tap) that Pocket Feel decides sack avoidance and Decision Making the throwaway choice, each spreading quarterbacks around the real middle, built after step 7 is measured; step 7 is measured at T6 and the 6-second builds are named (M.14 to M.16). The engine built the block (pocket.judgment) after P31 and P32 landed. This entry is filed before the first arm of the build is played. It files readings R45 to R51 word for word (M.17), the arms and probes, the fit of the throwaway appeal's base (step 10's dial s10.dial.throwaway, fitted here once), the nine predictions with their bands and seed sets, the verdict words and the shown rows. It moves no filed band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-25T19:40:50Z",
+        "words": "Yes, make contracts edits P31 and P32."
+      },
+      "rule": {
+        "readings": {
+          "R45": "M.17: R45 (the build; CHOSEN, shown). A new named build, `pocket-1.s7j`, on `pocket-1.s7l`'s tree with a judgment block (`pocket.judgment`), so no record, named build or pin moves. Three pieces: 1. Pocket Feel slips the sack (needs P31 and P32). The quarterback's side of `:contest` adds round((pocketFeel - 60) / 2.5). The second arrival's target is 15 + round((pocketFeel - 60) / 2.5), with no clamp, as P31 writes it: 31 at Pocket Feel 99, 25 at 85, 5 at 35, and 0 or less at 23 or below, where every die sacks. The dodge's quarterback side reads agility/5 and pocketFeel/5 in place of awareness/5. No approach tilt drops Pocket Feel. The center 60 is the flat league's rating, near the generated league's median starters (54 and 58), so the typical starter's chances move little from the center; the divisor 2.5 makes Pocket Feel the largest single rating on the quarterback's side. 2. Decision Making decides the throwaway. The throwaway appeal at the alarm, must act, the contact choice and the pursuit deadline is base + round((decisionMaking - 70) / 2) + 8 a step of urgency, with no awareness term (today decisionMaking/3 and awareness/4). The base is the fitted one (R48). The hemmed-in pick's own lists are unchanged. 3. The clock's end (R47).",
+          "R46": "M.17: R46 (the deadline untied; CHOSEN, shown). At the pursuit deadline, RUN keeps today's base, 26 (the throwaway base 25 plus `runMargin` 1), and the throwaway takes the fitted base. §4.6 f's coupling and K9's run margin (ADR:4280 item 17) stay for every other build. Why: with the coupling the base cancels at the deadline, where 60% of the pressured throwaways happen at T6, so the filed fit (one appeal at four places, ADR:1125) could not reach 8.84% by its own setting. `s10.dial.runFirst` still holds as filed: a baseline quarterback ranks RUN first at the deadline whenever the fitted base is below 26, and the fit reports it.",
+          "R47": "M.17: R47 (the clock's end; CHOSEN, shown). Under `pocket-1.s7j`, where today a `CLOCK_EXPIRED` throwaway is written (in the pocket, not forced, no alarm, no clean pick, no throw), the quarterback holds: `QB_DECISION` HOLD with no tier and no CHECK, as the spent case does, and he keeps reading on the next tick. §4.6 c filed no throwaway in a clean pocket and counted every real clean throwaway (1.25%) as coming from the deadline after a clean break-out (ADR:1125); at T6 the site fires on ticks whose `POCKET_STATUS` is PRESSURE, so it throws away on dropbacks the new count calls clean. No contract text changes: HOLD is \"stood in and kept reading\", and a tier is absent where nothing was rolled. `CLOCK_EXPIRED` stays a cause under every other build.",
+          "R48": "M.17: R48 (the fit; CHOSEN, shown). Step 10's throwaway dial (`s10.dial.throwaway`) is fitted here, once, and step 10's filed order (`FILED_FITTING_ORDER`) then runs from these values, two passes at most. The appeal's base is fitted so that throwaways are 8.84% of pressured dropbacks on the new count (the row rule, ADR:4222 item 6: step 10's fits read the new count), on the generated league's seed set 1, by halving on -40 to 25, at most 8 plays, from a clean tree, and written once to `reports/adr-089-judgment.fit.json`, committed before any arm. The filed dial names two targets; one setting can hit one, so 3.54% of all dropbacks is graded (R51), and clean throwaways (1.25%) stay its falsifier. b stays at its provisional 5 until step 10. A target outside the range is reported as a bound reached, never widened.",
+          "R49": "M.17: R49 (P2S). As filed (K3-06, D5): P2S is never graded and is shown against 22.02 and 15.46 in every arm. Spreads and differences of P2S are graded where filed (`acc.qbSpread`, `acc.thirdDown`), and the Pocket Feel probe below reads a difference.",
+          "R50": "M.17: R50 (the arms and probes). Both leagues, both seed sets, at one commit, from a clean tree, cached by source fingerprint: Q0 `pocket-1.s7l`; Q1 the full build; Q2 Q1 without piece 1; Q3 Q1 without piece 3 (the clock's end as today); Q4 Q1 with today's appeal terms (decisionMaking/3, awareness/4) and the fitted base, the deadline still untied. Each keeps Q1's fitted base. Probes on Q1: every quarterback's Pocket Feel at 50, then 90 (P50, P90), and his Decision Making at 50, then 90 (D50, D90), nothing else changed. R-1: the golden 50 a league under Q0 to Q4 in two processes, byte-identical, before the grade; `POCKET_1_S7J_PINS` are recorded on Q1, with the fitted base, before the grade. The records `reports/adr-089-judgment.md` and `.json` are final once written. Calibration files R45 to R51 as AM-27 before any arm, and the grade reads them from it.",
+          "R51": "M.17: R51 (the predictions). Graded on the generated league, seed set 1, with set 2 beside under the verdict words of AM-11 (PASS, FAIL, split); the flat league shown: 1. thrown away when pressured (new count): 7.0 to 10.5 on seed set 2 (set 1 is the fit's); 2. throwaways per 100 dropbacks: 2.5 to 4.5 (guess); 3. throwaways per 100 clean dropbacks, new count: at most 2.5 (the acceptance band; the acceptance row itself stays as filed); 4. P90 against P50: sacked when pressured at least 3 points lower; 5. D90 against D50: thrown away when pressured at least 3 points higher; 6. the QB-season spread of sacked when pressured, luck taken out: 2.5 to 4.5 (`acc.qbSpread`'s band); 7. the QB-season spread of thrown away when pressured, luck taken out: 1.2 to 3.6 (guess: half to 1.5 times the real 2.4); 8. interceptions per attempt: not above Q0's by more than two independent-arm SEs, each league; 9. sacks per 100 dropbacks: above Q0's by more than two SEs (shown: 4.5 to 7.5, a guess). Shown, never graded: sacked when pressured (17 to 24, a guess) against 22.02 and 15.46; sacks as a share of sacks plus throwaways when pressured (60 to 78, a guess; with throwaways fitted it stands in for P2S, so it is not graded); the pressured share (25 to 31, a guess); scrambles when pressured (3 to 7, a guess); the two habits' link across quarterbacks (real -0.02, today +0.26); sacks at the play's horizon (a quarterback who holds until the play's end); time to throw, completions, the s6 and s7 rows on their own counts, and every acceptance row."
+        },
+        "build": {
+          "name": "pocket-1.s7j",
+          "tree": "pocket-1.s7l",
+          "judgment": {
+            "feel": {
+              "center": 60,
+              "divisor": 2.5
+            },
+            "throwaway": {
+              "base": "fitted",
+              "terms": "JUDGMENT"
+            },
+            "holdAtClockEnd": true
+          }
+        },
+        "arms": [
+          {
+            "id": "Q0",
+            "what": "pocket-1.s7l as named",
+            "judgment": null
+          },
+          {
+            "id": "Q1",
+            "what": "pocket-1.s7l's tree with the whole judgment block; pocket-1.s7j once named",
+            "judgment": {
+              "feel": {
+                "center": 60,
+                "divisor": 2.5
+              },
+              "throwaway": {
+                "base": "fitted",
+                "terms": "JUDGMENT"
+              },
+              "holdAtClockEnd": true
+            }
+          },
+          {
+            "id": "Q2",
+            "what": "Q1 without piece 1 (feel)",
+            "judgment": {
+              "throwaway": {
+                "base": "fitted",
+                "terms": "JUDGMENT"
+              },
+              "holdAtClockEnd": true
+            }
+          },
+          {
+            "id": "Q3",
+            "what": "Q1 without piece 3 (the clock's end as today)",
+            "judgment": {
+              "feel": {
+                "center": 60,
+                "divisor": 2.5
+              },
+              "throwaway": {
+                "base": "fitted",
+                "terms": "JUDGMENT"
+              }
+            }
+          },
+          {
+            "id": "Q4",
+            "what": "Q1 with today's appeal terms and the fitted base, the deadline still untied",
+            "judgment": {
+              "feel": {
+                "center": 60,
+                "divisor": 2.5
+              },
+              "throwaway": {
+                "base": "fitted",
+                "terms": "TODAYS"
+              },
+              "holdAtClockEnd": true
+            }
+          },
+          {
+            "id": "P50",
+            "what": "Q1 with every quarterback's pocketFeel set to 50 (every player listed at QB on every roster)",
+            "judgment": {
+              "feel": {
+                "center": 60,
+                "divisor": 2.5
+              },
+              "throwaway": {
+                "base": "fitted",
+                "terms": "JUDGMENT"
+              },
+              "holdAtClockEnd": true
+            },
+            "ratings": {
+              "role": "ALL_QB",
+              "attr": "pocketFeel",
+              "value": 50
+            }
+          },
+          {
+            "id": "P90",
+            "what": "Q1 with every quarterback's pocketFeel set to 90 (every player listed at QB on every roster)",
+            "judgment": {
+              "feel": {
+                "center": 60,
+                "divisor": 2.5
+              },
+              "throwaway": {
+                "base": "fitted",
+                "terms": "JUDGMENT"
+              },
+              "holdAtClockEnd": true
+            },
+            "ratings": {
+              "role": "ALL_QB",
+              "attr": "pocketFeel",
+              "value": 90
+            }
+          },
+          {
+            "id": "D50",
+            "what": "Q1 with every quarterback's decisionMaking set to 50 (every player listed at QB on every roster)",
+            "judgment": {
+              "feel": {
+                "center": 60,
+                "divisor": 2.5
+              },
+              "throwaway": {
+                "base": "fitted",
+                "terms": "JUDGMENT"
+              },
+              "holdAtClockEnd": true
+            },
+            "ratings": {
+              "role": "ALL_QB",
+              "attr": "decisionMaking",
+              "value": 50
+            }
+          },
+          {
+            "id": "D90",
+            "what": "Q1 with every quarterback's decisionMaking set to 90 (every player listed at QB on every roster)",
+            "judgment": {
+              "feel": {
+                "center": 60,
+                "divisor": 2.5
+              },
+              "throwaway": {
+                "base": "fitted",
+                "terms": "JUDGMENT"
+              },
+              "holdAtClockEnd": true
+            },
+            "ratings": {
+              "role": "ALL_QB",
+              "attr": "decisionMaking",
+              "value": 90
+            }
+          }
+        ],
+        "play": "Every arm on both leagues (the flat league's 496 games and the generated league's 272) and both seed sets, at one commit, from a clean tree, cached by source fingerprint.",
+        "fit": {
+          "record": "reports/adr-089-judgment.fit.json",
+          "arm": "Q1",
+          "league": "gen",
+          "seedSet": 1,
+          "metric": "thrownPerPressured",
+          "target": 8.84,
+          "lo": -40,
+          "hi": 25,
+          "maxPlays": 8,
+          "minBracket": 1,
+          "rule": "CHOSEN, the tuning round's F0 halving: the base halves on lo to hi (throwaways rise with it) until the bracket is minBracket or less or maxPlays are played; when every play landed on one side, the end that side points to is played too (within maxPlays): still under the target at hi, or at or over it at lo, is a bound reached, reported and never widened. The fitted base is the played one whose rate is nearest the target (a tie to the lower base). Written once.",
+          "runFirst": "A baseline quarterback (every rating 70) ranks RUN first at the pursuit deadline exactly while the fitted base is below RUN's 26; the record says whether he does (s10.dial.runFirst)."
+        },
+        "r1": "The golden 50 games a league under Q0 to Q4 with no cache, Q1 as the named build pocket-1.s7j, in two processes, byte-identical; POCKET_1_S7J_PINS are recorded on Q1 from it before the grade.",
+        "readers": {
+          "pressured": "CHOSEN per the row rule (ADR:4222 item 6): every pressured rate reads the new count's pressured dropbacks (AM-18 newCount).",
+          "sacks": "A sack is the dropback reader's (a failed scramble the marker scores as a sack included). Sacks per 100 dropbacks is over every dropback.",
+          "attempts": "CHOSEN: a pass attempt is a dropback with a throw or a throwaway; interceptions per attempt and completions are over it.",
+          "standardErrors": "A share's SE is binomial; a difference's SE is the root of the two arms' squared SEs (independent arms).",
+          "spread": "CHOSEN per acc.qbSpread's reader: the quarterback-seasons of one league and seed set with 300 or more dropbacks; observed variance of their rates (over pressured dropbacks) less the mean binomial noise at the pooled rate, square root, in points (floored at 0).",
+          "link": "CHOSEN: over the same quarterback-seasons, the covariance of the two rates plus the mean of p x q / n (the pooled sacked and thrown-away rates, two outcomes of the same pressured dropbacks), over the root of the two noise-free variances; n/a when either is not above 0.",
+          "horizonSacks": "CHOSEN: a sack with no scramble run, no throw, no throwaway, no arrival_contest banded RUSHER_SACKS and no sacking scramble band: the pocket held until the play's end."
+        },
+        "predictions": [
+          {
+            "id": "J1",
+            "what": "thrown away when pressured, percent of pressured dropbacks on the new count; set 1 is the fit's and is shown",
+            "metric": "thrownPerPressured",
+            "arm": "Q1",
+            "against": null,
+            "gradedSet": 2,
+            "besideSet": null,
+            "leagues": [
+              "gen"
+            ],
+            "lo": 7.0,
+            "hi": 10.5,
+            "atLeastLower": null,
+            "atLeastHigher": null,
+            "rule": "BAND"
+          },
+          {
+            "id": "J2",
+            "what": "throwaways per 100 dropbacks",
+            "metric": "throwawaysPer100",
+            "arm": "Q1",
+            "against": null,
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen"
+            ],
+            "lo": 2.5,
+            "hi": 4.5,
+            "atLeastLower": null,
+            "atLeastHigher": null,
+            "rule": "BAND"
+          },
+          {
+            "id": "J3",
+            "what": "throwaways per 100 clean dropbacks on the new count",
+            "metric": "throwawaysPer100Clean",
+            "arm": "Q1",
+            "against": null,
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen"
+            ],
+            "lo": null,
+            "hi": 2.5,
+            "atLeastLower": null,
+            "atLeastHigher": null,
+            "rule": "BAND"
+          },
+          {
+            "id": "J4",
+            "what": "sacked when pressured, P90 at least 3 points under P50",
+            "metric": "sackedPerPressured",
+            "arm": "P90",
+            "against": "P50",
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen"
+            ],
+            "lo": null,
+            "hi": null,
+            "atLeastLower": 3,
+            "atLeastHigher": null,
+            "rule": "LOWER_BY"
+          },
+          {
+            "id": "J5",
+            "what": "thrown away when pressured, D90 at least 3 points over D50",
+            "metric": "thrownPerPressured",
+            "arm": "D90",
+            "against": "D50",
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen"
+            ],
+            "lo": null,
+            "hi": null,
+            "atLeastLower": null,
+            "atLeastHigher": 3,
+            "rule": "HIGHER_BY"
+          },
+          {
+            "id": "J6",
+            "what": "QB-season spread of sacked when pressured, luck taken out, points",
+            "metric": "spreadSacked",
+            "arm": "Q1",
+            "against": null,
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen"
+            ],
+            "lo": 2.5,
+            "hi": 4.5,
+            "atLeastLower": null,
+            "atLeastHigher": null,
+            "rule": "BAND"
+          },
+          {
+            "id": "J7",
+            "what": "QB-season spread of thrown away when pressured, luck taken out, points",
+            "metric": "spreadThrown",
+            "arm": "Q1",
+            "against": null,
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen"
+            ],
+            "lo": 1.2,
+            "hi": 3.6,
+            "atLeastLower": null,
+            "atLeastHigher": null,
+            "rule": "BAND"
+          },
+          {
+            "id": "J8",
+            "what": "interceptions per attempt not above Q0's by more than two independent-arm standard errors, each league",
+            "metric": "intPerAttempt",
+            "arm": "Q1",
+            "against": "Q0",
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen",
+              "flat"
+            ],
+            "lo": null,
+            "hi": null,
+            "atLeastLower": null,
+            "atLeastHigher": null,
+            "rule": "NOT_ABOVE_2SE"
+          },
+          {
+            "id": "J9",
+            "what": "sacks per 100 dropbacks above Q0's by more than two independent-arm standard errors",
+            "metric": "sacksPer100",
+            "arm": "Q1",
+            "against": "Q0",
+            "gradedSet": 1,
+            "besideSet": 2,
+            "leagues": [
+              "gen"
+            ],
+            "lo": null,
+            "hi": null,
+            "atLeastLower": null,
+            "atLeastHigher": null,
+            "rule": "ABOVE_2SE"
+          }
+        ],
+        "verdicts": "AM-11's words. A graded prediction reads PASS or FAIL on its graded seed set; with a set beside, PASS (split) or FAIL (split) when the set beside reads the other way. J1 reads seed set 2 alone. J8 is graded on each league. The flat league is shown for the rest. A graded miss goes to the owner by name before anything else changes (R52).",
+        "shown": [
+          "sacked when pressured, against 22.02 and 15.46 (P2S, never graded)",
+          "sacks as a share of sacks plus throwaways when pressured (real 71)",
+          "the pressured share (real about 31)",
+          "scrambles when pressured (real 7.89)",
+          "the two habits' link across quarterback-seasons (real -0.02)",
+          "sacks at the play's horizon",
+          "time to throw",
+          "completions",
+          "the s6 and s7 rows on their own counts",
+          "every acceptance row",
+          "Q2, Q3 and Q4 each against Q1 (each piece out)",
+          "the probes' differences with their standard errors"
+        ],
+        "records": [
+          "reports/adr-089-judgment.md",
+          "reports/adr-089-judgment.json"
+        ],
+        "recordsRule": "Final once written: the grade refuses while either exists. It writes nothing while a stream check of any arm holds a fault (CHOSEN)."
+      }
     }
   ]
 }

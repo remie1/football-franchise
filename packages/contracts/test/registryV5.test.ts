@@ -33,6 +33,13 @@ describe("registry v5: pocket feel", () => {
     expect([...d!.positionGroups].sort()).toEqual(["DB", "DL", "FB", "LB", "OL", "QB", "RB", "ST", "TE", "WR"]);
   });
 
+  it("its description names its three uses: his clock, the tackle box and slipping a rusher who reaches him (ADR-089 P19, P19r, P32)", () => {
+    const text = ATTRIBUTE_REGISTRY_V1.attributes["pocketFeel"]!.description;
+    expect(text).toContain("how long a spotted rusher needs to reach him");
+    expect(text).toContain("whether he is outside the tackle box");
+    expect(text).toContain("how well he slips a rusher who reaches him");
+  });
+
   it("comes right after discipline, so every earlier rating keeps its place", () => {
     const ids = Object.keys(ATTRIBUTE_REGISTRY_V1.attributes);
     expect(ids.indexOf("pocketFeel")).toBe(ids.indexOf("discipline") + 1);

@@ -106,6 +106,8 @@ export interface PocketMovementArgs {
    * every rule set but that leaf leaves it, `pocketMovement.appeal.standIn` as today.
    */
   readonly standIn?: AppealSpec;
+  /** ADR-089 M.17 (R45): THROWAWAY's appeal when the caller states it (the judgment's). Left out, `pocketMovement.appeal.throwaway`. */
+  readonly throwaway?: AppealSpec;
   /** ADR-089 distance build (P28b): the felt men of the tick's blocks, joining the urgency (see `rankResponses`). */
   readonly felt?: readonly ArrivalClock[];
   /** ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. */
@@ -214,6 +216,8 @@ export function rankResponses(args: {
   readonly urgency?: number;
   /** ADR-089 step 7 (plan §2.8): STAND_IN's appeal when the caller states it (the `signs` leaf's); left out, today's. */
   readonly standIn?: AppealSpec;
+  /** ADR-089 M.17 (R45): THROWAWAY's appeal when the caller states it (the judgment's); left out, today's. */
+  readonly throwaway?: AppealSpec;
   /** ADR-089 distance build (P28b): the felt men of the tick's blocks; their times join the threats' in the urgency. Left out, today's. */
   readonly felt?: readonly ArrivalClock[];
   /** ADR-089 distance build (P28b, design 3.5): a felt man in front shuts the climb lane. Left out, today's. */
@@ -231,7 +235,8 @@ export function rankResponses(args: {
     if (response === "STEP_UP" && !canClimb) continue;
     if (response === "THROWAWAY" && !args.throwawayAvailable) continue;
     if (response === "ESCAPE" && args.escapeAvailable === false) continue;
-    const spec: AppealSpec = response === "STAND_IN" && args.standIn !== undefined ? args.standIn : t.appeal[key];
+    const stated = response === "STAND_IN" ? args.standIn : response === "THROWAWAY" ? args.throwaway : undefined;
+    const spec: AppealSpec = stated ?? t.appeal[key];
     let appeal = appealFrom(tunables, args.qb, spec, urgency);
     // The bonus that makes interior pressure hurt: with the climb lane gone,
     // leaving is the only way to buy space, so a mobile QB reaches for it.

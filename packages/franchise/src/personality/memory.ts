@@ -110,6 +110,26 @@ export interface PersonalityMemory {
    * season) it began in; `public` once the league knew. That team reads him lower for `REHAB.read.seasons` seasons more.
    */
   rifts?: Record<string, RiftMemory>;
+  /**
+   * ADR-105 §7 (its build step 5): present when football identity and mood weigh in who retires, and men are heard
+   * thinking about it (`personalitySteps({ retirement: true })`), so a save carries on under the same rule. Absent:
+   * today's.
+   */
+  retirementWatch?: true;
+  /** ADR-105 §7: each man heard thinking about retiring, by player id, until he decides (absent or empty = none). */
+  watches?: Record<string, WatchMemory>;
+  /** ADR-105 §7: the men their team talked round, by player id: camp is lighter for them on that team. */
+  rest?: Record<string, { team: string }>;
+}
+
+/** ADR-105 §7: one man heard thinking about retiring (the stance `RETIREMENT_WATCH`). */
+export interface WatchMemory {
+  /** His team the day it was heard, by id: the one that answers him. */
+  team: string;
+  /** His team's answer: it sat down with him and offered him rest, or it plans for his exit. */
+  answer: "TALK" | "WAIT";
+  /** What his team's talk takes off his log-odds of stopping (absent: no talk). */
+  stays?: number;
 }
 
 /** ADR-105 §6: a rehab rift, as his team remembers it. */

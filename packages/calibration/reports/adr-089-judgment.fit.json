@@ -1,0 +1,109 @@
+{
+  "format": "adr-089-judgment-fit/v1",
+  "entry": "AM-27",
+  "filedDigest": "fnv1a:9a1c90e9",
+  "amendments": "fnv1a:0d711e0f",
+  "fingerprint": "3ec2d8dad85a684e",
+  "commit": "891e1ae58288bd842570fb52980b8d615708cb06",
+  "at": {
+    "arm": "Q1",
+    "league": "gen",
+    "seedSet": 1
+  },
+  "target": 8.84,
+  "bounds": {
+    "lo": -40,
+    "hi": 25
+  },
+  "steps": [
+    {
+      "k": 1,
+      "base": -7.5,
+      "rate": 8.017727639000805,
+      "pressuredThrowaways": 597,
+      "pressured": 7446,
+      "throwaways": 677,
+      "dropbacks": 27285,
+      "overlayDigest": "fnv1a:771122d0",
+      "tunablesDigest": "fnv1a:d9cc34dc"
+    },
+    {
+      "k": 2,
+      "base": 8.75,
+      "rate": 15.483273833135,
+      "pressuredThrowaways": 1171,
+      "pressured": 7563,
+      "throwaways": 1374,
+      "dropbacks": 27973,
+      "overlayDigest": "fnv1a:af98edc5",
+      "tunablesDigest": "fnv1a:d5611c10"
+    },
+    {
+      "k": 3,
+      "base": 0.625,
+      "rate": 10.025465755260688,
+      "pressuredThrowaways": 748,
+      "pressured": 7461,
+      "throwaways": 842,
+      "dropbacks": 27409,
+      "overlayDigest": "fnv1a:4329e1b2",
+      "tunablesDigest": "fnv1a:63c2047c"
+    },
+    {
+      "k": 4,
+      "base": -3.4375,
+      "rate": 8.26824670078104,
+      "pressuredThrowaways": 614,
+      "pressured": 7426,
+      "throwaways": 697,
+      "dropbacks": 27281,
+      "overlayDigest": "fnv1a:9ade15a8",
+      "tunablesDigest": "fnv1a:d181a05a"
+    },
+    {
+      "k": 5,
+      "base": -1.40625,
+      "rate": 8.798600834118123,
+      "pressuredThrowaways": 654,
+      "pressured": 7433,
+      "throwaways": 745,
+      "dropbacks": 27293,
+      "overlayDigest": "fnv1a:17417696",
+      "tunablesDigest": "fnv1a:5ce91261"
+    },
+    {
+      "k": 6,
+      "base": -0.390625,
+      "rate": 9.244826659500134,
+      "pressuredThrowaways": 688,
+      "pressured": 7442,
+      "throwaways": 781,
+      "dropbacks": 27320,
+      "overlayDigest": "fnv1a:f9e53a0b",
+      "tunablesDigest": "fnv1a:6bd7b8fa"
+    },
+    {
+      "k": 7,
+      "base": -0.898438,
+      "rate": 9.244826659500134,
+      "pressuredThrowaways": 688,
+      "pressured": 7442,
+      "throwaways": 781,
+      "dropbacks": 27320,
+      "overlayDigest": "fnv1a:6330197a",
+      "tunablesDigest": "fnv1a:9bf634f8"
+    }
+  ],
+  "fitted": {
+    "base": -1.40625,
+    "step": 5,
+    "rate": 8.798600834118123,
+    "gap": -0.041399
+  },
+  "boundReached": null,
+  "runFirst": {
+    "runBase": 26,
+    "throwawayBase": -1.40625,
+    "runRanksFirst": true
+  }
+}

@@ -90,6 +90,24 @@ export function appealOf(tunables: Tunables, spec: AppealSpecLike, ratingOf: Rat
   return spec.base + terms + spec.perUrgencyStep * urgency;
 }
 
+/**
+ * ADR-089 M.17 R45 and R46: the judgment's own throwaway terms, `round((decisionMaking - 70) / 2)` with no awareness, restated
+ * from the engine's `JUDGMENT_THROWAWAY_TERMS` (off the barrel; a test holds the two equal by reading its source).
+ */
+export const JUDGED_THROWAWAY_TERMS = Object.freeze([Object.freeze({ attr: "decisionMaking", divisor: 2 } as const)]);
+
+/**
+ * The throwaway's appeal as the tree gives it: today's `pocketMovement.appeal.throwaway`, or under `pocket.judgment.throwaway`
+ * the judged one (`engine/src/sim/judgment.ts`'s `judgmentThrowawayAppeal`, restated): its base, the judged terms or
+ * today's, and today's urgency slope. RUN's base at the pursuit deadline stays today's (the deadline untied, R46).
+ */
+export function throwawaySpecOf(tunables: Tunables): AppealSpecLike {
+  const todays = tunables.pocketMovement.appeal.throwaway;
+  const judged = tunables.pocket.judgment?.throwaway;
+  if (judged === undefined) return todays;
+  return { base: judged.base, terms: judged.terms === "JUDGMENT" ? JUDGED_THROWAWAY_TERMS : todays.terms, perUrgencyStep: todays.perUrgencyStep };
+}
+
 export interface RankedResponse {
   readonly response: PocketResponse;
   readonly appeal: number;
@@ -117,7 +135,7 @@ export function rankedResponsesOf(tunables: Tunables, f: PoolFacts): { readonly 
     if (response === "STEP_UP" && !canClimb) continue;
     if (response === "THROWAWAY" && !f.throwawayAvailable) continue;
     if (response === "ESCAPE" && f.escapeAvailable === false) continue;
-    let appeal = appealOf(tunables, t.appeal[key], f.ratingOf, urgency);
+    let appeal = appealOf(tunables, key === "throwaway" ? throwawaySpecOf(tunables) : t.appeal[key], f.ratingOf, urgency);
     if (response === "ESCAPE" && !canClimb) appeal += t.appeal.escape.noClimbLaneBonus;
     scored.push({ response, appeal });
   }
@@ -225,7 +243,7 @@ export function priceContact(tunables: Tunables, ratingOf: RatingOf, offered: bo
   const urgency = urgencyOf(tunables, 0);
   const a = tunables.pocketMovement.appeal;
   const fightAppeal = appealOf(tunables, a.standIn, ratingOf, urgency);
-  const throwawayAppeal = appealOf(tunables, a.throwaway, ratingOf, urgency);
+  const throwawayAppeal = appealOf(tunables, throwawaySpecOf(tunables), ratingOf, urgency);
   const pool: RankedResponse[] = [{ response: "STAND_IN", appeal: fightAppeal }];
   if (offered) pool.push({ response: "THROWAWAY", appeal: throwawayAppeal });
   const ranked = [...pool].sort((x, y) => y.appeal - x.appeal);

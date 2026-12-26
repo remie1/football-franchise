@@ -132,8 +132,10 @@ export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
     // spotted needs to reach him (his clock).
     // ADR-089 P19r: it also carries his feel for whether he is outside the tackle box at the
     // hemmed-in pick (the owner's One rating answer, ADR-089 step 7).
+    // ADR-089 P32: from `pocket-1.s7j` it also counts when a rusher reaches him, in the contest,
+    // the second arrival and the dodge (P31's arrival_contest text).
     // `introducedIn` is the schema version that added it (contracts.md §2): 5, not the helper's 1.
-    { ...A("pocketFeel","Pocket Feel",ALL,"mental","Judges how long a spotted rusher needs to reach him, and whether he is outside the tackle box (ADR-089)"), introducedIn: 5 },
+    { ...A("pocketFeel","Pocket Feel",ALL,"mental","Judges how long a spotted rusher needs to reach him, whether he is outside the tackle box, and how well he slips a rusher who reaches him (ADR-089)"), introducedIn: 5 },
     // ADR-102 P1 (player personality, first part): three parts of his personality sheet, fixed for
     // life like volatility and discipline. Appended after pocketFeel, so every rating keeps its place.
     // `introducedIn` is the schema version that added them (contracts.md §2): 6, not the helper's 1.

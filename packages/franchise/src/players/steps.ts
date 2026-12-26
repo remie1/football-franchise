@@ -47,6 +47,7 @@ import { PRACTICE_PHASES, developmentWeek } from "./development.js";
 import { reportedMen, returnDidNotReport } from "../personality/didNotReport.js";
 import { campStanceWeek, offChartForStances } from "../personality/stances.js";
 import { promisedPlayingTime } from "../personality/requests.js";
+import { restShare, stopPushes } from "../personality/watch.js";
 import { durabilityPerPointRule, gameInjuries, healWeek, isAvailable, weekInjuries } from "./injuries.js";
 import { addToInjuryRecord, keepInjuryRecordRule } from "./injuryRecord.js";
 import { INJURY_RATES } from "./injuryTables.js";
@@ -301,7 +302,9 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
     const stance = campStanceWeek(people.playerMemory?.personality, String(p.bio.id), String(p.teamId), ctx.day, ctx.rules);
     const withTeam = stance?.away !== true && playing.has(String(p.teamId)) && PRACTICE_PHASES.has(phase);
     const hurt = p.condition.injury;
-    const practiced = !withTeam || stance !== undefined ? 0 : !hurt ? 1 : hurt.playable ? 0.5 : 0;
+    // ADR-105 §7: a man his team talked out of retiring practices less in camp (none without the retirement watch).
+    const practiced = !withTeam || stance !== undefined ? 0
+      : (!hurt ? 1 : hurt.playable ? 0.5 : 0) * restShare(people.playerMemory?.personality, String(p.bio.id), String(p.teamId), ctx.day);
     const mine = byPlayer.get(String(p.bio.id)) ?? [];
     const side = spots === undefined ? sideOf(p.bio.position) : weekSide(spots.get(String(p.teamId))?.get(String(p.bio.id)), mine);
     const ownSnaps = side === undefined ? 0 : mine.reduce((n, r) => n + r.snaps[side], 0);
@@ -762,9 +765,12 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
     run: (people, ctx) => {
       const timing = ownMoment(ctx.day);
       if (timing === undefined) return undefined;
+      // ADR-105 §7: who stops leans on his football identity and his mood, and on a retirement watch (none without it).
+      const push = stopPushes(people);
       const r = ownRetirements({
         people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
         ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}), ...(dealRates ? { dealRates: true } : {}),
+        ...(push ? { push } : {}),
       });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },

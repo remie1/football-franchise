@@ -1,17 +1,17 @@
 /**
- * ADR-089 plan step 3: THE pocket-1.s6l AND pocket-1.s7l STREAM PINS (`src/pocket/namedPins.ts`).
+ * ADR-089 plan step 3: THE pocket-1.s6l, pocket-1.s7l AND pocket-1.s7j STREAM PINS (`src/pocket/namedPins.ts`).
  *
  * In the suite: the first 10 golden games a league under each name's bundle, folded with nothing stripped, against
  * `first10`. Under `FF_POCKET_ON=1`: all 50 games, against the 50-game folds too. Also: the pinned stamp is the
- * bundle this build makes, and no fold is shared between the two names or with the s5a, s5b or s6 pins.
+ * bundle this build makes, and no fold is shared between the three names or with the s5a, s5b or s6 pins.
  */
 import { describe, expect, it } from "vitest";
 import { stableDigest } from "../src/harness/digest.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES, type GoldenLeague } from "../src/pocket/golden.js";
 import { NAMED_BUILDS } from "../src/pocket/namedDigests.js";
-import { POCKET_1_NAMED_PIN_STRIP, POCKET_1_NAMED_PINS_MEASURED_AT, POCKET_1_S6L_PINS, POCKET_1_S7L_PINS } from "../src/pocket/namedPins.js";
-import { POCKET_1_S6L_DIGEST, POCKET_1_S6L_RULES, POCKET_1_S7L_DIGEST, POCKET_1_S7L_RULES, rulesTunables } from "../src/pocket/rules.js";
+import { POCKET_1_NAMED_PIN_STRIP, POCKET_1_NAMED_PINS_MEASURED_AT, POCKET_1_S6L_PINS, POCKET_1_S7J_PINS, POCKET_1_S7J_PINS_MEASURED_AT, POCKET_1_S7L_PINS } from "../src/pocket/namedPins.js";
+import { POCKET_1_S6L_DIGEST, POCKET_1_S6L_RULES, POCKET_1_S7J_DIGEST, POCKET_1_S7J_RULES, POCKET_1_S7L_DIGEST, POCKET_1_S7L_RULES, rulesTunables } from "../src/pocket/rules.js";
 import type { S1PinFolds, S1PinLeague } from "../src/pocket/s1Pins.js";
 import { POCKET_1_S5A_PINS } from "../src/pocket/s5Pins.js";
 import { POCKET_1_S5B_PINS } from "../src/pocket/s5bPins.js";
@@ -21,8 +21,10 @@ import { STEP1_CALLER } from "../src/pocket/step1.js";
 const ON = process.env["FF_POCKET_ON"] === "1";
 const FIRST = ON ? 50 : 10;
 const NAMED = [
-  { name: POCKET_1_S6L_RULES, pins: POCKET_1_S6L_PINS, digest: POCKET_1_S6L_DIGEST },
-  { name: POCKET_1_S7L_RULES, pins: POCKET_1_S7L_PINS, digest: POCKET_1_S7L_DIGEST },
+  { name: POCKET_1_S6L_RULES, pins: POCKET_1_S6L_PINS, digest: POCKET_1_S6L_DIGEST, measuredAt: POCKET_1_NAMED_PINS_MEASURED_AT, arm: NAMED_BUILDS[0]!.arm },
+  { name: POCKET_1_S7L_RULES, pins: POCKET_1_S7L_PINS, digest: POCKET_1_S7L_DIGEST, measuredAt: POCKET_1_NAMED_PINS_MEASURED_AT, arm: NAMED_BUILDS[1]!.arm },
+  // Its harness arm is the judgment's Q1 (`pocket -- --judgment --digests`), not one of `--named`'s.
+  { name: POCKET_1_S7J_RULES, pins: POCKET_1_S7J_PINS, digest: POCKET_1_S7J_DIGEST, measuredAt: POCKET_1_S7J_PINS_MEASURED_AT, arm: "Q1" },
 ] as const;
 
 function playFolds(name: (typeof NAMED)[number]["name"], league: GoldenLeague, first: number): { first10: S1PinFolds; all: S1PinFolds } {
@@ -39,10 +41,10 @@ function playFolds(name: (typeof NAMED)[number]["name"], league: GoldenLeague, f
 }
 
 describe("ADR-089 plan step 3: the named 6-second builds' stream pins", () => {
-  it.each(NAMED)("$name's pins are of the bundle this build makes, under its recorded digest", ({ name, pins, digest }) => {
-    expect([pins.rules, pins.caller, pins.measuredAt]).toEqual([name, STEP1_CALLER, POCKET_1_NAMED_PINS_MEASURED_AT]);
+  it.each(NAMED)("$name's pins are of the bundle this build makes, under its recorded digest", ({ name, pins, digest, measuredAt, arm }) => {
+    expect([pins.rules, pins.caller, pins.measuredAt]).toEqual([name, STEP1_CALLER, measuredAt]);
     expect(POCKET_1_NAMED_PIN_STRIP).toEqual([]);
-    expect(pins.stamp).toEqual({ harnessArm: NAMED_BUILDS.find((b) => b.rules === name)!.arm, overlayDigest: digest, tunablesDigest: stableDigest(rulesTunables(name)) });
+    expect(pins.stamp).toEqual({ harnessArm: arm, overlayDigest: digest, tunablesDigest: stableDigest(rulesTunables(name)) });
   });
 
   it("share no fold with each other or with the s5a, s5b or s6 pins", () => {

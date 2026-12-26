@@ -4064,6 +4064,44 @@ export interface FeelTunables {
 }
 
 /**
+ * ADR-089 M.17, the quarterback's judgment (`pocket.judgment`; readings R45 to R47; `pocket-1` only,
+ * absent from DEFAULT_TUNABLES). Three pieces, each on by its own leaf and off without it.
+ */
+export interface JudgmentFeelTunables {
+  /** P31's center c (60 in `pocket-1.s7j`): the pocketFeel rating that moves nothing. */
+  readonly center: number;
+  /** P31's divisor d (2.5 in `pocket-1.s7j`): the contest's and second arrival's term is round((pocketFeel - c) / d). */
+  readonly divisor: number;
+}
+
+/** `JUDGMENT`: `JUDGMENT_THROWAWAY_TERMS`. `TODAYS`: the terms of `pocketMovement.appeal.throwaway` (R50's arm Q4). */
+export type JudgmentTerms = "JUDGMENT" | "TODAYS";
+
+export interface JudgmentThrowawayTunables {
+  /** R48's fitted base, any finite number. */
+  readonly base: number;
+  readonly terms: JudgmentTerms;
+}
+
+export interface JudgmentTunables {
+  /** R45 piece 1 (P31): pocketFeel in the contest, the second arrival and the dodge. */
+  readonly feel?: JudgmentFeelTunables;
+  /** R45 piece 2 and R46: the throwaway appeal at the alarm, must act, the contact choice and the deadline. */
+  readonly throwaway?: JudgmentThrowawayTunables;
+  /** R47: where a CLOCK_EXPIRED throwaway is written, he holds. */
+  readonly holdAtClockEnd?: boolean;
+}
+
+/**
+ * ADR-089 M.17 R45: the judgment's own throwaway terms, round((decisionMaking - 70) / 2) against
+ * `pocketMovement.appealBaseline`, with no awareness term. The urgency slope stays
+ * `pocketMovement.appeal.throwaway.perUrgencyStep` (8).
+ */
+export const JUDGMENT_THROWAWAY_TERMS: readonly { readonly attr: "decisionMaking"; readonly divisor: number }[] = Object.freeze([
+  Object.freeze({ attr: "decisionMaking", divisor: 2 } as const),
+]);
+
+/**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
@@ -4092,6 +4130,8 @@ export type Tunables = typeof TUNABLES & {
     readonly feel?: FeelTunables;
     /** ADR-089 distance build, D1 and D2: the places (shape L only; absent from every earlier bundle). */
     readonly places?: PlacesTunables;
+    /** ADR-089 M.17: the quarterback's judgment (on `pocket-1.s7l`'s tree only; absent from every earlier bundle). */
+    readonly judgment?: JudgmentTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
 };

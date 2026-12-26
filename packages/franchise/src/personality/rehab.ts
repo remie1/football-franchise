@@ -8,8 +8,8 @@
  *                        timing over the team's (his body control), the unhappier he is, and when he doubts the
  *                        diagnosis (`doubtChance`); less with a loyalty bond. Otherwise his own people work beside
  *                        the team's doctors (a shared plan, `sharedChance`), or he takes the doctors' plan. Those two
- *                        are quiet: no stance and no event. A man in a camp stance, or with a trade request
- *                        standing, takes no second stance (§3).
+ *                        are quiet: no stance and no event. A man in a camp stance, with a trade request
+ *                        standing or thinking about retiring takes no second stance (§3).
  *   his team's answer    to his own way, the same day (COACH, `STANCE_ANSWERED`, decided by its computer staff until
  *                        the game host has the screens, §13): agree to his plan, which lifts his mood, or insist on
  *                        its doctors' (`agreeChance`: a head coach of a strong culture agrees more and an edgy one
@@ -45,6 +45,7 @@ import { emptyMemory } from "../players/types.js";
 import { rating } from "../staff/ratings.js";
 import { loyaltyBond, lostCoachWeeks } from "./bond.js";
 import { readBook, type Book } from "./book.js";
+import { watchOf } from "./leaving.js";
 import type { PersonalityMemory, RehabMemory } from "./memory.js";
 import { REHAB, WEEKLY_MOOD } from "./rates.js";
 import { requestOf } from "./requests.js";
@@ -259,7 +260,7 @@ function rehabDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePe
     const teamKey = String(team.id);
     const bodyControl = bodyControlOf(p);
     let own = false;
-    if (campStanceOf(memory, id, teamKey) === undefined && requestOf(memory, id, teamKey) === undefined) {
+    if (campStanceOf(memory, id, teamKey) === undefined && requestOf(memory, id, teamKey) === undefined && watchOf(memory, id, teamKey) === undefined) {
       const facilities = (readSheet(p, true).needs.facilities ?? 1) * stageWeight("facilities", p.bio.age);
       const again = (people.playerMemory?.injuries[id] ?? []).some((h) => h.kind === injury.kind && compareStamps(h.at, injury.since) < 0);
       const doubts = draw("doubt", id).next() < doubtChance({ facilities, again });

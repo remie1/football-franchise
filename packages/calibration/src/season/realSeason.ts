@@ -172,6 +172,12 @@ export interface PlayerSwitches extends AgingSwitches {
    * on the team's doctors'. Absent or false: none, as before.
    */
   readonly rehabPlans?: boolean;
+  /**
+   * ADR-105 step 5, with `personality` and `retirement: "choice"`: who stops leans on his football identity and his
+   * mood, as many as before, and men are heard thinking about retiring (franchise's `personality.retirement`, §7).
+   * Absent or false: none, as before.
+   */
+  readonly retirementWatch?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -500,6 +506,10 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.players?.tradeRequests === true) throw new Error("runRealSeason: trade requests need the trade market, which the cap check's walk plays");
   if (input.players?.rehabPlans === true && input.players.personality !== true) throw new Error("runRealSeason: rehab plans need personality (--personality)");
   if (input.players?.rehabPlans === true && input.players.injuries !== true) throw new Error("runRealSeason: rehab plans need the players' injuries (--injuries)");
+  if (input.players?.retirementWatch === true && input.players.personality !== true) throw new Error("runRealSeason: the retirement watch needs personality (--personality)");
+  if (input.players?.retirementWatch === true && input.players.retirement !== "choice") {
+    throw new Error("runRealSeason: the retirement watch needs players who retire by their own choice (--retirement choice, or --ability-rules)");
+  }
   let league: League = base;
   let rated: GeneratedLeague | StandInLeague | undefined;
   if (rosters === "generated") {
@@ -566,9 +576,12 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     ...(input.resume ? { resumeEvents: input.resume.events, stepsDoneThrough: input.resume.through } : {}),
     ...(input.mood ? { mood: {} } : {}),
     // ADR-102 step 3: the weekly mood and the locker room (and the sheets' other readers with them); ADR-105
-    // step 1: out of the season too, and step 4: rehab plans and rifts, when asked.
+    // step 1: out of the season too, step 4: rehab plans and rifts, and step 5: the retirement watch, when asked.
     ...(input.players?.personality === true ? {
-      personality: { ...(input.players.offseasonMood === true ? { offseason: true } : {}), ...(input.players.rehabPlans === true ? { rehab: true } : {}) },
+      personality: {
+        ...(input.players.offseasonMood === true ? { offseason: true } : {}), ...(input.players.rehabPlans === true ? { rehab: true } : {}),
+        ...(input.players.retirementWatch === true ? { retirement: true } : {}),
+      },
     } : {}),
   });
   return { league, rated, run };

@@ -104,7 +104,7 @@ describe("the rating override is pure and reaches exactly the men it names", () 
     for (const side of ["home", "away"] as const) {
       for (const id of Object.keys(snap[side].players).filter((p) => !reached.has(p))) expect(raised[side].players[id], id).toBe(snap[side].players[id]);
     }
-    expect(() => checkRatingOverride({ ...o, target: { kind: "ROLE", role: "OFFENSE" as never, side: "BOTH" } })).toThrow("no role OFFENSE (ALL, QB, EDGE, INTERIOR, RUSHER, DEFENSE)");
+    expect(() => checkRatingOverride({ ...o, target: { kind: "ROLE", role: "OFFENSE" as never, side: "BOTH" } })).toThrow("no role OFFENSE (ALL, QB, EDGE, INTERIOR, RUSHER, DEFENSE, ALL_QB)");
   });
 
   it("ADD reads through getAttr and setAttr clamps to the scale; later overrides see earlier ones", () => {
@@ -221,7 +221,7 @@ describe("the trait grant (ADR-089 step 7, plan §3.2 K1, §5.1: J24 gives every
     expect(isTraitGrant(mixed)).toBe(true);
     expect(() => checkPlayerOverride(mixed)).toThrow(/a trait grant names a trait and a target only, never a rating change/);
     expect(() => applyRatingOverrides(snap, [mixed])).toThrow(/never a rating change/);
-    expect(() => checkTraitGrant({ ...grant, target: { kind: "ROLE", role: "OFFENSE" as never, side: "BOTH" } })).toThrow("no role OFFENSE (ALL, QB, EDGE, INTERIOR, RUSHER, DEFENSE)");
+    expect(() => checkTraitGrant({ ...grant, target: { kind: "ROLE", role: "OFFENSE" as never, side: "BOTH" } })).toThrow("no role OFFENSE (ALL, QB, EDGE, INTERIOR, RUSHER, DEFENSE, ALL_QB)");
     expect(() => checkTraitGrant({ ...grant, target: { kind: "ROLE", role: "QB", side: "BOTH", slot: -1 } })).toThrow(/slot/);
     const end = String(snap.home.defense.edges[0]);
     const p = stateOf(snap, end);

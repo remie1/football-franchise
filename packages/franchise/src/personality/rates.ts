@@ -422,3 +422,45 @@ export const REHAB = {
   /** His team agreeing to his plan lifts his mood `agreed` points; giving in sours it `gaveIn`. */
   mood: { agreed: 10, gaveIn: 10 },
 } as const;
+
+/**
+ * ADR-105 §7 (build step 5): who stops, and the retirement watch, with `personalitySteps({ retirement: true })` on top of
+ * retiring by his own choice (`players/retirement.ts`). Every number is CHOSEN (provenance NONE). Who is heard, how many
+ * go and when they decide are sized on the stand-in league's walk (ADR-105 §19, step 5) against one real offseason's list
+ * of men heard weighing it (ADR-105's facts: 16 men, 13 of them 31 or older and 2 under 30, 11 of whom played on). The
+ * rest are guesses.
+ */
+export const RETIREMENT_WATCH = {
+  /**
+   * Who stops: at every own-choice moment his log-odds move by `identity` × (50 − football identity) / 50 + `mood` × his
+   * unhappiness (−mood / 100, when below 0), and one shift per age band and role holds each group's mean chance
+   * (`pushEach`), so as many men go as without it.
+   */
+  lean: { identity: 1.5, mood: 1 },
+  /**
+   * People hear a man weighing it with a chance `rate` × his own chance of going this year, never more than `most`:
+   * all of that at `asked.to` and older, down to `asked.least` of it at `asked.from` and younger (everybody asks a
+   * veteran about next year, and hardly anybody a young man, whose retirement comes as a surprise), and by his place in
+   * his position's talent: none of it at `standing.from`, all of it for the best (reporters ask about good players).
+   */
+  open: { rate: 3.5, asked: { from: 29, to: 32, least: 0.1 }, standing: { from: 0.5, to: 1 }, most: 0.8 },
+  /** Heard weighing it, he is likelier to go: this on his log-odds, in the same groups. */
+  heard: 3,
+  /**
+   * His GM's answer, the same day: a talk (rest, and an early word about his part), a log-odds `base` + `importance` ×
+   * his leverage (his place in his position's talent, × `bench` off its starting lineup) + `contend` on a team set to
+   * contend − `rebuild` on one set to rebuild; else his team plans for his exit.
+   */
+  answer: { base: -0.5, importance: 2, bench: 0.5, contend: 0.5, rebuild: 1 },
+  /**
+   * The talk takes up to `most` off his log-odds, by how it goes: `base` + `motivation` × (his head coach's motivation −
+   * 50) / 50 + `culture` × (culture − 50) / 50 + `bond` × his loyalty bond, kept to 0 and 1. It lifts his mood `lift` points.
+   */
+  talk: { most: 2, base: 0.5, motivation: 0.25, culture: 0.25, bond: 0.25, lift: 10 },
+  /** What the talk costs: back on that team, he practices this share of camp. */
+  rest: 0.5,
+  /** Until he decides, a team that has not talked to him counts his points over the replacement grade less this share: about how often such men do go. */
+  leaving: 0.3,
+  /** Still playing after a moment has passed, he says he is back with this chance (after the first moment, after the second); by camp's first day everybody has. */
+  back: [0.1, 0.55],
+} as const;

@@ -46,7 +46,7 @@ import { dropOfCall, registryAttr } from "./freeRun.js";
 import { GOLDEN_STRIP, gameDigest, type StripEntry } from "./golden.js";
 import { emptyM3Fold, foldM3Dropback, s4SackCreditOf, s6SackCreditOf, sackCreditsOf } from "./m3SackerMix.js";
 import { m5GameOf, type M5Game } from "./m5Mirror.js";
-import { appealOf, crossCheckMovement, emptyM6Fold, movementBandOf, ratingReader } from "./m6Contact.js";
+import { appealOf, crossCheckMovement, emptyM6Fold, movementBandOf, ratingReader, throwawaySpecOf } from "./m6Contact.js";
 import { readsStep4Facts, rulesOnPlayStart, type OutsPart } from "./rules.js";
 import { rowPocketOf, type RowPocket } from "./rows.js";
 import type { S5CleanExpiry, S5Dropback } from "./s5Stream.js";
@@ -323,7 +323,8 @@ export const SPENT_OUTCOMES: Readonly<Record<ReturnType<typeof spentBranchS6>, r
  */
 export function deadlineChoiceOf(tunables: Tunables, runMargin: number, ratingOf: (name: string) => number, margin: number): { readonly band: string; readonly choice: "THROWAWAY" | "RUN"; readonly tie: boolean } {
   const a = tunables.pocketMovement.appeal;
-  const throwaway = appealOf(tunables, a.throwaway, ratingOf, 0);
+  // Under the judgment (ADR-089 M.17 R46) THROWAWAY reads its own appeal; RUN stays today's throwaway base plus the margin.
+  const throwaway = appealOf(tunables, throwawaySpecOf(tunables), ratingOf, 0);
   const run = appealOf(tunables, { base: a.throwaway.base + runMargin, terms: a.escape.terms, perUrgencyStep: a.escape.perUrgencyStep }, ratingOf, 0);
   const ranked: readonly ("THROWAWAY" | "RUN")[] = run > throwaway ? ["RUN", "THROWAWAY"] : ["THROWAWAY", "RUN"];
   const band = movementBandOf(tunables, margin);

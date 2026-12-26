@@ -39,14 +39,23 @@
  * contracts) runs any of it in a game. `ContestBand` is the `arrival_contest` CHECK's band (P6, a
  * free string in contracts, ADR-011); `ContactFromClass` is P7's `ContactFrom`.
  */
+import { getAttr } from "@ff/contracts";
 import type { AttrId, ContactFrom, PlayerState, RollDetail, RollModifier, RushApproach } from "@ff/contracts";
-import { ATTR } from "../attrs.js";
+import { ATTR, attrName } from "../attrs.js";
 import { actorAttrModifier, compact, flatModifier, sumModifiers } from "../rolls.js";
-import type { ContactTiltsTunables } from "../tunables.js";
+import type { ContactTiltsTunables, JudgmentFeelTunables } from "../tunables.js";
 import type { RushAlignment } from "../types.js";
 import type { ThreatApproach } from "../events.js";
 import { fromOf } from "./approach.js";
 import type { ArrivalClock } from "./rushThreat.js";
+
+/**
+ * ADR-089 M.17 (P31): the quarterback's feel term in the contest and the second arrival,
+ * round((pocketFeel - c) / d). The dodge reads the rating as `agility` is read, not this.
+ */
+export function feelTermOf(quarterback: PlayerState, feel: JudgmentFeelTunables): number {
+  return Math.round((getAttr(quarterback.attributes.values, ATTR.pocketFeel) - feel.center) / feel.divisor);
+}
 
 /** The `arrival_contest` CHECK's two bands (P6): a sack, or he breaks free. */
 export type ContestBand = "RUSHER_SACKS" | "QB_SHEDS";
@@ -137,7 +146,7 @@ export interface ArrivalContestResult {
   /** `target`: the boundary b. */
   readonly boundary: number;
   readonly band: ContestBand;
-  /** The ratings read, in this order: rusher tackling, rusher speed, quarterback strength, quarterback agility. */
+  /** The ratings read, in this order: rusher tackling, rusher speed, quarterback strength, quarterback agility, and under the judgment's feel his pocketFeel. */
   readonly testsAttrs: readonly AttrId[];
   readonly tilt: ContactTilt;
 }
@@ -167,6 +176,7 @@ export function arrivalContest(
   tilt: ContactTilt,
   rolls: ContestRolls,
   boundary: number,
+  feel?: JudgmentFeelTunables,
 ): ArrivalContestResult {
   const readsRusherSpeed = tilt.kind !== "PUSH_BLOCKED";
   const readsQuarterbackAgility = tilt.kind !== "BEHIND_NEVER";
@@ -178,6 +188,10 @@ export function arrivalContest(
   const quarterbackMods = compact([
     actorAttrModifier(quarterback, "Strength", ATTR.strength),
     readsQuarterbackAgility ? actorAttrModifier(quarterback, "Agility", ATTR.agility) : undefined,
+    // ADR-089 M.17 (P31): no approach tilt drops it.
+    feel === undefined
+      ? undefined
+      : { source: `${quarterback.bio.position} ${attrName(ATTR.pocketFeel)}`, attr: ATTR.pocketFeel, value: feelTermOf(quarterback, feel) },
     tilt.kind === "PUSH_BLOCKED" ? flatModifier(TILT_SOURCE.PUSH_BLOCKED, tilt.quarterbackBonus) : undefined,
   ]);
   const rusherRoll = d100Detail(rolls.rusher, rusherMods, rolls.rngLabel);
@@ -188,6 +202,7 @@ export function arrivalContest(
   if (readsRusherSpeed) testsAttrs.push(ATTR.speed);
   testsAttrs.push(ATTR.strength);
   if (readsQuarterbackAgility) testsAttrs.push(ATTR.agility);
+  if (feel !== undefined) testsAttrs.push(ATTR.pocketFeel);
   return {
     rusherRoll,
     quarterbackRoll,
@@ -205,14 +220,24 @@ export interface SecondArrivalResult {
   readonly roll: RollDetail;
   readonly target: number;
   readonly band: ContestBand;
-  /** Empty: no rating is read. */
+  /** Empty: no rating is read; under the judgment's feel, pocketFeel. */
   readonly testsAttrs: readonly AttrId[];
 }
 
-/** §4.5 item 6: one d100 against `target`; above it RUSHER_SACKS (P = (100 - target)/100). */
-export function secondArrival(face: number, target: number, rngLabel: string): SecondArrivalResult {
+/**
+ * §4.5 item 6: one d100 against `target`; above it RUSHER_SACKS (P = (100 - target)/100). ADR-089
+ * M.17 (P31): under the judgment's feel the target is `target` plus the quarterback's feel term, with
+ * no clamp, so at a target of 0 or less every die sacks.
+ */
+export function secondArrival(
+  face: number,
+  target: number,
+  rngLabel: string,
+  read?: { readonly quarterback: PlayerState; readonly feel: JudgmentFeelTunables },
+): SecondArrivalResult {
   const roll = d100Detail(face, [], rngLabel);
-  return { roll, target, band: roll.total > target ? "RUSHER_SACKS" : "QB_SHEDS", testsAttrs: [] };
+  const against = read === undefined ? target : target + feelTermOf(read.quarterback, read.feel);
+  return { roll, target: against, band: roll.total > against ? "RUSHER_SACKS" : "QB_SHEDS", testsAttrs: read === undefined ? [] : [ATTR.pocketFeel] };
 }
 
 /**
@@ -226,14 +251,14 @@ export type DodgeBand = "RUSHER_CONNECTS" | "QB_DODGES";
 export interface DodgeContestResult {
   /** `roll`: the rusher's d100 plus agility/5. */
   readonly rusherRoll: RollDetail;
-  /** `opposedRoll`: the quarterback's d100 plus agility/5 and awareness/5. */
+  /** `opposedRoll`: the quarterback's d100 plus agility/5 and awareness/5 (pocketFeel/5 in its place under the judgment's feel). */
   readonly quarterbackRoll: RollDetail;
   /** The rusher's total minus the quarterback's. */
   readonly margin: number;
   /** `target`: the boundary b (`pocket.sight.sidestep.boundary`). */
   readonly boundary: number;
   readonly band: DodgeBand;
-  /** The ratings read, each once, in this order: agility (both men's), then the quarterback's awareness. */
+  /** The ratings read, each once, in this order: agility (both men's), then the quarterback's awareness, or pocketFeel. */
   readonly testsAttrs: readonly AttrId[];
 }
 
@@ -246,12 +271,19 @@ export interface DodgeContestResult {
  * With every rating 60 and the boundary 5 the rusher connects on 3,486 of the 10,000 face pairs, so
  * the quarterback wins 65.14% (INFERRED, exact over the faces; AM-20 `sidestep` files 65.1%).
  */
-export function dodgeContest(rusher: PlayerState, quarterback: PlayerState, rolls: ContestRolls, boundary: number): DodgeContestResult {
+export function dodgeContest(
+  rusher: PlayerState,
+  quarterback: PlayerState,
+  rolls: ContestRolls,
+  boundary: number,
+  readsPocketFeel = false,
+): DodgeContestResult {
+  const second = readsPocketFeel ? ATTR.pocketFeel : ATTR.awareness;
   const rusherRoll = d100Detail(rolls.rusher, compact([actorAttrModifier(rusher, "Agility", ATTR.agility)]), rolls.rngLabel);
   if (rolls.quarterbackRngLabel === rolls.rngLabel) throw new Error(`@ff/engine: a dodge's two faces share the label ${rolls.rngLabel}`);
   const quarterbackRoll = d100Detail(
     rolls.quarterback,
-    compact([actorAttrModifier(quarterback, "Agility", ATTR.agility), actorAttrModifier(quarterback, "Awareness", ATTR.awareness)]),
+    compact([actorAttrModifier(quarterback, "Agility", ATTR.agility), actorAttrModifier(quarterback, attrName(second), second)]),
     rolls.quarterbackRngLabel,
   );
   const margin = rusherRoll.total - quarterbackRoll.total;
@@ -261,7 +293,7 @@ export function dodgeContest(rusher: PlayerState, quarterback: PlayerState, roll
     margin,
     boundary,
     band: margin >= boundary ? "RUSHER_CONNECTS" : "QB_DODGES",
-    testsAttrs: [ATTR.agility, ATTR.awareness],
+    testsAttrs: [ATTR.agility, second],
   };
 }
 

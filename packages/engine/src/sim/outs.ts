@@ -121,10 +121,11 @@ import { nearestThreat, timeToArrival } from "../resolve/rushThreat.js";
 import type { ArrivalClock, RushThreat } from "../resolve/rushThreat.js";
 import type { ScrambleTerms } from "../resolve/scramble.js";
 import { appealFrom } from "../resolve/pocketMovement.js";
+import type { AppealSpec } from "../resolve/pocketMovement.js";
 import type { PocketMovementBandLabel } from "../resolve/pocketMovement.js";
 import { zoneCoverageModifiers, zoneCoverageTarget } from "../resolve/zoneCoverage.js";
 import { D100_MEAN, bandFor, sumModifiers, tierFor } from "../rolls.js";
-import type { CaughtSeen, ContactTunables, DeadlinePickTunables, EscapeCapTunables, OutsTunables, ScrambleStart, SideCatchTunables, Tunables } from "../tunables.js";
+import type { CaughtSeen, ContactTunables, DeadlinePickTunables, EscapeCapTunables, JudgmentFeelTunables, OutsTunables, ScrambleStart, SideCatchTunables, Tunables } from "../tunables.js";
 import type { ContestPosition, RunSide, RushAlignment } from "../types.js";
 import { onFreeRunClockAtContact, shedDelaySecondsOf } from "./contactTick.js";
 import { guessesWithin, nearestByGuess } from "./feel.js";
@@ -686,6 +687,8 @@ export function caughtEscapeContest(a: {
   readonly qb: PlayerState;
   readonly facts: ContactFacts;
   readonly faces: CaughtFaces;
+  /** ADR-089 M.17 (P31): the judgment's feel; left out, the contest reads no pocketFeel. */
+  readonly feel?: JudgmentFeelTunables;
 }): ArrivalContestEmission {
   const actors = [a.rusher.bio.id, a.qb.bio.id] as const;
   if (a.faces.form === "RATED") {
@@ -695,6 +698,7 @@ export function caughtEscapeContest(a: {
       tiltOf(a.facts, a.contact.tilts),
       { rusher: a.faces.rusher, quarterback: a.faces.quarterback, rngLabel: a.faces.rngLabel, quarterbackRngLabel: a.faces.quarterbackRngLabel },
       a.contact.boundary,
+      a.feel,
     );
     return {
       checkKind: ARRIVAL_CONTEST_KIND,
@@ -709,7 +713,12 @@ export function caughtEscapeContest(a: {
     };
   }
   if (a.contact.secondArrival === "RATED") throw new Error("@ff/engine: a second arrival's face under a rated second arrival");
-  const r = secondArrival(a.faces.rusher, a.contact.secondArrival.target, a.faces.rngLabel);
+  const r = secondArrival(
+    a.faces.rusher,
+    a.contact.secondArrival.target,
+    a.faces.rngLabel,
+    a.feel === undefined ? undefined : { quarterback: a.qb, feel: a.feel },
+  );
   const margin = r.roll.total - r.target;
   return {
     checkKind: ARRIVAL_CONTEST_KIND,
@@ -953,11 +962,19 @@ export const DEADLINE_URGENCY = 0;
  * quarterback ranks RUN first, 26 against 25, by the margin's 1. The call site rolls today's
  * `pocket_movement` CHECK over it (`rollRankedResponse`), whose band clamp gives the second option
  * to any band below SOUND.
+ *
+ * ADR-089 M.17 (R46): `throwaway`, when the caller states it (the judgment's), is THROWAWAY's appeal
+ * alone. RUN keeps `pocketMovement.appeal.throwaway.base` plus the run margin, so the two are untied.
  */
-export function deadlineRanking(tunables: Tunables, deadlinePick: DeadlinePickTunables, qb: PlayerState): readonly DeadlineAppeal[] {
+export function deadlineRanking(
+  tunables: Tunables,
+  deadlinePick: DeadlinePickTunables,
+  qb: PlayerState,
+  throwaway?: AppealSpec,
+): readonly DeadlineAppeal[] {
   const appeal = tunables.pocketMovement.appeal;
   const options: DeadlineAppeal[] = [
-    { response: "THROWAWAY", appeal: appealFrom(tunables, qb, appeal.throwaway, DEADLINE_URGENCY) },
+    { response: "THROWAWAY", appeal: appealFrom(tunables, qb, throwaway ?? appeal.throwaway, DEADLINE_URGENCY) },
     {
       response: "RUN",
       appeal: appealFrom(

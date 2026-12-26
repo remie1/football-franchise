@@ -370,7 +370,7 @@ describe("step 5b under the played order (plan §3.1 item 6)", () => {
   it("5b's pin is its view, which holds every entry filed before step 6 and step 7 (the whole file in this build); its preflight passes on AM-19's guard; it is still held by the owner's Wait", () => {
     const file = whole();
     expect(amendmentsDigest(amendmentsAtStep(file, "5b"))).toBe(STEP5B_AMENDMENTS_PIN);
-    expect(STEP5B_AMENDMENTS_PIN).toBe(AMENDMENTS_DIGEST);
+    expect(STEP5B_AMENDMENTS_PIN).toBe("fnv1a:d717bedb"); // AM-27 (before 8a) is outside 5b's view
     expect(STEP5A_AMENDMENTS_PIN).toBe("fnv1a:3f9478eb");
     const b = preflightStep5("5b", FILED, AMEND).guard;
     // Since FL2 the guard at 5b is AM-19's: AM-8's two pairs restated, and three of step 7's

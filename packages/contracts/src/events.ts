@@ -168,13 +168,15 @@ export type CheckKind =
    *    `target` the boundary b; `band` RUSHER_SACKS when the margin is b or more, else QB_SHEDS.
    *  - `.../t<tick>/<rusherId>:contest2`, any contact after the play's first shed (ADR-089 §4.5
    *    item 6). `actors` as above; one d100 with no modifier and no `opposedRoll`; `testsAttrs` empty
-   *    (no rating is read); `target` the second arrival's target (15 in `pocket-1.s4`); `margin` is
+   *    (no rating is read, except under P31's rules below); `target` the second arrival's target (15
+   *    in `pocket-1.s4`); `margin` is
    *    `roll.total` minus `target`; `band` RUSHER_SACKS when the margin is 1 or more, else QB_SHEDS.
    *  - `.../t<tick>/<rusherId>:dodge`, the SIDESTEP of ADR-089 step 7 (§4.8, P15), from
    *    `pocket-1.s7`: his try to make a registered rusher miss, once a play, after his
    *    `QB_DECISION` SIDESTEP on the same tick. `actors` are the rusher, then the quarterback.
    *    `roll` is the rusher's d100 plus agility/5, drawn on this label; `opposedRoll` the
-   *    quarterback's d100 plus agility/5 and awareness/5, drawn on
+   *    quarterback's d100 plus agility/5 and awareness/5 (Pocket Feel in its place under P31's
+   *    rules below), drawn on
    *    `.../t<tick>/<quarterbackId>:dodge:<rusherId>`. No approach tilt enters. `testsAttrs` lists
    *    the ratings read. `margin` is `roll.total` minus `opposedRoll.total` and `target` the
    *    boundary b the rules `PLAY_START` names; `band` RUSHER_CONNECTS when the margin is b or
@@ -183,6 +185,14 @@ export type CheckKind =
    *    the play's first shed, unless the arm rates the second arrival too), with no contact choice;
    *    QB_DODGES by his `RUSH_THREAT` DELAYED, whose `rollRef` names this CHECK's `roll.rngLabel`,
    *    and no `QB_HIT`.
+   * ADR-089 P31: under rules that carry the quarterback's judgment (from `pocket-1.s7j`, never
+   * `legacy` or an earlier build), his Pocket Feel enters all three uses, counted from the rules'
+   * center c in steps of the rules' divisor d (60 and 2.5 in `pocket-1.s7j`): on `:contest` the
+   * quarterback's `opposedRoll` also adds round((pocketFeel - c) / d); on `:contest2` the target is
+   * the second arrival's target plus round((pocketFeel - c) / d), so better Pocket Feel needs a
+   * higher die to sack him, and `testsAttrs` lists pocketFeel; on `:dodge` the quarterback's
+   * `opposedRoll` is his d100 plus agility/5 and pocketFeel/5, with no awareness. No approach tilt
+   * drops his Pocket Feel.
    * A RUSHER_SACKS contact is a sack credited to `actors[0]`, followed by the `QB_HIT` of phase SACK
    * that names it by `rollRef` (its `roll.rngLabel`); a QB_SHEDS one by the `QB_HIT` of phase SHED.
    */
