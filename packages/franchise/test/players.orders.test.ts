@@ -490,6 +490,11 @@ describe("what the room shows (R7)", () => {
     expect(qb().men.map((m) => String(m.player))).toEqual(["A", "B", "C"]);
     expect(qb().men.map((m) => m.says.place)).toEqual([1, 2, 3]);
     expect(qb().men[1]!.says.gap).toBe("WELL_BEHIND");
+    // Where nobody is in line they are measured against each other.
+    const kicker = room().positions.find((p) => p.position === "K")!;
+    expect(kicker.men).toEqual([]);
+    expect(kicker.others[0]!.says.place).toBe(1);
+    expect(kicker.others.at(-1)!.says.place).toBeGreaterThan(1);
     w.set("QB", ["C", "A"]);
     expect(qb().yours).toBe(true);
     expect(qb().men.map((m) => String(m.player))).toEqual(["C", "A", "B"]);

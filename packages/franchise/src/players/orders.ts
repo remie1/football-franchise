@@ -313,9 +313,11 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
       men.unshift(...uncovered);
     }
     const seen = new Map(everyone.map((id) => [id, read(id, position)] as const));
+    /** Whom he measures a man against: the men in line, or all of them when nobody is. */
+    const field = men.length > 0 ? men : everyone;
     const says = (id: string): CoachWord => {
       const mine = seen.get(id)!;
-      const ahead = men.filter((x) => x !== id && seen.get(x)! > mine).map((x) => seen.get(x)!);
+      const ahead = field.filter((x) => x !== id && seen.get(x)! > mine).map((x) => seen.get(x)!);
       const gap = Math.min(...ahead) - mine;
       // Of a man who is out, nothing he did lately.
       const grades = s.fit(id) ? memory.grades[id] : undefined;
