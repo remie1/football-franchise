@@ -180,7 +180,7 @@ const RATINGS = { [ATTR.strength]: 85, [ATTR.passRush]: 85, [ATTR.powerMove]: 85
 const BLOCK = { [ATTR.strength]: 75, [ATTR.passBlock]: 68, [ATTR.footwork]: 68, [ATTR.anchor]: 70, [ATTR.awareness]: 70 };
 
 /** A four-man rush on the five up front, `men` in protection (5: the centre spare; 6 and 7 add backs). */
-function protect(men: 5 | 6 | 7, options: { readonly blitz?: boolean; readonly mirrored?: boolean; readonly oneBull?: boolean } = {}): () => { scenario: Scenario; calls: PlayCalls } {
+function protect(men: 5 | 6 | 7, options: { readonly blitz?: boolean; readonly mirrored?: boolean; readonly oneBull?: boolean; readonly noRightEnd?: boolean } = {}): () => { scenario: Scenario; calls: PlayCalls } {
   return () => {
     const base = buildScenario();
     const added = [
@@ -191,7 +191,7 @@ function protect(men: 5 | 6 | 7, options: { readonly blitz?: boolean; readonly m
     const players = { ...base.state.players, ...Object.fromEntries(added.map((p) => [String(p.bio.id), p])) };
     const id = playerId;
     const side = (s: RunSide): RunSide => (options.mirrored !== true ? s : s === "LEFT" ? "RIGHT" : "LEFT");
-    const rush: PlayCalls["defense"]["rush"] = [
+    const front: PlayCalls["defense"]["rush"] = [
       { rusher: id("de1"), move: "SPEED", alignment: "EDGE", side: side("LEFT") },
       { rusher: id("dt1"), move: "POWER", alignment: "INTERIOR", side: side("LEFT") },
       { rusher: id("dt2"), move: options.oneBull === true ? "SPEED" : "POWER", alignment: "INTERIOR", side: side("RIGHT") },
@@ -202,11 +202,15 @@ function protect(men: 5 | 6 | 7, options: { readonly blitz?: boolean; readonly m
           ]
         : []),
     ];
+    // With no right end, the card pairs nobody to the right tackle: he is in neither the pairs nor the pool.
+    const rush = options.noRightEnd === true ? front.filter((r) => String(r.rusher) !== "de2") : front;
     const available = ["c1", "rb1", "fb1"].slice(0, men - 4).map(id);
     const calls: PlayCalls = {
       offense: {
         ...base.calls.offense,
-        protection: [["lt1", "de1"], ["lg1", "dt1"], ["rg1", "dt2"], ["rt1", "de2"]].map(([b, r]) => ({ blocker: id(b!), rusher: id(r!) })),
+        protection: [["lt1", "de1"], ["lg1", "dt1"], ["rg1", "dt2"], ["rt1", "de2"]]
+          .filter(([, r]) => rush.some((man) => String(man.rusher) === r))
+          .map(([b, r]) => ({ blocker: id(b!), rusher: id(r!) })),
         protectionScheme: { kind: "MAN", center: id("c1"), available },
       },
       defense: { ...base.calls.defense, rush, shownRush: rush },
@@ -217,7 +221,18 @@ function protect(men: 5 | 6 | 7, options: { readonly blitz?: boolean; readonly m
 
 function play(tunables: Tunables, build: ReturnType<typeof protect>, seed: string, mirrored = false): readonly MatchEventEnvelope[] {
   const { scenario, calls } = build();
-  const drawn = pictureWithBlockersFor(scenario.state, calls);
+  const basic = pictureWithBlockersFor(scenario.state, calls);
+  // All five linemen are on the field, whatever the card's lists name.
+  const listed = new Set(basic.offense.map((s) => String(s.player)));
+  const drawn = {
+    ...basic,
+    offense: [
+      ...basic.offense,
+      ...["lt1", "lg1", "c1", "rg1", "rt1"]
+        .filter((man) => !listed.has(man))
+        .map((man) => ({ player: playerId(man), x: 0, y: -1, stance: "DOWN" as const })),
+    ],
+  };
   const place = <S extends { player: unknown; x: number }>(s: S): S => {
     const x = X[String(s.player)] ?? s.x;
     return { ...s, x: mirrored ? -x : x };
@@ -249,6 +264,23 @@ describe("9 the block on a play", () => {
       expect(helpList(play(withHelp(), protect(6), seed))).toEqual(["rb1>de1", "c1>dt1"]);
       expect(helpList(play(withHelp({ scope: "MAX_PROTECT" }), protect(7), seed))).toEqual(["rb1>de1", "c1>dt1", "fb1>de2"]);
       expect("help" in offenseOf(play(BASE, protect(7), seed))).toBe(false);
+    }
+  });
+
+  it("counts an unlisted tackle and has him help inside", () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const on = play(withHelp(), protect(5, { noRightEnd: true }), seed);
+      expect(helpList(on)).toEqual(["c1>dt1", "rt1>dt2"]);
+      // He picks up nobody: the card's lists and the pickups are untouched.
+      expect(bare(play(withHelp({ divisor: 1 }), protect(5, { noRightEnd: true }), seed))).toBe(bare(play(BASE, protect(5, { noRightEnd: true }), seed)));
+    }
+  });
+
+  it("counts seven on a seven-man card whose tackle is unlisted, under MAX_PROTECT", () => {
+    const max = withHelp({ scope: "MAX_PROTECT" });
+    for (const seed of SEEDS.slice(0, 10)) {
+      expect(helpList(play(max, protect(7, { noRightEnd: true }), seed))).toEqual(["rb1>de1", "c1>dt1", "rt1>dt2"]);
+      for (const men of [5, 6] as const) expect(helpList(play(max, protect(men, { noRightEnd: true }), seed))).toEqual([]);
     }
   });
 

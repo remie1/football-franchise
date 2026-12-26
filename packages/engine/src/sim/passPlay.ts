@@ -143,7 +143,7 @@ import {
   stepUpNextTick,
   stepUpWalkOf,
 } from "./sight.js";
-import { assignHelp, helpApplies, helpedRepMargin } from "./help.js";
+import { assignHelp, helpApplies, helpedRepMargin, isLineman } from "./help.js";
 import type { Help } from "./help.js";
 import { situationSeconds } from "./situation.js";
 import type { SituationFacts } from "./situation.js";
@@ -4699,9 +4699,10 @@ function buildMatchups(
 }
 
 /**
- * ADR-089 step 9: who helps on whom at the snap. The protection is the card's pairings and the pool as run;
- * its spares are the pool's men who were given no rusher and contested no pickup. Where a man stands is the
- * snap picture's, so a play without one is refused.
+ * ADR-089 step 9: who helps on whom at the snap. The protection as run is every offensive lineman on the
+ * snap picture, plus every other man in the card's pairings or the pool as run. Its spares are the pool's
+ * men who were given no rusher and contested no pickup, then the linemen neither list names. Who is on the
+ * field and where he stands are the snap picture's, so a play without one is refused.
  */
 function helpAtSnap(a: {
   readonly help: ProtectionHelpTunables;
@@ -4711,12 +4712,13 @@ function helpAtSnap(a: {
   readonly matchups: readonly RushMatchup[];
   readonly player: (id: PlayerId) => PlayerState;
 }): readonly Help[] {
-  const blockers = new Set<PlayerId>([...a.calls.offense.protection.map((p) => p.blocker), ...a.pool]);
-  if (!helpApplies(a.help, blockers.size)) return [];
   const snap = a.calls.snap;
   if (snap === undefined) {
     throw new PocketRulesError("the protection block (pocket.protection) on a play with no snap picture (PlayCalls.snap)");
   }
+  const listed = new Set<PlayerId>([...a.calls.offense.protection.map((p) => p.blocker), ...a.pool]);
+  const unlisted = snap.offense.map((s) => s.player).filter((id) => !listed.has(id) && isLineman(a.player(id).bio.position));
+  if (!helpApplies(a.help, listed.size + unlisted.length)) return [];
   const xOf = (side: readonly { readonly player: PlayerId; readonly x: number }[], id: PlayerId): number => {
     const spot = side.find((s) => s.player === id);
     if (spot === undefined) throw new PocketRulesError(`the protection block: ${String(id)} is not on the snap picture`);
@@ -4727,8 +4729,7 @@ function helpAtSnap(a: {
     // A lost pickup's man: the first actor of its CHECK.
     ...a.pickups.checks.map((c) => c.actors[0] as PlayerId),
   ]);
-  const spares = a.pool
-    .filter((id) => !used.has(id))
+  const spares = [...a.pool.filter((id) => !used.has(id)), ...unlisted]
     .map((id) => ({ id, position: a.player(id).bio.position, x: xOf(snap.offense, id) }));
   const rushers = a.matchups
     .filter((m) => m.blocker !== undefined)

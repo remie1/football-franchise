@@ -2,9 +2,14 @@
  * ADR-089 §4.10, step 9: THE SPARE BLOCKER'S HELP (`pocket.protection.help`; `pocket-1` only, absent from
  * `DEFAULT_TUNABLES` and every named build). Pure and dieless.
  *
- * Who is a SPARE: a man of the protection as run (the pickup pool: the card's `available` men, the men the
- * line kept in, the protectors whose man did not rush) who came out of the pickups with no rusher. A man
- * who took a rusher, won or lost the pickup, is not spare, and neither is a man a twist left behind.
+ * THE PROTECTION AS RUN is every offensive lineman on the snap picture, plus every other man in the card's
+ * pairings or the pickup pool.
+ *
+ * Who is a SPARE: a man of the pool (the card's `available` men, the men the line kept in, the protectors
+ * whose man did not rush) who came out of the pickups with no rusher, and then a lineman on the field whom
+ * neither the pairings nor the pool name (he takes part in no pickup; a card pairing can leave a tackle
+ * out of both). A man who took a rusher, won or lost the pickup, is not spare, and neither is a man a
+ * twist left behind.
  * Who is HELPED: only a rusher blocked at the snap by a named blocker, never an unblocked or late-blocked man.
  *
  * THE RULE. One helper a rusher and one rusher a helper. First every spare is offered his own kind (a
@@ -21,6 +26,11 @@ import type { PlayerId, Position, RushAlignment } from "@ff/contracts";
 import type { ProtectionHelpTunables } from "../tunables.js";
 
 const LINE_POSITIONS: ReadonlySet<Position> = new Set<Position>(["LT", "LG", "C", "RG", "RT"]);
+
+/** Whether a man of this position is an offensive lineman: the help rule's line man. */
+export function isLineman(position: Position): boolean {
+  return LINE_POSITIONS.has(position);
+}
 
 export interface Spare {
   readonly id: PlayerId;
@@ -53,7 +63,8 @@ export function helpApplies(help: ProtectionHelpTunables, blockers: number): boo
   return help.scope === "EVERY_SPARE" || blockers >= help.maxProtectMinBlockers;
 }
 
-/** The helpers, in the card's rush order of the men they help. `spares` in pool order, `rushers` in rush order. */
+/** The helpers, in the card's rush order of the men they help. `spares` in pool order, then the unlisted linemen in the
+ * snap picture's order; `rushers` in rush order. */
 export function assignHelp(spares: readonly Spare[], rushers: readonly HelpedCandidate[]): readonly Help[] {
   const busy = new Set<number>();
   const helped = new Map<number, number>();
@@ -67,7 +78,7 @@ export function assignHelp(spares: readonly Spare[], rushers: readonly HelpedCan
       helped.set(ri, si);
     }
   };
-  const onLine = (s: Spare): boolean => LINE_POSITIONS.has(s.position);
+  const onLine = (s: Spare): boolean => isLineman(s.position);
   offer((s, r) => r.alignment === (onLine(s) ? "INTERIOR" : "EDGE"));
   offer((s, r) => !onLine(s) && r.alignment === "INTERIOR");
   return rushers.flatMap((r, ri) => {
