@@ -26,7 +26,10 @@ import type {
   Team,
   TeamId,
 } from "@ff/contracts";
-import type { DepthChart } from "@ff/playbook";
+import {
+  DEFENSE_ROLE_POSITION, defenseOnPaper, OFFENSE_ROLE_POSITION, offenseOnPaper,
+  type DefenseRole, type DepthChart, type OffenseRole,
+} from "@ff/playbook";
 import type {
   DefensivePersonnel,
   GameSnapshot,
@@ -211,49 +214,47 @@ export const canPlay = (p: PlayerState): boolean => p.condition.injury === undef
 /** One spot of a team's lineup, as `nextLineup` gives it. */
 export interface LineupPick {
   readonly unit: "OFFENSE" | "DEFENSE" | "SPECIAL_TEAMS";
-  readonly spot: "LT" | "LG" | "C" | "RG" | "RT" | "TE" | "QB" | "RB" | "WR" | "DE" | "DT" | "LB" | "CB" | "S" | "K" | "P" | "KR";
+  /** The listed position whose men are asked first, or the kick returner's spot, which is nobody's own. */
+  readonly spot: Position | "KR";
   /** Absent when nobody fit is left for it: the league signs a man before the game. */
   readonly player?: PlayerId;
   /** He is listed at a position that is not this spot's own, and fills in. */
   readonly fillsIn: boolean;
 }
 
-/** The board's order, each role with its spot and the positions that are the spot's own (none: anybody's). */
-const BOARD: readonly (readonly [LineupPick["unit"], LineupPick["spot"], Role, (readonly Position[])?])[] = [
-  ["OFFENSE", "LT", "leftTackle", ["LT"]],
-  ["OFFENSE", "LG", "leftGuard", ["LG"]],
-  ["OFFENSE", "C", "center", ["C"]],
-  ["OFFENSE", "RG", "rightGuard", ["RG"]],
-  ["OFFENSE", "RT", "rightTackle", ["RT"]],
-  ["OFFENSE", "TE", "tightEnd", ["TE"]],
-  ["OFFENSE", "QB", "quarterback", ["QB"]],
-  ["OFFENSE", "RB", "runningBack", ["RB"]],
-  ["OFFENSE", "WR", "receiver", ["WR"]],
-  ["DEFENSE", "DE", "edge", ["DE", "OLB"]],
-  ["DEFENSE", "DT", "interior", ["DT", "NT"]],
-  ["DEFENSE", "LB", "linebacker", ["MLB", "ILB", "OLB"]],
-  ["DEFENSE", "CB", "corner", ["CB"]],
-  ["DEFENSE", "S", "safety", ["FS", "SS"]],
-  ["SPECIAL_TEAMS", "K", "kicker", ["K"]],
-  ["SPECIAL_TEAMS", "P", "punter", ["P"]],
-  ["SPECIAL_TEAMS", "KR", "returner"],
-];
+/** The board's order, by the role each spot has in its package. */
+const OFFENSE_BOARD: readonly OffenseRole[] = ["LT", "LG", "C", "RG", "RT", "TE_Y", "QB", "RB", "X", "Z", "SLOT"];
+const DEFENSE_BOARD: readonly DefenseRole[] = ["DE_L", "DE_R", "DT_L", "DT_R", "LB_W", "LB_M", "CB_L", "CB_R", "CB_N", "S_F", "S_S"];
+const KICKING_BOARD: readonly (readonly [LineupPick["spot"], keyof typeof SPECIAL_CHAIN])[] = [["K", "kicker"], ["P", "punter"], ["KR", "returner"]];
+
+/** Spots that are one job under two names: a man listed at one does not fill in at the other. */
+const SAME_JOB: Readonly<Partial<Record<Position, readonly Position[]>>> = {
+  DE: ["OLB"], DT: ["NT"], OLB: ["MLB", "ILB"], MLB: ["ILB", "OLB"], FS: ["SS"], SS: ["FS"],
+};
 
 /**
- * Who takes the field for this team in its next game, spot by spot, from the people as they are:
- * `buildTeamSnapshot`'s picks, with a spot left empty where it would throw.
+ * Who takes the field for this team in its next game, spot by spot, from the people as they are: the men the
+ * plays' own binding (`@ff/playbook`) sends out in the two packages the callers use the most (three receivers,
+ * a tight end and a back; the nickel), with a spot left empty where it would throw.
  */
 export function nextLineup(team: Team, players: readonly PlayerState[]): LineupPick[] {
   const byId = new Map(players.map((p) => [String(p.bio.id), p]));
   const available = new Set(team.roster.map(String).filter((id) => { const p = byId.get(id); return p !== undefined && canPlay(p); }));
   const roster: WeekRoster = { team: team.id, season: 0, week: 0, available, source: "SEASON_AVAILABILITY", unavailableCount: team.roster.length - available.size };
-  const filled = fill(weekDepthChart(team, roster), () => {});
-  return BOARD.flatMap(([unit, spot, role, own]) => filled[role].map((id): LineupPick => ({
-    unit,
-    spot,
-    ...(id === undefined ? {} : { player: id }),
-    fillsIn: id !== undefined && own !== undefined && !own.includes(byId.get(String(id))!.bio.position),
-  })));
+  const chart = weekDepthChart(team, roster);
+  const offense = offenseOnPaper("11", chart);
+  const defense = defenseOnPaper("NICKEL", chart);
+  const kicking = fill(chart, () => {});
+  const pick = (unit: LineupPick["unit"], spot: LineupPick["spot"], player: PlayerId | undefined): LineupPick => {
+    if (player === undefined) return { unit, spot, fillsIn: false };
+    const listed = byId.get(String(player))!.bio.position;
+    return { unit, spot, player, fillsIn: spot !== "KR" && spot !== listed && !SAME_JOB[spot]?.includes(listed) };
+  };
+  return [
+    ...OFFENSE_BOARD.map((role) => pick("OFFENSE", OFFENSE_ROLE_POSITION[role], offense[role])),
+    ...DEFENSE_BOARD.map((role) => pick("DEFENSE", DEFENSE_ROLE_POSITION[role], defense[role])),
+    ...KICKING_BOARD.map(([spot, role]) => pick("SPECIAL_TEAMS", spot, kicking[role][0])),
+  ];
 }
 
 export interface TeamSnapshotResult {

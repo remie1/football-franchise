@@ -11,8 +11,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isTruthLayerEvent, teamId, type CalendarStamp, type GameParticipation } from "@ff/contracts";
-import type { GameSnapshot } from "@ff/engine";
+import { isTruthLayerEvent, teamId, type CalendarStamp, type GameParticipation, type MatchEvent, type PlayStartSnap, type TeamId } from "@ff/contracts";
+import type { SpecialTeamsPersonnel } from "@ff/engine";
 import { buildLeague, buildStaff } from "@ff/franchise";
 import { nextLineup } from "../src/league/snapshot.js";
 import { peopleResolver, reservePool, runRealSeason } from "../src/season/realSeason.js";
@@ -44,10 +44,13 @@ const players = { development: true, injuries: true } as const;
 const week = (n: number): CalendarStamp => ({ season, phase: "REGULAR_SEASON", week: n, day: 7 });
 
 describe("a real-sim season with the players' switches on", () => {
-  const week2: GameSnapshot[] = [];
+  const week2: { events: readonly { readonly event: MatchEvent }[]; home: TeamId; away: TeamId; kicking: Map<TeamId, SpecialTeamsPersonnel> }[] = [];
   const straight = runRealSeason({
     seed, season, players, staff, stopAfter: week(2), officiating: { kind: "NEW" },
-    onGame: (_o, game, snapshot) => { if (game.at.week === 2) week2.push(snapshot); },
+    onGame: ({ events }, game, { home, away }) => {
+      if (game.at.week !== 2) return;
+      week2.push({ events, home: home.team, away: away.team, kicking: new Map([home, away].map((s) => [s.team, s.specialTeams])) });
+    },
   });
   const first = runRealSeason({ seed, season, players, staff, stopAfter: week(1), officiating: { kind: "NEW" } });
 
@@ -73,17 +76,28 @@ describe("a real-sim season with the players' switches on", () => {
     for (const position of ["K", "P", "LS"]) expect(pool.some((p) => p.bio.position === position), position).toBe(true);
   });
 
-  it("says after week 1 who starts for every team in its week-2 game (nextLineup, ADR-109)", () => {
-    const starters = week2.flatMap((g) => [g.home, g.away]);
-    expect(starters.length).toBeGreaterThan(20);
-    for (const side of starters) {
-      const { offense: o, defense: d, specialTeams: s } = side;
-      const field = [
-        o.leftTackle, o.leftGuard, o.center, o.rightGuard, o.rightTackle, o.tightEnd, o.quarterback, o.runningBack, ...o.receivers,
-        ...d.edges, ...d.interior, ...d.linebackers, ...d.corners, ...d.safeties, s.kicker, s.punter, s.returner,
-      ];
-      const team = first.run.people!.teams.find((t) => t.id === side.team)!;
-      expect(nextLineup(team, first.run.people!.players).map((p) => p.player), String(side.team)).toEqual(field);
+  it("says after week 1 who takes the field for every team in its week-2 game (nextLineup, ADR-109)", () => {
+    // The eleven a side sends out the most, from the plays' own snap pictures: three receivers with a tight end and a back; the nickel.
+    expect(week2.length).toBeGreaterThan(10);
+    for (const { events, home, away, kicking } of week2) {
+      for (const side of [home, away]) {
+        const team = first.run.people!.teams.find((t) => t.id === side)!;
+        const picks = nextLineup(team, first.run.people!.players);
+        for (const [unit, has] of [["OFFENSE", true], ["DEFENSE", false]] as const) {
+          const packages = new Map<string, number>();
+          for (const { event } of events) {
+            if (event.type !== "PLAY_START") continue;
+            const { offense, snap } = event.payload as PlayStartSnap & { readonly offense?: { readonly team: TeamId } };
+            if (snap === undefined || (offense?.team === side) !== has) continue;
+            const eleven = snap[has ? "offense" : "defense"].map((m) => String(m.player)).sort().join(" ");
+            packages.set(eleven, (packages.get(eleven) ?? 0) + 1);
+          }
+          const most = [...packages].sort((x, y) => y[1] - x[1])[0]![0];
+          expect(picks.filter((p) => p.unit === unit).map((p) => String(p.player)).sort().join(" "), `${String(side)} ${unit}`).toBe(most);
+        }
+        const { kicker, punter, returner } = kicking.get(side)!;
+        expect(picks.filter((p) => p.unit === "SPECIAL_TEAMS").map((p) => p.player), String(side)).toEqual([kicker, punter, returner]);
+      }
     }
   });
 

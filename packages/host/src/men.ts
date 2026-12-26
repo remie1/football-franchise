@@ -78,11 +78,11 @@ function skinTone(seed: string, id: PlayerId): number {
   return tone < 0 ? TONES.length : tone + 1;
 }
 
-/** A team's whole squad that day. A man who has no number yet gets one for the day. */
+/** A team's whole squad that day, in whole inches and pounds (a man grows by fractions of one). A man who has no number yet gets one for the day. */
 export function menOf(seed: string, team: TeamId, squad: readonly PlayerBio[]): GameMan[] {
   const numbers = numbersOf(seed, squad);
   return [...squad].sort((a, b) => (a.id < b.id ? -1 : 1)).map((bio) => ({
     player: bio.id, team, name: bio.displayName, position: bio.position, number: numbers.get(bio.id)!,
-    heightIn: bio.heightIn, weightLb: bio.weightLb, skinTone: bio.appearance?.skinTone ?? skinTone(seed, bio.id),
+    heightIn: Math.round(bio.heightIn), weightLb: Math.round(bio.weightLb), skinTone: bio.appearance?.skinTone ?? skinTone(seed, bio.id),
   }));
 }

@@ -7,7 +7,7 @@ import { noGameLeft } from "../words.js";
 import { awayWords, cause, injuryName, lostSeason, outcome, shortBack, stampName } from "./hurt.js";
 import type { Look, PaperProps, Room, RoomNews } from "./room.js";
 import { Rows, type Row } from "./Rows.js";
-import { capital, lastNames, positionWord, weeksWord } from "./words.js";
+import { capital, lastNames, positionWord, spotWord, weeksWord } from "./words.js";
 
 // --- the squad's order ------------------------------------------------------------------------------
 
@@ -85,8 +85,6 @@ export function draftWord({ draft }: RosterRow): string {
   return draft === "PROSPECT" ? "" : `Round ${draft.round}, pick ${draft.pick}, in ${draft.year}.`;
 }
 
-const SPOTS: Readonly<Record<string, string>> = { LB: "linebacker", S: "safety" };
-const spotWord = (spot: string): string => SPOTS[spot] ?? positionWord(spot as Position);
 const RANKS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"];
 
 /** His place this week. "" for a man who is hurt and misses the game. */

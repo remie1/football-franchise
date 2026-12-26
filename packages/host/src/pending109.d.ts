@@ -92,7 +92,8 @@ declare module "@ff/contracts" {
   }
   interface LineupSpot {
     unit: "OFFENSE" | "DEFENSE" | "SPECIAL_TEAMS";
-    spot: "LT" | "LG" | "C" | "RG" | "RT" | "TE" | "QB" | "RB" | "WR" | "DE" | "DT" | "LB" | "CB" | "S" | "K" | "P" | "KR";
+    /** The position whose men come first for it, or the kick returner's spot, which is nobody's own. */
+    spot: Position | "KR";
     /** Absent when nobody healthy is left for it: a man is signed before the game. */
     man?: ManName;
     /** He is listed somewhere else and fills in. */

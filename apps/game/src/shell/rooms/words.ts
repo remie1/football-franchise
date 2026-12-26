@@ -1,5 +1,5 @@
 /** What more than one of the Building's rooms says about men and weeks. Wording only: every number is one the host sent. */
-import type { InjuryNote, PlayerId, Position, SeasonWeek } from "@ff/contracts";
+import type { InjuryNote, LineupSpot, PlayerId, Position, SeasonWeek } from "@ff/contracts";
 import { weekName } from "../words.js";
 
 const POSITIONS: Record<Position, string> = {
@@ -10,6 +10,8 @@ const POSITIONS: Record<Position, string> = {
 };
 /** "left tackle". */
 export const positionWord = (position: Position): string => POSITIONS[position];
+/** The same for a spot of the lineup: "strong safety", "returner". */
+export const spotWord = (spot: LineupSpot["spot"]): string => (spot === "KR" ? "returner" : positionWord(spot));
 /** "Left tackle", at the start of a line. */
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 

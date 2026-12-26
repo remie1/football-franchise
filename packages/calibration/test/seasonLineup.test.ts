@@ -66,7 +66,7 @@ describe("nextLineup (ADR-109)", () => {
 
   it("lists the board's spots in order", () => {
     expect(nextLineup(team, rated.league.players).map((p) => p.spot).join(" "))
-      .toBe("LT LG C RG RT TE QB RB WR WR WR DE DE DT DT LB LB CB CB CB S S K P KR");
+      .toBe("LT LG C RG RT TE QB RB WR WR WR DE DE DT DT OLB MLB CB CB CB FS SS K P KR");
   });
 
   it("gives a hurt starter's spot to the next man, and leaves it to a man who plays hurt", () => {
@@ -82,6 +82,14 @@ describe("nextLineup (ADR-109)", () => {
     const available = new Set(team.roster.map(String).filter((id) => !qbs.includes(id)));
     expect(() => buildTeamSnapshot(indexLeague(rated), { team: team.id, season: 2027, week: 1, available, source: "SEASON_AVAILABILITY", unavailableCount: qbs.length }))
       .toThrow(`${String(team.id)} cannot field a quarterback: tried QB, 0 players already placed.`);
+  });
+
+  it("asks each spot's own men first, and another's of the same job without a word", () => {
+    const first = (position: Position) => team.depthChart[position]![0]!;
+    const healthy = nextLineup(team, rated.league.players);
+    for (const spot of ["OLB", "MLB", "FS", "SS"] as const) expect(at(healthy, spot).map((p) => p.player), spot).toEqual([first(spot)]);
+    const picks = nextLineup(team, hurt(false, (team.depthChart.SS ?? []).map(String)));
+    expect(at(picks, "SS")).toStrictEqual([{ unit: "DEFENSE", spot: "SS", player: team.depthChart.FS![1]!, fillsIn: false }]);
   });
 
   it("says who fills in from another position, and never of the returner", () => {

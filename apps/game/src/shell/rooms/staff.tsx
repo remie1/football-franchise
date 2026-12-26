@@ -7,20 +7,16 @@ import type { Views } from "../place.js";
 import { noGameLeft, recordWord } from "../words.js";
 import { backWords, lostSeason } from "./hurt.js";
 import { Rows, type Row } from "./Rows.js";
-import { capital, lastNames, positionWord } from "./words.js";
+import { capital, lastNames, positionWord, spotWord } from "./words.js";
 
 type Spot = LineupSpot["spot"];
 
-/** Which listed positions a spot of the lineup takes its men from. The returner is nobody's listed position. */
-const LISTED: Record<Spot, readonly Position[]> = {
-  LT: ["LT"], LG: ["LG"], C: ["C"], RG: ["RG"], RT: ["RT"], TE: ["TE"], QB: ["QB"], RB: ["RB"], WR: ["WR"],
-  DE: ["DE"], DT: ["DT", "NT"], LB: ["OLB", "MLB", "ILB"], CB: ["CB"], S: ["FS", "SS"], K: ["K"], P: ["P"], KR: [],
-};
-const SPOT_WORDS: Record<Spot, string> = {
-  LT: "Left tackle", LG: "Left guard", C: "Center", RG: "Right guard", RT: "Right tackle", TE: "Tight end", QB: "Quarterback",
-  RB: "Running back", WR: "Wide receiver", DE: "Defensive end", DT: "Defensive tackle", LB: "Linebacker", CB: "Cornerback",
-  S: "Safety", K: "Kicker", P: "Punter", KR: "Returner",
-};
+/** Which listed positions a spot of the lineup takes its men from. The returner's is nobody's own. */
+function listedFor(spot: Spot): readonly Position[] {
+  if (spot === "KR") return [];
+  if (spot === "DT") return ["DT", "NT"];
+  return spot === "MLB" ? ["MLB", "ILB"] : [spot];
+}
 
 /** What came of each job, without the turns on the way there. */
 const settled = (notes: readonly TeamNote[]): TeamNote[] => notes.filter((n, i) => {
@@ -69,7 +65,7 @@ export function lineupLines(hub: HubView, views: Views): LineupLine[] {
   const hurt = [...roster.values()].filter((m) => missing(m) && m.status !== "PRACTICE_SQUAD").sort(soonest);
   const taken = new Set<PlayerId>();
   const behind = (spot: Spot) => (views.DEPTH_CHART?.positions ?? [])
-    .filter((p) => LISTED[spot].includes(p.position))
+    .filter((p) => listedFor(spot).includes(p.position))
     .flatMap((p) => p.players)
     .find((m) => !starting.has(m.player) && !taken.has(m.player) && !missing(roster.get(m.player)));
   return lineup.map((spot) => {
@@ -79,7 +75,7 @@ export function lineupLines(hub: HubView, views: Views): LineupLine[] {
     const tone = playing !== undefined ? "hurt" : spot.fillsIn || (man !== undefined && newcomers.has(man.player)) ? "new" : "same";
     const line: LineupLine = { spot, tone, ...(playing === undefined ? {} : { playing }) };
     if (spot.unit === "SPECIAL_TEAMS" && !spot.fillsIn) return line;
-    const out = hurt.find((m) => !taken.has(m.player) && LISTED[spot.spot].includes(m.position));
+    const out = hurt.find((m) => !taken.has(m.player) && listedFor(spot.spot).includes(m.position));
     const next = out === undefined ? behind(spot.spot) : undefined;
     const third = out ?? next;
     if (third !== undefined) taken.add(third.player);
@@ -159,10 +155,10 @@ export function changeRows(hub: HubView, views: Views): Row[] {
     const { man, fillsIn, spot } = line.spot;
     if (man === undefined) {
       const signed = noGameLeft(hub) ? "" : " A man will be signed before the game.";
-      rows.push({ id: `empty-${i}`, what: SPOT_WORDS[spot], say: `Nobody healthy is left.${signed}` });
+      rows.push({ id: `empty-${i}`, what: capital(spotWord(spot)), say: `Nobody healthy is left.${signed}` });
     } else if (fillsIn) {
       covered.add(`${man.player} ${line.out?.player ?? ""}`);
-      rows.push({ id: `fill-${i}`, what: SPOT_WORDS[spot], stamp: "STAFF", say: fillInWord(line, man, name, hub) });
+      rows.push({ id: `fill-${i}`, what: capital(spotWord(spot)), stamp: "STAFF", say: fillInWord(line, man, name, hub) });
     }
   });
 
@@ -223,7 +219,7 @@ export function LineupPage({ hub, views }: { hub: HubView; views: Views }) {
               const { spot, man } = line.spot;
               return (
                 <tr key={`${spot}-${i}`}>
-                  <th scope="row">{unit === "SPECIAL_TEAMS" ? SPOT_WORDS[spot] : spot}</th>
+                  <th scope="row">{unit === "SPECIAL_TEAMS" ? capital(spotWord(spot)) : spot}</th>
                   <td className="number">{man?.number}</td>
                   <td>{man?.name ?? "Nobody healthy"}</td>
                   <td className={line.playing === undefined ? "aside" : "aside hurt"}>{asideWord(line)}</td>

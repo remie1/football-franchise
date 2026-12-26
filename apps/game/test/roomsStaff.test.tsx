@@ -66,11 +66,15 @@ describe("the Coaches' Room at its door", () => {
 });
 
 describe("who stands beside whom", () => {
-  const starters = [spot("LB", man("Moss", "MLB"), false, "DEFENSE"), spot("LB", man("Nolan", "ILB"), false, "DEFENSE")];
-  const roster = [hurt("Late", "OLB", "knee", 6, 16), hurt("Done", "MLB", "back", 30), hurt("Soon", "ILB", "groin", 1, 12), fit("Garner", "OLB")];
-  it("crosses out the man back soonest first, each man once, over all three linebacker positions", () => {
-    const lines = lineupLines(now, views(starters, roster));
-    expect(lines.map((l) => l.out?.player)).toEqual(["Soon", "Late"]);
+  it("crosses out the man back soonest first, each man once, a nose tackle beside the tackles", () => {
+    const starters = [spot("DT", man("Preston", "DT"), false, "DEFENSE"), spot("DT", man("Farley", "DT"), false, "DEFENSE")];
+    const roster = [hurt("Late", "DT", "knee", 6, 16), hurt("Done", "NT", "back", 30), hurt("Soon", "NT", "groin", 1, 12), fit("Wilder", "DT")];
+    expect(lineupLines(now, views(starters, roster)).map((l) => l.out?.player)).toEqual(["Soon", "Late"]);
+  });
+  it("keeps the outside linebackers from the inside ones, and one safety from the other", () => {
+    const starters = [["OLB", "Garner"], ["MLB", "Moss"], ["FS", "Hale"], ["SS", "Barlow"]].map(([p, n]) => spot(p as Position, man(n!, p as Position), false, "DEFENSE"));
+    const roster = [hurt("Inside", "ILB", "groin", 1, 12), hurt("Outside", "OLB", "knee", 6, 16), hurt("Strong", "SS", "back", 30)];
+    expect(lineupLines(now, views(starters, roster)).map((l) => l.out?.player)).toEqual(["Outside", "Inside", undefined, "Strong"]);
   });
   it("counts the fewest weeks first among those whose season is over", () => {
     const lines = lineupLines(now, views([spot("C", man("Houston", "LG"), true)], [hurt("Mann", "C", "back", 34), hurt("Winston", "C", "concussion", 30)]));

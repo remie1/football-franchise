@@ -346,7 +346,7 @@ describe("the Locker Room", () => {
     expect(place(corner2)).toBe("Second at cornerback, behind Rowe.");
     expect(place(squad)).toBe("On the practice squad.");
     expect(place(runner)).toBe("");
-    expect(placeThisWeek(corner, all, chart([spot("S", corner), spot("LB", passer)]))).toBe("Starts at safety.");
+    expect(placeThisWeek(corner, all, chart([spot("SS", corner), spot("MLB", passer)]))).toBe("Starts at strong safety.");
     expect(placeThisWeek(corner, all, chart([spot("KR", corner)]))).toBe("Returns kicks.");
   });
 
