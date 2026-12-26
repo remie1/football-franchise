@@ -9,4 +9,69 @@
 
 /* ── the men: the Locker Room, the Training Room, the Rehab Center ── */
 
+.room-report .subnav { margin-bottom: 4px; }
+.room-report .whose { margin: 8px 0 0; font-weight: 600; }
+.squad small { display: block; font-size: 0.75rem; line-height: 1.3; color: var(--warm); }
+.sheet.squad :is(th, td) { padding-right: 8px; vertical-align: middle; }
+.sheet.squad td { padding-block: 2px; }
+.sheet.squad td small { padding-bottom: 4px; }
+.sheet.squad { table-layout: fixed; }
+.sheet.squad th { font-size: 0.8125rem; }
+.sheet.squad th:nth-child(1) { width: 2.6em; }
+.sheet.squad th:nth-child(3) { width: 3em; }
+.sheet.squad th:nth-child(4) { width: 2.8em; }
+.sheet.squad th:nth-child(5) { width: 7em; }
+.sheet.squad td:nth-child(2) { white-space: normal; }
+.office .squad button.man-name { min-height: 32px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-weight: 600; line-height: 1.25; text-align: left; }
+.office .squad button.man-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.office .man-page .quiet { min-height: 44px; margin-left: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: 4px; }
+.office .man-page h2 { margin: 8px 0 4px; text-transform: none; letter-spacing: 0; font-size: 1.25rem; color: var(--ink); }
+.man-page p { margin: 0 0 4px; }
+.man-page h3 + p { margin-top: 4px; }
+@media (hover: none), (max-width: 640px) {
+  .office .squad button.man-name { min-height: 44px; }
+  .sheet.squad :is(th, td) { padding-right: 6px; }
+}
+
 /* ── the staff and the games: the Coaches' Room, the Film Room ── */
+
+.sheet.lineup th { width: 2.5em; color: var(--warm); }
+.sheet.lineup .number { width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.sheet.lineup td.aside { text-align: right; white-space: normal; font-size: 0.8125rem; color: var(--green); }
+.sheet.lineup td.aside.hurt { color: var(--oxblood); }
+
+.coach { padding: 0 0 12px; border-bottom: 1px solid var(--rule); }
+.coach:last-child { border-bottom: 0; }
+.coach p { margin: 0 0 2px; font-size: 0.875rem; }
+.coach p.who { font-size: 1rem; font-weight: 600; }
+.sheet.jobs { margin-top: 8px; font-size: 0.8125rem; }
+.paper .sheet.jobs :is(th, td) { padding-right: 8px; vertical-align: top; }
+.sheet.jobs td:nth-child(2) { white-space: normal; }
+.sheet.jobs :is(th, td):last-child { padding-right: 0; text-align: right; }
+.sheet.jobs span { display: block; }
+.sheet.jobs .at { color: var(--warm); }
+
+.paper .sheet.games-film :is(th, td) { padding-right: 8px; vertical-align: middle; }
+.sheet.games-film td:first-child { white-space: normal; }
+.sheet.games-film .when { display: block; color: var(--warm); font-size: 0.8125rem; }
+.sheet.games-film td:last-child { width: 1%; padding-right: 0; text-align: right; }
+.sheet.games-film .team { display: flex; align-items: center; gap: 6px; }
+.sheet.games-film .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sheet.games-film tbody tr { height: 52px; }
+.sheet.games-film tbody tr:is(:hover, :focus-within) { background: var(--pad); }
+.office button.watch { min-width: 64px; min-height: 44px; padding: 4px 10px; }
+.no-film { color: var(--warm); font-size: 0.8125rem; white-space: nowrap; }
+
+.their-team .who { margin: 8px 0 0; font-size: 1.0625rem; font-weight: 600; }
+.office .their-team .who .team-link { min-height: 44px; font-weight: 600; }
+.their-team .who .team { display: inline-flex; align-items: center; gap: 10px; }
+.their-team .meta { margin: 0 0 16px; }
+.their-team section { border-top: 1px solid var(--rule); padding: 4px 0 8px; }
+.last-game { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.last-game p { display: flex; flex-direction: column; margin: 0; }
+.last-game p .win { color: var(--green); font-weight: 700; }
+.last-game p .loss { color: var(--oxblood); }
+.their-team dl { margin: 0; }
+.their-team dl div { padding: 4px 0; }
+.their-team dt { color: var(--warm); font-size: 0.8125rem; }
+.their-team dd { margin: 0; }

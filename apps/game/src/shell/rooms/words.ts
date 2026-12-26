@@ -17,12 +17,14 @@ interface Named {
   player: PlayerId;
   name: string;
 }
+/** All of a man's name but the first word. */
 const lastName = ({ name }: Named): string => name.slice(name.indexOf(" ") + 1);
-/** Men by their last names. Where two of `all` share one, the first letter goes before it: "C. Preston". */
+const withLetter = (man: Named): string => `${man.name.charAt(0)}. ${lastName(man)}`;
+/** Men by their last names. Where two of `all` share one, the first letter goes before it, "C. Preston", or the whole name where that does not tell them apart. */
 export function lastNames(all: Iterable<Named>): (man: Named) => string {
-  const who = new Map<string, Set<PlayerId>>();
-  for (const man of all) who.set(lastName(man), (who.get(lastName(man)) ?? new Set()).add(man.player));
-  return (man) => ((who.get(lastName(man))?.size ?? 0) > 1 ? `${man.name.charAt(0)}. ${lastName(man)}` : lastName(man));
+  const men = [...new Map([...all].map((m) => [m.player, m])).values()];
+  const alone = (man: Named, of: (m: Named) => string): boolean => !men.some((m) => m.player !== man.player && of(m) === of(man));
+  return (man) => (alone(man, lastName) ? lastName(man) : alone(man, withLetter) ? withLetter(man) : man.name);
 }
 
 /** In a sentence: "week 16", "the wild card round". */
