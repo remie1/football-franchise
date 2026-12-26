@@ -4,7 +4,7 @@
  * desk and its windows, in the places or on plain paper) and the game viewer as a side door. The places'
  * pictures stay behind the screens while those change. Every number shown comes from the host.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HostCommand109 as HostCommand, HostReply, HubView, TeamLabel } from "@ff/contracts";   // TRIAL (pending109.d.ts)
 import { Backdrop } from "../scenes/Backdrop.js";
 import { FIRST_BYTES as BUILDING_BYTES } from "../scenes/building.js";
@@ -126,12 +126,21 @@ export function Shell() {
   // A save is large: after your choices it is kept once, when you have stopped for a moment.
   const later = useSoon(SAVE_AFTER);
 
+  /** The weeks begun and the franchises opened so far. */
+  const turns = useRef(0);
+
   /** Send a command; an OK reply brings the desk up to date. Errors show in plain words. */
   async function send(command: HostCommand): Promise<HostReply> {
-    // A week that begins, or another franchise: a save still waiting is not wanted.
-    if (command.kind === "ADVANCE" || command.kind === "LOAD" || command.kind === "NEW_FRANCHISE") later.drop();
+    if (command.kind === "ADVANCE" || command.kind === "LOAD" || command.kind === "NEW_FRANCHISE") {
+      turns.current++;
+      // What still waits to be kept is part of the week that is kept when it is over, or of a franchise you have left.
+      later.drop();
+    }
+    const turn = turns.current;
     const reply = await host.send(command);
-    if (command.kind === "SET" && reply.kind === "OK" && settings.autosave) later.do(() => void keep(reply.hub));
+    // An answer that a week or another franchise has overtaken says how things were.
+    if (turn !== turns.current) return reply;
+    if (command.kind === "SET" && reply.kind === "OK" && settings.autosave) later.do(() => keep(reply.hub));
     if (reply.kind === "OK") { setHub(reply.hub); setError(null); }
     if (reply.kind === "ERROR") setError(reply.message);
     return reply;
@@ -159,7 +168,8 @@ export function Shell() {
     send, quiet, error, stadium: stadium.door,
     onWeekPlayed: (h: HubView) => { if (settings.autosave) void keep(h); },
     onSettings: openSettings,
-    onMainMenu: () => { later.drop(); setPlace("office"); setScreen("start"); },
+    // What you changed a moment ago is kept first: the start screen carries on from what was kept.
+    onMainMenu: () => void later.now().finally(() => { setPlace("office"); setScreen("start"); }),
   };
   return (
     <>

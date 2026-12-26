@@ -53,6 +53,8 @@ export function Game({ office, league, building, stadium, place, onPlace, onTabl
   const [{ hub, views }, setNews] = useState<News>({ hub: latest });
   const [open, setOpen] = useState<Open | null>(null);
   const [playing, setPlaying] = useState(false);
+  /** The weeks begun since you sat down. */
+  const weeks = useRef(0);
   // Whether you see the Building from above: where you stand, so it outlasts whatever is picked up.
   const [above, setAbove] = useState(() => building?.where === "above" || building?.where === "rehab");
   const films = useKeptFilms();
@@ -134,6 +136,7 @@ export function Game({ office, league, building, stadium, place, onPlace, onTabl
     if (playing || hub.seasonOver) return;
     close();
     setPlaying(true);
+    weeks.current++;
     const yours = hub.nextGame !== undefined && comesNext(hub.calendar, hub.nextGame.at) ? hub.nextGame : undefined;
     if (yours !== undefined) stadium.expect();
     try {
@@ -161,8 +164,11 @@ export function Game({ office, league, building, stadium, place, onPlace, onTabl
   /** One of your choices, sent; the news come with the answer, and nothing on the screen moves otherwise. */
   async function set(choice: HostChoice): Promise<boolean> {
     if (playing) return false;
+    const week = weeks.current;
     const r = await send({ kind: "SET", choice });
     if (r.kind !== "OK") return false;
+    // A week that has begun in the meantime tells its own news, once its game is over.
+    if (week !== weeks.current) return true;
     const got: Views = {};
     await Promise.all(LINEUP_VIEWS.map(async (window) => {
       const view = await ask(send, window);

@@ -360,7 +360,7 @@ describe("the names on the board", () => {
 describe("keeping the franchise after your changes", () => {
   it("does it once, a moment after the last one, and not at all when dropped", () => {
     vi.useFakeTimers();
-    const kept = vi.fn();
+    const kept = vi.fn(async () => {});
     const later = soon(2000);
     later.do(kept);
     vi.advanceTimersByTime(1500);
@@ -374,5 +374,27 @@ describe("keeping the franchise after your changes", () => {
     vi.advanceTimersByTime(5000);
     expect(kept).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it("does it at once when you leave, and lets you go when it is done", async () => {
+    vi.useFakeTimers();
+    let done = (): void => {};
+    const kept = vi.fn(() => new Promise<void>((resolve) => { done = resolve; }));
+    const left = vi.fn();
+    const later = soon(2000);
+    later.do(kept);
+    void later.now().then(left);
+    expect(kept).toHaveBeenCalledTimes(1);
+    // Asked again while it runs, it is the same one.
+    void later.now().then(left);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(kept).toHaveBeenCalledTimes(1);
+    expect(left).not.toHaveBeenCalled();
+    done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(left).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+    // With nothing to do it is done.
+    await soon(2000).now();
   });
 });
