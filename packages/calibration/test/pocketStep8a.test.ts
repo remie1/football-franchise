@@ -42,6 +42,8 @@ describe("step 8a's arms and rules (R58, R59)", () => {
       expect(arm.tunables.pocket).toEqual(u0.tunables.pocket);
       expect(checkStamp(arm.tunables, "pocket-1.s7")).toBe(arm.tunables);
     }
+    const named = buildStep8aArm("U3");
+    expect([named.rules, named.tunables]).toEqual(["pocket-1.s8a", rulesTunables("pocket-1.s8a")]);
     expect(new Set(["U0", "U1", "U2", "U3"].map((id) => buildStep8aArm(id as "U0", { harness: true }).tunablesDigest)).size).toBe(4);
   });
 
@@ -84,7 +86,7 @@ describe("the plan and the command line", () => {
     expect(() => step8aCommand(["--step", "8a", "--grade"], () => {}, { env: ENV, pkgRoot: root })).toThrow(step8aRecordsExistRefusal([join(root, "reports/adr-089-step8a.md")]));
   });
 
-  it("refuses R-1 on a dirty tree, and before the build is named", () => {
+  it("refuses R-1 on a dirty tree, and names the build it needs", () => {
     const preflight = preflightStep8a();
     expect(() => runStep8aDigests({ env: DIRTY, preflight })).toThrow(STEP8A_DIRTY_REFUSAL);
     expect(STEP8A_NOT_NAMED_REFUSAL).toContain("pocket-1.s8a");
@@ -283,19 +285,19 @@ describe("the runs", () => {
 
   it("R-1 folds U0 to U3, checks the named build plays U3, and reads the OFF proof from its own plays", () => {
     const preflight = preflightStep8a();
-    const named = (): ReturnType<typeof situationBundle> => situationBundle(BOTH);
     const legacyPlay = (league: "flat" | "gen", caller: CallerVersion): { canonicalFold: string; byteFold: string; events: number } => {
       const p = GOLDEN_PINS[league][caller];
       return { canonicalFold: p.canonicalFold, byteFold: p.byteFold, events: p.events };
     };
-    const got = runStep8aDigests({ env: ENV, preflight, first: 1, named, legacyPlay, callers: ["v7"] });
+    const got = runStep8aDigests({ env: ENV, preflight, first: 1, legacyPlay, callers: ["v7"] });
+    expect(got.arms["U3"]!.rules).toBe("pocket-1.s8a");
     expect(Object.keys(got.arms)).toEqual(["U0", "U1", "U2", "U3"]);
     expect(got.check).toEqual({ flat: { games: 1, differing: 0 }, gen: { games: 1, differing: 0 } });
     expect(Object.keys(got.off.builds)).toEqual(["pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j"]);
     expect(got.off.builds["pocket-1.s7j"]!["gen"]!.first10).toBeDefined();
     expect(canonicalise(got.arms["U1"]!.leagues)).not.toBe(canonicalise(got.arms["U0"]!.leagues));
     expect(stableDigest(got.arms["U0"]!.leagues)).not.toBe(stableDigest(got.arms["U3"]!.leagues));
-    expect(() => runStep8aDigests({ env: ENV, preflight, first: 1, named, legacyPlay: () => ({ canonicalFold: "x", byteFold: "x", events: 0 }), callers: ["v7"] })).toThrow(/OFF proof fails: legacy flat v7/);
+    expect(() => runStep8aDigests({ env: ENV, preflight, first: 1, legacyPlay: () => ({ canonicalFold: "x", byteFold: "x", events: 0 }), callers: ["v7"] })).toThrow(/OFF proof fails: legacy flat v7/);
   }, 300_000);
 
   it("names a pin's differences field by field", () => {

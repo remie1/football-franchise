@@ -96,7 +96,7 @@ describe("the rules this build has (ADR-089 §9)", () => {
     expect(POCKET_1_S1_RULES).toBe("pocket-1.s1");
     expect(POCKET_1_S2_RULES).toBe("pocket-1.s2");
     expect(POCKET_1_S3_RULES).toBe("pocket-1.s3");
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a"]);
     expect(DEFAULT_ENGINE_RULES).toBe("legacy");
     expect(isEngineRules("legacy")).toBe(true);
     expect(isEngineRules("pocket-1")).toBe(false);
@@ -120,7 +120,7 @@ describe("the rules this build has (ADR-089 §9)", () => {
       expect(() => engineRulesNamed(bad, "here")).toThrow(EngineRulesError);
     }
     expect(() => engineRulesNamed("pocket-1.s9", "runBatch")).toThrow(
-      'runBatch: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b, pocket-1.s6l, pocket-1.s7l, pocket-1.s7j (ADR-089 §9)',
+      'runBatch: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b, pocket-1.s6l, pocket-1.s7l, pocket-1.s7j, pocket-1.s8a (ADR-089 §9)',
     );
   });
 

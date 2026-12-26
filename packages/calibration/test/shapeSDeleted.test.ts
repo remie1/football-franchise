@@ -31,7 +31,7 @@ describe("the builds on the sudden clock, by name", () => {
   it("are pocket-1.s1 to s4, s5a, s6 and s7; this build has legacy, pocket-1.s5b, s6l, s7l and s7j", () => {
     expect(LAST_COMMIT_WITH_SHAPE_S).toBe("29f847ef");
     expect([...SHAPE_S_RULES]).toEqual(["pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a"]);
   });
 
   it("keep their recorded overlay digests", () => {
