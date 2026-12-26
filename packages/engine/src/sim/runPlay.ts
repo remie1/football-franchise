@@ -38,6 +38,7 @@ import type {
 } from "../types.js";
 import { assertCoherentRunCall } from "../validate/playCall.js";
 import { applyPlayOutcome } from "./outcome.js";
+import { pocketRulesOf } from "./pocketRules.js";
 import type { PlayOutcome } from "./outcome.js";
 import type { Pursuer } from "../resolve/ballCarrier.js";
 import {
@@ -76,6 +77,8 @@ export function simulateRunPlay(
 ): SimulationResult {
   // ADR-006 — internal coherence only, before a single die is thrown.
   assertCoherentRunCall(state, calls);
+  // ADR-089 step 8a: a run play reads no pocket rule, so it asks only to have the situation fixes' block refused.
+  if (tunables.game.situationFixes !== undefined) pocketRulesOf(tunables);
 
   const playId = makePlayId(`${String(state.gameId)}:play:${state.playNumber}`);
   const log = new PlayEventLog(state.gameId, playId, state.at, state.nextEventSeq);
@@ -392,6 +395,8 @@ function buildStartPayload(
       distance: state.distance,
       ballOn: state.ballOn,
       clockSeconds: state.clockSeconds,
+      // ADR-089 step 8a: published under the block, whichever leaves are on.
+      ...(tunables.game.situationFixes === undefined || state.twoMinute === undefined ? {} : { twoMinute: state.twoMinute }),
     },
     // ADR-090 S2 and S5, as the pass payload copies it: the last key, read by nothing in the run sim.
     ...(calls.snap === undefined ? {} : { snap: calls.snap }),

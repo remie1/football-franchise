@@ -149,7 +149,11 @@ export interface DecisionSituation {
   readonly defense: TeamId;
   readonly offenseScore: number;
   readonly defenseScore: number;
-  /** Inside `TUNABLES.game.twoMinuteSeconds` of the end of the period. */
+  /**
+   * At most `TUNABLES.game.twoMinuteSeconds` left. Today (`legacy`, and any tree without
+   * `game.situationFixes.twoMinuteOnHalves`) that is of the end of ANY period; with it (ADR-089 step 8a)
+   * only of the end of a half: the second and fourth periods and every overtime period.
+   */
   readonly twoMinute: boolean;
 }
 
