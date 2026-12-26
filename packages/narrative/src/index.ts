@@ -5,7 +5,7 @@
  */
 export {
   createNewsDesk, writeNews, selectStories,
-  type NewsDesk, type NewsInput, type Edition, type StoryEnvelope,
+  type NewsDesk, type NewsInput, type Edition, type Lead, type StoryEnvelope,
 } from "./news/desk.js";
 export { formatEdition } from "./news/format.js";
 export { createStaffBeat, wordOfScore, LEAK_CHANCE, COURSE_LEAK_CHANCE, TRADE_DEADLINE, type StaffBeat, type StaffSeat, type StaffView } from "./news/staff.js";

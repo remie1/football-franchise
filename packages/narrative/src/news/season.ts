@@ -38,7 +38,8 @@ export function fieldStories(
   });
 }
 
-const ROUND: Partial<Record<GameKind, { kind: string; importance: Importance; round: string }>> = {
+/** Each playoff round's story, and the round's name in a sentence. */
+export const ROUND: Partial<Record<GameKind, { kind: string; importance: Importance; round: string }>> = {
   WILD_CARD: { kind: "PLAYOFF_WIN", importance: 3, round: "wild-card" },
   DIVISIONAL: { kind: "PLAYOFF_WIN", importance: 3, round: "divisional" },
   CONFERENCE_FINAL: { kind: "CONFERENCE_TITLE", importance: 4, round: "conference final" },

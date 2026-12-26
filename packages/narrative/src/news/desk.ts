@@ -6,6 +6,9 @@
  * crowned and the offseason starts, it publishes the season in review. It only reads; nothing it
  * does reaches the game (Spec #7 §1: narrative may not manufacture facts).
  *
+ * Given a hometown (ADR-111), each edition leads with that team's own game, told from its side
+ * (`lead.ts`), and the other headlines leave that game to the lead.
+ *
  * Same input and events → the same news, word for word (Iron Rule 4).
  */
 import {
@@ -14,6 +17,7 @@ import {
   type GameKind, type GameResult, type LeagueStructure, type Rng, type SeasonRecord, type SeasonSchedule, type StorylineState, type TeamId,
 } from "@ff/contracts";
 import { indexLeague, type LeagueIndex, type TeamNames } from "./league.js";
+import { leadStory, localFieldStory, toldByLead, type LeadPlan } from "./lead.js";
 import { gamesLeft, lateRaceGames, raceStories, type RaceMarks } from "./race.js";
 import { applyResults, emptyRecords, type Records } from "./records.js";
 import { fieldStories, playoffStory, reviewStories, ROUND_LABEL, seedsOf } from "./season.js";
@@ -51,6 +55,8 @@ export interface NewsInput {
    * was expected to win, and head coaches' tenures. Absent: none yet.
    */
   readonly seasons?: readonly SeasonRecord[];
+  /** ADR-111: the city this paper is printed in: its own game leads every week's edition. Absent: the league's paper, as ever. */
+  readonly hometown?: TeamId;
 }
 
 export type StoryEnvelope = FranchiseEventEnvelope & { event: Extract<FranchiseEvent, { type: "PRESS_STORY_PUBLISHED" }> };
@@ -61,6 +67,14 @@ export interface Edition {
   /** The day the week's games were played, or the week's last event when it had none. */
   readonly at: CalendarStamp;
   readonly stories: readonly StoryEnvelope[];
+  /** ADR-111: the hometown's own game, above everything else. Absent without a hometown, and in a week it didn't play. */
+  readonly lead?: Lead;
+}
+
+export interface Lead {
+  readonly story: StoryEnvelope;
+  /** The line under the headline: the score, where the team stands, what comes next. */
+  readonly deck: string;
 }
 
 export interface NewsDesk {
@@ -152,9 +166,26 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   let changes: StorylineEnvelope[] = [];
   let changeSeq = 0;
 
+  const hometown = input.hometown;
+  /** ADR-111: the lines the leads have used, kept all season, apart from each edition's own. */
+  const leadLines = new Set<string>();
+  /** How often each week's key has been closed: a week that opens again throws other dice. */
+  const closings = new Map<string, number>();
+
+  function storyOf(at: CalendarStamp, c: Candidate, headline: string): StoryEnvelope {
+    return {
+      seq: seq++,
+      at,
+      event: {
+        type: "PRESS_STORY_PUBLISHED",
+        payload: { kind: c.kind, headline, importance: c.importance, teams: [...c.teams], games: [...c.games], subjects: [] },
+      },
+    };
+  }
+
   /** `fill` runs only in the room the week's other news leaves (ADR-084 L4: leaks). */
-  function publish(key: string, title: string, at: CalendarStamp, candidates: readonly Candidate[], fill: readonly Candidate[] = [], arcs: readonly Candidate[] = []): Edition | null {
-    if (candidates.length === 0 && fill.length === 0 && arcs.length === 0) return null;
+  function publish(key: string, title: string, at: CalendarStamp, candidates: readonly Candidate[], fill: readonly Candidate[] = [], arcs: readonly Candidate[] = [], lead: LeadPlan | null = null): Edition | null {
+    if (lead === null && candidates.length === 0 && fill.length === 0 && arcs.length === 0) return null;
     const rng = dice.fork(key);
     const words = rng.fork("words");
     const used = new Set<string>();
@@ -168,31 +199,40 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
       const taken = new Set(chosen.flatMap((c) => c.teams.map(String)));
       chosen.push(...selectStories(fill.filter((c) => !c.teams.some((t) => taken.has(String(t)))), rng.fork("fill"), space));
     }
-    if (chosen.length === 0) return null;
-    const stories = chosen.map((c): StoryEnvelope => ({
-      seq: seq++,
-      at,
-      event: {
-        type: "PRESS_STORY_PUBLISHED",
-        payload: {
-          kind: c.kind,
-          headline: writeHeadline(c.kind, c.facts, words, used, c.flavor, wording),
-          importance: c.importance,
-          teams: [...c.teams],
-          games: [...c.games],
-          subjects: [],
-        },
-      },
-    }));
-    return { label: title, at, stories };
+    if (chosen.length === 0 && lead === null) return null;
+    // The lead takes its number before the other stories.
+    const head: Lead | undefined = lead === null ? undefined : {
+      story: storyOf(at, lead, writeHeadline(lead.kind, lead.facts, dice.fork(`${key}/lead`), leadLines, lead.flavor, wording)),
+      deck: lead.deck,
+    };
+    const stories = chosen.map((c) => storyOf(at, c, writeHeadline(c.kind, c.facts, words, used, c.flavor, wording)));
+    return { label: title, at, stories, ...(head === undefined ? {} : { lead: head }) };
+  }
+
+  /** ADR-111: the lead on the hometown's game of the week, if it played one. */
+  function leadOf(week: OpenWeek, day: CalendarStamp, before: Records): LeadPlan | null {
+    if (hometown === undefined) return null;
+    const theirs = (r: GameResult) => r.home === hometown || r.away === hometown;
+    const regular = week.regular.find(theirs);
+    const game = regular === undefined
+      ? week.playoff.find((p) => theirs(p.result))
+      : { result: regular, kind: "REGULAR" as const };
+    if (game === undefined) return null;
+    return leadStory({
+      hometown, game: game.result, gameKind: game.kind, week: day.week, before, after: records,
+      league, schedule: input.schedule, seeds, playoffs,
+    });
   }
 
   function close(week: OpenWeek): Edition | null {
     const candidates: Candidate[] = [];
     const day = week.gameDay ?? week.at;
     let raceGames: ReadonlySet<string> = new Set();
+    const closing = (closings.get(week.key) ?? 0) + 1;
+    closings.set(week.key, closing);
+    const key = closing === 1 ? week.key : `${week.key}/${closing}`;
+    const before = records;
     if (week.regular.length > 0) {
-      const before = records;
       // ADR-100 §4.6: the week's late games between two teams still in the race count double in the storylines.
       raceGames = lateRaceGames(input.schedule, day.week, BIG_GAME.lateWeeks, { records: before, league, playoffTeams }, week.regular);
       records = applyResults(before, week.regular);
@@ -201,12 +241,17 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
       }));
       candidates.push(...raceStories({ records, left: gamesLeft(input.schedule, day.week), league, playoffTeams }, marks));
     }
-    if (week.field !== null) candidates.push(...fieldStories(week.field, records, league));
+    if (week.field !== null) {
+      const field = fieldStories(week.field, records, league);
+      // ADR-111: the hometown's own field story, in place of the league's when that is about it too.
+      if (hometown === undefined) candidates.push(...field);
+      else candidates.push(localFieldStory(week.field, records, league, hometown), ...field.filter((c) => c.teams[0] !== hometown));
+    }
     for (const { result, kind } of week.playoff) {
       const story = playoffStory(result, kind, seeds, league);
       if (story !== null) candidates.push(story);
     }
-    const beat = staff.close(dice.fork(`${week.key}/staff`), records);
+    const beat = staff.close(dice.fork(`${key}/staff`), records);
     candidates.push(...beat.always, ...beat.ranked);
     const arcs = room.close(day, records, { raceGames });
     for (const event of arcs.changes) changes.push({ seq: changeSeq++, at: day, event });
@@ -215,7 +260,11 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
     // A week with no games: the coaching carousel, or the week's whispers from around the league.
     const quiet = week.gameDay === null && week.field === null;
     const title = quiet && beat.always.length > 0 ? "Coaching changes" : quiet && (beat.fill.length > 0 || arcs.headlines.length > 0) ? "Around the league" : label(week);
-    return publish(week.key, title, day, candidates, beat.fill, arcs.headlines);
+    const lead = leadOf(week, day, before);
+    const untold = lead === null || hometown === undefined
+      ? candidates
+      : candidates.filter((c) => !lead.games.some((g) => toldByLead(c, g, hometown)));
+    return publish(key, title, day, untold, beat.fill, arcs.headlines, lead);
   }
 
   function seasonReview(at: CalendarStamp): Edition[] {

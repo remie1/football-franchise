@@ -47,6 +47,12 @@ export const LINES = {
   showdownFromWeek: 8,
   /** A showdown's leader is at least .500: two winless teams sharing first is not a showdown. */
   showdownMinShare: 0.5,
+  /** ADR-111: beating a team that had not lost is the hometown's story from this many of its wins. */
+  unbeaten: 4,
+  /** ADR-111: a first win is the hometown's story after this many losses. */
+  firstWinLosses: 2,
+  /** ADR-111: the hometown's own streaks and skids are news from this long, going on or ending. */
+  run: 3,
 } as const;
 
 /**
@@ -79,6 +85,9 @@ const PLAYOFF = [
   "winner", "loser", "winnerCity", "loserCity", "score", "margin", "deficit", "round", "conference",
   "winnerSeed", "loserSeed",
 ] as const;
+const LOCAL = ["team", "teamCity", "opponent", "score", "margin", "record"] as const;
+const LOCAL_GAME = [...LOCAL, "deficit", "count", "countWord", "nth"] as const;
+const LOCAL_PLAYOFFS = [...LOCAL, "round", "conference", "seed"] as const;
 
 /** The facts each story kind provides; its headlines may use these placeholders and no others. */
 export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
@@ -122,4 +131,12 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   END_OF_AN_ERA: [...ONE_TEAM, "count"],
   // ADR-102 step 3: the locker room, read from the weekly room reading (one headline at each change of stage or ending).
   LOCKER_ROOM: ONE_TEAM,
+  // ADR-111: the hometown's lead, told from its side, and its place in the playoff field. A flavor
+  // has only the facts its game has: a deficit after a comeback, a count with a streak or skid.
+  LOCAL_WIN: LOCAL_GAME, LOCAL_LOSS: LOCAL_GAME,
+  LOCAL_TIE: ["team", "teamCity", "opponent", "score", "record"],
+  LOCAL_PLAYOFF_WIN: [...LOCAL_PLAYOFFS, "deficit"],
+  LOCAL_CONFERENCE_WIN: LOCAL_PLAYOFFS, LOCAL_CHAMPIONS: LOCAL_PLAYOFFS,
+  LOCAL_PLAYOFF_LOSS: LOCAL_PLAYOFFS, LOCAL_CHAMPIONSHIP_LOSS: LOCAL_PLAYOFFS,
+  LOCAL_FIELD: ["team", "teamCity", "record", "conference", "seed"],
 };
