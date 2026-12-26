@@ -238,6 +238,8 @@ export interface S2Play {
   readonly movements: readonly (At & { readonly clean: boolean; readonly deadline?: true; readonly perRusher?: PerRusherPick; readonly hemmed?: true })[];
   /** `QB_DECISION` STEP_UPs (a forced or a clean climb). */
   readonly stepUps: readonly At[];
+  /** `QB_DECISION` SLIDE_POCKETs and GIVE_GROUNDs: the other moves in the pocket a clean pick can be answered by (`cleanMoveTicksOf`). */
+  readonly slidesAndGives: readonly At[];
   /** The first read's route as run (`PLAY_START`), which step 5a's drop floor reads. */
   readonly firstRead: FirstReadRoute | undefined;
   readonly reads: readonly (At & { readonly kind: ReadKind })[];
@@ -278,6 +280,7 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
   const ticks: { index: number; tick: number }[] = [];
   const movements: (At & { clean: boolean; deadline?: true })[] = [];
   const stepUps: At[] = [];
+  const slidesAndGives: At[] = [];
   let firstRead: FirstReadRoute | undefined;
   const reads: (At & { kind: ReadKind })[] = [];
   const throwaways: (At & { cause: string })[] = [];
@@ -347,6 +350,7 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
       case "QB_DECISION":
         if (event.payload.choice === "HOLD") holds.push(at);
         else if (event.payload.choice === "STEP_UP") stepUps.push(at);
+        else if (event.payload.choice === "SLIDE_POCKET" || event.payload.choice === "GIVE_GROUND") slidesAndGives.push(at);
         return;
       case "QB_PURSUIT":
         pursuit ??= at;
@@ -357,7 +361,7 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
         return;
     }
   });
-  const play: S2Play = { playId, gameId, start: dropback.start, dropback, statuses, ticks, movements, stepUps, firstRead, reads, throwaways, throws, holds, pursuit, afterPursuit, liveFaults, liveChecks };
+  const play: S2Play = { playId, gameId, start: dropback.start, dropback, statuses, ticks, movements, stepUps, slidesAndGives, firstRead, reads, throwaways, throws, holds, pursuit, afterPursuit, liveFaults, liveChecks };
   playEvents.set(play, events);
   return play;
 }
@@ -610,9 +614,16 @@ export interface MustActParts {
   readonly rulePart: boolean;
 }
 
-/** A play's clean moves (step 5a): the ticks of its `:clean` CHECKs answered by STEP_UP on the same tick, before `QB_PURSUIT`. */
+/**
+ * A play's clean moves (step 5a): the ticks of its `:clean` CHECKs answered by a move in the pocket on
+ * the same tick, before `QB_PURSUIT`. The engine restarts his reads and restates his count after each
+ * such answer (`sim/passPlay.ts`'s `cleanMoveRestart`): STEP_UP, and since step 7 and the distance
+ * build SLIDE_POCKET and GIVE_GROUND. A move picked anywhere else (must act's, an alarm's) restarts
+ * nothing, and no other answer (ESCAPE, THROWAWAY, STAND_IN, SIDESTEP) does.
+ */
 export function cleanMoveTicksOf(play: S2Play): readonly number[] {
-  return play.movements.filter((m) => m.clean && !m.afterPursuit && play.stepUps.some((u) => u.index > m.index && Math.abs(u.tick - m.tick) < TOLERANCE)).map((m) => m.tick);
+  const answers = [...play.stepUps, ...play.slidesAndGives];
+  return play.movements.filter((m) => m.clean && !m.afterPursuit && answers.some((u) => u.index > m.index && Math.abs(u.tick - m.tick) < TOLERANCE)).map((m) => m.tick);
 }
 
 /**

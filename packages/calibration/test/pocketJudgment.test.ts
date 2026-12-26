@@ -12,7 +12,11 @@ import type { GameSnapshot, Tunables } from "@ff/engine";
 import { getAttr, type MatchEventEnvelope } from "@ff/contracts";
 import { AMENDMENTS_PATH, entryOf, loadAmendments } from "../src/pocket/amendments.js";
 import { FILED_PATH } from "../src/pocket/bands.js";
-import { goldenGames } from "../src/pocket/corpus.js";
+import { flatBaselineFixtures, goldenGames } from "../src/pocket/corpus.js";
+import { playsOf } from "../src/pocket/throwClass.js";
+import { runOneGame } from "../src/harness/runGame.js";
+import { buildFixture } from "../src/harness/schedule.js";
+import { FROZEN_FOURTH_DOWN, FROZEN_TENDENCIES } from "../src/caller/frozenTendencies.js";
 import { loadFiled, STEP0_FILED_DIGEST } from "../src/pocket/filed.js";
 import { buildJudgmentArm, JUDGMENT_ARM_IDS, judgmentBlockOf, judgmentNamed, probeOverrideOf, type JudgmentArm, type JudgmentArmId } from "../src/pocket/judgmentArms.js";
 import { judgmentCommand, JUDGMENT_NO_PINS_REFUSAL, parseJudgmentArgs } from "../src/pocket/judgmentCommand.js";
@@ -25,7 +29,7 @@ import {
 import { JUDGED_THROWAWAY_TERMS, throwawaySpecOf } from "../src/pocket/m6Contact.js";
 import { applyRatingOverrides } from "../src/pocket/ratingOverride.js";
 import { POCKET_1_S6_RULES, POCKET_1_S7L_DIGEST, POCKET_1_S7L_RULES, POCKET_1_S7J_THROWAWAY_BASE, judgmentBundle, judgmentOverlay, rulesTunables, withOverlay } from "../src/pocket/rules.js";
-import { emptyMustActFold, emptyS2Folds, mustActCheck, s2ContextOf, s2PlaysOf } from "../src/pocket/s2Stream.js";
+import { cleanMoveTicksOf, emptyMustActFold, emptyS2Folds, mustActCheck, s2ContextOf, s2PlaysOf } from "../src/pocket/s2Stream.js";
 import { packS2Folds } from "../src/pocket/step2.js";
 import { deadlineChoiceOf } from "../src/pocket/s6Checks.js";
 import { FULL_CORPUS } from "../src/pocket/step1.js";
@@ -347,6 +351,56 @@ describe("the grade (R51)", () => {
     expect(() => grade(faulted)).toThrow(/stream fault/);
     const moved = world();
     expect(() => grade(world({ "Q1.set1": { thrown: 0.11, sacks: 0.07 } }), fitFor(moved))).toThrow(/the tree moved since the fit/);
+  });
+});
+
+// --- a clean slide restarts his reads ---------------------------------------------------------------------------
+
+/**
+ * The play that refused the first judgment grade (Q0, `pocket-1.s7l`, flat seed set 1, week 6, t:07 at t:14, play
+ * 149): a clean pick at tick 1.0 answered by SLIDE_POCKET restarts his reads (`cleanMoveRestart`), so his HOLD at tick
+ * 1.5 is on one read, not three.
+ */
+describe("the closing-hold witness after a clean slide", () => {
+  const tunables = rulesTunables(POCKET_1_S7L_RULES);
+  const { index, fixtures, seeds } = flatBaselineFixtures(1);
+  const at = fixtures.findIndex((f) => f.week === 6 && String(f.home) === "t:14" && String(f.away) === "t:07");
+  const built = buildFixture(index, fixtures[at]!);
+  const { observation } = runOneGame({ built, seed: seeds[at]!, tendencies: FROZEN_TENDENCIES, fourthDown: FROZEN_FOURTH_DOWN, tunables, callerVersion: "v7" });
+  const ctx = s2ContextOf(tunables, built.snapshot);
+  const PLAY = "g:2024:w6:t:07@t:14:r0:play:149";
+  const witnessOf = (events: readonly MatchEventEnvelope[]) => {
+    const fold = emptyMustActFold();
+    for (const play of s2PlaysOf(events)) mustActCheck(fold, play, ctx);
+    return fold.witness;
+  };
+
+  it("reads no fault over the game", () => {
+    const play = s2PlaysOf(observation.events).find((p) => p.playId === PLAY)!;
+    expect(cleanMoveTicksOf(play)).toEqual([1]);
+    const witness = witnessOf(observation.events);
+    expect(witness.problems).toEqual([]);
+    expect(witness.countHolds).toBeGreaterThan(0);
+  });
+
+  const playEventsOf = (): readonly MatchEventEnvelope[] => playsOf(observation.events).find((p) => p.playId === PLAY)!.events;
+
+  it("still faults the same HOLD when no clean move restarted his reads", () => {
+    // The play without its slide: the clean pick is answered by no move, so three reads stand at the HOLD.
+    const events = playEventsOf();
+    const unmoved = events.filter((e) => !(e.event.type === "QB_DECISION" && e.event.payload.choice === "SLIDE_POCKET"));
+    expect(unmoved.length).toBe(events.length - 1);
+    const witness = witnessOf(unmoved);
+    expect(witness.problemCount).toBe(1);
+    expect(witness.problems[0]).toMatch(/tick 1\.5: witness: a closing HOLD .*3 of 2 reads.*too generous/);
+  });
+
+  it("restarts nothing for a slide that answers no clean pick", () => {
+    // The same slide after an alarm's pick in place of the clean pick.
+    const events = JSON.parse(JSON.stringify(playEventsOf()).replace("/movement/t1.0:clean", "/movement/t1.0:p:t:07:DT0:alarm")) as readonly MatchEventEnvelope[];
+    const play = s2PlaysOf(events)[0]!;
+    expect(play.slidesAndGives).toHaveLength(1);
+    expect(cleanMoveTicksOf(play)).toEqual([]);
   });
 });
 
