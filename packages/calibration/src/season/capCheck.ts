@@ -218,6 +218,13 @@ export interface CapCheckInput {
    */
   readonly extensionRead?: boolean;
   /**
+   * ADR-085's own young stars' second deals (2026-12-25; `LeagueYearConfig.secondDeals`): a team extending its own
+   * man before his deal runs out, at camp and in its answer to a camp stance, builds the deal light in its first two
+   * seasons as real second deals are, counts the room it leaves this season in next season's check, and at camp
+   * extends only a man it sees as one of its starters. Absent or false, as before.
+   */
+  readonly secondDeals?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -863,6 +870,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.uncuttable === false ? { uncuttable: false } : {}),
         ...(input.ownRead === true ? { ownRead: true } : {}),
         ...(input.extensionRead === true ? { extensionRead: true, ...(campRead ? { campRead } : {}) } : {}),
+        ...(input.secondDeals === true ? { secondDeals: true } : {}),
       },
       draft: {
         rate, makeClass, cap,
