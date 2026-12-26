@@ -514,6 +514,8 @@ describe("what the room shows (R7)", () => {
     expect(says([], [90]).practice).toBe("BETTER");
     expect(says([], [50]).practice).toBe("WORSE");
     expect(says([], [70])).not.toHaveProperty("practice");
+    w.hurt("A");
+    expect(Object.keys(says([42], [50])).filter((k) => k === "practice" || k === "games")).toEqual([]);
     // Level men are even; the one he rates first has no gap.
     const two = lineupOrders(w.save(), T).positions[0]!.men.map((m) => m.says);
     expect(two.filter((s) => s.place === 1 && s.gap === undefined)).toHaveLength(1);

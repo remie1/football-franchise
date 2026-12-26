@@ -317,7 +317,8 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
       const mine = seen.get(id)!;
       const ahead = men.filter((x) => x !== id && seen.get(x)! > mine).map((x) => seen.get(x)!);
       const gap = Math.min(...ahead) - mine;
-      const grades = memory.grades[id];
+      // Of a man who is out, nothing he did lately.
+      const grades = s.fit(id) ? memory.grades[id] : undefined;
       const p = players.get(id)!;
       const looks = grades === undefined || grades.practice.length === 0
         ? 0 : mean(grades.practice) - (positionOverall(p.bio.position, p.attributes.values) + blurred(id, position));
