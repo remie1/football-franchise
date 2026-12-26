@@ -54,7 +54,7 @@ Delegate implementation to the owning sub-agent. Never let one agent write in an
 - `pnpm -r test` — run all tests
 - `pnpm --filter @ff/<pkg> test` — one package
 - `pnpm --filter game dev` — run the UI (the game, and the game viewer)
-- `pnpm --filter game scenes -- <pack>` — put the rooms' pictures in the game (ADR-106; `apps/game/public/scenes/`, gitignored): `<pack>` is `office-1.tar` or `league-1.tar` (run it once for each) from the project folder's `design/visual/scenes/`, or the folder it was unpacked to; every file is checked against its list in `assets/scenes/` first; without them the game shows the same windows on plain paper
+- `pnpm --filter game scenes -- <pack>` — put the rooms' pictures in the game (ADR-106; `apps/game/public/scenes/`, gitignored): `<pack>` is `office-1.tar`, `league-1.tar` or `stadium-1.tar` (run it once for each) from the project folder's `design/visual/scenes/`, or the folder it was unpacked to; every file is checked against its list in `assets/scenes/` first; without them the game shows the same windows on plain paper
 - `pnpm --filter @ff/calibration export-game --seed <seed>` — save one game for the viewer (`apps/game/public/games/`)
 - `pnpm --filter @ff/calibration season -- --seed <seed> --out season.json` — play a whole season, printing each week's headlines, and save it
 - `pnpm --filter @ff/calibration season -- --seed <seed> --stop-after 9 --save league.json` — play to week 9 and save; `season -- --load league.json` carries on

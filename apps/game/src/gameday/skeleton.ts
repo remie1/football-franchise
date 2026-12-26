@@ -1,0 +1,202 @@
+/**
+ * From joint angles to bones. A bone's matrix is 3 rows of 4; a body has one matrix a bone, one after the other.
+ * Meters inside the body, yards on the field.
+ */
+import { clamp } from "./math.js";
+import { J, type Pose } from "./pose.js";
+
+export interface Bone {
+  name: string;
+  parent: number;
+  /** Where the joint is when he stands with his arms a little out: x to his right, y ahead, z up. */
+  at: readonly [number, number, number];
+}
+export type Vec = [number, number, number];
+export type Side = "L" | "R";
+
+/** Meters in a yard. */
+export const YARD = 0.9144;
+/** The arms of the body as it was modeled hang this far out. */
+const ARMS_OUT = (38 * Math.PI) / 180;
+const COS_OUT = Math.cos(ARMS_OUT);
+const SIN_OUT = Math.sin(ARMS_OUT);
+
+const BONES = ["pelvis", "belly", "chest", "head", "armL", "foreL", "thighL", "shinL", "footL", "armR", "foreR", "thighR", "shinR", "footR"] as const;
+type BoneName = (typeof BONES)[number];
+const B = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<BoneName, number>;
+/** What can touch the grass, by bone: soles, knees, elbows, hands, chest, hips, helmet. */
+const TOUCHES: readonly (readonly [number, number, number, number])[] = [
+  ...([["L", -1], ["R", 1]] as const).flatMap(([side, s]) => [
+    [B[`foot${side}`], s * 0.158, 0.17, 0], [B[`foot${side}`], s * 0.142, -0.07, 0], [B[`shin${side}`], s * 0.128, 0.05, 0.47],
+    [B[`fore${side}`], s * 0.6, 0, 0.94], [B[`fore${side}`], s * 0.4, -0.04, 1.2],
+  ] as [number, number, number, number][]),
+  [B.chest, 0, 0.13, 1.35], [B.chest, 0, -0.13, 1.35], [B.pelvis, 0, 0.12, 0.95], [B.pelvis, 0, -0.12, 0.95], [B.head, 0, 0.15, 1.7], [B.head, 0, -0.13, 1.72],
+];
+
+/** The matrix of bone `i` in a row of them, times a point. */
+export function carry(m: ArrayLike<number>, bone: number, x: number, y: number, z: number): Vec {
+  const o = bone * 12;
+  return [
+    m[o]! * x + m[o + 1]! * y + m[o + 2]! * z + m[o + 3]!,
+    m[o + 4]! * x + m[o + 5]! * y + m[o + 6]! * z + m[o + 7]!,
+    m[o + 8]! * x + m[o + 9]! * y + m[o + 10]! * z + m[o + 11]!,
+  ];
+}
+
+export class Skeleton {
+  /** The number of each bone. */
+  readonly bone = B;
+  readonly count = BONES.length;
+  private readonly at: readonly Vec[];
+  private readonly turn = new Float64Array(9);
+  private readonly own = new Float32Array(BONES.length * 12);
+
+  constructor(bones: readonly Bone[]) {
+    this.at = BONES.map((name) => {
+      const bone = bones.find((b) => b.name === name);
+      if (bone === undefined) throw new Error(`the body has no ${name}`);
+      return [...bone.at];
+    });
+  }
+
+  /** Turns a bone about its joint by `turn`, after its parent. */
+  private joint(out: Float32Array, i: number, parent: number): void {
+    const t = this.turn;
+    const [x, y, z] = this.at[i]!;
+    const o = i * 12;
+    if (parent < 0) {
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out[o + r * 4 + c] = t[r * 3 + c]!;
+    } else {
+      const p = parent * 12;
+      for (let r = 0; r < 3; r++) {
+        const a = out[p + r * 4]!;
+        const b = out[p + r * 4 + 1]!;
+        const d = out[p + r * 4 + 2]!;
+        for (let c = 0; c < 3; c++) out[o + r * 4 + c] = a * t[c]! + b * t[3 + c]! + d * t[6 + c]!;
+      }
+    }
+    const w = parent < 0 ? this.at[i]! : carry(out, parent, x, y, z);
+    for (let r = 0; r < 3; r++) out[o + r * 4 + 3] = w[r]! - out[o + r * 4]! * x - out[o + r * 4 + 1]! * y - out[o + r * 4 + 2]! * z;
+  }
+  /** Turned about z, after tipped about x, after leaned about y. */
+  private spine(z: number, x: number, y: number): void {
+    const [cz, sz, cx, sx, cy, sy] = [Math.cos(z), Math.sin(z), Math.cos(x), Math.sin(x), Math.cos(y), Math.sin(y)];
+    const t = this.turn;
+    t[0] = cz * cy - sz * sx * sy; t[1] = -sz * cx; t[2] = cz * sy + sz * sx * cy;
+    t[3] = sz * cy + cz * sx * sy; t[4] = cz * cx; t[5] = sz * sy - cz * sx * cy;
+    t[6] = -cx * sy; t[7] = sx; t[8] = cx * cy;
+  }
+  /** Swung about x, after twisted about z, after spread about y. */
+  private limb(x: number, z: number, y: number): void {
+    const [cz, sz, cx, sx, cy, sy] = [Math.cos(z), Math.sin(z), Math.cos(x), Math.sin(x), Math.cos(y), Math.sin(y)];
+    const t = this.turn;
+    t[0] = cz * cy; t[1] = -sz; t[2] = cz * sy;
+    t[3] = cx * sz * cy + sx * sy; t[4] = cx * cz; t[5] = cx * sz * sy - sx * cy;
+    t[6] = sx * sz * cy - cx * sy; t[7] = sx * cz; t[8] = sx * sz * sy + cx * cy;
+  }
+  /** Bent about an axis in the body's own x-z plane. */
+  private hinge(x: number, z: number, a: number): void {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const k = 1 - c;
+    const t = this.turn;
+    t[0] = k * x * x + c; t[1] = -s * z; t[2] = k * x * z;
+    t[3] = s * z; t[4] = c; t[5] = -s * x;
+    t[6] = k * x * z; t[7] = s * x; t[8] = k * z * z + c;
+  }
+
+  /** Every bone in the body's own frame. */
+  local(a: Pose, out: Float32Array = new Float32Array(BONES.length * 12)): Float32Array {
+    this.spine(a[J.pelvisYaw]!, -a[J.pelvisPitch]!, a[J.pelvisRoll]!);
+    this.joint(out, B.pelvis, -1);
+    this.spine(a[J.bellyYaw]!, -a[J.bellyPitch]!, a[J.bellyRoll]!);
+    this.joint(out, B.belly, B.pelvis);
+    this.spine(a[J.chestYaw]!, -a[J.chestPitch]!, a[J.chestRoll]!);
+    this.joint(out, B.chest, B.belly);
+    this.spine(a[J.headYaw]!, -a[J.headPitch]!, 0);
+    this.joint(out, B.head, B.chest);
+    for (const side of ["L", "R"] as const) {
+      const s = side === "L" ? -1 : 1;
+      this.limb(a[J[`arm${side}Flex`]]!, -s * a[J[`arm${side}Twist`]]!, s * (ARMS_OUT - a[J[`arm${side}Out`]]!));
+      this.joint(out, B[`arm${side}`], B.chest);
+      this.hinge(COS_OUT, s * SIN_OUT, a[J[`elbow${side}`]]!);
+      this.joint(out, B[`fore${side}`], B[`arm${side}`]);
+      this.limb(a[J[`thigh${side}Flex`]]!, -s * a[J[`thigh${side}Twist`]]!, -s * a[J[`thigh${side}Out`]]!);
+      this.joint(out, B[`thigh${side}`], B.pelvis);
+      this.hinge(1, 0, -a[J[`knee${side}`]]!);
+      this.joint(out, B[`shin${side}`], B[`thigh${side}`]);
+      this.hinge(1, 0, a[J[`foot${side}`]]!);
+      this.joint(out, B[`foot${side}`], B[`shin${side}`]);
+    }
+    return out;
+  }
+  /** How far a body with these bones has to be raised so that its lowest point rests on the grass. */
+  lowest(m: Float32Array): number {
+    let low = 9;
+    for (const [bone, x, y, z] of TOUCHES) {
+      const o = bone * 12 + 8;
+      low = Math.min(low, m[o]! * x + m[o + 1]! * y + m[o + 2]! * z + m[o + 3]!);
+    }
+    return -low;
+  }
+  /** A point of the body, on the field: he stands at (x, y), faces `turn` (0 along the field's x), `size` times the usual body, raised by `lift`. */
+  place(p: Vec, x: number, y: number, turn: number, size: number, lift: number): Vec {
+    const k = size / YARD;
+    const c = Math.cos(turn) * k;
+    const n = Math.sin(turn) * k;
+    return [n * p[0] + c * p[1] + x, -c * p[0] + n * p[1] + y, k * p[2] + lift * k];
+  }
+  /** Every bone's matrix, on the field, written at `o` in `out`. */
+  bend(a: Pose, x: number, y: number, turn: number, size: number, lift: number, out: Float32Array, o = 0): Float32Array {
+    const m = this.local(a, this.own);
+    const k = size / YARD;
+    const c = Math.cos(turn) * k;
+    const n = Math.sin(turn) * k;
+    for (let i = 0; i < m.length; i += 12) {
+      for (let j = 0; j < 4; j++) {
+        const [p, q, r] = [m[i + j]!, m[i + 4 + j]!, m[i + 8 + j]!];
+        out[o + i + j] = n * p + c * q + (j === 3 ? x : 0);
+        out[o + i + 4 + j] = -c * p + n * q + (j === 3 ? y : 0);
+        out[o + i + 8 + j] = k * r + (j === 3 ? lift * k : 0);
+      }
+    }
+    return out;
+  }
+  /** The joint of a bone, in the body as it was modeled. */
+  jointOf(bone: number): Vec {
+    return this.at[bone]!;
+  }
+  /**
+   * Turns hip, knee and foot in the pose `a` so that the ankle comes to `to` (in the body's own frame, `hips` being its hips'
+   * matrix there); the sole keeps its slant.
+   */
+  plant(a: Pose, hips: Float32Array, side: Side, to: Vec): void {
+    const s = side === "L" ? -1 : 1;
+    const H = this.at[B[`thigh${side}`]]!;
+    const K0 = this.at[B[`shin${side}`]]!;
+    const A0 = this.at[B[`foot${side}`]]!;
+    const K: Vec = [K0[0] - H[0], K0[1] - H[1], K0[2] - H[2]];
+    const A: Vec = [A0[0] - K0[0], A0[1] - K0[1], A0[2] - K0[2]];
+    const d: Vec = [to[0] - hips[3]!, to[1] - hips[7]!, to[2] - hips[11]!];
+    const v = [0, 1, 2].map((c) => hips[c]! * d[0] + hips[4 + c]! * d[1] + hips[8 + c]! * d[2] - H[c]!) as Vec;
+    const c0 = K[1] * A[1] + K[2] * A[2];
+    const s0 = K[1] * A[2] - K[2] * A[1];
+    const square = (p: Vec): number => p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+    const want = clamp(((square(v) - square(K) - square(A)) / 2 - K[0] * A[0]) / Math.hypot(c0, s0), -1, 0.9995);
+    const knee = Math.max(0.02, Math.atan2(s0, c0) + Math.acos(want));
+    const c = Math.cos(knee);
+    const n = Math.sin(knee);
+    const w: Vec = [K[0] + A[0], K[1] + A[1] * c + A[2] * n, K[2] - A[1] * n + A[2] * c];
+    const spread = Math.atan2(w[2], w[0]) + Math.acos(clamp(v[0] / Math.hypot(w[0], w[2]), -1, 1));
+    const z1 = -w[0] * Math.sin(spread) + w[2] * Math.cos(spread);
+    const f = Math.atan2(v[2], v[1]) - Math.atan2(z1, w[1]);
+    const flex = Math.atan2(Math.sin(f), Math.cos(f));
+    const [F, N, T] = [J[`thigh${side}Flex`], J[`knee${side}`], J[`foot${side}`]];
+    const slant = a[F]! - a[N]! + a[T]!;
+    a[F] = flex;
+    a[N] = knee;
+    a[J[`thigh${side}Out`]] = -s * spread;
+    a[J[`thigh${side}Twist`]] = 0;
+    a[T] = clamp(slant - flex + knee, -0.9, 0.8);
+  }
+}

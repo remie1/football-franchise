@@ -14,6 +14,8 @@ import {
   type CalendarStamp,
   type Duty,
   type DutyHolder,
+  type GameId,
+  type GameView,
   type HostCommand,
   type HostReply,
   type NewFranchise,
@@ -29,7 +31,9 @@ import {
   seasonToPlay,
 } from "@ff/calibration/host";
 import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
-import { depthChartView, hubView, playoffsView, rosterView, scheduleView, standingsView, teamLabel, weekView } from "./views.js";
+import { gameView } from "./film.js";
+import { menOf } from "./men.js";
+import { depthChartView, hubView, leagueGame, playoffsView, rosterView, scheduleView, standingsView, teamLabel, weekView } from "./views.js";
 
 /** Every duty, in Spec #8 §3's order. */
 export const DUTIES: readonly Duty[] = ["PREP", "PRACTICE", "PLAY_CALLING", "IN_GAME", "ROSTER", "SCOUTING", "CONTRACTS", "MEDIA", "PLAYER_TALKS"];
@@ -45,9 +49,12 @@ export function startingDuties(f: NewFranchise): { duties: { duty: Duty; holder:
   return { duties: DUTIES.map((duty) => ({ duty, holder: "STAFF" })), unlocked };
 }
 
-/** The host's whole memory: the save as the last week left it. Nothing else is kept between commands. */
+/** The host's whole memory between commands. */
 interface Held {
+  /** The save as the last week left it. */
   save: SaveFile;
+  /** ADR-108: your games played since you sat down, in order. A save holds no film. */
+  films: Map<GameId, GameView>;
 }
 
 const CREATED_BY = "game host";
@@ -97,7 +104,7 @@ export function createHost(): Host {
     const { duties, unlocked } = startingDuties(f);
     save.campaign = { mode: f.mode, team: f.team, coachName: f.coachName.trim(), seats: [...f.seats], duties, unlocked, flags: {} };
     // Open the season without a game played: the schedule and the squads are there when you walk in.
-    held = { save: playTo(save, save.calendar) };
+    held = { save: playTo(save, save.calendar).save, films: new Map() };
     return ok();
   }
 
@@ -113,8 +120,10 @@ export function createHost(): Host {
     return { kind: "TEAMS", seed, teams };
   }
 
-  /** Play a save's season on to the end of a day, as `--load` then `--stop-after` would, and give the new save. */
-  function playTo(save: SaveFile, stopAfter: CalendarStamp): SaveFile {
+  /** Play a save's season on to the end of a day, as `--load` then `--stop-after` would: the new save, and your games on the way. */
+  function playTo(save: SaveFile, stopAfter: CalendarStamp): { save: SaveFile; films: GameView[] } {
+    const yours = save.campaign?.team;
+    const films: ((after: SaveFile) => GameView)[] = [];
     const loaded = readSave(JSON.parse(JSON.stringify(save, listTraits)));
     const played = loaded.save.world.season ?? undefined;
     const officiating = officiatingFor(played === undefined ? undefined : loaded.save);
@@ -124,6 +133,11 @@ export function createHost(): Host {
       ...(played ? { resumeFrom: played } : {}),
       ...(officiating ? { officiating } : {}),
       stopAfter,
+      onGame: ({ events, statlines }, game, { home, away }) => {
+        if (yours === undefined || (game.home !== yours && game.away !== yours)) return;
+        const men = [...menOf(away.team, away.players), ...menOf(home.team, home.players)];
+        films.push((after) => gameView({ game: leagueGame(after, game), men, events, lines: statlines, yours }));
+      },
     });
     const next = makeSave({
       league, calendar: run.calendar, season: run.state, createdBy: CREATED_BY, playedWith: savePlayedWith(DEFAULT_CALLER_VERSION, LEGACY_RULES),
@@ -133,21 +147,33 @@ export function createHost(): Host {
     });
     if (save.campaign) next.campaign = save.campaign;
     if (save.calls) next.calls = save.calls;
-    return next;
+    return { save: next, films: films.map((film) => film(next)) };
   }
 
   /** Play to the end of the next week, and keep the new save. */
   function advance(): HostReply {
-    const { save } = need();
+    const { save, films } = need();
     if (save.world.season?.bracket?.champion !== undefined) return error("The season is over. The offseason comes in a later build.");
-    held = { save: playTo(save, nextStop(save.calendar, save.leagueRules.weeksPerSeason)) };
+    const played = playTo(save, nextStop(save.calendar, save.leagueRules.weeksPerSeason));
+    held = { save: played.save, films: new Map([...films, ...played.films.map((f) => [f.game.game, f] as const)]) };
     return ok();
+  }
+
+  /** H9: one of your games, or your last one. */
+  function film(asked: GameId | undefined): HostReply {
+    const { save, films } = need();
+    const view = asked === undefined ? [...films.values()].at(-1) : films.get(asked);
+    if (view !== undefined) return { kind: "VIEW", view: { window: "GAME", view } };
+    const { games } = scheduleView(save);
+    const row = asked === undefined ? games.filter((g) => g.result !== undefined).at(-1) : games.find((g) => g.game === asked);
+    if (row === undefined) return error(asked === undefined ? "You have not played a game yet." : "Only your own games are filmed.");
+    return error(row.result === undefined ? "That game has not been played yet." : "That game was played before you sat down today, and its film is not kept.");
   }
 
   function load(text: string): HostReply {
     const loaded = readSave(text);
     if (loaded.save.campaign === undefined) return error("This save has no coach in it (it was made by the command line), so there is no franchise to carry on.");
-    held = { save: loaded.save };
+    held = { save: loaded.save, films: new Map() };
     return ok();
   }
 
@@ -174,6 +200,7 @@ export function createHost(): Host {
                 return error(save.world.season === null ? "No season is laid out yet." : "There are no games in that week.");
               }
               case "PLAYOFFS": return { kind: "VIEW", view: { window: "PLAYOFFS", view: playoffsView(save) } };
+              case "GAME": return film(command.game);
             }
             return error("There is no such window.");
           }

@@ -7,9 +7,10 @@ The pictures and films of the game's places (ADR-106). They are not in this repo
 - **Without them** the game shows the same windows on plain paper, so a fresh clone, the tests and CI need nothing.
 - **A new picture** gets a new pack with the next number, and its list here changes with it.
 
-How a place's files belong together is in `docs/design/art-style.md` §6.1; what each place does with them is in `apps/game/src/scenes/` (`office.ts`, `league.ts`).
+How a place's files belong together is in `docs/design/art-style.md` §6.1; what each place does with them is in `apps/game/src/scenes/` (`office.ts`, `league.ts`) and `apps/game/src/gameday/` (`files.ts`, `look/stadium.ts`).
 
 | Place | List | Pack | Files |
 |---|---|---|---|
 | The Office, "Under the stands" | `office.json` | `office-1.tar` | 26 (49 MB) |
 | The League, "The map table" | `league.json` | `league-1.tar` | 4 (7 MB) |
+| The Stadium, "The top row" | `stadium.json` | `stadium-1.tar` | 8 (7 MB) |

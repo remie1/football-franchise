@@ -1,19 +1,20 @@
 /** Asking the host for what a window shows. */
 import { useEffect, useState } from "react";
-import type { HostCommand, HostReply, HostView, HostWindow, HubView, SeasonWeek, TeamId } from "@ff/contracts";
+import type { GameId, HostCommand, HostReply, HostView, HostWindow, HubView, SeasonWeek, TeamId } from "@ff/contracts";
 
 export type Send = (command: HostCommand) => Promise<HostReply>;
 type Views = { [V in HostView as V["window"]]: V["view"] };
 export type ViewOf<W extends HostWindow> = Views[W];
-/** Whose, or when, for the windows that can show any team or any week. Without them: yours, and the week that comes next. */
+/** Whose, when or which, for the windows that can show any team, any week or any game. Without them: yours, the week that comes next, your last game. */
 export interface Asked {
   team?: TeamId | undefined;
   week?: SeasonWeek | undefined;
+  game?: GameId | undefined;
 }
 
 /** What one window shows; undefined when the host could not answer (`send` has said why). */
-export async function ask<W extends HostWindow>(send: Send, window: W, { team, week }: Asked = {}): Promise<ViewOf<W> | undefined> {
-  const reply = await send({ kind: "VIEW", window, ...(team === undefined ? {} : { team }), ...(week === undefined ? {} : { week }) } as HostCommand);
+export async function ask<W extends HostWindow>(send: Send, window: W, { team, week, game }: Asked = {}): Promise<ViewOf<W> | undefined> {
+  const reply = await send({ kind: "VIEW", window, ...(team === undefined ? {} : { team }), ...(week === undefined ? {} : { week }), ...(game === undefined ? {} : { game }) } as HostCommand);
   return reply.kind === "VIEW" && reply.view.window === window ? (reply.view.view as ViewOf<W>) : undefined;
 }
 

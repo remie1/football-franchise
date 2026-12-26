@@ -3,13 +3,15 @@ import type { HubView } from "@ff/contracts";
 import { PLACE_NAMES, type PlaceId } from "./place.js";
 import { TeamMark } from "./TeamMark.js";
 
-export function Header({ hub, record, ahead, place, playing, onPlace }: {
+export function Header({ hub, record, ahead, place, playing, onPlace, onStadium }: {
   hub: HubView;
   record: string;
   ahead: string;
   place: PlaceId;
   playing: boolean;
   onPlace: (place: PlaceId) => void;
+  /** Goes to the Stadium, where your last game is; absent while there is none to see. */
+  onStadium?: (() => void) | undefined;
 }) {
   return (
     <header className="room-top">
@@ -21,6 +23,7 @@ export function Header({ hub, record, ahead, place, playing, onPlace }: {
         {PLACE_NAMES.map(([id, name]) => (
           <button key={id} aria-current={id === place ? "page" : undefined} disabled={playing} onClick={() => onPlace(id)}>{name}</button>
         ))}
+        {onStadium !== undefined && <button disabled={playing} onClick={onStadium}>The Stadium</button>}
       </nav>
       <div className="week-ahead" data-keep-clear><b>{ahead}</b><span>{hub.calendar.season} season</span></div>
     </header>

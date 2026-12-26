@@ -24,6 +24,7 @@ import { startHost, type HostClient } from "./hostClient.js";
 import { AUTOSAVE, readSlot, writeSlot, type SavedSlot } from "./saves.js";
 import { loadSettings, storeSettings, type Settings } from "./settings.js";
 import type { ListedTeam } from "./teams.js";
+import { useStadium } from "./useStadium.js";
 
 type Screen = "start" | "settings" | "new" | "game" | "viewer";
 
@@ -76,8 +77,8 @@ export function Shell() {
     return () => clearTimeout(faded);
   }, [onTop]);
 
-  /** Another franchise has another table. */
-  const clearTable = () => { setTable(null); setLeague(undefined); setPlace("office"); };
+  /** Another franchise has another table, and other games. */
+  const clearPlaces = () => { setTable(null); setLeague(undefined); setPlace("office"); stadium.clear(); };
 
   useEffect(() => { void readSlot(AUTOSAVE).then(setAutosave); }, []);
   useEffect(() => {
@@ -113,11 +114,13 @@ export function Shell() {
 
   async function load(saveText: string) {
     const r = await send({ kind: "LOAD", saveText });
-    if (r.kind === "OK") { clearTable(); setScreen("game"); }
+    if (r.kind === "OK") { clearPlaces(); setScreen("game"); }
   }
 
+  const stadium = useStadium(send, { field: plain ? "NO" : still ? "ASKED" : "YES", small: pictures === "LIGHT" || window.matchMedia("(hover: none)").matches });
+
   const inGame = {
-    send, error,
+    send, error, stadium: stadium.door,
     onWeekPlayed: (h: HubView) => { if (settings.autosave) void keep(h); },
     onSettings: openSettings,
     onMainMenu: () => { setPlace("office"); setScreen("start"); },
@@ -126,14 +129,14 @@ export function Shell() {
     <>
     {pictures !== "OFF" && stage !== null && (
       <Backdrop key={`office ${opening}`} says="Opening the office" make={makeOffice} open={openOffice} tune={wear} bytes={OFFICE_BYTES} pictures={pictures} still={still}
-        hidden={screen === "viewer" || (onTop && buried)} onStage={staged} />
+        hidden={screen === "viewer" || (onTop && buried) || stadium.covers} onStage={staged} />
     )}
     {pictures !== "OFF" && stage !== null && hasTable && league !== null && (
       <Backdrop key={`league ${opening}`} says="Opening the League" make={makeLeague} open={openLeague} tune={weather} bytes={TABLE_BYTES} pictures={pictures} still={still}
-        over hidden={place !== "league" || screen === "viewer"} behind={screen !== "game"} onStage={leagued} />
+        over hidden={place !== "league" || screen === "viewer" || stadium.covers} behind={screen !== "game"} onStage={leagued} />
     )}
     {screen === "viewer" && <ViewerApp onExit={() => setScreen("start")} />}
-    <div className={`office ${plain ? "" : "over-room"}`} hidden={screen === "viewer" || (!plain && stage === undefined && screen !== "settings" && place === "office")}>
+    <div className={`office ${plain ? "" : "over-room"}`} hidden={screen === "viewer" || stadium.covers || (!plain && stage === undefined && screen !== "settings" && place === "office")}>
       {error !== null && screen !== "game" && <p className="error" role="alert">{error}</p>}
       {screen === "start" && (
         <StartScreen
@@ -151,13 +154,14 @@ export function Shell() {
           send={send}
           onCancel={() => setScreen("start")}
           onTeam={setPicked}
-          onStarted={(h) => { clearTable(); setScreen("game"); if (settings.autosave) void keep(h); }}
+          onStarted={(h) => { clearPlaces(); setScreen("game"); if (settings.autosave) void keep(h); }}
         />
       )}
       {screen === "game" && hub !== null && (plain
         ? <Building hub={hub} {...inGame} />
         : <Game office={stage ?? undefined} league={league} place={place} onPlace={setPlace} onTable={laid} sky={sky} onSky={setSky} hub={hub} still={still} {...inGame} />)}
     </div>
+    {screen === "game" && stadium.stadium}
     </>
   );
 }

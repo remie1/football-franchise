@@ -8,3 +8,4 @@
  * `test/surface.test.ts`). Nothing imports this package but the game's worker entry.
  */
 export { createHost, nextStop, startingDuties, DUTIES, type Host } from "./host.js";
+export { playsOf } from "./film.js";

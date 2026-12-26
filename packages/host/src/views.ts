@@ -145,7 +145,7 @@ const weekOf = (g: ScheduledGame): SeasonWeek => ({ kind: g.kind, week: g.at.wee
 const sameWeek = (a: SeasonWeek, b: SeasonWeek): boolean => a.kind === b.kind && a.week === b.week;
 
 /** A game as everybody sees it (H7). */
-function leagueGame(save: SaveFile, g: ScheduledGame): LeagueGame {
+export function leagueGame(save: SaveFile, g: ScheduledGame): LeagueGame {
   const r = save.world.season?.results.find((x) => x.gameId === g.gameId);
   const game: LeagueGame = { game: g.gameId, kind: g.kind, at: g.at, away: labelOf(save, g.away), home: labelOf(save, g.home), neutral: g.neutralSite };
   if (r !== undefined) {
