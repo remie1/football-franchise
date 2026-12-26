@@ -79,7 +79,7 @@ export interface RegistryMigration {
 }
 ```
 
-**Schema history.** The chain of migrations lives in `registry.ts` (`MIGRATION_V1_TO_V2` onward); an `add` with no `defaultFrom` changes no map, so a player who lacks the rating reads `getAttr`'s 50. A version bump moves `SaveFile.registrySchemaVersion` (§9), never `SAVE_FORMAT_VERSION` (ADR-072). Version 6 (ADR-102 P1, `MIGRATION_V5_TO_V6`) adds three parts of a player's personality sheet, every position, `mental`, fixed for life: `footballIdentity` (how much football is his whole life), `bodyControl` (whose plan he trusts for his body: the team's doctors or his own people) and `leadership` (how far his mood carries to others; his standing on the team sets the reach). ADR-101's G4 (`learning`) takes the next free version, with its own migration.
+**Schema history.** The chain of migrations lives in `registry.ts` (`MIGRATION_V1_TO_V2` onward); an `add` with no `defaultFrom` changes no map, so a player who lacks the rating reads `getAttr`'s 50. A version bump moves `SaveFile.registrySchemaVersion` (§9), never `SAVE_FORMAT_VERSION` (ADR-072). Version 6 (ADR-102 P1, `MIGRATION_V5_TO_V6`) adds three parts of a player's personality sheet, every position, `mental`, fixed for life: `footballIdentity` (how much football is his whole life), `bodyControl` (whose plan he trusts for his body: the team's doctors or his own people) and `leadership` (how far his mood carries to others; his standing on the team sets the reach). Version 7 (ADR-105 B5, `MIGRATION_V6_TO_V7`) adds `offFieldRisk` (how likely he is to find trouble away from the field), every position, `mental`, fixed for life, rolled by franchise's off-field step for every man alike. ADR-101's G4 (`learning`) takes the next free version, with its own migration.
 
 ### Measurement scales and position profiles (ADR-087 P5)
 
@@ -197,8 +197,9 @@ export interface ReserveEntry {    // ADR-085 R2: one placement; the four games 
   player: PlayerId;                // the season's returns are the entries with `returned`
   placed: CalendarStamp;
   returned?: CalendarStamp;
-  kind?: "DID_NOT_REPORT";         // ADR-105 B6: a holdout still away at the first game; absent = injured reserve,
-}                                  // whose rules read only the entries without a kind
+  kind?: "DID_NOT_REPORT"          // ADR-105 B6: a holdout still away at the first game; absent = injured reserve,
+    | "SUSPENDED";                 // whose rules read only the entries without a kind. B5: a man serving a suspension
+}
 
 export interface CapState {
   capLimit: number;
@@ -462,7 +463,7 @@ export interface RollDetail {
 
 The draft (ADR-086 C5): `DRAFT_PICK_MADE` may carry `overall` and `kind`; `COMPENSATORY_PICKS_AWARDED` (`{ draft, picks: { team, round, kind }[] }`), `DRAFT_PICK_CONDITION_SETTLED` (`{ draft, originalTeam, owner, round, text }`) and `WAIVER_CLAIMED` (`{ player, from, to }`).
 
-Injured reserve (ADR-085 R1): `RESERVE_PLACED` (`{ player, team, list: "INJURED", weeks }`, `weeks` his injury's weeks remaining when he went on) and `RESERVE_ACTIVATED` (`{ player, team }`), one for every move onto and off the list (public, like the transaction wire). Who is on it now is `Team.reserve`; this season's placements are `Team.reserveLog` (R2). A holdout on the list as `DID_NOT_REPORT` (ADR-105 B6) sends neither event: his stance's events tell it.
+Injured reserve (ADR-085 R1): `RESERVE_PLACED` (`{ player, team, list: "INJURED", weeks }`, `weeks` his injury's weeks remaining when he went on) and `RESERVE_ACTIVATED` (`{ player, team }`), one for every move onto and off the list (public, like the transaction wire). Who is on it now is `Team.reserve`; this season's placements are `Team.reserveLog` (R2). A holdout on the list as `DID_NOT_REPORT` (ADR-105 B6) sends neither event: his stance's events tell it; nor does a suspended man, on it as `SUSPENDED` (B5): his suspension's events do.
 
 Players age, grow and get hurt (ADR-087): `RATINGS_CHANGED` (E1, truth layer: `{ team?, changes: { player, attr, from, to }[], body?: { player, measure, from, to }[] }`, one per team per week plus one for free agents), `INJURY_OCCURRED` gains `setting`, `band` and `game?` (E2, public), `INJURY_HEALED` (E3, truth layer: `{ player, lasting: { attr, from, to }[], body? }`), and the COACH decisions `DEPTH_CHART_CHANGED` (`{ team, position, up?, down?, situation: OPEN_COMPETITION | INJURY_COVER | STARTER_RETURNS | KEPT_AFTER_INJURY | FORM | SUDDEN | YOUTH_LOOK | SHAKE_UP (the last two ADR-094 W3), authority, decidedBy }`), `POSITION_BATTLE_DECLARED` (`{ team, position, players, ... }`) and `POSITION_BATTLE_ENDED` (`{ team, position, starter, ... }`) (E5, public).
 

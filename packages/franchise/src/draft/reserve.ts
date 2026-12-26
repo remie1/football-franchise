@@ -61,7 +61,8 @@ import type { LeaguePeople } from "../season/people.js";
 import { phaseWeeks } from "../calendar/clock.js";
 import { isAvailable, sameWeek, weekNumber } from "../players/injuries.js";
 import { emergencySignings, type PlayerStepsConfig } from "../players/steps.js";
-import { didNotReport, reportedMen, returnDidNotReport } from "../personality/didNotReport.js";
+import { awayMen, reportedMen, returnDidNotReport } from "../personality/didNotReport.js";
+import { servingMen } from "../personality/offField.js";
 import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
 import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
 import { minimumSalary } from "../cap/signings.js";
@@ -151,7 +152,7 @@ export function reserveSeasonEnd(people: LeaguePeople): { people: LeaguePeople; 
   const events: FranchiseEvent[] = [];
   let moved = false;
   const teams = people.teams.map((t) => {
-    const away = new Set(didNotReport(t).map(String));
+    const away = new Set(awayMen(t).map(String));
     const back = (t.reserve ?? []).filter((id) => !away.has(String(id)));
     const kept = (t.reserveLog ?? []).filter((e) => e.kind !== undefined);
     if (back.length === 0 && kept.length === (t.reserveLog?.length ?? 0)) return t;
@@ -328,7 +329,9 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       ...(fromSquad ? { practiceSquad: (t.practiceSquad ?? []).filter((x) => String(x) !== id) } : {}),
     };
   };
-  const fit = (p: PlayerState | undefined): p is PlayerState => p !== undefined && isAvailable(p) && p.bio.draft !== "PROSPECT";
+  // A man serving a suspension (ADR-105 §11) is nobody's to sign, call up or activate until his games are served.
+  const serving = servingMen(people, input.state);
+  const fit = (p: PlayerState | undefined): p is PlayerState => p !== undefined && isAvailable(p) && p.bio.draft !== "PROSPECT" && !serving.has(String(p.bio.id));
 
   // 1 and 2: back from the list, then onto it.
   const openings = new Map<string, Position[]>();
@@ -341,7 +344,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
     const open = new Map(log.filter((e) => e.returned === undefined).map((e) => [String(e.player), e]));
     const ready = (t.reserve ?? []).map((id) => byId.get(String(id))).filter((p): p is PlayerState => {
       const e = p && open.get(String(p.bio.id));
-      return p !== undefined && e !== undefined && p.condition.injury === undefined && returnable(e, rules) && gamesSince(t.id, e.placed, input.state) >= RESERVE_GAMES;
+      return p !== undefined && e !== undefined && p.condition.injury === undefined && !serving.has(String(p.bio.id)) && returnable(e, rules) && gamesSince(t.id, e.placed, input.state) >= RESERVE_GAMES;
     }).sort((a, b) => s.kept(b) - s.kept(a) || byIdAsc(a, b));
     for (const p of ready) {
       if (returnsLeft <= 0) break;
@@ -371,7 +374,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       left.push(p.bio.position);
     }
     // ADR-105 §4.1: a holdout who has reported and practiced a week is back on the 53.
-    for (const id of reportedMen(t, people.playerMemory?.personality)) {
+    for (const id of reportedMen(t, people.playerMemory?.personality, input.state)) {
       const p = byId.get(String(id));
       if (p === undefined) continue;
       t = returnDidNotReport(t, p, at);
@@ -489,7 +492,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   // 4: ADR-087's emergency signings, the last resort; then the 53-man limit holds.
   if (input.unfilled) {
     const r = emergencySignings(next, at, input.unfilled, {
-      seed: input.seed, playing: input.playing, cap: input.cap, rules, ...(input.medicalRead ? { medicalRead: input.medicalRead } : {}),
+      seed: input.seed, playing: input.playing, cap: input.cap, rules, serving, ...(input.medicalRead ? { medicalRead: input.medicalRead } : {}),
       ...(input.lowestPrice ? { lowestPrice: input.lowestPrice } : {}),
     });
     if (r.events.length > 0) {

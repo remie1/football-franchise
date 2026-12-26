@@ -192,6 +192,12 @@ export type PersonalityType = "demanding" | "playersCoach" | "cerebral" | "fiery
  */
 export type PlayerStance = "HOLDOUT" | "HOLD_IN" | "TRADE_REQUEST" | "OWN_REHAB" | "RETIREMENT_WATCH";
 
+/**
+ * ADR-105 B5: what kind of trouble off the field a man is in (§11), as vague in words as this wherever it is told (the
+ * owner's Q4 b): trouble with the law; the league's drug policies; betting; or conduct his own team suspends him for.
+ */
+export type OffFieldKind = "LEGAL_TROUBLE" | "DRUG_POLICY" | "GAMBLING" | "TEAM_CONDUCT";
+
 export interface PersonalitySheet {
   needs: Partial<Record<NeedId, number>>; // weights
   type: PersonalityType;
@@ -299,9 +305,10 @@ export interface ReserveEntry {
   /**
    * ADR-105 B6: the list, when it is not injured reserve. "DID_NOT_REPORT": a holdout still away at the
    * first game (§4.1), off the 53 and unpaid; its `returned` is the day he came back or left the team.
+   * ADR-105 B5: "SUSPENDED", by the league or his own team (§11), off the 53 and unpaid until his games are served.
    * Absent = injured reserve, as in every older save.
    */
-  kind?: "DID_NOT_REPORT";
+  kind?: "DID_NOT_REPORT" | "SUSPENDED";
 }
 
 /** ADR-099 I1: a team's two colors, as "#rrggbb" hex (the owner's approved pair, `assets/teams/manifest.json`). */

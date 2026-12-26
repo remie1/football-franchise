@@ -530,7 +530,8 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean, h
       if (last) {
         // §4.1: camp's fines stop, and a holdout still away weighs going on into the season.
         const ahead = deal && { weekPay: Math.round(baseIn(deal, season) / rules.weeksPerSeason), bonus: yearBonus(deal, season), pay: Math.max(1, apyOf(deal)), missed: 0 };
-        if (deal === undefined || ahead === undefined || draw(`go-on/${season}/${id}`) >= goOnChance({
+        // (A man suspended since is off the 53 for that, §11: his holdout is over.)
+        if (deal === undefined || ahead === undefined || memory.suspended?.[id] !== undefined || draw(`go-on/${season}/${id}`) >= goOnChance({
           volatility: volatilityOf(p), grievance: grievanceOf(p, deal, book!, season, worths().worth(p)),
           costShare: seasonCostShare(ahead, SEASON_HOLDOUT.goOn.weeks, campDays), leverage: s.leverage ?? 1, tagged: s.tagged === true,
         })) { end(id, s, "GAVE_IN", bonusTaken()); continue; }
@@ -594,6 +595,8 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean, h
         if (!isTagDeal(deal) && !deal.years.some((y) => y.season < season && y.voidYear !== true)) continue;
         // A man out hurt reports to rehabilitate (CHOSEN: a stance risks the pay his injury protects).
         if (p.condition.injury !== undefined && !p.condition.injury.playable) continue;
+        // Nor does a man with games to sit out from the first week (§11; CHOSEN): he has nothing to hold back.
+        if (memory.suspended?.[id] !== undefined) continue;
         const worth = worthOf(p);
         const grievance = grievanceOf(p, deal, book, season, worth);
         if (grievance <= 0) continue;

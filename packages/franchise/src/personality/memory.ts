@@ -4,7 +4,7 @@
  * stopped and carried-on or saved and loaded season gives the same moods and rooms. Plain data, keyed by
  * id strings. Present only when the step runs (the switch on), so a save without it is unchanged.
  */
-import type { CalendarStamp, NeedId, PlayerStance, PositionGroup } from "@ff/contracts";
+import type { CalendarStamp, NeedId, OffFieldKind, PlayerStance, PositionGroup } from "@ff/contracts";
 
 /** A coach's seat whose acceptance a unit reads (§6.3). */
 export type AcceptanceSeat = "HEAD_COACH" | "OC" | "DC" | "STC";
@@ -145,6 +145,38 @@ export interface PersonalityMemory {
    * (`personalitySteps({ complaints: true })`), so a save carries on under the same rule. Absent: today's.
    */
   units?: Record<string, Partial<Record<"OC" | "DC", UnitMemory>>>;
+  /**
+   * ADR-105 §11 (its build step 10): present when off-field marks are rolled (`personalitySteps({ offField: true })`), so a
+   * save carries on under the same rule. Absent: today's.
+   */
+  offField?: true;
+  /** ADR-105 §11: the marks the league remembers, by player id, oldest first (absent = none). */
+  marks?: Record<string, readonly OffFieldMark[]>;
+  /** ADR-105 §11: the matters with the law the league has yet to rule on, by player id: the games it will take, and the weeks until it does. */
+  rulings?: Record<string, { readonly games: number; weeks: number }>;
+  /** ADR-105 §11: the men suspended now, by player id, until their games are served (absent or empty = none). */
+  suspended?: Record<string, SuspensionMemory>;
+}
+
+/** ADR-105 §11: one off-field mark, as the league remembers it. */
+export interface OffFieldMark {
+  readonly kind: OffFieldKind;
+  /** The league year it came out in. */
+  readonly season: number;
+  /** How grave it is, 0 to 1: what the public and the other teams hold against him. */
+  readonly grave: number;
+}
+
+/** ADR-105 §11: one man's suspension. */
+export interface SuspensionMemory {
+  readonly kind: OffFieldKind;
+  readonly by: "LEAGUE" | "TEAM";
+  /** The games he still owes, from `from` on. */
+  owes: number;
+  /** The games he has served before `from` (a suspension carried over from last season). */
+  served: number;
+  /** The day his games started counting this season (absent: the season has yet to start for him). */
+  from?: CalendarStamp;
 }
 
 /** ADR-105 §10.1: one unit against its coordinator, this season. */
