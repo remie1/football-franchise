@@ -39,8 +39,8 @@ import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RF
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, seasonDealYears, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import {
-  REAL_STRUCTURE, REAL_TERM_VETERAN, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, valuePlayer, veteranContract,
-  type MarketCurves, type PriceList, type TermTable,
+  REAL_STRUCTURE, REAL_TERM_VETERAN, ageFactorAt, apyOf, firstYearShareFor, guaranteedShare, marketCurves, realStructure, termDrawn, valuePlayer,
+  veteranContract, type MarketCurves, type PriceList, type TermTable, type Valuation,
 } from "./value.js";
 import { helpOf, pointPriceAt, pushedOut, valueForMoney, type BackupSeats } from "./valueForMoney.js";
 import { seatFuture, type SeatOptions } from "./seatFuture.js";
@@ -161,6 +161,18 @@ export const ROOM_BIDS = { perShare: 1.8 } as const;
 
 /** The deal-length table a league year reads (`veteranTerms`); absent, `REAL_TERM`. */
 const termsOf = (config: LeagueYearConfig): TermTable | undefined => (config.veteranTerms === true ? REAL_TERM_VETERAN : undefined);
+
+/**
+ * How long a deal paid `apy` a year runs (`veteranTerms`): with veterans' lengths, drawn from real veteran deals that
+ * size signed by men his age (`termDrawn`, at his age for the rules), on a stream of its own for the league year, the
+ * team and the man, so a team offers him the same length each day; without, the valuation's own length (`v.years`),
+ * read at the price his grade fetches.
+ */
+function yearsAtPay(config: YearConfig, v: Valuation, team: TeamId, p: PlayerState, apy: number, cap: number, seed: string, season: number): number {
+  if (config.veteranTerms !== true) return v.years;
+  const u = createRng(seed, `deal-length|${season}|${String(team)}|${String(p.bio.id)}`).next();
+  return termDrawn(config.ahead.ruleAge(team, p), apy / cap, u);
+}
 /** How the league year counts backup seats (`backupStarts`); absent, a tenth of a starter each. */
 const backupsOf = (config: LeagueYearConfig): BackupSeats | undefined => (config.backupStarts === true ? "starts" : undefined);
 
@@ -376,7 +388,11 @@ export interface LeagueYearConfig {
    * without the rookie deals). Without it the lengths read `REAL_TERM`, whose small deals average 1.4 to 1.85
    * years because four-year rookie deals are counted in, so a role veteran of 28 or younger paid 0.5% to 2% of
    * the cap signs for two years, where most real ones sign for one (93% of veteran deals of 0.5% to 1% of the
-   * cap, 62% of those of 1% to 2%).
+   * cap, 62% of those of 1% to 2%). Each deal's length is drawn at the pay it is signed for from real veteran
+   * deals that size signed by men his age (`REAL_TERM_MIX_VETERAN`): in free agency, in re-signing and in camp
+   * extensions, where the pay may be his ask or the team's limit, far below the price his grade fetches, at which
+   * the valuation reads its own length, and where a set length by age gave two years at the minimum to men who
+   * read 24 or younger, whom real teams sign for one (87% of real veterans 25 or younger paid up to 1% of the cap).
    */
   veteranTerms?: boolean;
   /**
@@ -838,7 +854,7 @@ function reSign(
       if (!signed && accrued >= RFA_SEASONS) {
         const floor = minimumSalary(next, cs, config.cap);
         const v = valuePlayer(p, g, curves, floor, config.cap(next), config.ahead.value(team.id, p), termsOf(config));
-        const full = buildOffer(p, team.id, next, at, v.apy, v.years, cs, config.cap, "EXTENSION");
+        const full = buildOffer(p, team.id, next, at, v.apy, yearsAtPay(config, v, team.id, p, v.apy, config.cap(next), ctx.seed, next), cs, config.cap, "EXTENSION");
         // What he is worth to the team over his price, at its full value of him (step 14, §3.1).
         const overFull = valueForMoney({ position: pos, here: gradesAt(pos), grade: g, apy: apyOf(full), floor: dealFloor(full, cs, config.cap), curve: curves.get(TAG_GROUP[pos]), backups: backupsOf(config) });
         // Re-signing bids (`resignBid`, switched off): the offer priced as free agency prices a deal.
@@ -857,7 +873,8 @@ function reSign(
           if (most < floor) continue;
           const need = needAt(pos, kept, config.ahead.forTeam(team.id));
           const limit = Math.max(floor, Math.round(v.apy * (MARKET.offerBase + MARKET.offerNeed * need) / 1000) * 1000);
-          offer = buildOffer(p, team.id, next, at, Math.max(floor, Math.min(ask, limit, most)), v.years, cs, config.cap, "EXTENSION");
+          const pay = Math.max(floor, Math.min(ask, limit, most));
+          offer = buildOffer(p, team.id, next, at, pay, yearsAtPay(config, v, team.id, p, pay, config.cap(next), ctx.seed, next), cs, config.cap, "EXTENSION");
         }
         const worth = offerWorth(p, {
           apy: offer === full ? v.apy : apyOf(offer), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
@@ -979,7 +996,8 @@ function campExtensions(
     for (const { p, g, cs, floor, v } of candidates) {
       const oi = oldDeal(p);
       const old = book.contracts[oi]!;
-      const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, v.apy, v.years, cs, config.cap, "EXTENSION"), floor);
+      const years = yearsAtPay(config, v, team.id, p, v.apy, config.cap(season), ctx.seed, season);
+      const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, v.apy, years, cs, config.cap, "EXTENSION"), floor);
       const left = old.years.filter((y) => y.season >= season).reduce((a, y) => a + proration(y), 0);
       const each = prorate(left, fresh.years.filter((y) => !y.voidYear).length);
       const lastYear = old.years.find((y) => y.season === season);
@@ -1224,7 +1242,8 @@ function stanceExtensions(
     if (ask > limit) continue;
     // For the years ahead: at least one more than his old deal had left.
     const had = old.years.filter((y) => y.season >= season && !y.voidYear).length;
-    const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, ask, Math.max(v.years, had + 1), cs, config.cap, "EXTENSION"), floor);
+    const years = Math.max(yearsAtPay(config, v, team.id, p, ask, config.cap(season), ctx.seed, season), had + 1);
+    const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, ask, years, cs, config.cap, "EXTENSION"), floor);
     const left = old.years.filter((y) => y.season >= season).reduce((a, y) => a + proration(y), 0);
     const each = prorate(left, fresh.years.filter((y) => !y.voidYear).length);
     const lastYear = old.years.find((y) => y.season === season);
@@ -1849,9 +1868,10 @@ function freeAgency(
         // `roomBids`, a team with spare room pays more (a dollar weighs less).
         const limit = Math.max(floor, Math.round(v.apy * (MARKET.offerBase + MARKET.offerNeed * need) / dollar / 1000) * 1000);
         const apy = Math.max(floor, Math.min(asks.get(String(p.bio.id))!, limit));
-        let contract = buildOffer(p, t.id, season, ctx.day, apy, v.years, cs, config.cap, "VETERAN");
+        const years = yearsAtPay(config, v, t.id, p, apy, config.cap(season), ctx.seed, season);
+        let contract = buildOffer(p, t.id, season, ctx.day, apy, years, cs, config.cap, "VETERAN");
         // Step 12: when next year has no room for a longer deal, the team offers one year ("prove it").
-        if (v.years > 1 && !secondYearFits(t.id, contract, book, config.cap, plan(t.id), totals)) {
+        if (years > 1 && !secondYearFits(t.id, contract, book, config.cap, plan(t.id), totals)) {
           contract = buildOffer(p, t.id, season, ctx.day, apy, 1, cs, config.cap, "VETERAN");
         }
         let cut: { i: number; p: PlayerState } | undefined;

@@ -79,8 +79,9 @@
  * camp extend only a man it sees as one of its starters (`LeagueYearConfig.secondDeals`; own young stars'
  * second deals, 2026-12-25; off by default).
  * `--room-bids` has a team with spare room bid more in free agency, weighing a dollar of a man's pay less the more
- * room it has (`LeagueYearConfig.roomBids`); `--veteran-terms` has veterans' deals run as long as real veterans'
- * deals their size, counted without the rookie deals (`LeagueYearConfig.veteranTerms`); `--backup-starts` has value
+ * room it has (`LeagueYearConfig.roomBids`); `--veteran-terms` has each veteran's deal run as long as one drawn at its
+ * pay from real veterans' deals that size signed by men his age, counted without the rookie deals
+ * (`LeagueYearConfig.veteranTerms`); `--backup-starts` has value
  * for money count each backup seat at the share of games its man would start when the men ahead of him are hurt
  * (`LeagueYearConfig.backupStarts`). All three off by default (unspent cap room's fixes, 2026-12-26).
  */
