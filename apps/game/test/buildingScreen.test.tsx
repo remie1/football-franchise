@@ -39,13 +39,14 @@ describe("what stands under a name", () => {
   it("is the room's own word, or that it is not open", () => {
     expect(doorSays(door("film"), news, false)).toBe(ROOMS.film.says(news));
     expect(doorSays(door("owner"), news, false)).toBe("Not open yet");
-    expect(doorSays(door("city"), news, false)).toBe("Not open yet");
+    expect(doorSays(door("gate"), news, false)).toBe("Out to the street");
+    expect(doorSays(door("city"), news, false)).toBe("The street outside your stadium");
     expect(doorSays(door("building"), news, false)).toBe("Back inside");
     expect(doorSays(door("stadium"), news, true)).toBe("Watch your last game");
     expect(doorSays(door("stadium"), news, false)).toBe("Your games are played here");
   });
   it("is fainter only at a shut door", () => {
-    expect([...DOORS, ...YARD].filter(isShut).map((d) => d.id)).toEqual(["draft", "weight", "gm", "indoor", "owner", "city", "practice", "indoor", "equipment", "dining", "buses", "gate"]);
+    expect([...DOORS, ...YARD].filter(isShut).map((d) => d.id)).toEqual(["draft", "weight", "gm", "indoor", "owner", "practice", "indoor", "equipment", "dining", "buses"]);
   });
 });
 
@@ -60,8 +61,6 @@ describe("what a shut door's paper says", () => {
     ["dining", "Where the team sits together, and where you hear how it feels. It opens in a later build."],
     ["equipment", "Helmets, jerseys and pads. It opens in a later build."],
     ["buses", "They leave for every away game. There is nothing to do here yet."],
-    ["gate", "Fans and reporters wait here. It opens with the news, in a later build."],
-    ["city", "The city around your team is the next place to open."],
   ])("%s", (id, words) => expect(shutWords(id, week)).toBe(words));
 
   it.each<[string, Partial<HubView>, string]>([
@@ -77,7 +76,7 @@ describe("the Building without its pictures", () => {
   beforeAll(() => { vi.spyOn(console, "error").mockImplementation(nothing); });
   const props: BuildingProps = {
     stage: null, hub: week, views: {}, open: null, onOpen: nothing, above: false, onAbove: nothing, send: async () => ({ kind: "ERROR", message: "" }),
-    still: true, playing: false, films: new Set(), onWatch: nothing, onStadium: undefined, onOffice: nothing,
+    still: true, playing: false, films: new Set(), onWatch: nothing, onStadium: undefined, onCity: nothing, onOffice: nothing,
   };
   const page = (more: Partial<BuildingProps>): string => renderToStaticMarkup(createElement(Building, { ...props, ...more }));
 
@@ -98,11 +97,11 @@ describe("the Building without its pictures", () => {
 });
 
 describe("the bars round the Building", () => {
-  it("names the places in order, with The kept for a screen reader", () => {
-    expect(PLACE_NAMES.map(([, name]) => name)).toEqual(["Office", "The Building", "The League"]);
+  it("names the places in order, with The kept for a screen reader, and you last", () => {
+    expect(PLACE_NAMES.map(([, name]) => name)).toEqual(["Office", "The Building", "The City", "The League", "You"]);
     const html = renderToStaticMarkup(createElement(Header, { hub: week, record: "5-4", ahead: "Week 11", place: "building", playing: false, onPlace: nothing, onStadium: nothing }));
     expect(html).toContain('<button aria-current="page"><span class="the">The </span>Building</button>');
-    expect(read(html.replace(/<span class="the">The <\/span>/g, "The "))).toContain("|Office|The Building|The League|The Stadium|");
+    expect(read(html.replace(/<span class="the">The <\/span>/g, "The "))).toContain("|Office|The Building|The City|The League|The Stadium|You|");
   });
 
   const foot = (view?: { above: boolean; onFlip: () => void }): string => renderToStaticMarkup(createElement(Footer, {

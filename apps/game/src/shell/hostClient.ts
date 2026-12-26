@@ -3,7 +3,7 @@
  * with its command by number, so two screens asking at once never get each other's answers. It knows
  * nothing of the host itself, only the messages (contracts H1).
  */
-import type { HostCommand, HostReply } from "@ff/contracts";
+import type { HostCommand111 as HostCommand, HostReply } from "@ff/contracts";   // TRIAL (pending111.d.ts)
 
 /** What the client needs of a worker: a real `Worker`, or a stand-in in tests. */
 export interface MessagePort {

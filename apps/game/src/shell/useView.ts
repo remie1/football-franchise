@@ -1,7 +1,9 @@
 /** Asking the host for what a window shows. */
 import { useEffect, useState } from "react";
-import type { GameId, HostCommand, HostReply, HostView, HostWindow, HubView, SeasonWeek, TeamId } from "@ff/contracts";
+import type { GameId, HostCommand111 as HostCommand, HostReply, HostView111 as HostView, HubView, SeasonWeek, TeamId } from "@ff/contracts";   // TRIAL (pending111.d.ts)
 
+/** TRIAL (pending111.d.ts): contracts' own once ADR-111's edits are in. */
+export type HostWindow = HostView["window"];
 export type Send = (command: HostCommand) => Promise<HostReply>;
 type Views = { [V in HostView as V["window"]]: V["view"] };
 export type ViewOf<W extends HostWindow> = Views[W];

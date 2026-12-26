@@ -8,6 +8,7 @@ import { tableWeek } from "../src/scenes/tableNotes.js";
 import { Footer } from "../src/shell/Footer.js";
 import { Header } from "../src/shell/Header.js";
 import { League } from "../src/shell/League.js";
+import { PLACE_NAMES } from "../src/shell/place.js";
 import { TableButtons } from "../src/shell/TableButtons.js";
 import { teamWeek } from "../src/shell/words.js";
 import { THEM, US, at, hub, standings, team } from "./officeViews.js";
@@ -89,7 +90,7 @@ describe("the frame around the places", () => {
   });
 
   it("holds the places and Advance while a week is played", () => {
-    expect(header(true).match(/disabled=""/g)).toHaveLength(3);
+    expect(header(true).match(/disabled=""/g)).toHaveLength(PLACE_NAMES.length);
     const foot = renderToStaticMarkup(createElement(Footer, {
       sky: { night: false, rain: false }, onSky: nothing, shut: true, error: null, playing: true, over: false, what: "Bye week",
       onAdvance: nothing, onSave: nothing, onSettings: nothing, onMainMenu: nothing,

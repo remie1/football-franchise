@@ -3,10 +3,12 @@
  * seats, confirm. The host lists the league's teams (H5) and starts the franchise; this only asks.
  */
 import { useEffect, useState } from "react";
-import type { Authority, FranchiseMode, HostCommand, HostReply, HubView, TeamId } from "@ff/contracts";
+import type { Authority, FranchiseMode, HostCommand111 as HostCommand, HostReply, HubView, TeamId } from "@ff/contracts";   // TRIAL (pending111.d.ts)
+import { lookOf, type Look } from "../scenes/you.js";
 import { groupTeams, type ListedTeam } from "./teams.js";
 import { TeamMark } from "./TeamMark.js";
 import { modeWord } from "./words.js";
+import { LookPicker } from "./you/LookPicker.js";
 
 type Seats = Exclude<Authority, "PRESIDENT">[];
 const STEPS = ["How to start", "Your team", "Your coach", "Your job", "Confirm"] as const;
@@ -17,8 +19,10 @@ const MODES: { mode: FranchiseMode; blurb: string; recommended?: boolean }[] = [
   { mode: "HEAD_COACH", blurb: "Every job is yours from day one." },
 ];
 
-export function NewFranchiseFlow({ send, onCancel, onTeam, onStarted }: {
+export function NewFranchiseFlow({ send, pictures, onCancel, onTeam, onStarted }: {
   send: (c: HostCommand) => Promise<HostReply>;
+  /** The places have their pictures, you among them. */
+  pictures: boolean;
   onCancel: () => void;
   /** Which team is picked, so that the room behind can wear its color. */
   onTeam: (team: ListedTeam | undefined) => void;
@@ -30,6 +34,7 @@ export function NewFranchiseFlow({ send, onCancel, onTeam, onStarted }: {
   const [teams, setTeams] = useState<ListedTeam[]>([]);
   const [team, setTeam] = useState<TeamId | null>(null);
   const [coachName, setCoachName] = useState("");
+  const [look, setLook] = useState<Look>(() => lookOf(undefined));
   const [seats, setSeats] = useState<Seats>(["COACH", "GM"]);
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +56,7 @@ export function NewFranchiseFlow({ send, onCancel, onTeam, onStarted }: {
   async function start() {
     if (team === null) return;
     setBusy(true);
-    const r = await send({ kind: "NEW_FRANCHISE", franchise: { seed, mode, team, coachName: coachName.trim(), seats } });
+    const r = await send({ kind: "NEW_FRANCHISE", franchise: { seed, mode, team, coachName: coachName.trim(), seats, ...(pictures ? { look } : {}) } });
     setBusy(false);
     if (r.kind === "OK") onStarted(r.hub);
   }
@@ -114,6 +119,7 @@ export function NewFranchiseFlow({ send, onCancel, onTeam, onStarted }: {
             Name
             <input autoFocus value={coachName} onChange={(e) => setCoachName(e.target.value)} placeholder="Your coach's name" />
           </label>
+          {pictures && <LookPicker value={look} onChange={setLook} color={chosen?.colors?.primary} second={chosen?.colors?.secondary} />}
           <p className="meta">Age, background and a starting personality come in a later build.</p>
         </section>
       )}
