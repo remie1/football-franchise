@@ -120,6 +120,18 @@ export interface PersonalityMemory {
   watches?: Record<string, WatchMemory>;
   /** ADR-105 §7: the men their team talked round, by player id: camp is lighter for them on that team. */
   rest?: Record<string, { team: string }>;
+  /**
+   * ADR-105 §8 (its build step 6): the public stances the league remembers, by player id, each with the league year it
+   * came in. Present (empty with none) when the GMs weigh the league's men by their tolerances
+   * (`personalitySteps({ tolerances })`), so a save carries on under the same rule. Absent: today's.
+   */
+  publicStances?: Record<string, readonly PublicStance[]>;
+}
+
+/** ADR-105 §8: a stance the league heard of, which other teams read a man's character by (`LEAGUE_CHARACTER.stances`). */
+export interface PublicStance {
+  readonly stance: "HOLDOUT" | "TRADE_REQUEST" | "OWN_REHAB";
+  readonly season: number;
 }
 
 /** ADR-105 §7: one man heard thinking about retiring (the stance `RETIREMENT_WATCH`). */

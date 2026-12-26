@@ -132,12 +132,14 @@ export {
   aheadView, aheadOptionsOf, rookieYearsLeft, seasonMarks, decisionSeason, outlookPeriod, gmOf, gmEvaluation, outlookSkill, outlookError, AHEAD, type AheadView, type AheadContext, type AheadOptions,
   // ADR-085 step 14: the games a man is fit for (built switched off).
   DURABILITY_READ, type AheadDurability,
+  // ADR-105 §8: a GM's tolerances on men who are not the draft's (built switched off).
+  type AheadCharacter,
 } from "./cap/ahead.js";
 export { seatFuture, marketPayAt, type SeatDoubt, type SeatOptions, type SeatFutureInput } from "./cap/seatFuture.js";
 export {
   needWeights, offerWorth, askingPrice, NON_MONEY_REACH, WINDOW_ASK, BARGAIN_WEEKLY, AGENT_SPREAD,
-  lowestPrice, lastPays, takesMinimum, LOWEST_PRICE,
-  type NegotiationNeed, type OfferTerms, type MarketWindow, type LowestPrice, type LowestPriceRule,
+  lowestPrice, lastPays, takesMinimum, LOWEST_PRICE, TEAM_NEEDS,
+  type NegotiationNeed, type OfferTerms, type MarketWindow, type LowestPrice, type LowestPriceRule, type TeamNeed, type TeamScores,
 } from "./cap/negotiation.js";
 export {
   leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
@@ -290,9 +292,11 @@ export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfi
 
 // ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
 export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
-export { ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, OFFSEASON_MOOD, REHAB, RETIREMENT_WATCH, ROOM, SEASON_HOLDOUT, TRADE_REQUEST, WEEKLY_MOOD } from "./personality/rates.js";
 export {
-  emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type RehabMemory, type RequestMemory, type RiftMemory,
+  ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, LEAGUE_CHARACTER, OFFSEASON_MOOD, REHAB, RETIREMENT_WATCH, ROOM, SEASON_HOLDOUT, SIGNING, TRADE_REQUEST, WEEKLY_MOOD,
+} from "./personality/rates.js";
+export {
+  emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type PublicStance, type RehabMemory, type RequestMemory, type RiftMemory,
   type StanceMemory, type WatchMemory,
 } from "./personality/memory.js";
 export {
@@ -323,6 +327,12 @@ export {
   WATCH_DAY, WATCH_STREAM, answerTalkChance, restShare, stopLean, stopPushes, talkStays, watchCause, watchChance, watchStep, type WatchStepConfig,
 } from "./personality/watch.js";
 export { leavingShare, plansForExit, watchOf } from "./personality/leaving.js";
+// ADR-105 step 6: what each team is to a man who weighs its offer, and the GMs' tolerances outside the draft.
+export {
+  coStarScore, competitionScore, lastExits, offerReader, orgCompetenceScore, pastSeasons, reunionScore, sharedPast, spitePull,
+  type CoachedAt, type LastExit, type OfferFacts, type OfferPeople, type OfferReader, type PastSeasons,
+} from "./personality/offers.js";
+export { characterStep, leagueCharacter, publicStancesAfter, type LeagueCharacter, type LeagueCharacterInput } from "./personality/character.js";
 export {
   CHARACTER, CHARACTER_KINDS, CHARACTER_TRAITS, KIND_TRAITS, PRIOR, TOLERANCE_KEYS, TOLERANCE_STREAM,
   concern, draftCharacter, drawTolerances, gmLine, holdCharacterTolerances, holdsTolerances, readAccuracyOf, tolerancesOf,

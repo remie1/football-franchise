@@ -1047,7 +1047,9 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
   // The caller reads only its own side: a shopping team offers the man it values least against what he
   // would be worth to a team without its ties to him; a buying team asks after the man it wants most.
   // The other side's price comes out in the talk.
-  const fits = (holder: Team, buyer: Team, player: PlayerState) => capRoomFor(holder, buyer, player, c) && spares(holder, player);
+  // ADR-105 §8: no team deals for a man off its GM's list (nobody is with the GMs' tolerances off).
+  const wants = (buyer: Team, player: PlayerState) => c.value.view.offList?.(buyer.id, player) !== true;
+  const fits = (holder: Team, buyer: Team, player: PlayerState) => wants(buyer, player) && capRoomFor(holder, buyer, player, c) && spares(holder, player);
   let pickd: { holder: Team; buyer: Team; player: PlayerState } | undefined;
   if (direction === "SHOPPING_PLAYER") {
     const side = c.sideOf(caller);

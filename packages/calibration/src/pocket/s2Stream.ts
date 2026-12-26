@@ -94,6 +94,7 @@ import { positionsFromSnapshot } from "../knownTruth/pocketChannelShares.js";
 import { severityOf } from "../knownTruth/pocketLadder.js";
 import { RELEASE_BINS, releaseBinOf } from "../metrics/collect.js";
 import { cleanCountAt, cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restatedFloorSeconds, type FirstReadRoute } from "./cleanPick.js";
+import { situationShiftOf, snapStatesOf, type SnapState } from "./situationShift.js";
 import type { ThrowClass } from "./constructs.js";
 import { registryAttr } from "./freeRun.js";
 import { contactChoiceLiftsBar, isDeadlinePickLabel, OUT_OF_POCKET, outsOf, spentRollsBefore, throwawayLegalAt } from "./s6Stream.js";
@@ -269,7 +270,7 @@ export function readKindOf(rngLabel: string): ReadKind {
 }
 
 /** One play's events (PLAY_START first) read for the step-2 checks; `undefined` for any play but a PASS. */
-export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]): S2Play | undefined {
+export function readS2Play(playId: string, events: readonly MatchEventEnvelope[], snap?: SnapState): S2Play | undefined {
   const dropback = readDropback({ playId, events });
   if (dropback === undefined) return undefined;
   let gameId = "";
@@ -363,6 +364,7 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
   });
   const play: S2Play = { playId, gameId, start: dropback.start, dropback, statuses, ticks, movements, stepUps, slidesAndGives, firstRead, reads, throwaways, throws, holds, pursuit, afterPursuit, liveFaults, liveChecks };
   playEvents.set(play, events);
+  if (snap !== undefined) playSnaps.set(play, snap);
   return play;
 }
 
@@ -373,11 +375,15 @@ export function readS2Play(playId: string, events: readonly MatchEventEnvelope[]
  */
 const playEvents = new WeakMap<S2Play, readonly MatchEventEnvelope[]>();
 
+/** ADR-089 step 8b: each play's period and score at its snap, kept the same way, for the situation term's shift. */
+const playSnaps = new WeakMap<S2Play, SnapState>();
+
 /** Every PASS play of a game, read for the step-2 checks. */
 export function s2PlaysOf(events: readonly MatchEventEnvelope[]): readonly S2Play[] {
   const out: S2Play[] = [];
+  const snaps = snapStatesOf(events);
   for (const slice of playsOf(events)) {
-    const play = readS2Play(slice.playId, slice.events);
+    const play = readS2Play(slice.playId, slice.events, snaps.get(slice.playId));
     if (play !== undefined) out.push(play);
   }
   return out;
@@ -676,7 +682,10 @@ export function mustActPartsOf(play: S2Play, ctx: S2Context): {
 } {
   const qb = ctx.players.get(play.start.quarterback);
   if (qb === undefined) throw new Error(`mustActCheck: ${play.playId}: the quarterback ${play.start.quarterback} is not on the game's snapshot`);
-  const budget = restatedBudgetSeconds(ctx.tunables, qb, play.start.readSystem);
+  // ADR-089 step 8b (R66): under the block's `count` place the budget set at the snap grows by `s`; a clean move's restated
+  // count (`budgetAfterMove`) does not.
+  const shift = ctx.tunables.pocket.situation?.places.count === true ? situationShiftOf(ctx.tunables, play.start, playSnaps.get(play), `mustActCheck: ${play.playId}`) : 0;
+  const budget = restatedBudgetSeconds(ctx.tunables, qb, play.start.readSystem) + shift;
   const maxReads = restatedMaxReads(ctx.tunables, play.start.readSystem);
   const statusAt = new Map<number, StatusTick>();
   for (const s of play.statuses) if (!statusAt.has(s.tick)) statusAt.set(s.tick, s);

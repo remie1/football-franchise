@@ -45,9 +45,12 @@ describe("the money and market flags", () => {
     const source = readFileSync(join(__dirname, "..", "src", "season", "capCheckMain.ts"), "utf8");
     const capFlags = new Set([...source.matchAll(/arg === "(--[a-z-]+)"/g)].map((m) => m[1]!));
     // The cap check's own run flags, which a career-check seed sets itself or has no use for (the players'
-    // personality is the personality check's arm, ADR-102 step 6, and camp's stances, the trade requests and the
-    // rehab plans go with it, ADR-105 steps 2 to 4).
-    for (const own of ["--seed", "--seasons", "--league", "--out", "--development", "--injuries", "--personality", "--holdouts", "--trade-requests", "--rehab-plans"]) capFlags.delete(own);
+    // personality is the personality check's arm, ADR-102 step 6, and camp's stances, the trade requests, the
+    // rehab plans, the whole sheet and the GMs' tolerances go with it, ADR-105 steps 2 to 4 and 6).
+    for (const own of [
+      "--seed", "--seasons", "--league", "--out", "--development", "--injuries", "--personality", "--holdouts", "--trade-requests", "--rehab-plans",
+      "--whole-sheet", "--gm-tolerances",
+    ]) capFlags.delete(own);
     const ours = [...capFlags].filter((f) => {
       const into: MoneyFlags = {};
       const value = f === "--market-prices" ? "offers" : f === "--seat-future" ? "wide" : f === "--gm-durability" ? "record" : "";

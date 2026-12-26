@@ -35,6 +35,9 @@
  *   middle GM's line, never off; its numbers are worth (ADR-086 §18), so the mark's grade points are
  *   weighed by his position's value, as his grade is.
  *
+ * With `runSeason`'s `personality.tolerances` each GM weighs every other man of the league by the same
+ * tolerances (ADR-105 §8, `../personality/character.ts`).
+ *
  * Every number is CHOSEN (ADR-102 §7), sized against made classes and checked on drafts (§14). The
  * combine's 45 formal interviews a team is the league's rule since 2020 (REPORTED). No position rule.
  * Every draw is on a stream of its own, so with the switch on nothing else moves either.
@@ -180,6 +183,9 @@ export function readAccuracyOf(team: TeamId, staff: readonly StaffState[] | unde
   return d ? rating(d.attributes, "readAccuracy") : 50;
 }
 
+/** The error (1 SD) of a team's own scouts' read of a man, by their director's `readAccuracy`. */
+export const scoutsError = (accuracy: number): number => CHARACTER.read.min + CHARACTER.read.span * (1 - clamp(accuracy, 0, 100) / 100);
+
 /** A team's scouting director's eye for talent (`talentEvaluation`), for his list of the class; 50 with none. */
 function directorEye(team: TeamId, staff: readonly StaffState[] | undefined): number {
   const d = staff?.find((s) => s.role === "SCOUTING_DIRECTOR" && s.retiredAfter === undefined && ladderJob(s)?.team === team);
@@ -231,19 +237,23 @@ export interface DraftCharacter {
   consensus(board: Board): Board;
 }
 
-type Acc = { w: number; wx: number };
-const prior = (t: CharacterTrait): Acc => ({ w: 1 / PRIOR[t].sd ** 2, wx: PRIOR[t].mean / PRIOR[t].sd ** 2 });
-const add = (a: Acc, x: number, sd: number): Acc => ({ w: a.w + 1 / (sd * sd), wx: a.wx + x / (sd * sd) });
+/** An estimate of one rating in the making: the weight of what has been measured so far, and its weighted sum (`wx / w` is the estimate). */
+export type Estimate = { readonly w: number; readonly wx: number };
+/** The estimate before any measurement: the typical man's (`PRIOR`). */
+export const priorEstimate = (t: CharacterTrait): Estimate => ({ w: 1 / PRIOR[t].sd ** 2, wx: PRIOR[t].mean / PRIOR[t].sd ** 2 });
+/** The estimate with one more measurement, `x`, whose error is `sd` (1 SD). */
+export const measured = (a: Estimate, x: number, sd: number): Estimate => ({ w: a.w + 1 / (sd * sd), wx: a.wx + x / (sd * sd) });
 
 /** Five standard normals on a stream, one a rating, in `CHARACTER_TRAITS` order. */
-function draws(seed: string, label: string): Readonly<Record<CharacterTrait, number>> {
+export function characterDraws(seed: string, label: string): Readonly<Record<CharacterTrait, number>> {
   const rng = createRng(seed, label);
   const out = {} as Record<CharacterTrait, number>;
   for (const t of CHARACTER_TRAITS) out[t] = normal(rng);
   return out;
 }
 
-const truthOf = (p: PlayerState): CharacterRead => {
+/** A man's five ratings as they are. */
+export const characterOf = (p: PlayerState): CharacterRead => {
   const out = {} as Record<CharacterTrait, number>;
   for (const t of CHARACTER_TRAITS) out[t] = getAttr(p.attributes.values, attrId(t), PRIOR[t].mean);
   return out;
@@ -256,7 +266,7 @@ export function gmLine(kind: CharacterKind, tolerance: number): number {
 }
 
 /** How far a read sits past each kind's line: the points of every kind past it, added, and the most of any kind. */
-function past(r: CharacterRead, line: (k: CharacterKind) => number): { sum: number; most: number } {
+export function pastLines(r: CharacterRead, line: (k: CharacterKind) => number): { sum: number; most: number } {
   let sum = 0;
   let most = -Infinity;
   for (const k of CHARACTER_KINDS) {
@@ -278,7 +288,7 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
   const truth = (p: PlayerState) => {
     const id = String(p.bio.id);
     let t = truths.get(id);
-    if (!t) { t = truthOf(p); truths.set(id, t); }
+    if (!t) { t = characterOf(p); truths.set(id, t); }
     return t;
   };
   // The public's measurement, raw: the truth plus its one draw of the man.
@@ -287,7 +297,7 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
     const id = String(p.bio.id);
     let r = publicRaws.get(id);
     if (!r) {
-      const z = draws(seed, `character/public/${draft}/${id}`);
+      const z = characterDraws(seed, `character/public/${draft}/${id}`);
       const t = truth(p);
       const out = {} as Record<CharacterTrait, number>;
       for (const k of CHARACTER_TRAITS) out[k] = t[k] + c.read.public * z[k];
@@ -296,11 +306,11 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
     }
     return r;
   };
-  const estimate = (p: PlayerState, more: (t: CharacterTrait, a: Acc) => Acc): CharacterRead => {
+  const estimate = (p: PlayerState, more: (t: CharacterTrait, a: Estimate) => Estimate): CharacterRead => {
     const raw = publicRaw(p);
     const out = {} as Record<CharacterTrait, number>;
     for (const t of CHARACTER_TRAITS) {
-      const a = more(t, add(prior(t), raw[t], c.read.public));
+      const a = more(t, measured(priorEstimate(t), raw[t], c.read.public));
       out[t] = a.wx / a.w;
     }
     return out;
@@ -332,11 +342,11 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
     return set;
   };
   const ownSd = (team: TeamId, p: PlayerState) => {
-    const base = c.read.min + c.read.span * (1 - clamp(accuracy.get(String(team)) ?? 50, 0, 100) / 100);
+    const base = scoutsError(accuracy.get(String(team)) ?? 50);
     return interviewed(team).has(String(p.bio.id)) ? base * c.read.interview : base;
   };
   const ownRaw = (team: TeamId, p: PlayerState): CharacterRead => {
-    const z = draws(seed, `character/${draft}/${String(team)}/${String(p.bio.id)}`);
+    const z = characterDraws(seed, `character/${draft}/${String(team)}/${String(p.bio.id)}`);
     const t = truth(p);
     const sd = ownSd(team, p);
     const out = {} as Record<CharacterTrait, number>;
@@ -346,7 +356,7 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
   const teamPre = (team: TeamId, p: PlayerState): CharacterRead => {
     const own = ownRaw(team, p);
     const sd = ownSd(team, p);
-    return estimate(p, (t, a) => add(a, own[t], sd));
+    return estimate(p, (t, a) => measured(a, own[t], sd));
   };
 
   // The leaks, decided on the reads before any leak, the public's top first.
@@ -374,14 +384,14 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
   const leaksOf = new Map<string, CharacterLeak[]>();
   for (const l of leaks) leaksOf.set(String(l.player), [...(leaksOf.get(String(l.player)) ?? []), l]);
   // A leak's measurements of a man, each leaker's once a rating, leaving out `but`'s own (it holds it already).
-  const withLeaks = (p: PlayerState, but?: TeamId) => (t: CharacterTrait, a: Acc): Acc => {
+  const withLeaks = (p: PlayerState, but?: TeamId) => (t: CharacterTrait, a: Estimate): Estimate => {
     let out = a;
     const seen = new Set<string>();
     for (const l of leaksOf.get(String(p.bio.id)) ?? []) {
       const x = l.read[t];
       if (x === undefined || l.by === but || seen.has(String(l.by))) continue;
       seen.add(String(l.by));
-      out = add(out, x, l.sd);
+      out = measured(out, x, l.sd);
     }
     return out;
   };
@@ -403,7 +413,7 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
       const own = ownRaw(team, p);
       const sd = ownSd(team, p);
       const more = withLeaks(p, team);
-      r = estimate(p, (t, a) => more(t, add(a, own[t], sd)));
+      r = estimate(p, (t, a) => more(t, measured(a, own[t], sd)));
       m.set(id, r);
     }
     return r;
@@ -411,10 +421,10 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
   const tolerance = new Map(teams.map((t) => [String(t), tolerancesOf(gmOf(t, staff), seed)]));
   const markdown = (team: TeamId, p: PlayerState): number | "OFF" => {
     const tol = tolerance.get(String(team)) ?? MIDDLE;
-    const { sum, most } = past(teamRead(team, p), (k) => gmLine(k, tol[k]));
+    const { sum, most } = pastLines(teamRead(team, p), (k) => gmLine(k, tol[k]));
     return most >= c.off ? "OFF" : c.mark * sum;
   };
-  const publicMarkdown = (p: PlayerState) => c.mark * past(publicRead(p), (k) => c.lines[k]).sum;
+  const publicMarkdown = (p: PlayerState) => c.mark * pastLines(publicRead(p), (k) => c.lines[k]).sum;
 
   return {
     leaks,
@@ -443,6 +453,6 @@ export function draftCharacter(input: DraftCharacterInput): DraftCharacter {
 function consensusMarked(board: Board, byId: ReadonlyMap<string, PlayerState>, read: (p: PlayerState) => CharacterRead): Board {
   return new Map([...board].map(([id, worth]) => {
     const p = byId.get(String(id));
-    return [id, p ? worth - POSITION_VALUE[p.bio.position] * CHARACTER.mark * past(read(p), (k) => CHARACTER.lines[k]).sum : worth];
+    return [id, p ? worth - POSITION_VALUE[p.bio.position] * CHARACTER.mark * pastLines(read(p), (k) => CHARACTER.lines[k]).sum : worth];
   }));
 }
