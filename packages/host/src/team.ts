@@ -33,7 +33,7 @@ import type {
 } from "@ff/contracts";
 import { nextLineup } from "@ff/calibration/host";
 import { lineupOrders } from "@ff/franchise";
-import { campaignOf, teamLabel, teamOf } from "./views.js";
+import { campaignOf, hubView, teamLabel, teamOf } from "./views.js";
 
 type People = ReadonlyMap<PlayerId, PlayerState>;
 const peopleOf = (save: SaveFile): People => new Map(save.world.players.map((p) => [p.bio.id, p]));
@@ -106,7 +106,9 @@ export function notYours(save: SaveFile): string | undefined {
   const { duties, unlocked } = campaignOf(save);
   if (duties.find((d) => d.duty === "ROSTER")?.holder !== "YOU" || !unlocked.includes("ROSTER")) return "Your head coach sets the lineup.";
   // Its squads are rebuilt from the seed whenever it is carried on.
-  return save.world.development === undefined ? "This franchise began before men could get hurt, and its lineup stays as it is." : undefined;
+  if (save.world.development === undefined) return "This franchise began before men could get hurt, and its lineup stays as it is.";
+  const { nextGame, playoffs, seasonOver } = hubView(save);
+  return seasonOver || (nextGame === undefined && playoffs !== "FIRST_ROUND_OFF") ? "Your season is over. There is no game left to set a lineup for." : undefined;
 }
 
 /** ADR-110: your order at every position, and what the coach of that side makes of the men (H13). */

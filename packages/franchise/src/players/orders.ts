@@ -105,8 +105,9 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
     const listed = t.roster.filter((id) => people.get(String(id))!.bio.position === position);
     const own = orders?.set.find((s) => s.position === position)?.men;
     const chart = t.depthChart[position] ?? [];
-    const hurt = best(listed.filter((id) => !isAvailable(people.get(String(id))!)));
-    const men = own === undefined ? [...hurt, ...chart] : [...own, ...best(listed.filter((id) => !own.includes(id)))];
+    // The hurt, and those an order has sent somewhere else.
+    const off = best(listed.filter((id) => !chart.includes(id)));
+    const men = own === undefined ? [...off, ...chart] : [...own, ...best(listed.filter((id) => !own.includes(id)))];
     const says = (id: PlayerId): CoachWord => {
       const mine = seen.get(id)!;
       const ahead = men.filter((x) => x !== id && seen.get(x)! > mine);
