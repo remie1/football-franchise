@@ -24,8 +24,10 @@
  * With `holdouts` (ADR-105 §4, its build step 2) a second day step follows, camp's holdouts and hold-ins
  * (`stances.ts`), so it reads the week's moods; with `requests` trade requests (`requests.ts`, §5), and with `rehab`
  * the rehab plans of the men out four weeks or more (`rehab.ts`, §6), whose plans the weekly step reads. With
- * `retirement` the retirement watch comes first of these (`watch.ts`, §7). With `tolerances` the last step of all keeps
- * what the GMs weigh the league's men by (`character.ts`, §8). `signings` (§8) adds no step: the league year reads it.
+ * `retirement` the retirement watch comes first of these (`watch.ts`, §7). With `complaints` the weekly step counts how long
+ * each unit has rejected its coordinator, and a step of its own takes the unit's leaders to the head coach (`complaints.ts`,
+ * §10.1). With `tolerances` the last step of all keeps what the GMs weigh the league's men by (`character.ts`, §8).
+ * `signings` (§8) adds no step: the league year reads it.
  *
  * Each man's move is his own: his sheet's needs (read with the switch on, `readSheet`), weighted by his
  * career stage (`stageWeight`), his volatility and his body control; his team's results, depth chart,
@@ -55,17 +57,22 @@ import { readSheet } from "../players/sheet.js";
 import { emptyMemory } from "../players/types.js";
 import { STYLE_MATCH } from "../staff/tables.js";
 import { currentJob, seatOf } from "../staff/world.js";
-import { emptyPersonalityMemory, type AcceptanceSeat, type PersonalityMemory } from "./memory.js";
+import type { RelationshipContext } from "../relationships/ledger.js";
+import { emptyPersonalityMemory, type AcceptanceSeat, type PersonalityMemory, type UnitMemory } from "./memory.js";
 import {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
   spiteScore, windowScore, winningScore, type NeedTerm,
 } from "./needs.js";
-import { ACCEPTANCE, OFFSEASON_MOOD, REHAB, ROOM, TRADE_REQUEST, WEEKLY_MOOD } from "./rates.js";
+import { complaintStep, keepUnit, UNIT_SEATS, type UnitSeat } from "./complaints.js";
+import { ACCEPTANCE, COMPLAINT, OFFSEASON_MOOD, REHAB, ROOM, TRADE_REQUEST, WEEKLY_MOOD } from "./rates.js";
 import { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf } from "./room.js";
 import { stageWeight } from "./stage.js";
 import { readBook } from "./book.js";
 import { characterStep } from "./character.js";
+import { handStep } from "../staff/handStep.js";
+import { offFieldStep } from "./offFieldStep.js";
 import { campStanceOf, stanceStep } from "./stances.js";
+import { suspendedMen } from "./didNotReport.js";
 import { requestStep } from "./requests.js";
 import { isRift, rehabOf, rehabStep } from "./rehab.js";
 import { watchStep } from "./watch.js";
@@ -129,19 +136,48 @@ export interface PersonalityStepsConfig {
    * `runSeason` sets it from theirs.
    */
   readonly cap?: CapForSeason;
+  /**
+   * ADR-105 §10.1 (its build step 7): a unit's leaders may go to their head coach about its coordinator, who gives him up
+   * or backs him, and a head coach may let one go in season on his own (`complaints.ts`), the last of the steps in the
+   * week. The weekly step then keeps how long each unit has rejected its man. It needs the coaching staff in the walk
+   * (`runSeason`'s `coaching`).
+   */
+  readonly complaints?: boolean;
+  /**
+   * ADR-105 §11 (its build step 10): off-field marks, suspensions and the reserve list for them (`offFieldStep.ts`), after
+   * the players' stances. It needs the players' week (`runSeason`'s `players`, growing or getting hurt), which brings a man
+   * whose games are served back to the 53.
+   */
+  readonly offField?: boolean;
+  /**
+   * With `complaints` or `presidentsHand`: how the walk's views are kept (the human's team, whose coordinators are the
+   * human's to answer for). `runSeason` sets it from its `coaching`.
+   */
+  readonly context?: RelationshipContext;
+  /**
+   * ADR-105 §10.2 (its build step 8): the president's hand (`staff/hand.ts`). `runSeason` hands it to the steps where he may
+   * step in (the league year's, the trade market's, the midseason firings'); here it is the camp stances' (with `holdouts`)
+   * and a step of its own, the last each day, which moves his GM's and his head coach's views of him. It needs the
+   * coaching staff in the walk (`runSeason`'s `coaching`).
+   */
+  readonly presidentsHand?: boolean;
 }
 
 export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[] {
   const offseason = config.offseason === true;
   const requests = config.requests === true;
-  const week: DayStep = { id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx, offseason, requests) };
+  const complaints = config.complaints === true;
+  const week: DayStep = { id: `${PERSONALITY_STEP_PREFIX}week`, run: (people, ctx) => personalityDay(people, ctx, offseason, requests, complaints) };
   return [
     week,
     ...(config.retirement === true ? [watchStep(config.cap === undefined ? {} : { cap: config.cap })] : []),
-    ...(config.holdouts === true ? [stanceStep({ market: config.market === true })] : []),
+    ...(config.holdouts === true ? [stanceStep({ market: config.market === true, ...(config.presidentsHand === true ? { presidentsHand: true } : {}) })] : []),
     ...(requests ? [requestStep()] : []),
     ...(config.rehab === true ? [rehabStep()] : []),
+    ...(complaints ? [complaintStep(config.context ? { context: config.context } : {})] : []),
+    ...(config.offField === true ? [offFieldStep()] : []),
     ...(config.tolerances ? [characterStep()] : []),
+    ...(config.presidentsHand === true ? [handStep(config.context)] : []),
   ];
 }
 
@@ -256,7 +292,7 @@ function keepGrudges(memory: PersonalityMemory, id: string, team: string, terms:
   (memory.grudges ??= {})[id] = { team, by, low, ...(weighed === undefined ? {} : { weighed }) };
 }
 
-function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: boolean, requests: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: boolean, requests: boolean, complaints: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
   const { day } = ctx;
   const held = people.playerMemory?.personality;
   const outOfSeason = offseason && OUT_OF_SEASON.has(day.phase);
@@ -314,6 +350,7 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
     const coaches = new Map(SEATS.map((seat) => [seat, coachIn(team, seat, people.staff)] as const));
     const headCoach = coaches.get("HEAD_COACH");
     const reserve = new Set((team.reserve ?? []).map(String));
+    const suspended = new Set(suspendedMen(team).map(String));
     const ids = [...team.roster, ...(team.reserve ?? [])].map(String).filter((id) => players.has(id));
     // Positional competition: this season's picks in the first rounds, by position.
     const highPicks = new Map<string, string[]>();
@@ -415,9 +452,9 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
         } else if (unreported === 0) delete memory.unreported[id];
         else memory.unreported[id] = unreported;
       }
-      // ADR-105 §4.1: a man holding out is away from the room, as a man out hurt a long time is: his reach in it is cut
-      // alike. A man in a rehab rift keeps his voice there (§6: a leader's rift reaches the room).
-      const absent = (away && !rift) || campStanceOf(memory, id, teamId)?.stance === "HOLDOUT";
+      // ADR-105 §4.1 and §11: a man holding out or suspended is away from the room, as a man out hurt a long time is: his
+      // reach in it is cut alike. A man in a rehab rift keeps his voice there (§6: a leader's rift reaches the room).
+      const absent = (away && !rift) || campStanceOf(memory, id, teamId)?.stance === "HOLDOUT" || suspended.has(id);
       men.push({
         id, p, side, group: POSITION_GROUP[pos], mood: m.mood,
         reach: reachOf(getAttr(values, attrId("leadership"), 0), standing, absent, WEEKLY_MOOD.injury.reach),
@@ -458,6 +495,18 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
       next[seat] = { coach: coachId, value: acceptanceAfter({ value: before, edge, winning: winning ?? 0, volatility, clash }) };
     }
     memory.acceptance[teamId] = next;
+    // ADR-105 §10.1: how long each unit has rejected its coordinator, and which of its leaders have soured.
+    if (complaints && day.phase === "REGULAR_SEASON") {
+      const was = memory.units?.[teamId];
+      const now: Partial<Record<UnitSeat, UnitMemory>> = {};
+      for (const seat of UNIT_SEATS) {
+        const a = next[seat];
+        if (a === undefined) continue;
+        const soured = men.filter((m) => SEAT_OF_SIDE[m.side] === seat && m.reach >= ROOM.leader && m.mood < COMPLAINT.leader).map((m) => m.id);
+        now[seat] = keepUnit(was?.[seat], season, { coach: a.coach, value: a.value, leaders: soured });
+      }
+      (memory.units ??= {})[teamId] = now;
+    }
   }
 
   // Forget men who have left the league, and coaches who have left the game.

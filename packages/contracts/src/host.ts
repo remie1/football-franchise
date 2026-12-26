@@ -1,15 +1,16 @@
 /**
- * ADR-098 H1-H3 and H5, ADR-107 H6-H8, ADR-108 H9, ADR-109 H10-H12, ADR-110 H13: the game host's messages. The game
- * screens (`apps/game`) send a `HostCommand` and get a `HostReply`; the host (`@ff/host`) holds the league and plays it.
- * A view carries only what the screen shows, ready-made, so the screens compute nothing (Charter D7), and no player
- * ratings at all until the perception system exists (ADR-098 §4). The one thing that comes of them is H13: your own
- * coordinators' blurred read of your men, in words and in order. Calls are named by opaque ids, so these types know
- * nothing of the engine's or the playbook's shapes.
+ * ADR-098 H1-H3 and H5, ADR-107 H6-H8, ADR-108 H9, ADR-109 H10-H12, ADR-110 H13 and H17, ADR-111 H14-H16: the game host's
+ * messages. The game screens (`apps/game`) send a `HostCommand` and get a `HostReply`; the host (`@ff/host`) holds the
+ * league and plays it. A view carries only what the screen shows, ready-made, so the screens compute nothing (Charter D7),
+ * and no player's rating itself until the perception system exists (ADR-098 §4). What comes of them is H13 and H17: your
+ * own coordinators' blurred read of your men, in words, in order and as a range, never the exact number. Calls are named by
+ * opaque ids, so these types know nothing of the engine's or the playbook's shapes.
  */
 import type { CalendarStamp, Authority } from "./calendar.js";
 import type { DepthChartSituation, DriveResult, PocketStatus, PossessionCause, RushAlignment, ScoreKind, ThrowawayCause, ThrowType } from "./events.js";
 import type { GameId, PlayerId, Position, StaffId, TeamId } from "./ids.js";
 import type { GameKind, WinLossTie } from "./league.js";
+import type { MoodAudience, MoodSeat } from "./mood.js";
 import type { BlockType, CoverageTechnique, FieldZone, RunFit, RunGap, RunSide } from "./playcalls.js";
 import type { InjurySetting, PlayerBio, StaffRole, TeamColors } from "./players.js";
 import type { SnapPicture } from "./snap.js";
@@ -43,11 +44,20 @@ export interface NewFranchise {
   coachName: string;
   /** The seats the player holds (ADR-081 Q1a). The owner is never playable (Iron Rule 6). */
   seats: Exclude<Authority, "PRESIDENT">[];
+  /** H16: absent until you have picked one. */
+  look?: CoachLook;
+}
+
+/** H16 (ADR-111): how you look, by the screens' own names for a face and an outfit: a new one needs no contracts edit. The game never reads it. */
+export interface CoachLook {
+  face: string;
+  outfit: string;
 }
 
 /** The windows a screen can ask for. */
 export type HostWindow =
-  | "HUB" | "SCHEDULE" | "STANDINGS" | "ROSTER" | "DEPTH_CHART" | "WEEK" | "PLAYOFFS" | "GAME" | "STAFF" | "TEAM_LOG";
+  | "HUB" | "SCHEDULE" | "STANDINGS" | "ROSTER" | "DEPTH_CHART" | "WEEK" | "PLAYOFFS" | "GAME" | "STAFF" | "TEAM_LOG"
+  | "NEWS" | "PUBLIC";
 
 export type HostCommand =
   /** H5: the league's teams for a seed, before a franchise exists (the new-franchise team picker). */
@@ -57,9 +67,9 @@ export type HostCommand =
   | { kind: "SAVE" }
   /** Play on to the next thing that needs the player (S1: the end of the next week). */
   | { kind: "ADVANCE" }
-  | { kind: "VIEW"; window: "HUB" | "STANDINGS" | "PLAYOFFS" }
-  /** H6, H11, H12: a window about one team. Any team's; yours when none is named. */
-  | { kind: "VIEW"; window: "SCHEDULE" | "ROSTER" | "DEPTH_CHART" | "STAFF" | "TEAM_LOG"; team?: TeamId }
+  | { kind: "VIEW"; window: "HUB" | "STANDINGS" | "PLAYOFFS" | "NEWS" }
+  /** H6, H11, H12, H15: a window about one team. Any team's; yours when none is named. */
+  | { kind: "VIEW"; window: "SCHEDULE" | "ROSTER" | "DEPTH_CHART" | "STAFF" | "TEAM_LOG" | "PUBLIC"; team?: TeamId }
   /** H7: a week around the league. None named: the next one with a game to play, or the last one once the season is over. */
   | { kind: "VIEW"; window: "WEEK"; week?: SeasonWeek }
   /**
@@ -67,7 +77,7 @@ export type HostCommand =
    * plain words when the host has no film of it.
    */
   | { kind: "VIEW"; window: "GAME"; game?: GameId }
-  /** A choice the player makes: a duty handed back or taken, a depth-chart move. */
+  /** A choice the player makes: a duty handed back or taken, a depth-chart move, how you look. */
   | { kind: "SET"; choice: HostChoice }
   /** The player's answer to a play-call prompt (H3). */
   | { kind: "CALL"; answer: CallAnswer };
@@ -75,7 +85,9 @@ export type HostCommand =
 export type HostChoice =
   | { kind: "DUTY"; duty: Duty; holder: DutyHolder }
   /** H2, H13: men of your active roster, each once, first choice first. Empty gives the position back to your staff. */
-  | { kind: "DEPTH_CHART"; position: Position; order: PlayerId[] };
+  | { kind: "DEPTH_CHART"; position: Position; order: PlayerId[] }
+  /** H16: how you look. */
+  | { kind: "LOOK"; look: CoachLook };
 
 export type HostView =
   | { window: "HUB"; view: HubView }
@@ -87,7 +99,9 @@ export type HostView =
   | { window: "PLAYOFFS"; view: PlayoffsView }
   | { window: "GAME"; view: GameView }
   | { window: "STAFF"; view: StaffView }
-  | { window: "TEAM_LOG"; view: TeamLogView };
+  | { window: "TEAM_LOG"; view: TeamLogView }
+  | { window: "NEWS"; view: NewsView }
+  | { window: "PUBLIC"; view: PublicView };
 
 export type HostReply =
   | { kind: "OK"; hub: HubView }
@@ -115,7 +129,8 @@ export interface TeamLabel {
 
 export interface HubView {
   calendar: CalendarStamp;
-  you: { coachName: string; team: TeamLabel; seats: Exclude<Authority, "PRESIDENT">[]; mode: FranchiseMode };
+  /** H16: without a `look` until you have picked one. */
+  you: { coachName: string; team: TeamLabel; seats: Exclude<Authority, "PRESIDENT">[]; mode: FranchiseMode; look?: CoachLook };
   record: WinLossTie;
   /** The next game on your schedule, if one is left. */
   nextGame?: ScheduleRow;
@@ -302,6 +317,17 @@ export interface CoachWord {
   practice?: "BETTER" | "WORSE";
   /** How his last games went. Absent for what lies between, and while he is out. */
   games?: "GOOD" | "POOR";
+  /**
+   * H17: how good he takes him to be at this position. He is right about most men, not about all. A better eye sees a man
+   * more narrowly, and the same coach sees him less sharply away from the position he is listed at. Absent while nobody
+   * holds the job.
+   */
+  range?: RatingRange;
+}
+/** H17 (ADR-110, amendment 1): how good somebody takes a man to be, on the scale of the ratings (0 to 99), in whole numbers. Never the rating itself. */
+export interface RatingRange {
+  low: number;
+  high: number;
 }
 
 /** H11 (ADR-109): a team's coaches: the head coach, the offense, the defense, special teams. */
@@ -364,6 +390,57 @@ export type TeamNote =
   | { kind: "OPEN_SPOT"; position: Position; men: ManName[] }
   | { kind: "SPOT_WON"; position: Position; man: ManName; you: boolean; untold?: true }
   | { kind: "SIGNED"; man: ManName };
+
+/** H14 (ADR-111): the season's papers in your city, the newest first. Empty before the first game. */
+export interface NewsView {
+  editions: NewsEdition[];
+}
+export interface NewsEdition {
+  /** "Week 6", "Wild-card round". */
+  label: string;
+  /** The last day played before it came out. */
+  at: CalendarStamp;
+  /** Your own game that week, as your city tells it. Absent in a week without one. */
+  lead?: NewsStory;
+  /** The rest by heading, in print order: the week's own, then the playoff field's or the season's review when it is out. */
+  pages: { label: string; stories: NewsStory[] }[];
+}
+export interface NewsStory {
+  /** The news desk's own name for what happened ("ROUT", "COACH_HOT_SEAT"): a new one needs no contracts edit. */
+  kind: string;
+  headline: string;
+  /** The line under the headline, where there is one. */
+  deck?: string;
+  importance: 1 | 2 | 3 | 4 | 5;
+  /** The games it is about, played or still to come. */
+  games: LeagueGame[];
+  /** It is about your team. */
+  yours: boolean;
+}
+
+/** H15 (ADR-111): what a team's fans and its writers think, in words. */
+export interface PublicView {
+  team: TeamLabel;
+  /** Whether anybody keeps track in this franchise: one begun before fans and writers were heard goes on without them. */
+  heard: boolean;
+  /** The strongest first. Empty before the first game. */
+  opinions: PublicOpinion[];
+}
+export interface PublicOpinion {
+  audience: MoodAudience;
+  about:
+    | { kind: "TEAM" }
+    /** `you`: the job is yours. No name while the league has given the man none, as with the made-up league's general managers. */
+    | { kind: "SEAT"; seat: MoodSeat; name?: string; you: boolean }
+    | { kind: "MAN"; man: ManName };
+  mood: PublicMood;
+  /** Against the week before. */
+  moved: "UP" | "DOWN" | "STEADY";
+  /** Why, in franchise's own short strings (ADR-096 M1), the last week's. */
+  causes: string[];
+}
+/** How far it has gone, in the audience's own terms: a writer's anger is quieter than a fan's. */
+export type PublicMood = "FURIOUS" | "ANGRY" | "UNHAPPY" | "SPLIT" | "PLEASED" | "HAPPY" | "THRILLED";
 
 // --- H9: a game, play by play -----------------------------------------------------------------
 

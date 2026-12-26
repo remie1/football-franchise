@@ -13,7 +13,8 @@ import type { DefensiveDisguiseTendency, StaffJob } from "./staff.js";
  * morale step (true `volatility`) and the retirement review's rating-fall term (true overall,
  * ADR-087 §12.4.3, NEW-1).
  *
- * ADR-110 H13: that same read by the coordinators reaches the screen for your own team, in words and in order only.
+ * ADR-110 H13, H17: that read reaches the screen for your own team, in words, in order and as a range, never as it is. Away
+ * from the position a man is listed at, what is said of him has a draw of its own, which the depth chart does not use.
  */
 export interface TrueAttributes {
   readonly kind: "true";
@@ -191,6 +192,12 @@ export type PersonalityType = "demanding" | "playersCoach" | "cerebral" | "fiery
  */
 export type PlayerStance = "HOLDOUT" | "HOLD_IN" | "TRADE_REQUEST" | "OWN_REHAB" | "RETIREMENT_WATCH";
 
+/**
+ * ADR-105 B5: what kind of trouble off the field a man is in (§11), as vague in words as this wherever it is told (the
+ * owner's Q4 b): trouble with the law; the league's drug policies; betting; or conduct his own team suspends him for.
+ */
+export type OffFieldKind = "LEGAL_TROUBLE" | "DRUG_POLICY" | "GAMBLING" | "TEAM_CONDUCT";
+
 export interface PersonalitySheet {
   needs: Partial<Record<NeedId, number>>; // weights
   type: PersonalityType;
@@ -298,9 +305,10 @@ export interface ReserveEntry {
   /**
    * ADR-105 B6: the list, when it is not injured reserve. "DID_NOT_REPORT": a holdout still away at the
    * first game (§4.1), off the 53 and unpaid; its `returned` is the day he came back or left the team.
+   * ADR-105 B5: "SUSPENDED", by the league or his own team (§11), off the 53 and unpaid until his games are served.
    * Absent = injured reserve, as in every older save.
    */
-  kind?: "DID_NOT_REPORT";
+  kind?: "DID_NOT_REPORT" | "SUSPENDED";
 }
 
 /** ADR-099 I1: a team's two colors, as "#rrggbb" hex (the owner's approved pair, `assets/teams/manifest.json`). */

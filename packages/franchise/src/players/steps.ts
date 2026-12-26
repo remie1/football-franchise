@@ -48,6 +48,7 @@ import { snapPlanWeek } from "./snapPlan.js";
 import { tellingStep } from "./orders.js";
 import { PRACTICE_PHASES, developmentWeek } from "./development.js";
 import { reportedMen, returnDidNotReport } from "../personality/didNotReport.js";
+import { servingMen } from "../personality/offField.js";
 import { campStanceWeek, offChartForStances } from "../personality/stances.js";
 import { promisedPlayingTime } from "../personality/requests.js";
 import { restShare, stopPushes } from "../personality/watch.js";
@@ -299,11 +300,13 @@ export function playerWeeks(people: LeaguePeople, ctx: DayStepContext, reports: 
   // The ability path's chart keys, by team (the charts as they stand this week, before this week's rebuild).
   const spots = aging === "ability" ? new Map(people.teams.map((t) => [String(t.id), chartSpots(t)])) : undefined;
   const weeks = new Map<string, PlayerWeek>();
+  const serving = servingMen(people, ctx.state);
   for (const p of people.players) {
     if (p.teamId === undefined || p.bio.draft === "PROSPECT") continue;
     // ADR-105 §4: a man holding out is away from his team (his own workouts); one holding in is with it but does not practice.
     const stance = campStanceWeek(people.playerMemory?.personality, String(p.bio.id), String(p.teamId), ctx.day, ctx.rules);
-    const withTeam = stance?.away !== true && playing.has(String(p.teamId)) && PRACTICE_PHASES.has(phase);
+    // §11: a suspended man is away from it too while he serves his games.
+    const withTeam = stance?.away !== true && !serving.has(String(p.bio.id)) && playing.has(String(p.teamId)) && PRACTICE_PHASES.has(phase);
     const hurt = p.condition.injury;
     // ADR-105 §7: a man his team talked out of retiring practices less in camp (none without the retirement watch).
     const practiced = !withTeam || stance !== undefined ? 0
@@ -376,6 +379,8 @@ export function emergencySignings(
     readonly medicalRead?: MedicalRead;
     /** ADR-085 step 14's small walk-away: a street man whose least is above his minimum turns it down. */
     readonly lowestPrice?: LowestPrice;
+    /** ADR-105 §11: the men serving a suspension (`servingMen`), whom nobody calls up or signs for the next game. */
+    readonly serving?: ReadonlySet<string>;
   },
 ): { people: LeaguePeople; events: FranchiseEvent[] } {
   const cap = opts.cap ?? flatCap(opts.rules ?? DEFAULT_LEAGUE_RULES);
@@ -402,7 +407,7 @@ export function emergencySignings(
         return [...pool].sort((a, b) =>
           read.get(String(b.bio.id))! - read.get(String(a.bio.id))! || String(a.bio.id).localeCompare(String(b.bio.id)))[0];
       };
-      const fit = (id: PlayerId) => { const p = byId.get(String(id)); return p !== undefined && isAvailable(p) && p.bio.draft !== "PROSPECT" ? p : undefined; };
+      const fit = (id: PlayerId) => { const p = byId.get(String(id)); return p !== undefined && isAvailable(p) && p.bio.draft !== "PROSPECT" && opts.serving?.has(String(id)) !== true ? p : undefined; };
       const listed = (pool: readonly PlayerState[]) => pool.filter((p) => p.bio.position === position);
       const squad = (t.practiceSquad ?? []).map(fit).filter((p): p is PlayerState => p !== undefined);
       // A street man is on no team: a free-agent list that still names a man on a team is the book's
@@ -470,7 +475,7 @@ function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, con
       const playing = teamsPlayingNextWeek(ctx, people.teams);
       if (playing.size === 0) return undefined;
       const signed = emergencySignings(people, ctx.day, unfilled, {
-        seed: ctx.seed, playing, rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
+        seed: ctx.seed, playing, rules: ctx.rules, serving: servingMen(people, ctx.state), ...(config.cap ? { cap: config.cap } : {}),
         ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
         ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
       });
@@ -572,7 +577,7 @@ function comebackWeek(people: LeaguePeople, ctx: DayStepContext, unfilled: Playe
   const joined = { teams: new Set<string>(), men: new Set<string>() };
   const teams = people.teams.map((team) => {
     if (!playing.has(String(team.id))) return team;
-    return reportedMen(team, people.playerMemory?.personality).reduce((t, id) => {
+    return reportedMen(team, people.playerMemory?.personality, ctx.state).reduce((t, id) => {
       const p = byId.get(String(id));
       if (p === undefined) return t;
       joined.teams.add(String(team.id));
@@ -753,7 +758,8 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       };
       if (config.unfilled && !config.rosterMoves) {
         const signed = emergencySignings(next, ctx.day, config.unfilled, {
-          seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, ...(config.cap ? { cap: config.cap } : {}),
+          seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, serving: servingMen(next, ctx.state),
+          ...(config.cap ? { cap: config.cap } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
           ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
         });

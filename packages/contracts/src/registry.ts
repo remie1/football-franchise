@@ -57,7 +57,7 @@ const FRONT: PositionGroup[] = ["OL","DL"];
 
 /** v0 registry, populated from match-engine.md §4. */
 export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
-  schemaVersion: 6,
+  schemaVersion: 7,
   attributes: Object.fromEntries([
     // Universal
     A("speed","Speed",ALL,"physical"),
@@ -142,6 +142,9 @@ export const ATTRIBUTE_REGISTRY_V1: AttributeRegistry = {
     { ...A("footballIdentity","Football Identity",ALL,"mental","How much football is his whole life: low has a full life beyond it, high lives for it (ADR-102)"), introducedIn: 6 },
     { ...A("bodyControl","Body Control",ALL,"mental","Whose plan he trusts for his body: low the team's doctors and timing, high his own people and his own timing (ADR-102)"), introducedIn: 6 },
     { ...A("leadership","Leadership",ALL,"mental","How far his mood carries to others; his standing on the team sets the reach (ADR-102)"), introducedIn: 6 },
+    // ADR-105 B5 (off-field marks, §11): hidden, fixed for life; appended after leadership, so every rating keeps its place.
+    // `introducedIn` is the schema version that added it (contracts.md §2): 7, not the helper's 1.
+    { ...A("offFieldRisk","Off-Field Risk",ALL,"mental","How likely he is to find trouble away from the field: low stays out of it (ADR-105)"), introducedIn: 7 },
   ].map((d) => [d.id as unknown as string, d])),
 };
 
@@ -296,6 +299,19 @@ export const MIGRATION_V5_TO_V6: RegistryMigration = {
     { op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["bodyControl"]! },
     { op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["leadership"]! },
   ],
+};
+
+/**
+ * ADR-105 B5 (off-field marks, §11): adds `offFieldRisk`, every position, `mental`, fixed for life. Franchise's off-field
+ * step is its one roller and reader: no man has it until that step first reads him, with its switch on.
+ *
+ * NO `defaultFrom`, as `MIGRATION_V3_TO_V4`: nothing in the tree measures it, and no real man's record may seed it (Q2 a,
+ * Q4 b). A map without it reads `getAttr`'s 50.
+ */
+export const MIGRATION_V6_TO_V7: RegistryMigration = {
+  fromVersion: 6,
+  toVersion: 7,
+  ops: [{ op: "add", attr: ATTRIBUTE_REGISTRY_V1.attributes["offFieldRisk"]! }],
 };
 
 /** Coach attributes live in a separate namespace (Spec #11 §3). */

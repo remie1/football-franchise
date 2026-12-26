@@ -21,6 +21,7 @@
  */
 import { createRng, type StaffState } from "@ff/contracts";
 import type { LeaguePeople } from "../season/people.js";
+import type { PlayedFor } from "./hand.js";
 import { rating } from "./ratings.js";
 import { clamp, logistic, normal, type StaffWorld } from "./world.js";
 
@@ -119,5 +120,7 @@ export function roomsOf(people: LeaguePeople): ReadonlyMap<string, number> {
 export type PresidentInput = {
   /** Each team's last locker-room reading by team id (`roomsOf`); absent or a team left out: no reading. */
   rooms?: ReadonlyMap<string, number>;
+  /** ADR-105 §10.2: he may step in himself (`hand.ts`), here to put his own man in as interim head coach. Absent: he never does. */
+  hand?: { readonly playedFor?: PlayedFor };
 };
 

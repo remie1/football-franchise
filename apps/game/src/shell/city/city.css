@@ -1,0 +1,43 @@
+/* The sheets beside the places on the street (shell/city/). They lie on a sheet of paper as the Building's rooms' do,
+   and the rows and headings of rooms.css serve here too. */
+
+.city-voices section + section, .city-store section + section, .city-paper section { margin-top: 12px; }
+.voice { border-top: 1px solid var(--rule); padding: 10px 0; }
+.voice p { margin: 0; }
+.voice .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.voice .who b { font-weight: 600; }
+.voice .who span { font-size: 0.8125rem; color: var(--warm); }
+.voice .feeling { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; margin-top: 4px; }
+.voice .feeling strong { font-size: 1.0625rem; font-weight: 700; }
+.voice .feeling small { font-size: 0.75rem; color: var(--warm); white-space: nowrap; }
+.voice .why { margin-top: 2px; line-height: 1.45; }
+
+.city-paper h2 { margin: 4px 0 8px; }
+.turner { display: flex; justify-content: space-between; gap: 8px; }
+.office .turner button { min-height: 44px; padding: 6px 12px; border-radius: 0; background: none; font-size: 0.875rem; }
+.turner .newer { margin-left: auto; }
+.city-paper .lead { margin-top: 16px; }
+.office .city-paper .lead h3 { margin: 0 0 6px; text-transform: none; letter-spacing: 0; font-size: 1.375rem; line-height: 1.2; color: var(--ink); }
+.city-paper .lead p { margin: 0 0 4px; }
+.office .city-paper .lead .watch { min-height: 44px; margin-top: 4px; padding: 6px 14px; }
+.stories { list-style: none; margin: 0; padding: 0; }
+.stories li { border-top: 1px solid var(--rule); padding: 10px 0; }
+.stories p { margin: 0; }
+.stories .story-head { font-weight: 600; line-height: 1.35; }
+.stories li.yours { border-left: 3px solid var(--oxblood); padding-left: 10px; }
+.city-paper .scored { font-size: 0.8125rem; color: var(--warm); }
+
+.week-scores { list-style: none; margin: 0; padding: 0; }
+.week-scores li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--rule); }
+.week-scores li.yours { background: var(--pad); }
+.office .week-scores .score-side { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; margin: 0; padding: 4px 6px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 0.875rem; text-align: left; }
+.office .week-scores .score-side:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.week-scores .score-side span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-scores .score-side b { min-width: 2ch; font-size: 1rem; font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.week-scores .score-side.won :is(span, b) { font-weight: 700; }
+
+.shirts { list-style: none; margin: 0; padding: 0; }
+.shirts li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); gap: 12px; align-items: start; border-top: 1px solid var(--rule); padding: 10px 0; }
+.shirts p { margin: 0; }
+.shirts b { font-weight: 600; }
+.shirts .number { font-size: 1.5rem; font-weight: 700; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }

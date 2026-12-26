@@ -6,7 +6,7 @@
 import type { GameId, PlayId, PlayerId, TeamId, StaffId, StorylineId, AttrId, TraitId, Position, PositionGroup, TradeId } from "./ids.js";
 import type { Authority, CalendarStamp } from "./calendar.js";
 import type { DraftPickKind, GameKind, GameResult, PlayoffBracket, PhysicalResult, TradeDirection, TradePiece, TradeReason, TradeTalkEndReason } from "./league.js";
-import type { StaffRole, ContractKind, InjuryBand, InjurySetting, NeedId, PlayerStance } from "./players.js";
+import type { StaffRole, ContractKind, InjuryBand, InjurySetting, NeedId, OffFieldKind, PlayerStance } from "./players.js";
 import type { StaffDepartureReason } from "./staff.js";
 import type { RelationshipParty, RelationshipWord } from "./relationships.js";
 import type { OfficiatingCrew } from "./officials.js";
@@ -1256,7 +1256,7 @@ export type FranchiseEvent =
       } }
   /**
    * ADR-087 E5: a depth-chart move and why, labelled by what the player can see (§3.1). A COACH
-   * decision (Iron Rule 6): `decidedBy` is "NPC" unless the owner set it. Public.
+   * decision (Iron Rule 6): `decidedBy` is "NPC" unless the user set it. Public.
    */
   | { type: "DEPTH_CHART_CHANGED"; payload: {
         team: TeamId;
@@ -1310,6 +1310,46 @@ export type FranchiseEvent =
         answer: "EXTEND" | "SHOP" | "WAIT" | "TALK" | "REFUSE" | "AGREE_PLAN" | "INSIST";
         authority: Authority;
         decidedBy: "HUMAN" | "NPC";
+      } }
+  /** ADR-105 B5: something off the field about him came out (§11). Its kind is all anyone is told (the owner's Q4 b). */
+  | { type: "OFF_FIELD_MARK"; payload: { player: PlayerId; team?: TeamId; kind: OffFieldKind } }
+  /** ADR-105 B5: his team's answer to it, a decision with its authority tag (Iron Rule 6): it stands by him, lets him go or suspends him itself. */
+  | { type: "OFF_FIELD_ANSWERED"; payload: {
+        player: PlayerId;
+        team: TeamId;
+        kind: OffFieldKind;
+        answer: "STOOD_BY" | "RELEASED" | "SUSPENDED";
+        authority: "GM";
+        decidedBy: "HUMAN" | "NPC";
+      } }
+  /** ADR-105 B5: he is suspended, by the league or his own team, for `games` of his team's (absent: indefinitely). */
+  | { type: "PLAYER_SUSPENDED"; payload: { player: PlayerId; team?: TeamId; kind: OffFieldKind; by: "LEAGUE" | "TEAM"; games?: number } }
+  /** ADR-105 B5: his suspension is over; `games` is how many he missed. */
+  | { type: "SUSPENSION_ENDED"; payload: { player: PlayerId; team?: TeamId; games: number } }
+  /**
+   * ADR-105 B3: the leaders of a unit went to their head coach about its coordinator (§10.1), and his answer, a decision
+   * with its authority tag (Iron Rule 6): he lets him go, a `STAFF_DEPARTED` following, or backs him.
+   */
+  | { type: "UNIT_COMPLAINT"; payload: {
+        team: TeamId;
+        seat: "OC" | "DC" | "STC";
+        coach: StaffId;
+        answer: "FIRED" | "BACKED";
+        authority: "COACH";
+        decidedBy: "HUMAN" | "NPC";
+      } }
+  /**
+   * ADR-105 B4: the president stepped in himself (§10.2), a decision with its authority tag (Iron Rule 6): he took over a
+   * star's talks, signed a man his GM passed on, stopped a trade (`talk`, which ends `VETOED`), or picked the interim head
+   * coach. `subject` is the man it is about.
+   */
+  | { type: "PRESIDENT_STEPPED_IN"; payload: {
+        team: TeamId;
+        act: "TOOK_OVER_TALKS" | "OVERRULED_SIGNING" | "OVERRULED_TRADE" | "PICKED_INTERIM";
+        subject?: PlayerId | StaffId;
+        talk?: TradeId;
+        authority: "PRESIDENT";
+        decidedBy: "NPC";
       } }
   | { type: "PRESSURE_EVENT"; payload: { source: "OWNER"|"PRESIDENT"|"MEDIA"; delta: number } }
   /**

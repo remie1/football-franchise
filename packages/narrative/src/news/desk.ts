@@ -6,14 +6,19 @@
  * crowned and the offseason starts, it publishes the season in review. It only reads; nothing it
  * does reaches the game (Spec #7 §1: narrative may not manufacture facts).
  *
+ * Given a hometown (ADR-111), each edition leads with that team's own game, told from its side
+ * (`lead.ts`), and the other headlines leave that game to the lead.
+ *
  * Same input and events → the same news, word for word (Iron Rule 4).
  */
 import {
   createRng, DEFAULT_LEAGUE_RULES,
-  type CalendarStamp, type ConferenceId, type FranchiseEvent, type FranchiseEventEnvelope, type GameId,
+  type CalendarPhase, type CalendarStamp, type ConferenceId, type FranchiseEvent, type FranchiseEventEnvelope, type GameId,
   type GameKind, type GameResult, type LeagueStructure, type Rng, type SeasonRecord, type SeasonSchedule, type StorylineState, type TeamId,
 } from "@ff/contracts";
 import { indexLeague, type LeagueIndex, type TeamNames } from "./league.js";
+import { leadStory, localFieldStory, toldByLead, type LeadPlan } from "./lead.js";
+import { createPlayerBook, type PlayerCard } from "./players.js";
 import { gamesLeft, lateRaceGames, raceStories, type RaceMarks } from "./race.js";
 import { applyResults, emptyRecords, type Records } from "./records.js";
 import { fieldStories, playoffStory, reviewStories, ROUND_LABEL, seedsOf } from "./season.js";
@@ -21,7 +26,7 @@ import { DEFAULT_PER_WEEK, MAX_PER_KIND, ONCE_A_SEASON, type Candidate } from ".
 import { weeklyCandidates } from "./weekly.js";
 import { createStaffBeat, type StaffSeat, type StaffView } from "./staff.js";
 import { writeHeadline, WORDING, type Wording } from "./words.js";
-import { BIG_GAME, createStoryRoom, type StorylineEnvelope } from "../stories/room.js";
+import { ARC_HEADLINES, BIG_GAME, createStoryRoom, type StorylineEnvelope } from "../stories/room.js";
 
 export interface NewsInput {
   /** The season's seed; the desk's dice are forked from it under "narrative:news". */
@@ -51,6 +56,15 @@ export interface NewsInput {
    * was expected to win, and head coaches' tenures. Absent: none yet.
    */
   readonly seasons?: readonly SeasonRecord[];
+  /**
+   * ADR-100 step 3: a card for each player, his public facts as they stand when the stream starts (ages for
+   * the season the schedule is for). Absent: no player is in the news, as before step 3.
+   */
+  readonly players?: readonly PlayerCard[];
+  /** ADR-100 step 3: this season's salary cap, to read what a new deal pays (the next ones come by `CAP_SET`). */
+  readonly cap?: number;
+  /** ADR-111: the city this paper is printed in: its own game leads every week's edition. Absent: the league's paper, as ever. */
+  readonly hometown?: TeamId;
 }
 
 export type StoryEnvelope = FranchiseEventEnvelope & { event: Extract<FranchiseEvent, { type: "PRESS_STORY_PUBLISHED" }> };
@@ -61,9 +75,19 @@ export interface Edition {
   /** The day the week's games were played, or the week's last event when it had none. */
   readonly at: CalendarStamp;
   readonly stories: readonly StoryEnvelope[];
+  /** ADR-111: the hometown's own game, above everything else. Absent without a hometown, and in a week it didn't play. */
+  readonly lead?: Lead;
+}
+
+export interface Lead {
+  readonly story: StoryEnvelope;
+  /** The line under the headline: the score, where the team stands, what comes next. */
+  readonly deck: string;
 }
 
 export interface NewsDesk {
+  /** ADR-100 step 3: cards for men the desk has not met (a draft class), or newer ones; ages are for `season`. */
+  meet(cards: readonly PlayerCard[], season: number): void;
   /** Read the next event. Returns the editions it closed: usually none, at a new week one. */
   take(envelope: FranchiseEventEnvelope): Edition[];
   /** The stream has ended: close the last week, and review the season if it has a champion. */
@@ -86,6 +110,11 @@ interface OpenWeek {
   readonly playoff: { result: GameResult; kind: GameKind }[];
   field: Field | null;
 }
+
+/** How many weeks a phase's first week comes before the opening game, roughly the real year's: when a hurt man's season is lost (ADR-100 step 3). */
+const WEEKS_TO_OPENING: Readonly<Partial<Record<CalendarPhase, number>>> = {
+  OFF_EVAL: 29, OFF_RESET_FA: 25, OFF_DRAFT: 20, OFF_ROOKIES_OTAS: 16, OFF_SUMMER: 12, TRAINING_CAMP: 6, PRESEASON: 3,
+};
 
 const weekKey = (s: CalendarStamp) => `${s.season}/${s.phase}/${s.week}`;
 
@@ -131,6 +160,7 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   const playoffTeams = input.playoffTeams ?? DEFAULT_LEAGUE_RULES.playoffTeamsPerConference;
   const wording = input.wording ?? WORDING;
   const dice = createRng(input.seed, "narrative:news");
+  const lastWeek = Math.max(0, ...input.schedule.games.filter((g) => g.kind === "REGULAR").map((g) => g.at.week));
   let records: Records = emptyRecords([...league.teams.values()].map((t) => t.id));
   let open: OpenWeek | null = null;
   let seq = 0;
@@ -141,20 +171,48 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   const playoffs: GameResult[] = [];
   const finished = new Map<string, GameResult>();
   const staff = createStaffBeat(league, input.staff ?? [], input.views ?? [], input.seasons ?? []);
+  const players = input.players === undefined ? undefined : createPlayerBook(input.players, input.schedule.season, input.cap);
   const room = createStoryRoom({
     league, seats: input.staff ?? [],
     ...(input.storylines === undefined ? {} : { storylines: input.storylines }),
     ...(input.focus === undefined ? {} : { focus: input.focus }),
     ...(input.seasons === undefined ? {} : { seasons: input.seasons }),
+    ...(players === undefined ? {} : { players }),
   });
 
+  /** The edition each line was last printed in, and how many have gone out. */
+  const said = new Map<string, number>();
+  let editions = 0;
   /** Storyline changes not yet handed out, and their own numbering (the paper's stays as it was). */
   let changes: StorylineEnvelope[] = [];
   let changeSeq = 0;
 
-  /** `fill` runs only in the room the week's other news leaves (ADR-084 L4: leaks). */
-  function publish(key: string, title: string, at: CalendarStamp, candidates: readonly Candidate[], fill: readonly Candidate[] = [], arcs: readonly Candidate[] = []): Edition | null {
-    if (candidates.length === 0 && fill.length === 0 && arcs.length === 0) return null;
+  const hometown = input.hometown;
+  /** ADR-111: the lines the leads have used, kept all season, apart from each edition's own. */
+  const leadLines = new Set<string>();
+  /** How often each week's key has been closed: a week that opens again throws other dice. */
+  const closings = new Map<string, number>();
+
+  function storyOf(at: CalendarStamp, c: Candidate, headline: string): StoryEnvelope {
+    return {
+      seq: seq++,
+      at,
+      event: {
+        type: "PRESS_STORY_PUBLISHED",
+        payload: { kind: c.kind, headline, importance: c.importance, teams: [...c.teams], games: [...c.games], subjects: [...(c.players ?? [])] },
+      },
+    };
+  }
+
+  /**
+   * `fill` runs only in the room the week's other news leaves (ADR-084 L4: leaks), and so does `more`, a quiet week's
+   * further storyline headlines, ahead of it (ADR-100 step 3).
+   */
+  function publish(
+    key: string, title: string, at: CalendarStamp, candidates: readonly Candidate[], fill: readonly Candidate[] = [], arcs: readonly Candidate[] = [],
+    more: readonly Candidate[] = [], lead: LeadPlan | null = null,
+  ): Edition | null {
+    if (lead === null && candidates.length === 0 && fill.length === 0 && arcs.length === 0) return null;
     const rng = dice.fork(key);
     const words = rng.fork("words");
     const used = new Set<string>();
@@ -163,36 +221,53 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
     const arcTeams = new Set(arcs.flatMap((c) => c.teams.map(String)));
     const others = arcs.length === 0 ? candidates : candidates.filter((c) => c.always === true || !c.teams.some((t) => arcTeams.has(String(t))));
     const chosen = [...selectStories(others, rng.fork("rank"), Math.max(0, perWeek - arcs.length)), ...arcs];
-    const space = perWeek - chosen.filter((c) => c.always !== true).length;
+    let space = perWeek - chosen.filter((c) => c.always !== true).length;
+    for (const c of more) {
+      if (space <= 0 || c.teams.some((t) => chosen.some((x) => x.teams.includes(t)))) continue;
+      chosen.push(c);
+      space--;
+    }
     if (space > 0 && fill.length > 0) {
       const taken = new Set(chosen.flatMap((c) => c.teams.map(String)));
       chosen.push(...selectStories(fill.filter((c) => !c.teams.some((t) => taken.has(String(t)))), rng.fork("fill"), space));
     }
-    if (chosen.length === 0) return null;
-    const stories = chosen.map((c): StoryEnvelope => ({
-      seq: seq++,
-      at,
-      event: {
-        type: "PRESS_STORY_PUBLISHED",
-        payload: {
-          kind: c.kind,
-          headline: writeHeadline(c.kind, c.facts, words, used, c.flavor, wording),
-          importance: c.importance,
-          teams: [...c.teams],
-          games: [...c.games],
-          subjects: [],
-        },
-      },
-    }));
-    return { label: title, at, stories };
+    if (chosen.length === 0 && lead === null) return null;
+    // The lead takes its number before the other stories.
+    const head: Lead | undefined = lead === null ? undefined : {
+      story: storyOf(at, lead, writeHeadline(lead.kind, lead.facts, dice.fork(`${key}/lead`), leadLines, lead.flavor, wording)),
+      deck: lead.deck,
+    };
+    editions++;
+    const since = (line: string) => (said.has(line) ? editions - said.get(line)! : Number.POSITIVE_INFINITY);
+    const stories = chosen.map((c) => storyOf(at, c, writeHeadline(c.kind, c.facts, words, used, c.flavor, wording, since)));
+    for (const line of used) said.set(line, editions);
+    return { label: title, at, stories, ...(head === undefined ? {} : { lead: head }) };
+  }
+
+  /** ADR-111: the lead on the hometown's game of the week, if it played one. */
+  function leadOf(week: OpenWeek, day: CalendarStamp, before: Records): LeadPlan | null {
+    if (hometown === undefined) return null;
+    const theirs = (r: GameResult) => r.home === hometown || r.away === hometown;
+    const regular = week.regular.find(theirs);
+    const game = regular === undefined
+      ? week.playoff.find((p) => theirs(p.result))
+      : { result: regular, kind: "REGULAR" as const };
+    if (game === undefined) return null;
+    return leadStory({
+      hometown, game: game.result, gameKind: game.kind, week: day.week, before, after: records,
+      league, schedule: input.schedule, seeds, playoffs,
+    });
   }
 
   function close(week: OpenWeek): Edition | null {
     const candidates: Candidate[] = [];
     const day = week.gameDay ?? week.at;
     let raceGames: ReadonlySet<string> = new Set();
+    const closing = (closings.get(week.key) ?? 0) + 1;
+    closings.set(week.key, closing);
+    const key = closing === 1 ? week.key : `${week.key}/${closing}`;
+    const before = records;
     if (week.regular.length > 0) {
-      const before = records;
       // ADR-100 §4.6: the week's late games between two teams still in the race count double in the storylines.
       raceGames = lateRaceGames(input.schedule, day.week, BIG_GAME.lateWeeks, { records: before, league, playoffTeams }, week.regular);
       records = applyResults(before, week.regular);
@@ -201,21 +276,35 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
       }));
       candidates.push(...raceStories({ records, left: gamesLeft(input.schedule, day.week), league, playoffTeams }, marks));
     }
-    if (week.field !== null) candidates.push(...fieldStories(week.field, records, league));
+    if (week.field !== null) {
+      const field = fieldStories(week.field, records, league);
+      // ADR-111: the hometown's own field story, in place of the league's when that is about it too.
+      if (hometown === undefined) candidates.push(...field);
+      else candidates.push(localFieldStory(week.field, records, league, hometown), ...field.filter((c) => c.teams[0] !== hometown));
+    }
     for (const { result, kind } of week.playoff) {
       const story = playoffStory(result, kind, seeds, league);
       if (story !== null) candidates.push(story);
     }
-    const beat = staff.close(dice.fork(`${week.key}/staff`), records);
+    const beat = staff.close(dice.fork(`${key}/staff`), records);
     candidates.push(...beat.always, ...beat.ranked);
-    const arcs = room.close(day, records, { raceGames });
+    // ADR-100 step 3: next week's games, and how long the regular season still runs.
+    const inSeason = day.phase === "REGULAR_SEASON";
+    const next = players !== undefined && inSeason ? input.schedule.games.filter((g) => g.kind === "REGULAR" && g.at.week === day.week + 1) : [];
+    const weeksToOpening = inSeason || day.phase === "PLAYOFFS" ? 0 : Math.max(0, (WEEKS_TO_OPENING[day.phase] ?? 0) - day.week);
+    const weeksLeft = inSeason ? lastWeek - day.week : day.phase === "PLAYOFFS" ? 0 : lastWeek + weeksToOpening;
+    const arcs = room.close(day, records, { raceGames, next, weeksLeft, weeksToOpening });
     for (const event of arcs.changes) changes.push({ seq: changeSeq++, at: day, event });
     // ADR-100 §4.6: the week's one-off stories from the storyline room (a big season), ranked with the rest.
     candidates.push(...arcs.stories);
     // A week with no games: the coaching carousel, or the week's whispers from around the league.
-    const quiet = week.gameDay === null && week.field === null;
+    const quiet = week.regular.length === 0 && week.playoff.length === 0 && week.field === null;
     const title = quiet && beat.always.length > 0 ? "Coaching changes" : quiet && (beat.fill.length > 0 || arcs.headlines.length > 0) ? "Around the league" : label(week);
-    return publish(week.key, title, day, candidates, beat.fill, arcs.headlines);
+    const lead = leadOf(week, day, before);
+    const untold = lead === null || hometown === undefined
+      ? candidates
+      : candidates.filter((c) => !lead.games.some((g) => toldByLead(c, g, hometown)));
+    return publish(key, title, day, untold, beat.fill, arcs.headlines, quiet ? arcs.more.slice(0, ARC_HEADLINES.quiet) : [], lead);
   }
 
   function seasonReview(at: CalendarStamp): Edition[] {
@@ -233,6 +322,9 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
   };
 
   return {
+    meet(cards, season) {
+      players?.meet(cards, season);
+    },
     take(envelope) {
       const key = weekKey(envelope.at);
       const out = open !== null && open.key !== key ? closeOpen() : [];
@@ -242,6 +334,7 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
       const e = envelope.event;
       staff.take(e, envelope.at);
       room.take(e, envelope.at);
+      players?.take(e, envelope.at); // after the room, which reads each man's place before the event
       if (e.type === "GAME_COMPLETED") {
         finished.set(String(e.payload.result.gameId), e.payload.result);
         week.gameDay ??= envelope.at;

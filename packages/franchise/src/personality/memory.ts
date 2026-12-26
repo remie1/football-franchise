@@ -4,7 +4,7 @@
  * stopped and carried-on or saved and loaded season gives the same moods and rooms. Plain data, keyed by
  * id strings. Present only when the step runs (the switch on), so a save without it is unchanged.
  */
-import type { CalendarStamp, NeedId, PlayerStance, PositionGroup } from "@ff/contracts";
+import type { CalendarStamp, NeedId, OffFieldKind, PlayerStance, PositionGroup } from "@ff/contracts";
 
 /** A coach's seat whose acceptance a unit reads (§6.3). */
 export type AcceptanceSeat = "HEAD_COACH" | "OC" | "DC" | "STC";
@@ -122,6 +122,13 @@ export interface PersonalityMemory {
    * today's.
    */
   retirementWatch?: true;
+  /** ADR-105 §10.2: the president's hand runs in this league (`staff/handStep.ts`), so a walk carried on from a save goes on with it. Absent: it never ran. */
+  presidentsHand?: true;
+  /**
+   * ADR-105 §10.2: the men a president has said are not for trade, having stopped a deal that sent one away, by player id,
+   * with the team. His word stands there until the next camp opens (absent or empty: none).
+   */
+  kept?: Record<string, string>;
   /** ADR-105 §7: each man heard thinking about retiring, by player id, until he decides (absent or empty = none). */
   watches?: Record<string, WatchMemory>;
   /** ADR-105 §7: the men their team talked round, by player id: camp is lighter for them on that team. */
@@ -132,6 +139,57 @@ export interface PersonalityMemory {
    * (`personalitySteps({ tolerances })`), so a save carries on under the same rule. Absent: today's.
    */
   publicStances?: Record<string, readonly PublicStance[]>;
+  /**
+   * ADR-105 §10.1 (its build step 7): each team's two units against their coordinators, by team id then seat, kept by the
+   * weekly step. Present (empty at first) when the players may go to their head coach about a coordinator
+   * (`personalitySteps({ complaints: true })`), so a save carries on under the same rule. Absent: today's.
+   */
+  units?: Record<string, Partial<Record<"OC" | "DC", UnitMemory>>>;
+  /**
+   * ADR-105 §11 (its build step 10): present when off-field marks are rolled (`personalitySteps({ offField: true })`), so a
+   * save carries on under the same rule. Absent: today's.
+   */
+  offField?: true;
+  /** ADR-105 §11: the marks the league remembers, by player id, oldest first (absent = none). */
+  marks?: Record<string, readonly OffFieldMark[]>;
+  /** ADR-105 §11: the matters with the law the league has yet to rule on, by player id: the games it will take, and the weeks until it does. */
+  rulings?: Record<string, { readonly games: number; weeks: number }>;
+  /** ADR-105 §11: the men suspended now, by player id, until their games are served (absent or empty = none). */
+  suspended?: Record<string, SuspensionMemory>;
+}
+
+/** ADR-105 §11: one off-field mark, as the league remembers it. */
+export interface OffFieldMark {
+  readonly kind: OffFieldKind;
+  /** The league year it came out in. */
+  readonly season: number;
+  /** How grave it is, 0 to 1: what the public and the other teams hold against him. */
+  readonly grave: number;
+}
+
+/** ADR-105 §11: one man's suspension. */
+export interface SuspensionMemory {
+  readonly kind: OffFieldKind;
+  readonly by: "LEAGUE" | "TEAM";
+  /** The games he still owes, from `from` on. */
+  owes: number;
+  /** The games he has served before `from` (a suspension carried over from last season). */
+  served: number;
+  /** The day his games started counting this season (absent: the season has yet to start for him). */
+  from?: CalendarStamp;
+}
+
+/** ADR-105 §10.1: one unit against its coordinator, this season. */
+export interface UnitMemory {
+  /** The coordinator, by staff id, and the season: a new man, or a new season, starts over. */
+  readonly coach: string;
+  readonly season: number;
+  /** The weekly readings in a row its acceptance of him has sat at `COMPLAINT.line` or below. */
+  readonly low: number;
+  /** Its leaders whose own moods have soured, by id, as last read. */
+  readonly leaders: readonly string[];
+  /** The week the head coach last answered them about him (absent: they have not gone this season). */
+  readonly answered?: number;
 }
 
 /** ADR-105 §8: a stance the league heard of, which other teams read a man's character by (`LEAGUE_CHARACTER.stances`). */

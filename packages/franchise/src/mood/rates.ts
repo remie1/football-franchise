@@ -79,6 +79,13 @@ export const MOOD = {
   /** §3.2 (Q6 b): offseason moments, in points of fan mood on the team. */
   offseason: { firing: 15, hireFans: 10, hireMedia: 0, bigSigning: 10, bigSigningRank: 20, firstRoundPick: 5 },
 
+  /**
+   * ADR-105 §11: the public and off-field marks. A man's image is his marks' gravity, each keeping `keep` of itself a season,
+   * the whole at most 1. `mark`: points off fans and media for him the day one comes out, at gravity 1. `arrival`: points off
+   * both for the team that signs or trades for him, at an image of 1.
+   */
+  offField: { mark: 60, arrival: 12, keep: 0.5 },
+
   /** §3 watch list. */
   watch: {
     size: 6,

@@ -1,5 +1,5 @@
 {
-  "_about": "Headline wording for the news desk (ADR-082). Edit freely: no rule reads this file. {winner}, {team} and the like are nicknames and take plural verbs (\"Bison rout Comets\"); {winnerCity}, {teamCity} and the like are cities and take singular verbs (\"Elmwood routs Ironvale\"). Each story needs at least one straight and one punchy line. Avoid \"a\" or \"an\" right before a placeholder (\"a 18-point\", \"a Atlantic North\"): the right one depends on the value. A key like \"SHOWDOWN.tied\" is a variant the rules ask for by name. punchyShare is how often a headline is written punchy.",
+  "_about": "Headline wording for the news desk (ADR-082). Edit freely: no rule reads this file. {winner}, {team} and the like are nicknames and take plural verbs (\"Bison rout Comets\"); {winnerCity}, {teamCity} and the like are cities and take singular verbs (\"Elmwood routs Ironvale\"). Each story needs at least one straight and one punchy line. Avoid \"a\" or \"an\" right before a placeholder (\"a 18-point\", \"a Atlantic North\"): the right one depends on the value. A key like \"SHOWDOWN.tied\" is a variant the rules ask for by name. punchyShare is how often a headline is written punchy. The \"LOCAL_\" kinds are the hometown paper's lead, told from {team}'s side: glad when they win, hurt when they lose, and never claiming what the facts don't say.",
   "punchyShare": 0.5,
   "stories": {
     "ROUT": {
@@ -67,13 +67,17 @@
         "{winner} rally from {deficit} down to beat {loser}",
         "{winner} erase {deficit}-point deficit against {loser}",
         "{winner} come back from {deficit} down to top {loser}",
-        "{winnerCity} rallies past {loserCity} after trailing by {deficit}"
+        "{winnerCity} rallies past {loserCity} after trailing by {deficit}",
+        "{winnerCity} trails by {deficit}, then beats {loserCity}",
+        "{winner} overcome {deficit}-point hole to beat {loser}"
       ],
       "punchy": [
         "{winner} storm back from {deficit} down to stun {loser}",
         "Never out of it: {winner} climb out of {deficit}-point hole against {loser}",
         "Down {deficit}? No problem for the {winner}",
-        "{loser} let {deficit}-point lead slip away against {winner}"
+        "{loser} let {deficit}-point lead slip away against {winner}",
+        "{loser} led by {deficit}. The {winner} won",
+        "Left for dead at {deficit} down, {winner} beat {loser}"
       ]
     },
     "LATE_RALLY": {
@@ -94,12 +98,14 @@
       "straight": [
         "{winnerRecordBefore} {winner} upset {loserRecordBefore} {loser}",
         "{winner} stun {loser}, {score}",
-        "{winnerCity} upsets {loserCity}, {score}"
+        "{winnerCity} upsets {loserCity}, {score}",
+        "{winnerRecordBefore} {winner} knock off {loser}, {score}"
       ],
       "punchy": [
         "Shocker: {winner} take down {loser}",
         "Stop the presses: {winnerRecordBefore} {winner} beat {loserRecordBefore} {loser}",
-        "{winner} shake up the league with a win over {loser}"
+        "{winner} shake up the league with a win over {loser}",
+        "Nobody saw this coming: {winner} over {loser}, {score}"
       ]
     },
     "SHOOTOUT": {
@@ -118,12 +124,14 @@
       "straight": [
         "{team} win {nth} straight",
         "{team} make it {countWord} in a row",
-        "{teamCity} extends its win streak to {count}"
+        "{teamCity} extends its win streak to {count}",
+        "{teamCity} wins again, {nth} in a row"
       ],
       "punchy": [
         "{team} can't be stopped: {nth} straight win",
         "Make it {countWord}: {team} keep rolling",
-        "{team} roll on: {countWord} straight"
+        "{team} roll on: {countWord} straight",
+        "Who stops the {team}? That's {countWord} straight"
       ]
     },
     "LOSING_STREAK": {
@@ -221,21 +229,25 @@
     "CLINCHED_DIVISION": {
       "straight": [
         "{team} clinch the {division}",
-        "{teamCity} wins the {division}"
+        "{teamCity} wins the {division}",
+        "{teamCity} takes the {division} title"
       ],
       "punchy": [
         "{division} champions: {team}",
-        "{team} lock up the {division}"
+        "{team} lock up the {division}",
+        "The {division} belongs to the {team}"
       ]
     },
     "CLINCHED_PLAYOFFS": {
       "straight": [
         "{team} clinch a playoff spot",
-        "{teamCity} is playoff-bound at {record}"
+        "{teamCity} is playoff-bound at {record}",
+        "{teamCity} locks up a playoff berth at {record}"
       ],
       "punchy": [
         "{team} are in!",
-        "Playoff ticket punched: {team} are in at {record}"
+        "Playoff ticket punched: {team} are in at {record}",
+        "See you in the playoffs: {team} clinch at {record}"
       ]
     },
     "ELIMINATED": {
@@ -261,11 +273,13 @@
     "PLAYOFF_WIN": {
       "straight": [
         "{winner} beat {loser} {score} to advance",
-        "{winnerCity} moves on past {loserCity}, {score}"
+        "{winnerCity} moves on past {loserCity}, {score}",
+        "{winner} move on, beating {loser} {score}"
       ],
       "punchy": [
         "{winner} punch their ticket past {loser}",
-        "{loser} sent home by {winner}"
+        "{loser} sent home by {winner}",
+        "Season over for the {loser}: {winner} win {score}"
       ]
     },
     "PLAYOFF_WIN.overtime": {
@@ -291,11 +305,13 @@
     "PLAYOFF_WIN.upset": {
       "straight": [
         "No. {winnerSeed} {winner} upset No. {loserSeed} {loser}",
-        "{winnerCity} upsets {loserCity} to advance"
+        "{winnerCity} upsets {loserCity} to advance",
+        "No. {winnerSeed} {winner} knock out No. {loserSeed} {loser}, {score}"
       ],
       "punchy": [
         "Seeds mean nothing: No. {winnerSeed} {winner} oust {loser}",
-        "Bracket busted: {winner} send {loser} home"
+        "Bracket busted: {winner} send {loser} home",
+        "{loser} go home early. The {winner} play on"
       ]
     },
     "PLAYOFF_WIN.rout": {
@@ -518,7 +534,7 @@
     },
     "COACH_DEPARTS": {
       "straight": [
-        "{teamCity} part ways with head coach after {record} season"
+        "{teamCity} parts ways with head coach after {record} season"
       ],
       "punchy": [
         "{team} start over after {record}"
@@ -526,20 +542,24 @@
     },
     "COACH_DEPARTS.fired": {
       "straight": [
-        "{teamCity} fire head coach after {record} season",
-        "{team} dismiss head coach following {record} finish"
+        "{teamCity} fires head coach after {record} season",
+        "{team} dismiss head coach following {record} finish",
+        "{teamCity} moves on from its head coach after going {record}"
       ],
       "punchy": [
         "{team} clean house after {record} season",
-        "Black Monday claims {teamCity}'s head coach"
+        "Black Monday claims {teamCity}'s head coach",
+        "{record} costs the {team} head coach his job"
       ]
     },
     "COACH_DEPARTS.expired": {
       "straight": [
-        "{teamCity} let head coach's contract run out after {record} season"
+        "{teamCity} lets head coach's contract run out after {record} season",
+        "{teamCity} and its head coach part ways as his contract ends"
       ],
       "punchy": [
-        "No new deal: {team} head coach out after {record}"
+        "No new deal: {team} head coach out after {record}",
+        "{record}, and no new contract for the {team} head coach"
       ]
     },
     "COACH_DEPARTS.retired": {
@@ -560,7 +580,7 @@
     },
     "COACH_HIRED": {
       "straight": [
-        "{teamCity} name new head coach"
+        "{teamCity} names a new head coach"
       ],
       "punchy": [
         "New era for the {team}"
@@ -568,7 +588,7 @@
     },
     "COACH_HIRED.outside": {
       "straight": [
-        "{teamCity} name new head coach",
+        "{teamCity} names a new head coach",
         "{team} hire head coach from outside the league"
       ],
       "punchy": [
@@ -578,26 +598,34 @@
     },
     "COACH_HIRED.retread": {
       "straight": [
-        "{teamCity} hire former {formerCity} head coach"
+        "{teamCity} hires former {formerCity} head coach",
+        "{team} bring in a head coach who has done it before, in {formerCity}"
       ],
       "punchy": [
-        "Second chance: ex-{formerTeam} head coach lands with the {team}"
+        "Second chance: ex-{formerTeam} head coach lands with the {team}",
+        "He ran the {formerTeam}. Now he runs the {team}"
       ]
     },
     "COACH_HIRED.promoted": {
       "straight": [
-        "{teamCity} promote their {formerJob} to head coach"
+        "{teamCity} promotes its {formerJob} to head coach",
+        "{team} hand the head coaching job to their own {formerJob}"
       ],
       "punchy": [
-        "{team} look in-house, promote {formerJob}"
+        "{team} look in-house, promote {formerJob}",
+        "The next {team} head coach was down the hall: {formerJob} moves up"
       ]
     },
     "COACH_HIRED.poached": {
       "straight": [
-        "{teamCity} hire {formerCity}'s {formerJob} as head coach"
+        "{teamCity} hires {formerCity}'s {formerJob} as head coach",
+        "{teamCity} turns to {formerCity}'s {formerJob} as its next head coach",
+        "{formerCity}'s {formerJob} gets the top job in {teamCity}"
       ],
       "punchy": [
-        "{team} raid the {formerTeam} staff for their new head coach"
+        "{team} raid the {formerTeam} staff for their new head coach",
+        "{formerTeam} lose their {formerJob}, and the {team} gain a head coach",
+        "From {formerJob} to the big chair: the {team} hire out of {formerCity}"
       ]
     },
     "COORDINATOR_ROUNDUP": {
@@ -611,15 +639,17 @@
     },
     "COORDINATOR_ROUNDUP.one": {
       "straight": [
-        "{teamCity} make a coordinator change"
+        "{teamCity} makes a coordinator change",
+        "One new coordinator in {teamCity}"
       ],
       "punchy": [
-        "New voice on the {team} staff: a coordinator seat changes hands"
+        "New voice on the {team} staff: a coordinator seat changes hands",
+        "{team} swap out a coordinator"
       ]
     },
     "COORDINATOR_ROUNDUP.oneStaff": {
       "straight": [
-        "{teamCity} change {countWord} coordinators"
+        "{teamCity} changes {countWord} coordinators"
       ],
       "punchy": [
         "Shake-up on the {team} staff: {countWord} coordinator seats turn over"
@@ -693,18 +723,22 @@
     },
     "LEAK.gmOnCoach": {
       "straight": [
-        "Sources: {teamCity} general manager losing patience with head coach"
+        "Sources: {teamCity} general manager losing patience with head coach",
+        "{teamCity} general manager has doubts about his head coach, sources say"
       ],
       "punchy": [
-        "Front office souring on the {team} head coach, sources say"
+        "Front office souring on the {team} head coach, sources say",
+        "Is the {team} front office losing faith in the head coach?"
       ]
     },
     "LEAK.coachOnGm": {
       "straight": [
-        "Sources: {teamCity} head coach frustrated with general manager"
+        "Sources: {teamCity} head coach frustrated with general manager",
+        "{teamCity} head coach at odds with general manager, sources say"
       ],
       "punchy": [
-        "Trouble upstairs? {team} head coach unhappy with the front office"
+        "Trouble upstairs? {team} head coach unhappy with the front office",
+        "Frost in the {team} building: head coach cool on the front office"
       ]
     },
     "RIFT.gmOnCoach": {
@@ -735,10 +769,12 @@
     },
     "COURSE_LEAK.patience": {
       "straight": [
-        "Sources: {teamCity} head coach urging patience as front office eyes this season"
+        "Sources: {teamCity} head coach urging patience as front office eyes this season",
+        "{teamCity} head coach wants to build while the front office wants to win now, sources say"
       ],
       "punchy": [
-        "Not so fast: {team} head coach wary of the front office's push"
+        "Not so fast: {team} head coach wary of the front office's push",
+        "{teamCity} front office says go. The head coach says slow down"
       ]
     },
     "COURSE_LEAK": {
@@ -791,18 +827,22 @@
     },
     "LEAK.gmOnStaff": {
       "straight": [
-        "Sources: {teamCity} general manager unhappy with his {target}"
+        "Sources: {teamCity} general manager unhappy with his {target}",
+        "{teamCity} general manager not sold on the {target}, sources say"
       ],
       "punchy": [
-        "Front office cooling on the {team} {target}, sources say"
+        "Front office cooling on the {team} {target}, sources say",
+        "The {team} front office wants more from its {target}"
       ]
     },
     "LEAK.staffOnGm": {
       "straight": [
-        "Sources: {teamCity} {holder} frustrated with the front office"
+        "Sources: {teamCity} {holder} frustrated with the front office",
+        "{teamCity} {holder} unhappy with the general manager, sources say"
       ],
       "punchy": [
-        "{team} {holder} at odds with the front office, sources say"
+        "{team} {holder} at odds with the front office, sources say",
+        "Grumbling in {teamCity}: {holder} has no love for the front office"
       ]
     },
     "RIFT.gmOnStaff": {
@@ -831,10 +871,12 @@
     },
     "COURSE_SET.rebuild": {
       "straight": [
-        "{teamCity} front office turns to a rebuild"
+        "{teamCity} front office turns to a rebuild",
+        "{teamCity} will build for later, not for next season"
       ],
       "punchy": [
-        "Rebuild time for the {team}"
+        "Rebuild time for the {team}",
+        "Tear it down: the {team} start over"
       ]
     },
     "COURSE_SET.contend": {
@@ -898,21 +940,27 @@
     "COACH_HOT_SEAT.hot": {
       "straight": [
         "{teamCity} head coach on the hot seat at {record}",
-        "Seat gets hotter for {teamCity} head coach after falling to {record}"
+        "Seat gets hotter for {teamCity} head coach after falling to {record}",
+        "Pressure mounts on {teamCity} head coach at {record}"
       ],
       "punchy": [
         "Hot seat: {team} coach feels it at {record}",
-        "{record} and sinking: {team} coach under fire"
+        "{record} and sinking: {team} coach under fire",
+        "{record}, and the {team} coach is running out of friends"
       ]
     },
     "COACH_HOT_SEAT.brink": {
       "straight": [
         "{teamCity} head coach's job hangs by a thread at {record}",
-        "Time may be running out for {teamCity} head coach at {record}"
+        "Time may be running out for {teamCity} head coach at {record}",
+        "{teamCity} head coach's future in doubt at {record}",
+        "At {record}, the {team} head coach is on borrowed time"
       ],
       "punchy": [
         "On the brink: {team} coach at {record}",
-        "Is this the end for the {team} coach?"
+        "Is this the end for the {team} coach?",
+        "{record}, and the clock is ticking on the {team} coach",
+        "How much longer for the {team} coach?"
       ]
     },
     "COACH_HOT_SEAT.saved": {
@@ -936,10 +984,12 @@
     },
     "COACH_HOT_SEAT.survived": {
       "straight": [
-        "{teamCity} head coach keeps his job after a hard season"
+        "{teamCity} head coach keeps his job after a hard season",
+        "{team} give their head coach another year"
       ],
       "punchy": [
-        "Still standing: {team} coach survives"
+        "Still standing: {team} coach survives",
+        "{teamCity} sticks with its head coach after all"
       ]
     },
     "FIRST_YEAR_COACH": {
@@ -1017,11 +1067,13 @@
     "FRONT_OFFICE_SPLIT.breaking": {
       "straight": [
         "{teamCity} general manager and head coach at a breaking point",
-        "Something has to give between {teamCity} GM and head coach"
+        "Something has to give between {teamCity} GM and head coach",
+        "Sources: {teamCity} GM and head coach barely speak"
       ],
       "punchy": [
         "Breaking point in {teamCity}",
-        "{team} GM and coach can't go on like this"
+        "{team} GM and coach can't go on like this",
+        "One of them has to go in {teamCity}"
       ]
     },
     "FRONT_OFFICE_SPLIT.patched": {
@@ -1034,10 +1086,12 @@
     },
     "FRONT_OFFICE_SPLIT.cooled": {
       "straight": [
-        "Tension eases between {teamCity} general manager and head coach"
+        "Tension eases between {teamCity} general manager and head coach",
+        "{teamCity} general manager and head coach back on speaking terms"
       ],
       "punchy": [
-        "Calm returns upstairs in {teamCity}"
+        "Calm returns upstairs in {teamCity}",
+        "Peace in {teamCity}: GM and head coach patch things up"
       ]
     },
     "GM_HOT_SEAT": {
@@ -1096,8 +1150,8 @@
     },
     "GM_HOT_SEAT.fired": {
       "straight": [
-        "{teamCity} fire their general manager",
-        "{teamCity} move on from general manager after losing run"
+        "{teamCity} fires its general manager",
+        "{teamCity} moves on from general manager after losing run"
       ],
       "punchy": [
         "{team} clean out the front office",
@@ -1406,6 +1460,1894 @@
       "punchy": [
         "{team} back on the same page",
         "Peace in the {team} locker room"
+      ]
+    },
+    "LOCAL_WIN": {
+      "straight": [
+        "{team} beat {opponent}, {score}",
+        "{teamCity} takes care of {opponent}, {score}",
+        "{team} top {opponent} and move to {record}",
+        "{team} get past {opponent}, {score}"
+      ],
+      "punchy": [
+        "Good one for the {team}: {score} over {opponent}",
+        "{team} handle their business against {opponent}",
+        "Chalk one up for the {team}",
+        "That will do nicely: {team} down {opponent}"
+      ]
+    },
+    "LOCAL_WIN.comeback": {
+      "straight": [
+        "{team} rally from {deficit} down to beat {opponent}",
+        "{team} erase {deficit}-point deficit and top {opponent}, {score}",
+        "{teamCity} comes back from {deficit} down to win"
+      ],
+      "punchy": [
+        "Never out of it: {team} storm back from {deficit} down",
+        "Down {deficit}, and the {team} still win",
+        "{team} climb out of {deficit}-point hole against {opponent}"
+      ]
+    },
+    "LOCAL_WIN.shutout": {
+      "straight": [
+        "{team} shut out {opponent}, {score}",
+        "{teamCity} holds {opponent} scoreless",
+        "{team} blank {opponent}"
+      ],
+      "punchy": [
+        "Zero for {opponent}: {team} pitch the shutout",
+        "Goose egg: {team} keep {opponent} off the board",
+        "Door slammed: {team} give up nothing to {opponent}"
+      ]
+    },
+    "LOCAL_WIN.unbeaten": {
+      "straight": [
+        "{team} hand {opponent} their first loss",
+        "{team} end the unbeaten start of the {opponent}, {score}",
+        "{teamCity} beats previously unbeaten {opponent}"
+      ],
+      "punchy": [
+        "Unbeaten no more: {team} take down {opponent}",
+        "{opponent} had not lost until they met the {team}",
+        "Stop sign: {team} halt the unbeaten {opponent}"
+      ]
+    },
+    "LOCAL_WIN.upset": {
+      "straight": [
+        "{team} upset {opponent}, {score}",
+        "{teamCity} stuns {opponent}, {score}",
+        "{team} knock off {opponent} in an upset"
+      ],
+      "punchy": [
+        "Surprise: {team} take down {opponent}",
+        "Who saw that coming? {team} beat {opponent}",
+        "{team} flip the script on {opponent}"
+      ]
+    },
+    "LOCAL_WIN.firstWin": {
+      "straight": [
+        "{team} get their first win, beating {opponent}, {score}",
+        "{teamCity} breaks through against {opponent}",
+        "{team} are on the board at {record}"
+      ],
+      "punchy": [
+        "At last: {team} win one",
+        "Finally, the {team} can celebrate",
+        "The wait is over: {team} beat {opponent}"
+      ]
+    },
+    "LOCAL_WIN.overtime": {
+      "straight": [
+        "{team} beat {opponent} {score} in overtime",
+        "{teamCity} wins it in overtime over {opponent}",
+        "{team} outlast {opponent} in overtime"
+      ],
+      "punchy": [
+        "Overtime, sweet finish: {team} {score}",
+        "Worth the wait: {team} take it in overtime",
+        "{team} need overtime and get the job done"
+      ]
+    },
+    "LOCAL_WIN.skidEnds": {
+      "straight": [
+        "{team} snap {countWord}-game losing streak",
+        "{teamCity} halts its skid, beating {opponent}, {score}",
+        "{team} end run of {countWord} straight losses"
+      ],
+      "punchy": [
+        "Skid over: {team} beat {opponent}",
+        "{team} finally stop the bleeding after {countWord} losses",
+        "Relief at last for the {team}"
+      ]
+    },
+    "LOCAL_WIN.late": {
+      "straight": [
+        "{team} trail after three, then beat {opponent}, {score}",
+        "{teamCity} turns it around in the fourth to beat {opponent}",
+        "Behind after three quarters, {team} top {opponent}"
+      ],
+      "punchy": [
+        "{team} save it for the fourth against {opponent}",
+        "Fourth-quarter {team} get it done",
+        "Not over until it's over: {team} beat {opponent}"
+      ]
+    },
+    "LOCAL_WIN.rout": {
+      "straight": [
+        "{team} rout {opponent}, {score}",
+        "{teamCity} rolls past {opponent} by {margin}",
+        "{team} pound {opponent}, {score}",
+        "{team} cruise past {opponent}, {score}"
+      ],
+      "punchy": [
+        "No contest: {team} flatten {opponent}",
+        "{team} blow the doors off {opponent}",
+        "{team} make it look easy against {opponent}",
+        "Statement made: {team} by {margin}"
+      ]
+    },
+    "LOCAL_WIN.streak": {
+      "straight": [
+        "{team} win {nth} straight, beating {opponent}",
+        "{team} make it {countWord} in a row",
+        "{teamCity} extends its win streak to {count}",
+        "{team} stay hot and top {opponent}, {score}"
+      ],
+      "punchy": [
+        "Make it {countWord}: {team} keep rolling",
+        "{team} just keep winning",
+        "{team} are on a roll: {countWord} straight",
+        "Hot {team} grab {nth} straight"
+      ]
+    },
+    "LOCAL_WIN.close": {
+      "straight": [
+        "{team} edge {opponent}, {score}",
+        "{team} hold off {opponent}, {score}",
+        "{teamCity} squeaks past {opponent}",
+        "{team} beat {opponent} by {margin}"
+      ],
+      "punchy": [
+        "Close call: {team} survive {opponent}",
+        "{team} sweat out a win over {opponent}",
+        "Down to the wire, and the {team} have it",
+        "Just enough: {team} {score}"
+      ]
+    },
+    "LOCAL_WIN.opener": {
+      "straight": [
+        "{team} open the season with a win over {opponent}",
+        "{teamCity} starts {record} after beating {opponent}",
+        "{team} take the opener, {score}"
+      ],
+      "punchy": [
+        "One game, one win for the {team}",
+        "Off and running: {team} beat {opponent}",
+        "Good start: {team} down {opponent}"
+      ]
+    },
+    "LOCAL_LOSS": {
+      "straight": [
+        "{team} fall to {opponent}, {score}",
+        "{opponent} beat {team}, {score}",
+        "{teamCity} comes up short against {opponent}",
+        "{team} lose to {opponent} and slip to {record}"
+      ],
+      "punchy": [
+        "One to forget: {opponent} {score} over the {team}",
+        "{team} can't get it done against {opponent}",
+        "{opponent} get the better of the {team}",
+        "Not good enough: {team} drop one to {opponent}"
+      ]
+    },
+    "LOCAL_LOSS.blownLead": {
+      "straight": [
+        "{team} let {deficit}-point lead slip away against {opponent}",
+        "{opponent} rally from {deficit} down to beat {team}",
+        "{teamCity} gives up {deficit}-point lead and loses"
+      ],
+      "punchy": [
+        "It got away: {team} led by {deficit} and lost",
+        "That one hurts: {team} blow {deficit}-point lead",
+        "From {deficit} up to defeat for the {team}"
+      ]
+    },
+    "LOCAL_LOSS.shutout": {
+      "straight": [
+        "{opponent} shut out {team}, {score}",
+        "{team} held scoreless by {opponent}",
+        "{teamCity} can't get on the board against {opponent}"
+      ],
+      "punchy": [
+        "Zero: {team} come up empty against {opponent}",
+        "Nothing to show for it: {opponent} blank the {team}",
+        "A long one: {team} never score"
+      ]
+    },
+    "LOCAL_LOSS.upset": {
+      "straight": [
+        "{opponent} upset {team}, {score}",
+        "{team} stumble against {opponent}",
+        "{teamCity} is upset by {opponent}"
+      ],
+      "punchy": [
+        "Trap sprung: {opponent} catch the {team}",
+        "Ouch: {opponent} knock off the {team}",
+        "{team} get caught by {opponent}"
+      ]
+    },
+    "LOCAL_LOSS.overtime": {
+      "straight": [
+        "{team} fall to {opponent} in overtime, {score}",
+        "{teamCity} loses in overtime to {opponent}",
+        "{opponent} beat {team} in the extra period"
+      ],
+      "punchy": [
+        "Heartbreak in overtime for the {team}",
+        "So close: {opponent} take it in overtime",
+        "Overtime, and no reward for the {team}"
+      ]
+    },
+    "LOCAL_LOSS.streakEnds": {
+      "straight": [
+        "{team} win streak ends at {count}",
+        "{opponent} snap {teamCity}'s {count}-game win streak",
+        "{team} see {countWord}-game run end against {opponent}"
+      ],
+      "punchy": [
+        "All good things: {opponent} stop the {team}",
+        "The {team} run stops at {countWord}",
+        "{opponent} put an end to the {team} roll"
+      ]
+    },
+    "LOCAL_LOSS.late": {
+      "straight": [
+        "{team} lead after three, then lose to {opponent}, {score}",
+        "{teamCity} lets a fourth-quarter lead get away",
+        "{opponent} overtake {team} in the fourth"
+      ],
+      "punchy": [
+        "It slipped away late: {opponent} beat the {team}",
+        "Ahead after three, and nothing to show: {team} fall",
+        "Fourth quarter turns on the {team}"
+      ]
+    },
+    "LOCAL_LOSS.rout": {
+      "straight": [
+        "{opponent} rout {team}, {score}",
+        "{team} fall by {margin} to {opponent}",
+        "{teamCity} is overrun by {opponent}, {score}",
+        "{opponent} pull away from {team}, {score}"
+      ],
+      "punchy": [
+        "Rough one: {team} flattened by {opponent}",
+        "Burn the tape: {opponent} {score} over the {team}",
+        "Long one for the {team}: {opponent} win by {margin}",
+        "{opponent} hand the {team} a beating"
+      ]
+    },
+    "LOCAL_LOSS.skid": {
+      "straight": [
+        "{team} lose {nth} straight",
+        "{teamCity}'s losing streak reaches {count}",
+        "{team} fall again, {score} to {opponent}",
+        "{opponent} send {team} to {nth} loss in a row"
+      ],
+      "punchy": [
+        "The skid goes on: {team} drop {nth} straight",
+        "Make it {countWord} losses in a row for the {team}",
+        "{team} still looking for the brakes",
+        "No end in sight: {team} go down again"
+      ]
+    },
+    "LOCAL_LOSS.close": {
+      "straight": [
+        "{team} fall to {opponent} by {margin}",
+        "{opponent} edge {team}, {score}",
+        "{teamCity} comes up just short against {opponent}",
+        "{team} lose tight one to {opponent}, {score}"
+      ],
+      "punchy": [
+        "So close: {opponent} slip past the {team}",
+        "Agony for the {team}: {score}",
+        "That close: {team} lose to {opponent}",
+        "Nail-biter goes against the {team}"
+      ]
+    },
+    "LOCAL_LOSS.opener": {
+      "straight": [
+        "{team} open the season with a loss to {opponent}",
+        "{teamCity} starts {record} after falling to {opponent}",
+        "{opponent} spoil {teamCity}'s opener, {score}"
+      ],
+      "punchy": [
+        "Not the start the {team} wanted",
+        "A rough opening for the {team}",
+        "Work to do: {team} drop the opener"
+      ]
+    },
+    "LOCAL_TIE": {
+      "straight": [
+        "{team} and {opponent} tie, {score}",
+        "{teamCity} settles for a tie with {opponent}",
+        "{team} play {opponent} to a draw",
+        "{team} tie {opponent}, now {record}"
+      ],
+      "punchy": [
+        "Nobody wins: {team} and {opponent} finish {score}",
+        "Half a loaf for the {team}",
+        "All square: {team} and {opponent} can't be split",
+        "{team} and {opponent} leave it unsettled"
+      ]
+    },
+    "LOCAL_PLAYOFF_WIN": {
+      "straight": [
+        "{team} beat {opponent}, {score}, to advance",
+        "{teamCity} moves on past {opponent}",
+        "{team} win {round} game, {score}",
+        "{team} advance with win over {opponent}"
+      ],
+      "punchy": [
+        "Still alive: {team} send {opponent} home",
+        "On they go: {team} take down {opponent}",
+        "{team} punch their ticket to the next round",
+        "The season lives: {team} {score}"
+      ]
+    },
+    "LOCAL_PLAYOFF_WIN.comeback": {
+      "straight": [
+        "{team} rally from {deficit} down to advance",
+        "{teamCity} comes back from {deficit} down to oust {opponent}",
+        "{team} erase {deficit}-point deficit and move on"
+      ],
+      "punchy": [
+        "Never say die: {team} storm back from {deficit} down",
+        "Down {deficit}, still standing: {team} advance",
+        "Season saved: {team} climb out of {deficit}-point hole"
+      ]
+    },
+    "LOCAL_PLAYOFF_WIN.overtime": {
+      "straight": [
+        "{team} beat {opponent} in overtime to advance",
+        "{teamCity} survives {opponent} in overtime",
+        "{team} win {round} game in overtime"
+      ],
+      "punchy": [
+        "Overtime, and on to the next one for the {team}",
+        "{team} survive and advance in overtime",
+        "The extra period keeps the {team} alive"
+      ]
+    },
+    "LOCAL_PLAYOFF_WIN.upset": {
+      "straight": [
+        "No. {seed} {team} upset {opponent}",
+        "{team} knock out higher-seeded {opponent}, {score}",
+        "{teamCity} upsets {opponent} to advance"
+      ],
+      "punchy": [
+        "Never mind the seeds: {team} send {opponent} home",
+        "Underdogs advance: {team} take down {opponent}",
+        "No. {seed} and not done: {team} advance"
+      ]
+    },
+    "LOCAL_PLAYOFF_WIN.rout": {
+      "straight": [
+        "{team} rout {opponent}, {score}, to advance",
+        "{teamCity} rolls past {opponent} by {margin}",
+        "{team} cruise into the next round",
+        "{team} win {round} game by {margin}"
+      ],
+      "punchy": [
+        "{team} make short work of {opponent}",
+        "Statement win: {team} flatten {opponent}",
+        "{team} blow the doors off {opponent}",
+        "{opponent} sent packing, {score}"
+      ]
+    },
+    "LOCAL_CONFERENCE_WIN": {
+      "straight": [
+        "{team} win the {conference} title, beating {opponent}, {score}",
+        "{teamCity} is headed to the championship game",
+        "{team} beat {opponent} to reach the championship",
+        "{conference} champions: {team} top {opponent}"
+      ],
+      "punchy": [
+        "{team} are {conference} champions",
+        "{teamCity}, your {team} are playing for it all",
+        "One more to go for the {team}",
+        "{team} take the {conference} and keep marching"
+      ]
+    },
+    "LOCAL_CHAMPIONS": {
+      "straight": [
+        "{team} win the championship, beating {opponent}, {score}",
+        "{teamCity} has a champion",
+        "{team} are champions",
+        "{team} finish the job against {opponent}"
+      ],
+      "punchy": [
+        "Champions! {team} win it all",
+        "{teamCity}, the title is yours!",
+        "{team} on top of the world!",
+        "Believe it, {teamCity}: champions!"
+      ]
+    },
+    "LOCAL_PLAYOFF_LOSS": {
+      "straight": [
+        "{team} fall to {opponent}, {score}, and are out",
+        "{opponent} end {teamCity}'s season, {score}",
+        "{team} season ends with {round} loss to {opponent}",
+        "{teamCity} bows out against {opponent}"
+      ],
+      "punchy": [
+        "It's over: {opponent} knock out the {team}",
+        "The road stops here for the {team}",
+        "Season over: {opponent} get the better of the {team}",
+        "No next week for the {team}"
+      ]
+    },
+    "LOCAL_PLAYOFF_LOSS.overtime": {
+      "straight": [
+        "{team} season ends in overtime against {opponent}",
+        "{opponent} beat {team}, {score}, in overtime",
+        "{teamCity} is eliminated in overtime"
+      ],
+      "punchy": [
+        "Cruel finish: {team} go out in overtime",
+        "Heartbreak in overtime ends the {team} season",
+        "So close to another week: {opponent} win in overtime"
+      ]
+    },
+    "LOCAL_PLAYOFF_LOSS.close": {
+      "straight": [
+        "{opponent} edge {team} to end their season",
+        "{team} go out by {margin} to {opponent}",
+        "{teamCity} falls just short, {score}",
+        "{team} season ends with tight loss to {opponent}"
+      ],
+      "punchy": [
+        "So close: {team} run ends against {opponent}",
+        "That one will sting: {team} eliminated",
+        "One score from playing on: {team} are out",
+        "Agonizing exit for the {team}"
+      ]
+    },
+    "LOCAL_PLAYOFF_LOSS.rout": {
+      "straight": [
+        "{opponent} rout {team} to end their season",
+        "{team} eliminated by {opponent}, {score}",
+        "{teamCity} falls by {margin} and is out",
+        "{team} season ends with lopsided loss to {opponent}"
+      ],
+      "punchy": [
+        "A hard way to go out: {team} overrun",
+        "{opponent} slam the door on the {team}",
+        "No mercy from {opponent}: {team} are out",
+        "Hard ending for the {team}"
+      ]
+    },
+    "LOCAL_CHAMPIONSHIP_LOSS": {
+      "straight": [
+        "{team} fall to {opponent} in the championship, {score}",
+        "{teamCity} comes up one win short",
+        "{opponent} beat {team} for the title",
+        "{team} finish as runners-up"
+      ],
+      "punchy": [
+        "So close to it all: {team} fall",
+        "Heartbreak for {teamCity}: {opponent} take the title",
+        "One win short: {team} run ends at the summit",
+        "The title slips past the {team}"
+      ]
+    },
+    "LOCAL_FIELD": {
+      "straight": [
+        "{team} make the playoffs as No. {seed} seed in the {conference}",
+        "{teamCity} is in: No. {seed} seed at {record}",
+        "Field set: {team} seeded No. {seed} in the {conference}",
+        "{team} head to the playoffs at {record}"
+      ],
+      "punchy": [
+        "{team} are in",
+        "Playoffs, here come the {team}",
+        "Get ready, {teamCity}: the {team} are in",
+        "Ticket punched: No. {seed} for the {team}"
+      ]
+    },
+    "LOCAL_FIELD.bye": {
+      "straight": [
+        "{team} earn the top seed in the {conference} and the first round off",
+        "{teamCity} takes the No. {seed} seed at {record}",
+        "{team} can rest in the first round as the top seed"
+      ],
+      "punchy": [
+        "Top of the {conference}: {team} get the week off",
+        "Feet up, {teamCity}: the {team} are No. {seed}",
+        "First in line: {team} skip the first round"
+      ]
+    },
+    "LOCAL_FIELD.missed": {
+      "straight": [
+        "{team} miss the playoffs at {record}",
+        "{teamCity} is left out of the playoff field",
+        "No playoffs for the {team} this season"
+      ],
+      "punchy": [
+        "Wait till next year, {teamCity}",
+        "The field is set, and the {team} aren't in it",
+        "No ticket for the {team} this time"
+      ]
+    },
+    "COACH_DEPARTS.firedInSeason": {
+      "straight": [
+        "{teamCity} fires its head coach with the team at {record}",
+        "{team} part ways with their head coach at {record}"
+      ],
+      "punchy": [
+        "At {record}, the {team} have seen enough of their head coach",
+        "No waiting for January: {teamCity} head coach is out"
+      ]
+    },
+    "COACH_DEPARTS.interimOut": {
+      "straight": [
+        "{teamCity} will not keep its interim head coach",
+        "{team} look past their interim for a new head coach"
+      ],
+      "punchy": [
+        "Thanks, but no: the {team} move on from their interim",
+        "The interim's run is over in {teamCity}"
+      ]
+    },
+    "COACH_HIRED.interim": {
+      "straight": [
+        "{teamCity} names its {formerJob} interim head coach",
+        "{team} turn to their {formerJob} for the rest of the season"
+      ],
+      "punchy": [
+        "The {team} are his for now: {formerJob} takes over",
+        "{teamCity} hands its {formerJob} the whistle"
+      ]
+    },
+    "COACH_HIRED.interimStaff": {
+      "straight": [
+        "{teamCity} names an interim head coach from its own staff",
+        "{team} turn to an assistant for the rest of the season"
+      ],
+      "punchy": [
+        "An assistant gets the {team} for the rest of the way",
+        "{teamCity} hands an assistant the whistle"
+      ]
+    },
+    "REVENGE_GAME": {
+      "straight": [
+        "{teamCity} and {opponentCity} meet with a score to settle"
+      ],
+      "punchy": [
+        "Old friends, new colors: the {team} meet the {opponent}"
+      ]
+    },
+    "REVENGE_GAME.gameWeek": {
+      "straight": [
+        "{player} faces his old team as {teamCity} meets {opponentCity}",
+        "{teamCity} {position} {player} set to meet the team that let him go"
+      ],
+      "punchy": [
+        "{lastName} gets his shot at the {opponent}",
+        "Circled on the calendar: {lastName} against his old {opponent}"
+      ]
+    },
+    "REVENGE_GAME.won": {
+      "straight": [
+        "{player} and the {team} beat his old team, the {opponent}",
+        "{player} gets the better of {opponentCity}, the team that let him go"
+      ],
+      "punchy": [
+        "Revenge for {lastName}",
+        "{lastName} has the last word on the {opponent}"
+      ]
+    },
+    "REVENGE_GAME.lost": {
+      "straight": [
+        "{opponentCity} gets the better of its old {position}, {player}",
+        "No revenge for {player} as {teamCity} falls to {opponentCity}"
+      ],
+      "punchy": [
+        "Not this time, {lastName}",
+        "The {opponent} have the last word on {lastName}"
+      ]
+    },
+    "REVENGE_GAME.tied": {
+      "straight": [
+        "{player} and his old team play to a tie"
+      ],
+      "punchy": [
+        "Nothing settled between {lastName} and the {opponent}"
+      ]
+    },
+    "REVENGE_GAME.coachGameWeek": {
+      "straight": [
+        "The coach {opponentCity} fired is on the other sideline this week",
+        "{opponentCity}'s fired head coach meets his old team with the {team}"
+      ],
+      "punchy": [
+        "The {opponent} meet the coach they let go",
+        "{opponentCity}'s old coach has this one circled"
+      ]
+    },
+    "REVENGE_GAME.coachWon": {
+      "straight": [
+        "{opponentCity} falls to the coach it fired",
+        "Coach fired by {opponentCity} beats his old team with the {team}"
+      ],
+      "punchy": [
+        "Fired, hired, and a winner over the {opponent}",
+        "Sweet one for the coach the {opponent} fired"
+      ]
+    },
+    "REVENGE_GAME.coachLost": {
+      "straight": [
+        "{opponentCity} beats the coach it fired",
+        "No revenge for the coach {opponentCity} fired"
+      ],
+      "punchy": [
+        "The {opponent} win the reunion with their old coach",
+        "No regrets: the {opponent} beat the coach they fired"
+      ]
+    },
+    "REVENGE_GAME.coachTied": {
+      "straight": [
+        "{opponentCity} and the coach it fired play to a tie"
+      ],
+      "punchy": [
+        "A tie settles nothing for the coach the {opponent} fired"
+      ]
+    },
+    "COMEBACK_TRAIL": {
+      "straight": [
+        "{teamCity} {position} {player} works his way back from injury"
+      ],
+      "punchy": [
+        "The long road back for {lastName}"
+      ]
+    },
+    "COMEBACK_TRAIL.out": {
+      "straight": [
+        "{teamCity} loses {position} {player} for {countWord} weeks",
+        "{player} out {countWord} weeks for {teamCity}"
+      ],
+      "punchy": [
+        "Big loss for the {team}: {lastName} is out",
+        "The {team} face {countWord} weeks without {lastName}"
+      ]
+    },
+    "COMEBACK_TRAIL.lostSeason": {
+      "straight": [
+        "{teamCity} loses {position} {player} for the season",
+        "Season over for {teamCity} {position} {player}"
+      ],
+      "punchy": [
+        "Season over for {lastName}",
+        "Crushing blow: the {team} lose {lastName} for the year"
+      ]
+    },
+    "COMEBACK_TRAIL.back": {
+      "straight": [
+        "{player} is back in the lineup for {teamCity}",
+        "{teamCity} gets {position} {player} back"
+      ],
+      "punchy": [
+        "He's back: {lastName} returns for the {team}",
+        "Welcome back, {lastName}"
+      ]
+    },
+    "COMEBACK_TRAIL.lostJob": {
+      "straight": [
+        "{player} is healthy, but {other} keeps the job in {teamCity}",
+        "{teamCity} sticks with {other} as {player} returns from injury"
+      ],
+      "punchy": [
+        "Hurt, healed and out of a job: {lastName} sits behind {otherLast}",
+        "{otherLast} won't give the job back to {lastName}"
+      ]
+    },
+    "COMEBACK_TRAIL.cut": {
+      "straight": [
+        "{teamCity} cuts injured {position} {player}"
+      ],
+      "punchy": [
+        "No way back for {lastName}: the {team} let him go"
+      ]
+    },
+    "COMEBACK_TRAIL.neverBack": {
+      "straight": [
+        "{player} retires without making it back from injury"
+      ],
+      "punchy": [
+        "The road back ends for {lastName}"
+      ]
+    },
+    "CONTRACT_YEAR": {
+      "straight": [
+        "{player} plays out the last year of his deal in {teamCity}"
+      ],
+      "punchy": [
+        "Contract year for {lastName}"
+      ]
+    },
+    "CONTRACT_YEAR.lastYear": {
+      "straight": [
+        "{teamCity} {position} {player} enters the last year of his deal",
+        "No new deal yet for {teamCity} {position} {player}"
+      ],
+      "punchy": [
+        "Contract year: {lastName} plays for his next deal",
+        "{lastName} bets on himself in {teamCity}"
+      ]
+    },
+    "CONTRACT_YEAR.hurt": {
+      "straight": [
+        "{player} is out {countWord} weeks in the last year of his deal",
+        "Injury costs {player} {countWord} weeks with his deal running out"
+      ],
+      "punchy": [
+        "The worst time to get hurt: {lastName} is out in a contract year",
+        "Bad break, bad timing for {lastName}"
+      ]
+    },
+    "CONTRACT_YEAR.hurtSeason": {
+      "straight": [
+        "{player} is lost for the season in the last year of his deal",
+        "{teamCity} loses {position} {player} for the season with his deal running out"
+      ],
+      "punchy": [
+        "Season over, deal up: the worst news for {lastName}",
+        "{lastName} bet on himself, and his season is over"
+      ]
+    },
+    "CONTRACT_YEAR.benched": {
+      "straight": [
+        "{teamCity} benches {player} for {other} in the last year of his deal",
+        "{player} loses his job to {other} with his deal running out"
+      ],
+      "punchy": [
+        "Contract year, and {lastName} is on the bench",
+        "{lastName} sits, and his price drops"
+      ]
+    },
+    "CONTRACT_YEAR.paid": {
+      "straight": [
+        "{teamCity} keeps {position} {player} with a new deal",
+        "{player} signs a new deal to stay in {teamCity}"
+      ],
+      "punchy": [
+        "Paid: {lastName} stays with the {team}",
+        "{lastName} gets his deal"
+      ]
+    },
+    "CONTRACT_YEAR.tagged": {
+      "straight": [
+        "{teamCity} uses its tag on {position} {player}",
+        "{player} gets the tag, not the long deal, in {teamCity}"
+      ],
+      "punchy": [
+        "Tagged: {lastName} is going nowhere, for now",
+        "One more year, one tag: {lastName} stays put"
+      ]
+    },
+    "CONTRACT_YEAR.walks": {
+      "straight": [
+        "{player} leaves {teamCity} for {newCity}",
+        "{newCity} signs {position} {player} away from {teamCity}",
+        "{teamCity} loses {position} {player} to {newCity}",
+        "{player} signs with the {newTeam}, and his time in {teamCity} is over"
+      ],
+      "punchy": [
+        "Gone: {lastName} walks, and the {newTeam} have him",
+        "{lastName} cashes in with the {newTeam}",
+        "{teamCity} couldn't keep {lastName}. {newCity} has him now",
+        "New colors for {lastName}: the {newTeam} sign him"
+      ]
+    },
+    "CONTRACT_YEAR.traded": {
+      "straight": [
+        "{teamCity} trades {player} to {newCity} with his deal running out"
+      ],
+      "punchy": [
+        "The {team} cash in on {lastName} before he can walk"
+      ]
+    },
+    "CONTRACT_YEAR.cut": {
+      "straight": [
+        "{teamCity} cuts {player} before his deal is up"
+      ],
+      "punchy": [
+        "No new deal, no job: the {team} cut {lastName}"
+      ]
+    },
+    "LAST_RIDE": {
+      "straight": [
+        "{player}, {age}, plays on in {teamCity}"
+      ],
+      "punchy": [
+        "One more ride for {lastName}"
+      ]
+    },
+    "LAST_RIDE.camp": {
+      "straight": [
+        "{player}, {age}, reports to another camp in {teamCity}",
+        "At {age}, {player} is still starting for {teamCity}"
+      ],
+      "punchy": [
+        "{age} and counting: {lastName} is back for more",
+        "One more run for {lastName}"
+      ]
+    },
+    "LAST_RIDE.hurt": {
+      "straight": [
+        "{player}, {age}, is out {countWord} weeks for {teamCity}",
+        "Injury sidelines {teamCity} veteran {player}"
+      ],
+      "punchy": [
+        "At {age}, another setback for {lastName}",
+        "{lastName}'s body isn't making this easy"
+      ]
+    },
+    "LAST_RIDE.hurtSeason": {
+      "straight": [
+        "{player}, {age}, is lost for the season in {teamCity}",
+        "Season over for {teamCity} veteran {player}, {age}"
+      ],
+      "punchy": [
+        "Is this how it ends for {lastName}?",
+        "No way to go out: {lastName} is done for the year"
+      ]
+    },
+    "LAST_RIDE.benched": {
+      "straight": [
+        "{teamCity} turns to {other} over {player}, {age}",
+        "{player}, {age}, loses his starting job in {teamCity}"
+      ],
+      "punchy": [
+        "Father Time comes for {lastName}",
+        "{lastName} gives way to {otherLast}"
+      ]
+    },
+    "LAST_RIDE.hungItUp": {
+      "straight": [
+        "{teamCity} {position} {player} retires at {age}",
+        "{player} calls it a career at {age}"
+      ],
+      "punchy": [
+        "{lastName} hangs it up",
+        "The last ride is over for {lastName}"
+      ]
+    },
+    "LAST_RIDE.cut": {
+      "straight": [
+        "{teamCity} releases veteran {position} {player}",
+        "{teamCity} lets go of {player}, {age}"
+      ],
+      "punchy": [
+        "End of the road in {teamCity} for {lastName}",
+        "No farewell tour: the {team} cut {lastName}"
+      ]
+    },
+    "LAST_RIDE.traded": {
+      "straight": [
+        "{teamCity} sends {player}, {age}, to {newCity}"
+      ],
+      "punchy": [
+        "One last stop: {lastName} heads to the {newTeam}"
+      ]
+    },
+    "LAST_RIDE.newTeam": {
+      "straight": [
+        "{player}, {age}, signs with {newCity}",
+        "{newCity} signs veteran {position} {player}"
+      ],
+      "punchy": [
+        "Not done yet: {lastName} joins the {newTeam}",
+        "One more year, new colors for {lastName}"
+      ]
+    },
+    "POSITION_BATTLE": {
+      "straight": [
+        "Open competition at {position} in {teamCity}"
+      ],
+      "punchy": [
+        "Camp battle in {teamCity}"
+      ]
+    },
+    "POSITION_BATTLE.open": {
+      "straight": [
+        "{player} and {other} battle to start at {position} for {teamCity}",
+        "{teamCity} opens the competition at {position}: {player} or {other}"
+      ],
+      "punchy": [
+        "{lastName} or {otherLast}? The {team} will find out",
+        "Job up for grabs in {teamCity}: {lastName} against {otherLast}"
+      ]
+    },
+    "POSITION_BATTLE.held": {
+      "straight": [
+        "{player} holds off {other} to start at {position} for {teamCity}",
+        "{teamCity} stays with {player} at {position}"
+      ],
+      "punchy": [
+        "{lastName} keeps his job",
+        "Still {lastName}: {otherLast} will have to wait"
+      ]
+    },
+    "POSITION_BATTLE.taken": {
+      "straight": [
+        "{player} beats out {other} to start at {position} for {teamCity}",
+        "{teamCity} names {player} its starting {position}"
+      ],
+      "punchy": [
+        "Changing of the guard: {lastName} over {otherLast}",
+        "{lastName} takes the job from {otherLast}"
+      ]
+    },
+    "BUST_OR_STEAL": {
+      "straight": [
+        "{teamCity} takes stock of {position} {player}"
+      ],
+      "punchy": [
+        "What are the {team} to make of {lastName}?"
+      ]
+    },
+    "BUST_OR_STEAL.steal": {
+      "straight": [
+        "Late-round pick {player} wins a starting job in {teamCity}",
+        "{teamCity} finds a starting {position} late in the draft in {player}"
+      ],
+      "punchy": [
+        "Draft steal: {lastName} starts for the {team}",
+        "How did everyone miss on {lastName}?"
+      ]
+    },
+    "BUST_OR_STEAL.undrafted": {
+      "straight": [
+        "Undrafted {position} {player} starts for {teamCity}",
+        "{player} goes from undrafted to starting in {teamCity}"
+      ],
+      "punchy": [
+        "Nobody drafted {lastName}, and he starts anyway",
+        "Every team passed on {lastName}. The {team} start him"
+      ]
+    },
+    "BUST_OR_STEAL.bust": {
+      "straight": [
+        "Early pick {player} still not starting for {teamCity}",
+        "Year three, and {teamCity} still waits on {position} {player}"
+      ],
+      "punchy": [
+        "Bust? {lastName} sits in year three",
+        "The {team} are still waiting on {lastName}"
+      ]
+    },
+    "BUST_OR_STEAL.storyOver": {
+      "straight": [
+        "{player} loses his place in {teamCity}",
+        "{player} is back on the bench in {teamCity}"
+      ],
+      "punchy": [
+        "The clock strikes midnight for {lastName}",
+        "{lastName}'s run with the {team} starters is over"
+      ]
+    },
+    "BUST_OR_STEAL.turnsItAround": {
+      "straight": [
+        "{player} wins a starting job in {teamCity} at last",
+        "{teamCity} finally starts early pick {player}"
+      ],
+      "punchy": [
+        "Don't call him a bust: {lastName} starts",
+        "Better late than never for {lastName}"
+      ]
+    },
+    "BUST_OR_STEAL.cutLoose": {
+      "straight": [
+        "{teamCity} gives up on early pick {player}"
+      ],
+      "punchy": [
+        "Bust: the {team} cut {lastName}"
+      ]
+    },
+    "BUST_OR_STEAL.freshStart": {
+      "straight": [
+        "{teamCity} trades early pick {player} to {newCity}"
+      ],
+      "punchy": [
+        "Fresh start for {lastName} with the {newTeam}"
+      ]
+    },
+    "BUST_OR_STEAL.paid": {
+      "straight": [
+        "{player}, once passed over, signs a new deal in {teamCity}"
+      ],
+      "punchy": [
+        "From afterthought to paid: {lastName} gets his deal"
+      ]
+    },
+    "HIS_GUYS": {
+      "straight": [
+        "{teamCity} general manager bets on {player}"
+      ],
+      "punchy": [
+        "The {team} GM has his man"
+      ]
+    },
+    "HIS_GUYS.arrival": {
+      "straight": [
+        "{teamCity} signs {position} {player} in a major deal",
+        "{teamCity} general manager lands {position} {player}"
+      ],
+      "punchy": [
+        "The {team} go big on {lastName}",
+        "The {team} GM gets his man: {lastName}"
+      ]
+    },
+    "HIS_GUYS.tradedUp": {
+      "straight": [
+        "{teamCity} moves up in the draft to take {player}",
+        "{teamCity} trades up for {position} {player}"
+      ],
+      "punchy": [
+        "The {team} GM had to have {lastName}",
+        "All in on {lastName}: the {team} move up"
+      ]
+    },
+    "HIS_GUYS.hurt": {
+      "straight": [
+        "{teamCity} loses prized {position} {player} for {countWord} weeks",
+        "{player}, {teamCity}'s big bet, is out {countWord} weeks"
+      ],
+      "punchy": [
+        "Big bet, bad break: the {team} lose {lastName}",
+        "The {team} paid up for {lastName}, and he's out"
+      ]
+    },
+    "HIS_GUYS.hurtSeason": {
+      "straight": [
+        "{teamCity} loses prized {position} {player} for the season"
+      ],
+      "punchy": [
+        "All that money, and no season: {lastName} is done for the year",
+        "Big bet, no season: the {team} lose {lastName}"
+      ]
+    },
+    "HIS_GUYS.benched": {
+      "straight": [
+        "{teamCity} benches {player}, its big bet",
+        "{other} takes the job from {player}, {teamCity}'s big bet"
+      ],
+      "punchy": [
+        "Buyer's remorse? {lastName} sits for the {team}",
+        "Tough look for the {team} GM: {lastName} is on the bench"
+      ]
+    },
+    "HIS_GUYS.hit": {
+      "straight": [
+        "{teamCity}'s bet on {player} pays off"
+      ],
+      "punchy": [
+        "The {team} GM called it: {lastName} was worth it"
+      ]
+    },
+    "HIS_GUYS.miss": {
+      "straight": [
+        "{teamCity} cuts {player}, once its big bet",
+        "{teamCity} moves on from {position} {player}, its general manager's big bet"
+      ],
+      "punchy": [
+        "Swing and a miss: the {team} cut {lastName}",
+        "The {team} GM owns this one: {lastName} is gone"
+      ]
+    },
+    "HIS_GUYS.movedOn": {
+      "straight": [
+        "{teamCity} trades {player}, once its big bet, to {newCity}"
+      ],
+      "punchy": [
+        "The {team} GM gives up on {lastName}"
+      ]
+    },
+    "DRAFT_FALL": {
+      "straight": [
+        "{teamCity} drafts {position} {player}"
+      ],
+      "punchy": [
+        "The wait is over for {lastName}"
+      ]
+    },
+    "DRAFT_FALL.fell": {
+      "straight": [
+        "{player}, projected in the top {top}, falls to {teamCity} at No. {pick}",
+        "{teamCity} ends the long wait of {position} {player} at No. {pick}"
+      ],
+      "punchy": [
+        "How did {lastName} last until No. {pick}?",
+        "The {team} stop {lastName}'s fall at No. {pick}"
+      ]
+    },
+    "DRAFT_FALL.fellCharacter": {
+      "straight": [
+        "Questions about his character drop {player} to No. {pick}, where {teamCity} takes him",
+        "{teamCity} drafts {position} {player} at No. {pick} after others back away from him"
+      ],
+      "punchy": [
+        "Team after team said no. The {team} say yes to {lastName}",
+        "The {team} take a chance on {lastName} at No. {pick}"
+      ]
+    },
+    "DRAFT_FALL.passedOn": {
+      "straight": [
+        "{opponentCity} passes on {player}, projected in the top {top}, and {teamCity} takes him at No. {pick}",
+        "{player} falls past {opponentCity} and lands in {teamCity} at No. {pick}"
+      ],
+      "punchy": [
+        "The {opponent} said no to {lastName}. The {team} did not",
+        "{lastName} was there for the {opponent}. He's in {teamCity} now"
+      ]
+    },
+    "DRAFT_FALL.starting": {
+      "straight": [
+        "{player}, who fell to No. {pick} in the draft, starts for {teamCity}",
+        "{teamCity} gives a starting job to {player}, who slid in the draft"
+      ],
+      "punchy": [
+        "Remember the fall? {lastName} is a starter now",
+        "He fell to No. {pick}. Now {lastName} starts for the {team}"
+      ]
+    },
+    "DRAFT_FALL.provedThem": {
+      "straight": [
+        "Two seasons after his draft-day fall, {player} is {teamCity}'s starter",
+        "{player} went No. {pick} and never let go of his job in {teamCity}"
+      ],
+      "punchy": [
+        "They passed on {lastName}. The {team} send their thanks",
+        "{lastName} made the teams that passed look bad"
+      ]
+    },
+    "DRAFT_FALL.gotAway": {
+      "straight": [
+        "{opponentCity} passed on {player}, now a starter in {teamCity}",
+        "{player} goes into year three as {teamCity}'s starter, and {opponentCity} could have had him"
+      ],
+      "punchy": [
+        "The one who got away from the {opponent}: {lastName}",
+        "The {opponent} said no. {lastName} is still showing them"
+      ]
+    },
+    "DRAFT_FALL.rightToPass": {
+      "straight": [
+        "{player} fell in the draft, and in year three he still waits to start in {teamCity}"
+      ],
+      "punchy": [
+        "The teams that passed on {lastName} had it right",
+        "Now we know why {lastName} fell"
+      ]
+    },
+    "DRAFT_FALL.letGo": {
+      "straight": [
+        "{teamCity} cuts {player}, whose draft-day fall made headlines"
+      ],
+      "punchy": [
+        "The fall goes on: the {team} cut {lastName}"
+      ]
+    },
+    "SUCCESSOR": {
+      "straight": [
+        "{teamCity} has its next {position} in {other}"
+      ],
+      "punchy": [
+        "{otherLast} waits his turn behind {lastName}"
+      ]
+    },
+    "SUCCESSOR.drafted": {
+      "straight": [
+        "{teamCity} drafts {position} {other}, and {player} has company",
+        "With {player} still starting, {teamCity} drafts {position} {other}"
+      ],
+      "punchy": [
+        "Is {otherLast} the heir to {lastName}?",
+        "The {team} plan for life after {lastName}: they draft {otherLast}"
+      ]
+    },
+    "SUCCESSOR.stepsIn": {
+      "straight": [
+        "{player} is hurt, and {teamCity} turns to {other}, his heir"
+      ],
+      "punchy": [
+        "{lastName} goes down, and {otherLast} gets his shot"
+      ]
+    },
+    "SUCCESSOR.tookOver": {
+      "straight": [
+        "{other} takes over from {player} in {teamCity}",
+        "{teamCity} hands {player}'s job to {other}"
+      ],
+      "punchy": [
+        "The torch passes in {teamCity}: {otherLast} in, {lastName} out",
+        "It's {otherLast}'s job now, not {lastName}'s"
+      ]
+    },
+    "SUCCESSOR.cut": {
+      "straight": [
+        "{teamCity} lets {player} go and turns to {other}"
+      ],
+      "punchy": [
+        "Out with {lastName}, in with {otherLast}"
+      ]
+    },
+    "SUCCESSOR.traded": {
+      "straight": [
+        "{teamCity} trades {player} and clears the way for {other}"
+      ],
+      "punchy": [
+        "{lastName} is gone, and the job is {otherLast}'s"
+      ]
+    },
+    "SUCCESSOR.retired": {
+      "straight": [
+        "{player} retires, and {other} is next in {teamCity}"
+      ],
+      "punchy": [
+        "{lastName} walks away, and {otherLast} walks in"
+      ]
+    },
+    "SUCCESSOR.left": {
+      "straight": [
+        "{player}'s deal in {teamCity} is up, and {other} is next in line"
+      ],
+      "punchy": [
+        "{lastName} is out of a deal, and {otherLast} is out of the shadow"
+      ]
+    },
+    "SUCCESSOR.heirGone": {
+      "straight": [
+        "{teamCity} moves on from {other}, drafted to follow {player}"
+      ],
+      "punchy": [
+        "{lastName} outlasts his heir"
+      ]
+    },
+    "SUCCESSOR.stillHis": {
+      "straight": [
+        "Two years on, {player} still holds off {other} in {teamCity}"
+      ],
+      "punchy": [
+        "The heir waits: it's still {lastName}'s job"
+      ]
+    },
+    "CAMP_HOLDOUT": {
+      "straight": [
+        "{player} and {teamCity} are apart on a new deal"
+      ],
+      "punchy": [
+        "{lastName} and the {team} wait each other out"
+      ]
+    },
+    "CAMP_HOLDOUT.holdOut": {
+      "straight": [
+        "{teamCity} {position} {player} stays away from camp, seeking a new deal",
+        "{player} does not report to camp in {teamCity}",
+        "{teamCity} opens camp without {position} {player}, who wants a new deal"
+      ],
+      "punchy": [
+        "No deal, no {lastName}: the {team} open camp without him",
+        "Empty locker in {teamCity}: {lastName} holds out"
+      ]
+    },
+    "CAMP_HOLDOUT.holdIn": {
+      "straight": [
+        "{player} reports to camp in {teamCity} but won't practice without a new deal",
+        "{teamCity} {position} {player} is at camp, and on the sideline until he gets a new deal"
+      ],
+      "punchy": [
+        "Here, but not working: {lastName} wants a new deal from the {team}",
+        "{lastName} shows up and sits down"
+      ]
+    },
+    "CAMP_HOLDOUT.shopped": {
+      "straight": [
+        "{teamCity} takes calls on {position} {player} as talks stall",
+        "{teamCity} listens to offers for {player}, who wants a new deal"
+      ],
+      "punchy": [
+        "Pay him or trade him? The {team} are listening on {lastName}"
+      ]
+    },
+    "CAMP_HOLDOUT.missesGames": {
+      "straight": [
+        "{teamCity} opens the season without {position} {player}, still holding out",
+        "{player} is still away as the season starts in {teamCity}"
+      ],
+      "punchy": [
+        "The games start without {lastName}",
+        "Game checks on the line, and still no {lastName}"
+      ]
+    },
+    "CAMP_HOLDOUT.paid": {
+      "straight": [
+        "{teamCity} and {player} agree on a new deal",
+        "{player} gets his new deal, and {teamCity} gets its {position} back"
+      ],
+      "punchy": [
+        "Standoff over: the {team} pay {lastName}",
+        "{lastName} waited, and {lastName} got paid"
+      ]
+    },
+    "CAMP_HOLDOUT.traded": {
+      "straight": [
+        "{teamCity} trades {player} to {newCity}, ending their standoff",
+        "{newCity} deals for {position} {player}, who wanted a new contract in {teamCity}"
+      ],
+      "punchy": [
+        "No deal in {teamCity}, so {lastName} is off to the {newTeam}",
+        "The {team} won't pay {lastName}. The {newTeam} will take him"
+      ]
+    },
+    "CAMP_HOLDOUT.gaveIn": {
+      "straight": [
+        "{player} goes back to work for {teamCity} without a new deal",
+        "{teamCity} {position} {player} ends his standoff with no new contract"
+      ],
+      "punchy": [
+        "{lastName} blinks first",
+        "No new deal, but {lastName} is back at work"
+      ]
+    },
+    "CAMP_HOLDOUT.gaveInFined": {
+      "straight": [
+        "{player} reports to {teamCity} after {fines} in fines",
+        "{player} ends his holdout in {teamCity}, {fines} in fines later"
+      ],
+      "punchy": [
+        "{fines} later, {lastName} gives in",
+        "The {team} wait out {lastName}, and the fines come to {fines}"
+      ]
+    },
+    "CAMP_HOLDOUT.satOut": {
+      "straight": [
+        "{player} never reports, and his season is over in {teamCity}",
+        "{teamCity} {position} {player} sits out the season in a contract fight"
+      ],
+      "punchy": [
+        "A year gone, and {lastName} never came back",
+        "Nobody won: {lastName} sat, and the {team} played without him"
+      ]
+    },
+    "CAMP_HOLDOUT.released": {
+      "straight": [
+        "{teamCity} releases {player}, ending their standoff"
+      ],
+      "punchy": [
+        "No deal, no job: the {team} cut {lastName}"
+      ]
+    },
+    "CAMP_HOLDOUT.hungItUp": {
+      "straight": [
+        "{player} retires rather than play on under his deal in {teamCity}"
+      ],
+      "punchy": [
+        "{lastName} would rather stop than play for that price"
+      ]
+    },
+    "TRADE_DEMAND": {
+      "straight": [
+        "{player} wants a trade out of {teamCity}"
+      ],
+      "punchy": [
+        "{lastName} and the {team}: time to part?"
+      ]
+    },
+    "TRADE_DEMAND.asksOut": {
+      "straight": [
+        "{teamCity} {position} {player} asks for a trade",
+        "{player} asks {teamCity} to move him"
+      ],
+      "punchy": [
+        "{lastName} wants out",
+        "Trade me: {lastName} has had enough of the {team}"
+      ]
+    },
+    "TRADE_DEMAND.wantsToPlay": {
+      "straight": [
+        "{player} asks {teamCity} for a trade and a chance to play",
+        "{teamCity} {position} {player} wants a bigger role, or a new team"
+      ],
+      "punchy": [
+        "Play me or trade me: {lastName} wants out",
+        "{lastName} is tired of watching the {team} play"
+      ]
+    },
+    "TRADE_DEMAND.heirBehind": {
+      "straight": [
+        "{teamCity} drafted {other}. Now {player} asks for a trade",
+        "{player} asks out of {teamCity}, where {other} waits for his job"
+      ],
+      "punchy": [
+        "{lastName} sees {otherLast} coming and wants out",
+        "No room for two: {lastName} asks the {team} for a trade"
+      ]
+    },
+    "TRADE_DEMAND.wantsToWin": {
+      "straight": [
+        "{player} asks {teamCity} for a trade to a contender",
+        "{teamCity} {position} {player} wants out, and a team that wins"
+      ],
+      "punchy": [
+        "{lastName} wants to win, and not in {teamCity}",
+        "Tired of losing, {lastName} asks the {team} for a trade"
+      ]
+    },
+    "TRADE_DEMAND.payMe": {
+      "straight": [
+        "{player} tells {teamCity} he wants a new deal or a trade",
+        "{teamCity} {position} {player} asks for a trade over his contract"
+      ],
+      "punchy": [
+        "Pay me or trade me: {lastName} puts it to the {team}"
+      ]
+    },
+    "TRADE_DEMAND.notForSale": {
+      "straight": [
+        "{teamCity} turns down {player}'s request for a trade",
+        "{teamCity} says {player} is not on the market"
+      ],
+      "punchy": [
+        "Not for sale: the {team} keep {lastName}",
+        "{lastName} wants out. The {team} say no"
+      ]
+    },
+    "TRADE_DEMAND.shopped": {
+      "straight": [
+        "{teamCity} takes calls on {position} {player}",
+        "{teamCity} lets other teams know {player} can be had"
+      ],
+      "punchy": [
+        "{lastName} is on the block",
+        "Who wants {lastName}? The {team} are listening"
+      ]
+    },
+    "TRADE_DEMAND.traded": {
+      "straight": [
+        "{teamCity} trades {player} to {newCity}, as he asked",
+        "{newCity} lands {position} {player}, who wanted out of {teamCity}"
+      ],
+      "punchy": [
+        "{lastName} gets his wish: he's off to the {newTeam}",
+        "He asked, and he's gone: {lastName} joins the {newTeam}"
+      ]
+    },
+    "TRADE_DEMAND.withdrawn": {
+      "straight": [
+        "{player} drops his request for a trade out of {teamCity}",
+        "{player} says he is happy to stay in {teamCity} after all"
+      ],
+      "punchy": [
+        "Never mind: {lastName} wants to stay",
+        "Peace in {teamCity}: {lastName} takes it back"
+      ]
+    },
+    "TRADE_DEMAND.paid": {
+      "straight": [
+        "{teamCity} settles with {player} on a new deal, not a trade"
+      ],
+      "punchy": [
+        "From trade me to paid: {lastName} stays with the {team}"
+      ]
+    },
+    "TRADE_DEMAND.released": {
+      "straight": [
+        "{teamCity} releases {player}, who had asked for a trade"
+      ],
+      "punchy": [
+        "{lastName} wanted out, and the {team} cut him loose"
+      ]
+    },
+    "REHAB_RIFT": {
+      "straight": [
+        "{player} and {teamCity} see his rehab differently"
+      ],
+      "punchy": [
+        "Second opinions on {lastName}"
+      ]
+    },
+    "REHAB_RIFT.ownWay": {
+      "straight": [
+        "{player} rehabs with his own people, with {teamCity}'s blessing",
+        "{teamCity} lets {position} {player} run his own rehab"
+      ],
+      "punchy": [
+        "{lastName} heals his own way",
+        "His body, his plan: the {team} let {lastName} do it his way"
+      ]
+    },
+    "REHAB_RIFT.rift": {
+      "straight": [
+        "{player} and {teamCity} at odds over his rehab",
+        "{teamCity} and {position} {player} disagree on when he can play"
+      ],
+      "punchy": [
+        "Whose call is it? {lastName} and the {team} split over his rehab",
+        "Rift in {teamCity}: {lastName} trusts his own doctors"
+      ]
+    },
+    "REHAB_RIFT.back": {
+      "straight": [
+        "{player} returns for {teamCity} after a dispute over his rehab"
+      ],
+      "punchy": [
+        "All healed? {lastName} is back with the {team}, rift and all"
+      ]
+    },
+    "REHAB_RIFT.traded": {
+      "straight": [
+        "{teamCity} trades {player} to {newCity} after a dispute over his rehab"
+      ],
+      "punchy": [
+        "The {team} and {lastName} never patched it up, and he joins the {newTeam}"
+      ]
+    },
+    "REHAB_RIFT.released": {
+      "straight": [
+        "{teamCity} releases {player} after a dispute over his rehab"
+      ],
+      "punchy": [
+        "The {team} are done with {lastName}, rehab and all"
+      ]
+    },
+    "RETIREMENT_WATCH": {
+      "straight": [
+        "{player}, {age}, thinks about his future in {teamCity}"
+      ],
+      "punchy": [
+        "One more year for {lastName}?"
+      ]
+    },
+    "RETIREMENT_WATCH.thinking": {
+      "straight": [
+        "{teamCity} {position} {player}, {age}, weighs retirement",
+        "{player} is undecided on another season in {teamCity}"
+      ],
+      "punchy": [
+        "One more year? {lastName} isn't saying",
+        "The {team} wait on {lastName}"
+      ]
+    },
+    "RETIREMENT_WATCH.hungItUp": {
+      "straight": [
+        "{player} makes up his mind and retires at {age}",
+        "{teamCity} {position} {player} decides to stop at {age}"
+      ],
+      "punchy": [
+        "{lastName} walks away",
+        "He thought it over, and he's done: {lastName} retires"
+      ]
+    },
+    "RETIREMENT_WATCH.oneMore": {
+      "straight": [
+        "{player}, {age}, will play another season for {teamCity}",
+        "{teamCity} {position} {player} puts off retirement"
+      ],
+      "punchy": [
+        "Not yet: {lastName} is coming back",
+        "{lastName} has one more in him"
+      ]
+    },
+    "RETIREMENT_WATCH.newTeam": {
+      "straight": [
+        "{player}, {age}, puts off retirement to sign with {newCity}"
+      ],
+      "punchy": [
+        "Retire? Not yet: {lastName} joins the {newTeam}"
+      ]
+    },
+    "OFF_FIELD": {
+      "straight": [
+        "{teamCity} {position} {player} is in trouble off the field"
+      ],
+      "punchy": [
+        "Trouble off the field for {lastName}"
+      ]
+    },
+    "OFF_FIELD.stoodBy": {
+      "straight": [
+        "{teamCity} stands by {position} {player} after legal trouble",
+        "{player} is in legal trouble, and {teamCity} says he stays"
+      ],
+      "punchy": [
+        "The {team} stick with {lastName}, trouble and all",
+        "Trouble for {lastName}, and the {team} have his back"
+      ]
+    },
+    "OFF_FIELD.again": {
+      "straight": [
+        "{teamCity} {position} {player} is in legal trouble again",
+        "More legal trouble for {player}, and {teamCity} still stands by him"
+      ],
+      "punchy": [
+        "Not again: {lastName} is back in trouble",
+        "How many chances? The {team} give {lastName} one more"
+      ]
+    },
+    "OFF_FIELD.letGo": {
+      "straight": [
+        "{teamCity} releases {player} after legal trouble",
+        "{teamCity} parts with {position} {player} over a matter off the field"
+      ],
+      "punchy": [
+        "The {team} have seen enough, and {lastName} is gone",
+        "Trouble off the field, and {lastName} is out in {teamCity}"
+      ]
+    },
+    "OFF_FIELD.suspended": {
+      "straight": [
+        "The league suspends {teamCity} {position} {player} for {games}",
+        "{player} is suspended for {games}, and {teamCity} must do without him"
+      ],
+      "punchy": [
+        "The {team} lose {lastName} for {games}",
+        "Sit down: the league takes {games} from {lastName}"
+      ]
+    },
+    "OFF_FIELD.suspendedAgain": {
+      "straight": [
+        "The league suspends {player} again, this time for {games}",
+        "Another suspension for {teamCity} {position} {player}: {games}"
+      ],
+      "punchy": [
+        "Again? The {team} lose {lastName} for {games} more",
+        "Suspended again: {lastName} leaves the {team} short for {games}"
+      ]
+    },
+    "OFF_FIELD.betting": {
+      "straight": [
+        "The league suspends {teamCity} {position} {player} for {games} over betting",
+        "{player} breaks the league's betting rules and sits for {games}"
+      ],
+      "punchy": [
+        "A bad bet: {lastName} is out for {games}"
+      ]
+    },
+    "OFF_FIELD.barred": {
+      "straight": [
+        "The league suspends {teamCity} {position} {player} indefinitely",
+        "{player} is suspended with no return date"
+      ],
+      "punchy": [
+        "No end in sight: {lastName} is out until the league says otherwise"
+      ]
+    },
+    "OFF_FIELD.byHisTeam": {
+      "straight": [
+        "{teamCity} suspends its own {position}, {player}, for {games}",
+        "{player} is suspended for {games} by his own team"
+      ],
+      "punchy": [
+        "Go home: the {team} suspend {lastName} themselves",
+        "The {team} have had enough of {lastName} for now"
+      ]
+    },
+    "OFF_FIELD.cut": {
+      "straight": [
+        "{teamCity} releases {player} during his suspension"
+      ],
+      "punchy": [
+        "First suspended, then cut: {lastName} is done with the {team}"
+      ]
+    },
+    "OFF_FIELD.back": {
+      "straight": [
+        "{player} returns to {teamCity} from a suspension of {games}",
+        "{teamCity} gets {position} {player} back from his suspension"
+      ],
+      "punchy": [
+        "Welcome back? {lastName} rejoins the {team}",
+        "Games served: {lastName} is back with the {team}"
+      ]
+    },
+    "OFF_FIELD.secondChance": {
+      "straight": [
+        "{newCity} gives {player} another chance",
+        "{newCity} signs {position} {player} after his trouble off the field"
+      ],
+      "punchy": [
+        "New start for {lastName} with the {newTeam}"
+      ]
+    },
+    "OFF_FIELD.tradedFor": {
+      "straight": [
+        "{newCity} trades for {position} {player} in spite of his trouble off the field"
+      ],
+      "punchy": [
+        "The {newTeam} take on {lastName}, trouble and all"
+      ]
+    },
+    "OFF_FIELD.fansBalk": {
+      "straight": [
+        "{newCity} adds {player}, and its fans are not happy about it",
+        "Fans in {newCity} object as the {newTeam} take on {position} {player}"
+      ],
+      "punchy": [
+        "The {newTeam} want {lastName}. Their fans do not",
+        "A cold welcome: {lastName} joins the {newTeam}, and the fans have not forgotten"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT": {
+      "straight": [
+        "Players and the {job} at odds in {teamCity}"
+      ],
+      "punchy": [
+        "Trouble in one meeting room for the {team}"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT.backed": {
+      "straight": [
+        "{teamCity} players ask for a new {job}, and the head coach says no",
+        "{teamCity} head coach stands by the {job} his players want out"
+      ],
+      "punchy": [
+        "The {unit} wanted a change. The {team} coach isn't making one",
+        "The players spoke up. The {team} {job} stays"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT.backedAgain": {
+      "straight": [
+        "{teamCity} players go back to the head coach about the {job}, and hear no again"
+      ],
+      "punchy": [
+        "Asked twice, answered twice: the {team} {job} stays"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT.letGo": {
+      "straight": [
+        "{teamCity} lets go of its {job} after players go to the head coach",
+        "Players ask, and {teamCity} changes its {job}"
+      ],
+      "punchy": [
+        "The {unit} had enough, and the {team} {job} is out",
+        "The players talked. The {team} listened"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT.gaveUp": {
+      "straight": [
+        "{teamCity} gives up on the {job} its head coach had backed",
+        "{teamCity} lets go of its {job} after all"
+      ],
+      "punchy": [
+        "Backed until he wasn't: the {team} {job} is out"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT.outAfter": {
+      "straight": [
+        "{teamCity} moves on from the {job} its players wanted out"
+      ],
+      "punchy": [
+        "The season ends, and the players get their way: the {team} {job} is gone"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT.provedRight": {
+      "straight": [
+        "{teamCity} went {since} after the head coach stood by his {job}"
+      ],
+      "punchy": [
+        "He backed his man, and it paid: {since} for the {team} since"
+      ]
+    },
+    "PLAYERS_VS_ASSISTANT.playersRight": {
+      "straight": [
+        "{teamCity} went {since} after the head coach kept the {job} his players wanted out"
+      ],
+      "punchy": [
+        "The players had a point: {since} for the {team} since they asked"
+      ]
+    },
+    "THE_BOSS": {
+      "straight": [
+        "{teamCity}'s president takes a hand in football matters"
+      ],
+      "punchy": [
+        "The {team} president wants a say"
+      ]
+    },
+    "THE_BOSS.talks": {
+      "straight": [
+        "{teamCity}'s president takes over the contract talks with {player}",
+        "The president steps into {teamCity}'s talks with {position} {player}"
+      ],
+      "punchy": [
+        "The boss is at the table with {lastName}",
+        "Forget the general manager: {lastName} is talking to the {team} president"
+      ]
+    },
+    "THE_BOSS.signing": {
+      "straight": [
+        "{teamCity}'s president goes over the general manager's head to sign {position} {player}",
+        "{player} signs with {teamCity} on the president's word"
+      ],
+      "punchy": [
+        "The boss wanted {lastName}, so the {team} got {lastName}",
+        "Whose call was {lastName}? The {team} president's"
+      ]
+    },
+    "THE_BOSS.trade": {
+      "straight": [
+        "{teamCity}'s president stops a trade of {position} {player}",
+        "{teamCity} had a deal for {player} until the president said no"
+      ],
+      "punchy": [
+        "Not so fast: the {team} president keeps {lastName}",
+        "The {team} had a deal for {lastName}. The boss tore it up"
+      ]
+    },
+    "THE_BOSS.interim": {
+      "straight": [
+        "{teamCity}'s president picks the interim head coach himself",
+        "{teamCity}'s interim head coach is the president's own choice"
+      ],
+      "punchy": [
+        "The boss picks his own man to finish the season for the {team}"
+      ]
+    },
+    "THE_BOSS.again": {
+      "straight": [
+        "{teamCity}'s president steps in again"
+      ],
+      "punchy": [
+        "Who runs the {team}? The president, again"
+      ]
+    },
+    "THE_BOSS.keptOn": {
+      "straight": [
+        "The president's interim head coach keeps the job in {teamCity}"
+      ],
+      "punchy": [
+        "Interim no more: the boss's man stays with the {team}"
+      ]
+    },
+    "THE_BOSS.gmOut": {
+      "straight": [
+        "{teamCity}'s general manager is out after the president overruled him"
+      ],
+      "punchy": [
+        "Overruled, then out: the {team} general manager is gone"
+      ]
+    },
+    "THE_BOSS.gotAway": {
+      "straight": [
+        "{player} leaves {teamCity} for {newCity} after the president had blocked his trade"
+      ],
+      "punchy": [
+        "The boss kept {lastName}. The {newTeam} have him now"
+      ]
+    },
+    "THE_BOSS.talksFailed": {
+      "straight": [
+        "{player} ends up in {newCity} after {teamCity}'s president took over his talks"
+      ],
+      "punchy": [
+        "The boss took over the talks, and the {newTeam} took {lastName}"
+      ]
+    },
+    "THE_BOSS.signingHit": {
+      "straight": [
+        "{player} proves {teamCity}'s president right"
+      ],
+      "punchy": [
+        "The boss was right about {lastName}"
+      ]
+    },
+    "THE_BOSS.signingMiss": {
+      "straight": [
+        "{player}, the president's own signing, can't hold a starting job in {teamCity}"
+      ],
+      "punchy": [
+        "The boss wanted {lastName}. The {team} bench has him"
       ]
     }
   }

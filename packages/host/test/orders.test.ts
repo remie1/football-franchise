@@ -4,7 +4,7 @@
  * rules of an order are franchise's own tests (`players.orders.test.ts`).
  */
 import { describe, expect, it } from "vitest";
-import type { HostReply, LineupSpot, PlayerId, Position, PositionOrder, SaveFile, TeamNote } from "@ff/contracts";
+import { ATTR_SCALE, type HostReply, type LineupSpot, type PlayerId, type Position, type PositionOrder, type SaveFile, type TeamNote } from "@ff/contracts";
 import type { Host } from "../src/index.js";
 import { depthChartView, notYours } from "../src/team.js";
 import { loadedWith, look, ok, play, saveOf, team, textOf } from "./play.js";
@@ -22,7 +22,7 @@ const fit = (h: Host): Set<PlayerId> => new Set(look(h, "ROSTER").players.filter
 const fitInLine = (h: Host, position: Position): PlayerId[] => { const can = fit(h); return inLine(h, position).filter((id) => can.has(id)); };
 
 describe("setting your lineup (ADR-110)", () => {
-  it("shows who is in line at every position, everybody else behind them, and whose words are said of them", () => {
+  it("shows who is in line at every position, everybody else behind them, whose words are said of them, and how good he takes each to be", () => {
     const h = loadedWith(week1);
     const chart = look(h, "DEPTH_CHART");
     const active = look(h, "ROSTER").players.filter((p) => p.status === "ACTIVE").map((p) => p.player).sort();
@@ -33,6 +33,14 @@ describe("setting your lineup (ADR-110)", () => {
       expect([...men, ...others].map((m) => m.player).sort(), position).toEqual(active);
       const role = ["K", "P", "LS"].includes(position) ? "STC" : ["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"].includes(position) ? "OC" : "DC";
       expect(coach, position).toEqual({ role, name: coaches.find((c) => c.role === role)!.name });
+      // A range on the scale of the ratings, never one number (H17).
+      for (const { says } of [...men, ...others]) {
+        const { low, high } = says.range!;
+        expect([low, high].every(Number.isInteger), position).toBe(true);
+        expect(low, position).toBeGreaterThanOrEqual(ATTR_SCALE.min);
+        expect(high, position).toBeGreaterThan(low);
+        expect(high, position).toBeLessThanOrEqual(ATTR_SCALE.max);
+      }
     }
     // Nobody tells you what another team's coaches make of their men.
     expect(look(h, "DEPTH_CHART", { team: save.world.teams.find((t) => t.id !== team)!.id })).not.toHaveProperty("orders");

@@ -13,24 +13,32 @@
  */
 import { compareStamps, type CalendarStamp, type PlayerId, type PlayerState, type Position, type ReserveEntry, type SeasonState, type Team } from "@ff/contracts";
 import type { PersonalityMemory } from "./memory.js";
+import { isSuspended } from "./offField.js";
 
 type Lists = Pick<Team, "reserve" | "reserveLog">;
+/** Why a man is on his team's reserve list without being hurt: he did not report, or he is suspended (ADR-105 §11). */
+export type AwayKind = NonNullable<ReserveEntry["kind"]>;
 
-const stands = (e: ReserveEntry): boolean => e.kind === "DID_NOT_REPORT" && e.returned === undefined;
+const stands = (e: ReserveEntry, kind?: AwayKind): boolean => e.kind !== undefined && (kind === undefined || e.kind === kind) && e.returned === undefined;
 
-/** The men on a team's reserve list who did not report, in the list's order (most teams, always: none). */
-export function didNotReport(team: Lists): PlayerId[] {
-  const ids = new Set((team.reserveLog ?? []).filter(stands).map((e) => String(e.player)));
+/** The men on a team's reserve list who are not hurt, in the list's order (most teams, always: none); one kind's, or both. */
+export function awayMen(team: Lists, kind?: AwayKind): PlayerId[] {
+  const ids = new Set((team.reserveLog ?? []).filter((e) => stands(e, kind)).map((e) => String(e.player)));
   return ids.size === 0 ? [] : (team.reserve ?? []).filter((id) => ids.has(String(id)));
 }
+
+/** The men on a team's reserve list who did not report. */
+export const didNotReport = (team: Lists): PlayerId[] => awayMen(team, "DID_NOT_REPORT");
+/** The suspended men on a team's reserve list (ADR-105 §11). */
+export const suspendedMen = (team: Lists): PlayerId[] => awayMen(team, "SUSPENDED");
 
 /** Is he on this team's list as a man who did not report? */
 export function hasNotReported(team: Lists, id: string): boolean {
   return didNotReport(team).some((x) => String(x) === id);
 }
 
-/** Put a man who did not report on his team's list: off its 53 and every depth chart. */
-export function placeDidNotReport(team: Team, player: PlayerId, at: CalendarStamp): Team {
+/** Put a man on his team's list for a reason other than an injury: off its 53 and every depth chart. */
+export function placeAway(team: Team, player: PlayerId, at: CalendarStamp, kind: AwayKind): Team {
   const id = String(player);
   const depthChart: Team["depthChart"] = {};
   for (const [pos, list] of Object.entries(team.depthChart) as [Position, PlayerId[]][]) {
@@ -39,43 +47,53 @@ export function placeDidNotReport(team: Team, player: PlayerId, at: CalendarStam
   }
   return {
     ...team, roster: team.roster.filter((x) => String(x) !== id), depthChart,
-    reserve: [...(team.reserve ?? []), player], reserveLog: [...(team.reserveLog ?? []), { player, placed: at, kind: "DID_NOT_REPORT" }],
+    reserve: [...(team.reserve ?? []), player], reserveLog: [...(team.reserveLog ?? []), { player, placed: at, kind }],
   };
 }
+
+/** Put a man who did not report on his team's list. */
+export const placeDidNotReport = (team: Team, player: PlayerId, at: CalendarStamp): Team => placeAway(team, player, at, "DID_NOT_REPORT");
 
 /** Take him off the list on `at`, his entry closed; where he goes is the caller's. */
-export function leaveDidNotReport(team: Team, id: string, at: CalendarStamp): Team {
+export function leaveAway(team: Team, id: string, at: CalendarStamp, kind?: AwayKind): Team {
   return {
     ...team, reserve: (team.reserve ?? []).filter((x) => String(x) !== id),
-    reserveLog: (team.reserveLog ?? []).map((e) => (stands(e) && String(e.player) === id ? { ...e, returned: at } : e)),
+    reserveLog: (team.reserveLog ?? []).map((e) => (stands(e, kind) && String(e.player) === id ? { ...e, returned: at } : e)),
   };
 }
+export const leaveDidNotReport = (team: Team, id: string, at: CalendarStamp): Team => leaveAway(team, id, at, "DID_NOT_REPORT");
 
 /** Back from the list to his team's roster, at the foot of his position's chart, as a man back from injured reserve comes. */
-export function returnDidNotReport(team: Team, p: PlayerState, at: CalendarStamp): Team {
-  const off = leaveDidNotReport(team, String(p.bio.id), at);
+export function returnAway(team: Team, p: PlayerState, at: CalendarStamp): Team {
+  const off = leaveAway(team, String(p.bio.id), at);
   const pos = p.bio.position;
   return { ...off, roster: [...off.roster, p.bio.id], depthChart: { ...off.depthChart, [pos]: [...(off.depthChart[pos] ?? []), p.bio.id] } };
 }
+export const returnDidNotReport = returnAway;
 
-/** The men on a team's list whose holdout is over: they have reported, and come back to the 53 at the week's end. */
-export function reportedMen(team: Team, memory: PersonalityMemory | undefined): PlayerId[] {
-  return didNotReport(team).filter((id) => {
+/**
+ * The men on a team's list who come back to the 53 at the week's end: a man whose holdout is over (he has reported and
+ * practiced a week), and a suspended man whose games are served.
+ */
+export function reportedMen(team: Team, memory: PersonalityMemory | undefined, state?: SeasonState): PlayerId[] {
+  const suspended = new Set(suspendedMen(team).map(String));
+  return awayMen(team).filter((id) => {
+    if (suspended.has(String(id))) return state !== undefined && !isSuspended(memory, String(id), team.id, state);
     const s = memory?.stances?.[String(id)];
     return s === undefined || s.team !== String(team.id) || s.stance !== "HOLDOUT";
   });
 }
 
 /**
- * The regular-season games each man missed this season on a did-not-report list, by player id: his listing team's
- * games played after the day he went on it, through the day he came off (still on it: every one since). His
- * credited season is earned from the rest (`creditSeason`).
+ * The regular-season games each man missed this season on a list for not reporting or a suspension, by player id: his
+ * listing team's games played after the day he went on it, through the day he came off (still on it: every one since).
+ * His credited season is earned from the rest (`creditSeason`).
  */
 export function gamesNotReported(teams: readonly Team[], state: SeasonState): ReadonlyMap<string, number> {
   const out = new Map<string, number>();
   for (const t of teams) {
     for (const e of t.reserveLog ?? []) {
-      if (e.kind !== "DID_NOT_REPORT") continue;
+      if (e.kind === undefined) continue;
       const missed = state.schedule.games.filter((g) => g.kind === "REGULAR" && (g.home === t.id || g.away === t.id)
         && compareStamps(g.at, e.placed) > 0 && (e.returned === undefined || compareStamps(g.at, e.returned) <= 0)
         && state.results.some((r) => r.gameId === g.gameId)).length;

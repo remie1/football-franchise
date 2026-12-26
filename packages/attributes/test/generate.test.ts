@@ -47,10 +47,11 @@ describe("generateLeagueRosters (ADR-079)", () => {
     });
   });
 
-  it("gives every player every active rating, a whole number on 0-99 (absolute ratings, Q3)", () => {
+  it("gives every player every active rating, a whole number on 0-99 (absolute ratings, Q3), but the off-field risk (ADR-105 §11)", () => {
     const bad: string[] = [];
     for (const p of league.players) {
-      for (const id of active) {
+      if ("offFieldRisk" in p.attributes.values) bad.push(`${String(p.bio.id)} carries an off-field risk: only franchise's off-field step rolls one`);
+      for (const id of active.filter((x) => x !== "offFieldRisk")) {
         const v = p.attributes.values[id];
         if (v === undefined || !Number.isInteger(v) || v < 0 || v > 99) bad.push(`${String(p.bio.id)} ${id}=${v}`);
       }

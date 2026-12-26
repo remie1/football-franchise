@@ -11,7 +11,8 @@ import {
   type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type RelationshipWord, type StaffId, type TeamId,
 } from "@ff/contracts";
 import { writeNews } from "../src/news/desk.js";
-import type { StaffSeat, StaffView } from "../src/news/staff.js";
+import { LEAK_AGAIN, type StaffSeat, type StaffView } from "../src/news/staff.js";
+import { linesFor } from "../src/news/words.js";
 import { day, input, schedule, seasonEvents, T } from "./fixtures.js";
 
 const sched = schedule(18);
@@ -51,6 +52,30 @@ describe("coaching changes (Q5 a)", () => {
     expect(hires.some((h) => /offensive coordinator/.test(h) && /Ashford|Anchors/.test(h))).toBe(true);
     expect(hires.some((h) => /Bayport|Bison/.test(h))).toBe(true);
     for (const s of coaching) expect(s.headline).not.toMatch(/H-|O-|D-|NEW-/);
+  });
+
+  it("tells a change made during the season as one: no \"Black Monday\", an interim for the rest of it, and the interim who is not kept (ADR-100 step 3)", () => {
+    const wed = day(6, 3, "REGULAR_SEASON");
+    const lines = (kind: string) => [...linesFor("COACH_DEPARTS", kind).straight, ...linesFor("COACH_DEPARTS", kind).punchy];
+    const names = (kind: string) => [...linesFor("COACH_HIRED", kind).straight, ...linesFor("COACH_HIRED", kind).punchy];
+    const fits = (headline: string, all: readonly string[]) =>
+      all.some((l) => new RegExp(`^${l.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+\}/g, ".+")}$`).test(headline));
+    for (const [who, told] of [[`D-${String(T.A3)}`, "interim"], ["POSITION-COACH", "interimStaff"]] as const) {
+      const all = stories(writeNews({ ...input(sched, who), staff: SEATS }, [
+        at(wed, { type: "STAFF_DEPARTED", payload: { staff: sid(`H-${String(T.A3)}`), team: T.A3!, reason: "FIRED" } }),
+        at(wed, { type: "STAFF_HIRED", payload: { staff: sid(who), team: T.A3!, role: "HEAD_COACH" } }),
+        at(w, { type: "STAFF_DEPARTED", payload: { staff: sid(who), team: T.A3!, reason: "CONTRACT_EXPIRED" } }),
+        at(w, { type: "STAFF_HIRED", payload: { staff: sid("NEW-9"), team: T.A3!, role: "HEAD_COACH" } }),
+      ]));
+      const gone = all.filter((s) => s.kind === "COACH_DEPARTS").map((s) => s.headline);
+      const come = all.filter((s) => s.kind === "COACH_HIRED").map((s) => s.headline);
+      expect(gone).toHaveLength(2);
+      expect(fits(gone[0]!, lines("firedInSeason"))).toBe(true);
+      expect(fits(gone[1]!, lines("interimOut"))).toBe(true);
+      expect(come).toHaveLength(2);
+      expect(fits(come[0]!, names(told))).toBe(true);
+      expect(fits(come[1]!, names("outside"))).toBe(true);
+    }
   });
 
   it("rolls the coordinator moves into one roundup", () => {
@@ -107,6 +132,18 @@ describe("leaks (Q4 b)", () => {
     expect(strained.length).toBeLessThan(170);
     expect(quietYear("professional").some((s) => s.kind === "LEAK")).toBe(false);
     expect(quietYear("good").some((s) => s.kind === "LEAK")).toBe(false);
+  });
+
+  it("do not tell of the same view again within weeks", () => {
+    const [team, one] = [T.A3!, sid(`O-${String(T.A3)}`)];
+    // One broken view for a thousand years of quiet weeks: about a thousand leaks, some weeks of them close by chance.
+    const events = Array.from({ length: 52_000 }, (_, i): FranchiseEventEnvelope => at(
+      { season: 2027 + Math.floor(i / 52), phase: "OFF_SUMMER", week: 1 + (i % 52), day: 1 }, { type: "CALENDAR_DEADLINE_REACHED", payload: { deadline: "x" } } as unknown as FranchiseEvent,
+    ));
+    const eds = writeNews({ ...input(sched, "again"), staff: SEATS, views: [{ from: one, of: { staff: sid(`H-${String(team)}`) }, word: "broken" }] }, events);
+    const weeks = eds.filter((e) => e.stories.some((s) => s.event.payload.kind === "LEAK")).map((e) => 52 * e.at.season + e.at.week);
+    expect(weeks.length).toBeGreaterThan(600);
+    expect(Math.min(...weeks.slice(1).map((w, i) => w - weeks[i]!))).toBeGreaterThanOrEqual(LEAK_AGAIN);
   });
 
   it("name the job, never the man", () => {

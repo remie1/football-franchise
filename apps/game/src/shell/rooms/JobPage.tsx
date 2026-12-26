@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ManInLine, PlayerId, Position, PositionOrder, RosterRow } from "@ff/contracts";
 import type { Views } from "../place.js";
 import { coachSays, doesWord, missing, moved, orderAt, putIn, stepIns, without, yourJob } from "./lineup.js";
+import { Range } from "./Range.js";
 import { namer, NOT_TOLD, ROLE_WORDS, stepWord, untoldAt } from "./staff.js";
 import type { OnOrder } from "./useOrders.js";
 import { capital, positionWord } from "./words.js";
@@ -51,6 +52,7 @@ function InLine({ ready, position, views, onMove, onBack }: {
             <div className="who">
               <b>{man?.name ?? who}</b>
               {does !== "" && <span className={missing(man) || man?.injury !== undefined ? "does hurt" : "does"}>{does}</span>}
+              {m.says.range !== undefined && <Range {...m.says.range} />}
               {order.coach !== undefined && <p>{coachSays(m.says)}</p>}
               {elsewhere !== undefined && (
                 <p className="away">
@@ -97,6 +99,7 @@ function Others({ ready, needed, views, onPut }: {
         <div className="who">
           <b>{man?.name ?? name(m.player)}</b>
           <span className={man?.injury === undefined ? "does" : "does hurt"}>{[listed, does].filter((w) => w !== "").join(" · ")}</span>
+          {says && m.says.range !== undefined && <Range {...m.says.range} />}
           {says && order.coach !== undefined && <p>{coachSays(m.says, order.men.length > 0)}</p>}
         </div>
         <button type="button" className="put" aria-label={`Put ${name(m.player)} here`} onClick={() => onPut(m)}>Put him here</button>
@@ -189,7 +192,7 @@ export function JobPage({ position, views, onOrder, onBack }: {
         </div>
       )}
       <h3>In line</h3>
-      {order.coach !== undefined && <p className="meta whose-word">What {order.coach.name}, your {ROLE_WORDS[order.coach.role].toLowerCase()}, says</p>}
+      {order.coach !== undefined && <p className="meta whose-word">How {order.coach.name}, your {ROLE_WORDS[order.coach.role].toLowerCase()}, rates them</p>}
       <InLine ready={ready} position={position} views={views} onMove={move} onBack={bringBack} />
       {nobody ? <h3>Nobody healthy is left here.</h3> : (
         <button type="button" className="job-more" aria-expanded={open} onClick={() => setAsked(!open)}>Somebody else</button>

@@ -1,0 +1,45 @@
+{
+  "_about": "The line under the hometown paper's lead headline (ADR-111). Edit freely: no rule reads this file, only the keys are asked for by name. A deck is the score, then where the team stands, then what comes next, each from one of these patterns. {team}, {winner}, {loser} and {leader} are nicknames and take plural verbs; {next} is filled with \"next.city\" or, when two teams share the city, \"next.nickname\". {games} is filled with one of the \"games.\" patterns and {place} with one of the \"place.\" patterns. \"on.\" and \"out.\" are asked for by the playoff round just played. Avoid \"a\" or \"an\" right before a placeholder.",
+  "patterns": {
+    "score": "{winner} {winnerScore}, {loser} {loserScore}.",
+    "score.overtime": "{winner} {winnerScore}, {loser} {loserScore} in overtime.",
+
+    "standing.alone": "The {team} are {record}, alone in first in the {division}.",
+    "standing.tied": "The {team} are {record}, tied for first in the {division}.",
+    "standing.behind": "The {team} are {record}, {games} behind the {leader} in the {division}.",
+    "standing.out": "The {team} are {record}, {games} out of first in the {division}.",
+    "standing.justBehind": "The {team} are {record}, just behind the {leader} in the {division}.",
+    "standing.justOut": "The {team} are {record}, just out of first in the {division}.",
+
+    "games.half": "half a game",
+    "games.one": "a game",
+    "games.oneAndHalf": "a game and a half",
+    "games.whole": "{countWord} games",
+    "games.andHalf": "{countWord} and a half games",
+
+    "finish": "The {team} finish {record}, {place} in the {division}.",
+    "place.alone": "{nth}",
+    "place.tied": "tied for {nth}",
+
+    "next.city": "{city}",
+    "next.nickname": "the {nickname}",
+    "next.home": "Next: {next} at home.",
+    "next.away": "Next: at {next}.",
+    "next.neutral": "Next: {next} at a neutral site.",
+    "next.off.home": "Next: a week off, then {next} at home.",
+    "next.off.away": "Next: a week off, then at {next}.",
+    "next.off.neutral": "Next: a week off, then {next} at a neutral site.",
+
+    "on.WILD_CARD": "On to the divisional round.",
+    "on.DIVISIONAL": "On to the conference final.",
+    "on.CONFERENCE_FINAL": "The championship game is next.",
+    "champions": "Champions after {countWord} playoff wins.",
+    "champions.one": "Champions after one playoff win.",
+
+    "out.WILD_CARD": "The season ends in the wild-card round.",
+    "out.DIVISIONAL": "The season ends in the divisional round.",
+    "out.CONFERENCE_FINAL": "The season ends in the conference final.",
+    "out.CHAMPIONSHIP": "The season ends one win short.",
+    "went": "The {team} went {record}."
+  }
+}

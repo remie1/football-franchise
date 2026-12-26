@@ -45,7 +45,7 @@
  */
 import {
   clampRating, DEFAULT_LEAGUE_RULES, teamId,
-  type CalendarStamp, type FranchiseEventEnvelope, type GameResult, type LeagueRules, type PlayerState, type SaveFile,
+  type CalendarStamp, type FranchiseEventEnvelope, type GameResult, type LeagueRules, type PlayerState, type RatedLeague, type SaveFile,
   type ScheduledGame, type SeasonRecord, type SeasonSchedule, type SeasonState, type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import type { GameSnapshot, GameSummary, Tunables } from "@ff/engine";
@@ -191,6 +191,23 @@ export interface PlayerSwitches extends AgingSwitches {
    * which only the cap check's walk plays (`runCapCheck`), so the season runner refuses it. Absent or false: none, as before.
    */
   readonly gmTolerances?: boolean;
+  /**
+   * ADR-105 step 7 (§10.1), with `personality`: a unit's leaders may go to their head coach about its coordinator, who
+   * gives him up or backs him, and head coaches may let coordinators go in season (franchise's `personality.complaints`).
+   * Absent or false: none, as before.
+   */
+  readonly unitComplaints?: boolean;
+  /**
+   * ADR-105 step 8 (§10.2), with `personality`: hands-on presidents step in themselves (franchise's
+   * `personality.presidentsHand`): over a star's camp talks (with `holdouts`), a free agent their GM passed on and a trade,
+   * which only the cap check's walk plays, and for the interim head coach when one goes in season. Absent or false: none, as before.
+   */
+  readonly presidentsHand?: boolean;
+  /**
+   * ADR-105 step 10 (§11), with `personality`: off-field marks, suspensions, his team's answer and the public's
+   * (franchise's `personality.offField`). Absent or false: none, as before.
+   */
+  readonly offField?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -444,6 +461,11 @@ export interface RealSeasonInput {
   readonly teamStrengthSd?: number;
   /** Sees each event as the season plays (the season command's headlines, ADR-082 R2). Watches only. */
   readonly onEvent?: (envelope: FranchiseEventEnvelope, schedule: SeasonSchedule) => void;
+  /**
+   * Sees the squads as the season's first day finds them, before anything plays (ADR-100 step 3: the news desk's cards).
+   * A season carried on from a save sees them too, as they started, since its events come again from day one. Watches only.
+   */
+  readonly onStart?: (squads: Pick<RatedLeague, "teams" | "players">) => void;
   /** ADR-087: growth and aging, injuries, or both. Absent or both off, the season is today's. */
   readonly players?: PlayerSwitches;
   /**
@@ -529,6 +551,9 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.players?.gmTolerances === true) throw new Error("runRealSeason: the GMs' tolerances outside the draft need contracts and the league year, which the cap check's walk plays");
   if (input.players?.rehabPlans === true && input.players.personality !== true) throw new Error("runRealSeason: rehab plans need personality (--personality)");
   if (input.players?.rehabPlans === true && input.players.injuries !== true) throw new Error("runRealSeason: rehab plans need the players' injuries (--injuries)");
+  if (input.players?.unitComplaints === true && input.players.personality !== true) throw new Error("runRealSeason: units' complaints about their coordinators need personality (--personality)");
+  if (input.players?.presidentsHand === true && input.players.personality !== true) throw new Error("runRealSeason: the president's hand needs personality (--personality)");
+  if (input.players?.offField === true && input.players.personality !== true) throw new Error("runRealSeason: off-field marks need personality (--personality)");
   if (input.players?.retirementWatch === true && input.players.personality !== true) throw new Error("runRealSeason: the retirement watch needs personality (--personality)");
   if (input.players?.retirementWatch === true && input.players.retirement !== "choice") {
     throw new Error("runRealSeason: the retirement watch needs players who retire by their own choice (--retirement choice, or --ability-rules)");
@@ -547,6 +572,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   } else if (rosters === "standin") {
     ({ league, rated } = buildStandInLeague(base, input.standIn!, input.players));
   }
+  if (rated !== undefined) input.onStart?.(rated.league);
   const caller = input.callerVersion === undefined ? {} : { callerVersion: input.callerVersion };
   // ADR-089 step 0: the watcher and the pass-through, threaded as `caller` is; absent, nothing.
   const games = {
@@ -605,6 +631,8 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     ...(input.players?.personality === true ? {
       personality: {
         ...(input.players.offseasonMood === true ? { offseason: true } : {}), ...(input.players.rehabPlans === true ? { rehab: true } : {}),
+        ...(input.players.unitComplaints === true ? { complaints: true } : {}),
+        ...(input.players.presidentsHand === true ? { presidentsHand: true } : {}), ...(input.players.offField === true ? { offField: true } : {}),
         ...(input.players.retirementWatch === true ? { retirement: true } : {}),
       },
     } : {}),

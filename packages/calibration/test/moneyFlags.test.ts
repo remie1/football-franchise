@@ -46,10 +46,11 @@ describe("the money and market flags", () => {
     const capFlags = new Set([...source.matchAll(/arg === "(--[a-z-]+)"/g)].map((m) => m[1]!));
     // The cap check's own run flags, which a career-check seed sets itself or has no use for (the players'
     // personality is the personality check's arm, ADR-102 step 6, and camp's stances, the trade requests, the
-    // rehab plans, the whole sheet and the GMs' tolerances go with it, ADR-105 steps 2 to 4 and 6).
+    // rehab plans, the whole sheet, the GMs' tolerances, the units' complaints, the president's hand and off-field marks
+    // go with it, ADR-105 steps 2 to 4, 6 to 8 and 10).
     for (const own of [
       "--seed", "--seasons", "--league", "--out", "--development", "--injuries", "--personality", "--holdouts", "--trade-requests", "--rehab-plans",
-      "--whole-sheet", "--gm-tolerances",
+      "--whole-sheet", "--gm-tolerances", "--unit-complaints", "--presidents-hand", "--off-field",
     ]) capFlags.delete(own);
     const ours = [...capFlags].filter((f) => {
       const into: MoneyFlags = {};
@@ -88,14 +89,15 @@ describe("the money and market flags", () => {
     expect(money("--money-rules")).toStrictEqual(MONEY_RULES);
     const oneByOne = money("--gm-durability", "record", "--market-pick-seats", "--seat-cost", "--seat-future", "wide", "--futures-at-season-end",
       "--camp-read", "--medical-read-contract", "--medical-read", "--asks-from-bidders", "--injured-reserve", "--squad-veterans", "--street-market",
-      "--extension-read", "--own-read", "--tape", "--market-prices", "offers");
+      "--veteran-terms", "--room-bids", "--extension-read", "--own-read", "--tape", "--market-prices", "offers");
     expect(oneByOne).toStrictEqual(MONEY_RULES);
     expect(JSON.stringify(oneByOne)).toBe(JSON.stringify(money("--money-rules")));
-    // The set as the cap thread's four-seed grade s14 played it (2026-12-06), with cut-down day's two reads since 2026-12-25.
+    // The set as the cap thread's four-seed grade s14 played it (2026-12-06), with cut-down day's two reads since 2026-12-25
+    // and unspent cap room's room bids and veteran terms since 2026-12-26.
     expect(MONEY_RULES).toStrictEqual({
       marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, injuredReserve: true, asksFromBidders: true,
       medicalRead: true, medicalReadUnderContract: true, campRead: true, futuresAtSeasonEnd: true, seatFuture: "wide", seatCost: true,
-      marketPickSeats: true, durability: "record", ownRead: true, extensionRead: true,
+      marketPickSeats: true, durability: "record", ownRead: true, extensionRead: true, roomBids: true, veteranTerms: true,
     });
     // A flag typed beside it with the set's own value adds nothing; with another value it is refused.
     expect(money("--money-rules", "--tape", "--market-prices", "offers", "--gm-durability", "record")).toStrictEqual(MONEY_RULES);
@@ -118,20 +120,27 @@ describe("the money and market flags", () => {
     // Own young stars' second deals (2026-12-25), built switched off: alone, and beside the AB9 set as its grade plays it.
     expect(moneyLabel(money("--second-deals"))).toBe("seconddeals");
     expect(moneyLabel(money("--money-rules", "--second-deals", "--trades", "--classes-ahead"))).toBe("money-trades-classesahead-seconddeals");
-    // Unspent cap room's fixes (2026-12-26), built switched off: each alone, and all three beside the AB9 set as their grade plays them.
+    // Unspent cap room's fixes (2026-12-26): each alone, and all three beside the AB9 set as their grades played them, where the
+    // room bids and veteran terms, in the set since 2026-12-26, add nothing.
     expect(moneyLabel(money("--room-bids"))).toBe("roombids");
     expect(moneyLabel(money("--veteran-terms"))).toBe("vetterms");
     expect(moneyLabel(money("--backup-starts"))).toBe("backupstarts");
     expect(moneyLabel(money("--money-rules", "--backup-starts", "--veteran-terms", "--room-bids", "--trades", "--classes-ahead")))
-      .toBe("money-trades-classesahead-roombids-vetterms-backupstarts");
+      .toBe("money-trades-classesahead-backupstarts");
     expect(moneyLabel(money("--money-rules", "--second-deals", "--room-bids", "--veteran-terms", "--backup-starts", "--trades", "--classes-ahead")))
-      .toBe("money-trades-classesahead-seconddeals-roombids-vetterms-backupstarts");
-    // The set as s14 played it, before the two reads joined: no longer the AB9 set, so its records read back under their own names.
-    const { ownRead: _o, extensionRead: _e, ...s14 } = MONEY_RULES;
+      .toBe("money-trades-classesahead-seconddeals-backupstarts");
+    // The set as s14 played it, before the two reads joined, and as it stood from 2026-12-25, before the room fixes joined: no
+    // longer the AB9 set, so their records read back under their own names.
+    const { ownRead: _o, extensionRead: _e, roomBids: _r, veteranTerms: _v, ...s14 } = MONEY_RULES;
     expect(moneyLabel(s14)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-seatwide-gmrecord");
     expect(sameMoney(s14, MONEY_RULES)).toBe(false);
+    const { roomBids: _r2, veteranTerms: _v2, ...withReads } = MONEY_RULES;
+    expect(moneyLabel(withReads)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-ownread-extread-seatwide-gmrecord");
+    expect(sameMoney(withReads, MONEY_RULES)).toBe(false);
+    expect(moneyLabel({ ...withReads, roomBids: true, veteranTerms: true, backupStarts: true, trades: true, classesAhead: true }))
+      .toBe("money-trades-classesahead-backupstarts");
     const { durability: _d, ...withoutRecord } = MONEY_RULES;
-    expect(moneyLabel(withoutRecord)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-ownread-extread-seatwide");
+    expect(moneyLabel(withoutRecord)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-ownread-extread-roombids-vetterms-seatwide");
     const sets = [
       {}, MONEY_RULES, withoutRecord, { ...MONEY_RULES, trades: true }, { ...MONEY_RULES, seatFuture: "view" as const },
       { ...MONEY_RULES, durability: "truth" as const }, { campRead: true }, { durability: "record" as const }, { durability: "truth" as const },
@@ -139,7 +148,7 @@ describe("the money and market flags", () => {
       { ownRead: true }, { extensionRead: true }, { ownRead: true, extensionRead: true }, { ...MONEY_RULES, ownRead: true, extensionRead: true, aheadSeasons: true },
       { secondDeals: true }, { ...MONEY_RULES, secondDeals: true },
       { roomBids: true }, { veteranTerms: true }, { backupStarts: true }, { roomBids: true, veteranTerms: true, backupStarts: true },
-      { ...MONEY_RULES, roomBids: true, veteranTerms: true, backupStarts: true }, { ...MONEY_RULES, secondDeals: true, roomBids: true, veteranTerms: true, backupStarts: true },
+      { ...MONEY_RULES, backupStarts: true }, { ...MONEY_RULES, secondDeals: true, backupStarts: true }, s14, withReads,
     ];
     const labels = sets.map((m) => moneyLabel(m) ?? "(none)");
     expect(new Set(labels).size).toBe(sets.length);

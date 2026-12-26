@@ -13,8 +13,8 @@ export function ok(r: HostReply): Extract<HostReply, { kind: "OK" }> {
   return r;
 }
 
-export function play(weeks: number, h = createHost()): Host {
-  ok(h.handle({ kind: "NEW_FRANCHISE", franchise }));
+export function play(weeks: number, h = createHost(), more: Partial<NewFranchise> = {}): Host {
+  ok(h.handle({ kind: "NEW_FRANCHISE", franchise: { ...franchise, ...more } }));
   for (let i = 0; i < weeks; i++) ok(h.handle({ kind: "ADVANCE" }));
   return h;
 }

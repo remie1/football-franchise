@@ -115,6 +115,23 @@
  * plans for his exit, and he goes, signs or comes back by camp. Kept in the steps' memory, so `--save` keeps it and
  * `--load` carries on with it. Off by default; off, the season is exactly today's.
  *
+ * Players against an assistant (ADR-105 step 7): `--unit-complaints`, with `--personality`, has the leaders of a unit that
+ * has rejected its offensive or defensive coordinator for weeks, and plays below its men, go to the head coach, who gives
+ * the coordinator up or backs him; a head coach may also let one go with nobody asking. The best position coach on that
+ * side finishes the year. Kept in the steps' memory, so `--save` keeps it and `--load` carries on with it. Off by default;
+ * off, the season is exactly today's.
+ *
+ * The president's hand (ADR-105 step 8): `--presidents-hand`, with `--personality`, lets a hands-on president step in
+ * himself; here, where no contracts are played, he picks the interim head coach when one goes in season, any coach on the
+ * staff, and his GM's and head coach's views of him are kept. Kept in the steps' memory, so `--save` keeps it and `--load`
+ * carries on with it. Off by default; off, the season is exactly today's.
+ *
+ * Off-field marks (ADR-105 step 10): `--off-field`, with `--personality`, has trouble with the law, the drug policies and
+ * betting find a few men each year, at the real league's rates and whoever they are; the league or his own team suspends
+ * a man, his GM stands by him or lets him go, and the public and the other teams remember. A suspended man is off the 53
+ * for his games. Kept in the steps' memory, so `--save` keeps it and `--load` carries on with it. Off by default; off,
+ * the season is exactly today's.
+ *
  * Officials (ADR-093 step 1): a new league's 17 crews are made from the world seed, and each week's
  * games are given theirs as the season reaches them. `--save` keeps the crews and each game's crew,
  * and `--load` carries on with them, each saved game keeping its crew (`officiatingFor`); a save from
@@ -129,7 +146,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compareStamps, DEFAULT_LEAGUE_RULES, isTruthLayerEvent, stampToString, type CalendarStamp, type StaffState } from "@ff/contracts";
-import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
+import { buildLeague, buildStaff, capForecast, makeSave, readSave } from "@ff/franchise";
 import { createNewsDesk, formatEdition } from "@ff/narrative";
 import { CALLER_VERSIONS, DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
 import { agingOf, officiatingFor, runRealSeason, seasonToPlay, standInOfficialsLine, type SeasonRosters } from "./realSeason.js";
@@ -139,6 +156,7 @@ import { checkStamp, engineRulesDigestOf, LEGACY_RULES, rulesTunables } from "..
 import { savePlayedWith, seasonOutStamp, seasonRules } from "./stamp.js";
 import { seasonHistory } from "./history.js";
 import { readPastSeasons } from "./pastSeasons.js";
+import { newsCards, type NewsCard } from "./newsCards.js";
 
 function parse(argv: readonly string[]) {
   let seed: string | undefined;
@@ -160,6 +178,9 @@ function parse(argv: readonly string[]) {
   let offseasonMood = false;
   let rehabPlans = false;
   let retirementWatch = false;
+  let unitComplaints = false;
+  let presidentsHand = false;
+  let offField = false;
   let lineupHopes = true;
   let engineRules: string | undefined;
   const agingFlags: AgingFlags = {};
@@ -186,6 +207,9 @@ function parse(argv: readonly string[]) {
     else if (arg === "--offseason-mood") offseasonMood = true;
     else if (arg === "--rehab-plans") rehabPlans = true;
     else if (arg === "--retirement-watch") retirementWatch = true;
+    else if (arg === "--unit-complaints") unitComplaints = true;
+    else if (arg === "--presidents-hand") presidentsHand = true;
+    else if (arg === "--off-field") offField = true;
     else if (arg === "--no-lineup-hopes") lineupHopes = false;
     else if (arg === "--engine-rules") engineRules = next();
     else if (arg === "--rosters") {
@@ -231,11 +255,17 @@ function parse(argv: readonly string[]) {
   if (rehabPlans && !injuries) throw new SyntaxError("--rehab-plans needs --injuries (with no injuries there is nothing to rehab)");
   if (retirementWatch && load !== undefined) throw new SyntaxError("--load carries on with the save's own retirement watch; drop --retirement-watch");
   if (retirementWatch && !personality) throw new SyntaxError("--retirement-watch needs --personality (it reads the players' moods and how much football is to them)");
+  if (presidentsHand && load !== undefined) throw new SyntaxError("--load carries on with the save's own president's hand; drop --presidents-hand");
+  if (presidentsHand && !personality) throw new SyntaxError("--presidents-hand needs --personality (the presidents' traits and the staffs' views come from it)");
+  if (unitComplaints && load !== undefined) throw new SyntaxError("--load carries on with the save's own unit complaints; drop --unit-complaints");
+  if (unitComplaints && !personality) throw new SyntaxError("--unit-complaints needs --personality (the units' acceptance of their coaches and the players' moods come from it)");
+  if (offField && load !== undefined) throw new SyntaxError("--load carries on with the save's own off-field marks; drop --off-field");
+  if (offField && !personality) throw new SyntaxError("--off-field needs --personality (the marks move the players' moods, and their GMs' tolerances answer them)");
   if (!lineupHopes && load === undefined && !(development || injuries)) throw new SyntaxError("--no-lineup-hopes needs --development or --injuries (the coaches set depth charts only with the players' steps)");
   // ADR-087 §12.1 (AB3): the aging options; a save carries on under its own (`seasonAging` refuses the rest).
   const aging = seasonAging(agingFlags, { load: load !== undefined, development, injuries });
   if (retirementWatch && aging?.retirement !== "choice") throw new SyntaxError("--retirement-watch needs players who retire by their own choice (--retirement choice, or --ability-rules)");
-  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, personality, offseasonMood, rehabPlans, retirementWatch, engineRules, aging };
+  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, personality, offseasonMood, rehabPlans, retirementWatch, unitComplaints, presidentsHand, offField, engineRules, aging };
 }
 
 function stopDay(text: string, season: number): CalendarStamp {
@@ -299,15 +329,25 @@ const offseasonMood = loaded ? loaded.development?.people.playerMemory?.personal
 const rehabPlans = loaded ? loaded.development?.people.playerMemory?.personality?.rehabPlans === true : args.rehabPlans;
 // ADR-105 step 5: the retirement watch, from the command line or, carrying on, from the save (its memory says it ran).
 const retirementWatch = loaded ? loaded.development?.people.playerMemory?.personality?.retirementWatch === true : args.retirementWatch;
+// ADR-105 step 7: units' complaints, from the command line or, carrying on, from the save (its memory says it ran).
+const unitComplaints = loaded ? loaded.development?.people.playerMemory?.personality?.units !== undefined : args.unitComplaints;
+// ADR-105 step 8: the president's hand, from the command line or, carrying on, from the save (its memory says it ran).
+const presidentsHand = loaded ? loaded.development?.people.playerMemory?.personality?.presidentsHand === true : args.presidentsHand;
+// ADR-105 step 10: off-field marks, from the command line or, carrying on, from the save (its memory says they ran).
+const offField = loaded ? loaded.development?.people.playerMemory?.personality?.offField === true : args.offField;
 const players = hoped !== undefined && personality
   ? {
     ...hoped, personality: true, ...(offseasonMood ? { offseasonMood: true } : {}), ...(rehabPlans ? { rehabPlans: true } : {}),
-    ...(retirementWatch ? { retirementWatch: true } : {}),
+    ...(retirementWatch ? { retirementWatch: true } : {}), ...(unitComplaints ? { unitComplaints: true } : {}),
+    ...(presidentsHand ? { presidentsHand: true } : {}), ...(offField ? { offField: true } : {}),
   } : hoped;
 if (personality) console.log("Personality: weekly mood by each man's needs, the locker room read each week, the coaches' acceptance (ADR-102 step 3), the presidents' patience and players' voice (step 5)");
 if (offseasonMood) console.log("Mood out of the season: moods keep moving through the offseason, camp and the preseason, the room read again from camp (ADR-105 §9, step 1)");
 if (rehabPlans) console.log("Rehab plans: the men out four weeks or more choose whose plan they follow, their team's doctors' or their own (ADR-105 §6, step 4)");
 if (retirementWatch) console.log("Retirement watch: who retires leans on how much football is to him and his mood, and men are heard thinking about it at the season's end (ADR-105 §7, step 5)");
+if (unitComplaints) console.log("Unit complaints: a unit that rejects its coordinator may go to the head coach about him, and coordinators may be let go in season (ADR-105 §10.1, step 7)");
+if (presidentsHand) console.log("The president's hand: a hands-on president may pick the interim head coach himself when one goes in season (ADR-105 §10.2, step 8)");
+if (offField) console.log("Off-field marks: trouble with the law, drugs and betting at the real league's rates, suspensions, and what his team and the public make of it (ADR-105 §11, step 10)");
 const agingName = players === undefined ? undefined : agingLabel(players);
 if (agingName !== undefined) {
   const rules = [
@@ -350,6 +390,8 @@ if (past?.path !== undefined && past.seasons.length > 0) {
   console.log(`Past seasons: ${past.seasons.length}, ${past.seasons[0]!.season}-${past.seasons.at(-1)!.season}, the real league's (ADR-100 §12)`);
 }
 const kept = loaded?.save.history?.seasons ?? past?.seasons ?? [];
+// ADR-100 step 3: a card for each man, for the players' storylines: who he is, whether he starts and, in the stand-in league, what his deal pays.
+let cards: NewsCard[] | undefined;
 let desk: Desk | undefined;
 const printNews = (editions: ReturnType<Desk["take"]>) => {
   for (const e of editions) {
@@ -383,14 +425,18 @@ const { league, rated, run } = runRealSeason({
   ...(engineRules === LEGACY_RULES ? {} : { game: { tunables: gameTunables } }),
   // ADR-100 S2: a save made after this season's champion was decided sends its kept record again.
   ...(kept.length > 0 ? { recorded: kept } : {}),
+  onStart: (squads) => {
+    cards = newsCards(squads, standIn?.contracts === undefined ? undefined : { contracts: standIn.contracts, cap: capForecast(seed)(season) });
+  },
   onEvent: (envelope, schedule) => {
     if (isTruthLayerEvent(envelope.event)) return; // true ratings never reach the news (ADR-087 §7)
-    // ADR-100 S1: the storylines a loaded save kept carry on.
-    const storylines = loaded?.save.world.narrativeState?.storylines;
+    // ADR-100 S1: the storylines a loaded save kept carry on. This season's own open again as its events come from day one.
+    const storylines = loaded?.save.world.narrativeState?.storylines.filter((s) => s.opened.season < season);
     desk ??= createNewsDesk({
       seed, structure: base.structure, teams: base.teams, schedule, ...(coaching ? { staff: coaching.seats, views: coaching.views } : {}), ...(storylines ? { storylines } : {}),
       // ADR-100 S2: the league's past seasons, for droughts, dynasties and what each team was expected to win.
       ...(kept.length > 0 ? { seasons: kept } : {}),
+      ...(cards === undefined ? {} : { players: cards }),
     });
     printNews(desk.take(envelope));
   },
@@ -446,6 +492,6 @@ if (args.out) {
   const playedBy = seasonOutStamp(callerVersion, engineRules, engineRulesDigestOf(engineRules));
   // ADR-087 §12.1: the aging options it played under, only when not the default (a default run's file is as before).
   const aging = agingName === undefined ? {} : { aging: agingOf(players) };
-  writeFileSync(path, JSON.stringify({ seed, ...playedBy, ...aging, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}) }, listTraits, 2));
+  writeFileSync(path, JSON.stringify({ seed, ...playedBy, ...aging, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}), ...(cards ? { cards } : {}) }, listTraits, 2));
   console.log(`Saved ${path}`);
 }

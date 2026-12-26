@@ -39,7 +39,8 @@ const OLD_PLAYERS_BEFORE_RECORDS_SHA256 = "b080396cca79b579bc1a4e1d0547c046f89d1
 const seed = "players-real-test";
 const season = 2027;
 const base = buildLeague(seed);
-const staff = buildStaff(base, { firstSeason: season, historySeasons: 0, lineups: true }).world.staff;
+const { world } = buildStaff(base, { firstSeason: season, historySeasons: 0, lineups: true });
+const { staff } = world;
 const players = { development: true, injuries: true } as const;
 const week = (n: number): CalendarStamp => ({ season, phase: "REGULAR_SEASON", week: n, day: 7 });
 
@@ -241,6 +242,43 @@ describe("a real-sim season with the players' switches on", () => {
       expect(on.run.people!.playerMemory!.personality!.retirementWatch).toBeUndefined();
       expect(() => runRealSeason({ seed, season, players: { ...players, retirement: "choice", retirementWatch: true } })).toThrow(/the retirement watch needs personality/);
       expect(() => runRealSeason({ seed, season, players: { ...withPersonality, retirementWatch: true } })).toThrow(/the retirement watch needs players who retire by their own choice/);
+    });
+
+    it("with units' complaints (ADR-105 step 7) the memory counts every unit's weeks against its coordinator, from the first day", () => {
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, unitComplaints: true }, coaching: { world }, stopAfter: week(2), officiating: { kind: "NEW" } });
+      const { units } = out.run.people!.playerMemory!.personality!;
+      expect(Object.keys(units!)).toHaveLength(32);
+      const seated = new Map(out.run.people!.staff!.map((s) => [`${String(s.teamId)}|${s.role}`, String(s.id)]));
+      for (const [team, u] of Object.entries(units!)) expect([u.OC!.coach, u.DC!.coach], team).toEqual([seated.get(`${team}|OC`), seated.get(`${team}|DC`)]);
+      expect(on.run.people!.playerMemory!.personality!.units).toBeUndefined();
+      expect(() => runRealSeason({ seed, season, players: { ...players, unitComplaints: true } })).toThrow(/units' complaints about their coordinators need personality/);
+    });
+
+    it("with the president's hand (ADR-105 step 8) the memory is marked and every head coach has a view of his president, from the first day", () => {
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, presidentsHand: true }, coaching: { world }, stopAfter: week(1), officiating: { kind: "NEW" } });
+      expect(out.run.people!.playerMemory!.personality!.presidentsHand).toBe(true);
+      const presidents = new Set(out.run.people!.staff!.filter((s) => s.role === "PRESIDENT").map((s) => String(s.id)));
+      const headCoaches = out.run.people!.staff!.filter((s) => s.role === "HEAD_COACH" && s.teamId !== undefined).map((s) => String(s.id));
+      expect(headCoaches).toHaveLength(32);
+      const from = new Set(out.run.people!.coaching!.relationships!.filter((v) => "staff" in v.of && presidents.has(String(v.of.staff))).map((v) => String(v.from)));
+      expect(headCoaches.filter((id) => !from.has(id))).toEqual([]);
+      expect(on.run.people!.playerMemory!.personality!.presidentsHand).toBeUndefined();
+      expect(() => runRealSeason({ seed, season, players: { ...players, presidentsHand: true } })).toThrow(/the president's hand needs personality/);
+    });
+
+    it("with off-field marks (ADR-105 step 10) the memory is marked, every man has a hidden risk and every GM a tolerance for it, from the first day", () => {
+      const risks = (r: typeof on) => r.run.people!.players.map((p) => p.attributes.values["offFieldRisk"]);
+      const gms = (r: typeof on) => r.run.people!.staff!.filter((s) => s.role === "GM" && s.teamId !== undefined).map((s) => s.attributes["toleranceOffField"]);
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, offField: true }, coaching: { world }, stopAfter: week(1), officiating: { kind: "NEW" } });
+      expect(out.run.people!.playerMemory!.personality!.offField).toBe(true);
+      expect(risks(out).every((x) => x !== undefined && x >= 1 && x <= 99)).toBe(true);
+      expect(new Set(risks(out)).size).toBeGreaterThan(50);
+      expect(gms(out)).toHaveLength(32);
+      expect(gms(out).every((x) => x !== undefined)).toBe(true);
+      expect(on.run.people!.playerMemory!.personality!.offField).toBeUndefined();
+      expect(risks(on).every((x) => x === undefined)).toBe(true);
+      expect(gms(on).every((x) => x === undefined)).toBe(true);
+      expect(() => runRealSeason({ seed, season, players: { ...players, offField: true } })).toThrow(/off-field marks need personality/);
     });
 
     it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {

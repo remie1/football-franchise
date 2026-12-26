@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--unit-complaints] [--presidents-hand] [--off-field] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -22,7 +22,15 @@
  * go), all inside the same quarter of an offer's worth; and a team calls sooner a free agent it has ties to (ADR-105
  * step 6; off by default). `--gm-tolerances` (with `--personality`) has every GM weigh the league's men by his character
  * tolerances, as he does the draft's prospects: past his line a man is marked down, far past it he is off his list, in
- * free agency, re-signings, extensions, cuts, claims and trades (ADR-105 step 6; off by default).
+ * free agency, re-signings, extensions, cuts, claims and trades (ADR-105 step 6; off by default). `--unit-complaints`
+ * (with `--personality`) has the leaders of a unit that has rejected its offensive or defensive coordinator for weeks, and
+ * plays below its men, go to the head coach, who gives him up or backs him; a head coach may also let one go with nobody
+ * asking (ADR-105 step 7; off by default). `--presidents-hand` (with `--personality`) lets a hands-on president step in
+ * himself: over a star's camp talks (with `--holdouts`), a free agent his GM passed on, an agreed trade that sends a star
+ * away, and the interim head coach (ADR-105 step 8; off by default). `--off-field` (with `--personality`) has trouble with
+ * the law, the drug policies and betting find a few men each year, at the real league's rates: suspensions, which take a
+ * man off the 53 unpaid, his GM's answer, and what the public and the other teams hold against him (ADR-105 step 10; off
+ * by default).
  * `--market-prices offers` plays free agency under ADR-085 step 14's prices from the offers (the
  * default, `calendar`, is today's market). `--tape` has teams scout veterans by their tape (step 14,
  * `LeagueYearConfig.veteranTape`; off by default). `--street-market` and `--squad-veterans` play step 15's
@@ -79,8 +87,9 @@
  * camp extend only a man it sees as one of its starters (`LeagueYearConfig.secondDeals`; own young stars'
  * second deals, 2026-12-25; off by default).
  * `--room-bids` has a team with spare room bid more in free agency, weighing a dollar of a man's pay less the more
- * room it has (`LeagueYearConfig.roomBids`); `--veteran-terms` has veterans' deals run as long as real veterans'
- * deals their size, counted without the rookie deals (`LeagueYearConfig.veteranTerms`); `--backup-starts` has value
+ * room it has (`LeagueYearConfig.roomBids`); `--veteran-terms` has each veteran's deal run as long as one drawn at its
+ * pay from real veterans' deals that size signed by men his age, counted without the rookie deals
+ * (`LeagueYearConfig.veteranTerms`); `--backup-starts` has value
  * for money count each backup seat at the share of games its man would start when the men ahead of him are hurt
  * (`LeagueYearConfig.backupStarts`). All three off by default (unspent cap room's fixes, 2026-12-26).
  */
@@ -102,6 +111,9 @@ function parse(argv: readonly string[]) {
   let rehabPlans = false;
   let wholeSheet = false;
   let gmTolerances = false;
+  let unitComplaints = false;
+  let presidentsHand = false;
+  let offField = false;
   let marketPrices: "calendar" | "offers" | undefined;
   let veteranTape = false;
   let streetMarket = false;
@@ -149,6 +161,9 @@ function parse(argv: readonly string[]) {
     else if (arg === "--rehab-plans") rehabPlans = true;
     else if (arg === "--whole-sheet") wholeSheet = true;
     else if (arg === "--gm-tolerances") gmTolerances = true;
+    else if (arg === "--unit-complaints") unitComplaints = true;
+    else if (arg === "--presidents-hand") presidentsHand = true;
+    else if (arg === "--off-field") offField = true;
     else if (arg === "--tape") veteranTape = true;
     else if (arg === "--street-market") streetMarket = true;
     else if (arg === "--squad-veterans") squadVeterans = true;
@@ -208,10 +223,15 @@ function parse(argv: readonly string[]) {
   if (rehabPlans && !injuries) throw new SyntaxError("--rehab-plans needs --injuries (with no injuries there is nothing to rehab)");
   if (wholeSheet && !personality) throw new SyntaxError("--whole-sheet needs --personality (the offers read the players' sheets and the teams' locker rooms)");
   if (gmTolerances && !personality) throw new SyntaxError("--gm-tolerances needs --personality (the GMs hold their tolerances with it, from the draft)");
+  if (presidentsHand && !personality) throw new SyntaxError("--presidents-hand needs --personality (the presidents' traits and the staffs' views come from it)");
+  if (unitComplaints && !personality) throw new SyntaxError("--unit-complaints needs --personality (the units' acceptance of their coaches and the players' moods come from it)");
+  if (offField && !personality) throw new SyntaxError("--off-field needs --personality (the marks move the players' moods, and their GMs' tolerances answer them)");
   const players = development || injuries ? {
     development, injuries, ...(personality ? { personality: true } : {}), ...(holdouts ? { holdouts: true } : {}),
     ...(tradeRequests ? { tradeRequests: true } : {}), ...(rehabPlans ? { rehabPlans: true } : {}),
     ...(wholeSheet ? { wholeSheet: true } : {}), ...(gmTolerances ? { gmTolerances: true } : {}),
+    ...(unitComplaints ? { unitComplaints: true } : {}),
+    ...(presidentsHand ? { presidentsHand: true } : {}), ...(offField ? { offField: true } : {}),
   } : undefined;
   return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead, secondDeals, roomBids, veteranTerms, backupStarts };
 }

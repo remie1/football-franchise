@@ -57,6 +57,8 @@ export const noGameLeft = (hub: HubView): boolean => hub.seasonOver || (hub.next
 
 /** The championship is played on neutral ground, whoever is called the home team. */
 export const isNeutral = (row: ScheduleRow): boolean => row.kind === "CHAMPIONSHIP";
+/** Played in your own stadium. */
+export const atHome = (row: ScheduleRow): boolean => row.home && !isNeutral(row);
 export const versusWord = (row: ScheduleRow): "vs" | "at" => (row.home || isNeutral(row) ? "vs" : "at");
 /** "at Lakeshore Thunder" or "vs Lakeshore Thunder". */
 export function opponentWord(row: ScheduleRow): string {

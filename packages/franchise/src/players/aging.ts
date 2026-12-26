@@ -225,8 +225,8 @@ export function agingSwitches(o: AgingOptions, development: boolean): Pick<Aging
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Each rating's ability group, plus FIXED (volatility, discipline and ADR-102's footballIdentity,
- * bodyControl and leadership: personality, Spec #14, never moved). The same table as calibration's
+ * Each rating's ability group, plus FIXED (volatility, discipline, ADR-102's footballIdentity, bodyControl and
+ * leadership, and ADR-105's offFieldRisk: personality, Spec #14, never moved). The same table as calibration's
  * `ABILITY_GROUP_COPY` (careerAging.ts), key for key and in the same order, so the two give the same
  * sha256 (`ABILITY_GROUP_DIGEST`); a test pins it here. The
  * four follow ratings (acceleration, mobility, firstStep, pursuit) sit in SPEED, their larger share;
@@ -255,7 +255,7 @@ export const ABILITY_GROUP_MEMBERS: Readonly<Record<AbilityGroup | "FIXED", read
     "awareness", "reaction", "decisionMaking", "pocketPatience", "poise",
     "playRecognition", "instincts", "vision", "patience", "footballIQ", "gapDiscipline", "pocketFeel",
   ],
-  FIXED: ["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"],
+  FIXED: ["volatility", "discipline", "footballIdentity", "bodyControl", "leadership", "offFieldRisk"],
 };
 
 /** Each rating's ability group, read from `ABILITY_GROUP_MEMBERS`. */

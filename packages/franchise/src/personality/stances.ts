@@ -79,6 +79,8 @@ import { headCoachOf } from "../players/lineup.js";
 import { readSheet } from "../players/sheet.js";
 import { emptyMemory } from "../players/types.js";
 import { tradeWindowOpen } from "../trades/window.js";
+import { presidentOf } from "../cap/leaning.js";
+import { hasTheTalks, notForTrade } from "../staff/hand.js";
 import type { PersonalityMemory, StanceMemory } from "./memory.js";
 import { didNotReport, placeDidNotReport, returnDidNotReport } from "./didNotReport.js";
 import { loyaltyBond, lostCoachWeeks } from "./bond.js";
@@ -385,15 +387,18 @@ type Ending = Extract<FranchiseEvent, { type: "PLAYER_STANCE_ENDED" }>["payload"
 export interface StanceStepConfig {
   /** The trade market is on, so his team may shop him instead of waiting (§4). Absent: it extends him or waits. */
   readonly market?: boolean;
+  /** ADR-105 §10.2: a hands-on president may take a star's talks over himself (`staff/hand.ts`). Absent or false: he never does. */
+  readonly presidentsHand?: boolean;
 }
 
 /** The camp stances' day step (§3, §4, §4.1); see the file's head. */
 export function stanceStep(config: StanceStepConfig = {}): DayStep {
   const market = config.market === true;
-  return { id: "personality:stances", run: (people, ctx) => stanceDay(people, ctx, market) };
+  const hand = config.presidentsHand === true;
+  return { id: "personality:stances", run: (people, ctx) => stanceDay(people, ctx, market, hand) };
 }
 
-function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean, hand: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
   const held = people.playerMemory?.personality;
   if (held === undefined) return undefined; // the weekly step starts the memory on its first day
   const { day, rules } = ctx;
@@ -454,16 +459,36 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
   /** Did his team extend him today (the league year's step, earlier the same day)? */
   const extended = (id: string, s: StanceMemory) => (people.contracts ?? []).some((c) => String(c.player) === id && String(c.team) === s.team
     && c.kind === "EXTENSION" && c.ended === undefined && compareStamps(c.signedAt, day) === 0);
-  const answered = (id: string, s: StanceMemory, answer: "EXTEND" | "SHOP" | "WAIT") => events.push({
+  const answered = (id: string, s: StanceMemory, answer: "EXTEND" | "SHOP" | "WAIT", authority: "GM" | "PRESIDENT" = "GM") => events.push({
     type: "STANCE_ANSWERED",
-    payload: { player: players.get(id)!.bio.id, team: teamId(s.team), stance: s.stance, answer, authority: "GM", decidedBy: "NPC" },
+    payload: { player: players.get(id)!.bio.id, team: teamId(s.team), stance: s.stance, answer, authority, decidedBy: "NPC" },
   });
+  /**
+   * §10.2: whether the president has the talks this week (its count already on the stance), told the week he takes them
+   * over. The league year's step read the same draw earlier today and made his deal, if he made one.
+   */
+  const whoseTalks = (id: string, s: StanceMemory): "GM" | "PRESIDENT" => {
+    const boss = hand && s.tagged !== true ? presidentOf(teamId(s.team), people.staff) : undefined;
+    const his = boss && hasTheTalks(boss, { seed: ctx.seed, season, player: id, weeks: s.weeks, leverage: s.leverage });
+    if (his === "NOW") {
+      events.push({
+        type: "PRESIDENT_STEPPED_IN",
+        payload: { team: teamId(s.team), act: "TOOK_OVER_TALKS", subject: players.get(id)!.bio.id, authority: "PRESIDENT", decidedBy: "NPC" },
+      });
+    }
+    return his ? "PRESIDENT" : "GM";
+  };
   /**
    * His team's answer when it has not extended him: shop him while the trade market is open, or wait. Shopping stands; a
    * team already shopping him over his trade request (§5) shops him over this too.
    */
-  const shopsOrWaits = (id: string, s: StanceMemory): "SHOP" | "WAIT" => {
+  const shopsOrWaits = (id: string, s: StanceMemory, whose: "GM" | "PRESIDENT"): "SHOP" | "WAIT" => {
     if (!market || !tradeWindowOpen(day, rules)) return "WAIT";
+    if (whose === "PRESIDENT") { // his talks broke: he wants him gone, whatever he said before
+      s.answer = "SHOP";
+      delete memory.kept?.[id];
+    }
+    if (notForTrade(memory, id, s.team)) return "WAIT"; // §10.2: he stopped a deal for him
     if (s.answer !== "SHOP") {
       const request = memory.requests?.[id];
       const team = teams.get(s.team)!;
@@ -496,15 +521,17 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
       const p = players.get(id)!;
       s.weeks += 1;
       if (s.stance === "HOLDOUT" && s.tagged !== true) s.fines += DAYS_PER_WEEK * campFinePerDay(season, s.rookieDeal === true);
-      if (extended(id, s)) { answered(id, s, "EXTEND"); end(id, s, "DEAL"); continue; }
-      answered(id, s, shopsOrWaits(id, s));
+      const whose = whoseTalks(id, s);
+      if (extended(id, s)) { answered(id, s, "EXTEND", whose); end(id, s, "DEAL"); continue; }
+      answered(id, s, shopsOrWaits(id, s, whose), whose);
       if (last && s.stance === "HOLD_IN") { end(id, s, "FIRST_GAME"); continue; }
       const deal = book?.deal.get(id);
       const bonusTaken = () => (s.stance === "HOLDOUT" && deal ? Math.round(bonusBackShare(s.weeks * DAYS_PER_WEEK) * yearBonus(deal, season)) : 0);
       if (last) {
         // §4.1: camp's fines stop, and a holdout still away weighs going on into the season.
         const ahead = deal && { weekPay: Math.round(baseIn(deal, season) / rules.weeksPerSeason), bonus: yearBonus(deal, season), pay: Math.max(1, apyOf(deal)), missed: 0 };
-        if (deal === undefined || ahead === undefined || draw(`go-on/${season}/${id}`) >= goOnChance({
+        // (A man suspended since is off the 53 for that, §11: his holdout is over.)
+        if (deal === undefined || ahead === undefined || memory.suspended?.[id] !== undefined || draw(`go-on/${season}/${id}`) >= goOnChance({
           volatility: volatilityOf(p), grievance: grievanceOf(p, deal, book!, season, worths().worth(p)),
           costShare: seasonCostShare(ahead, SEASON_HOLDOUT.goOn.weeks, campDays), leverage: s.leverage ?? 1, tagged: s.tagged === true,
         })) { end(id, s, "GAVE_IN", bonusTaken()); continue; }
@@ -527,8 +554,9 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
       s.season.missed += 1;
       // Nothing is left to settle once the season's last week is over, or, for a tagged man, once he may no longer play in it.
       if (played >= phaseWeeks("REGULAR_SEASON", rules) || (s.tagged === true && played > SEASON_HOLDOUT.tagWeek)) continue;
-      if (extended(id, s)) { answered(id, s, "EXTEND"); end(id, s, "DEAL"); continue; }
-      answered(id, s, shopsOrWaits(id, s));
+      const whose = whoseTalks(id, s);
+      if (extended(id, s)) { answered(id, s, "EXTEND", whose); end(id, s, "DEAL"); continue; }
+      answered(id, s, shopsOrWaits(id, s, whose), whose);
       const costShare = s.tagged === true ? 0 : seasonCostShare(s.season, s.season.missed, campDays);
       if (draw(`season-give-in/${season}/${id}/${played}`) < seasonGiveInChance({ costShare, missed: s.season.missed })) end(id, s, "GAVE_IN", seasonBonus(s.season));
     }
@@ -567,6 +595,8 @@ function stanceDay(people: LeaguePeople, ctx: DayStepContext, market: boolean): 
         if (!isTagDeal(deal) && !deal.years.some((y) => y.season < season && y.voidYear !== true)) continue;
         // A man out hurt reports to rehabilitate (CHOSEN: a stance risks the pay his injury protects).
         if (p.condition.injury !== undefined && !p.condition.injury.playable) continue;
+        // Nor does a man with games to sit out from the first week (§11; CHOSEN): he has nothing to hold back.
+        if (memory.suspended?.[id] !== undefined) continue;
         const worth = worthOf(p);
         const grievance = grievanceOf(p, deal, book, season, worth);
         if (grievance <= 0) continue;

@@ -579,3 +579,106 @@ export const LEAGUE_CHARACTER = {
   /** Grade points off a man of another team, or of none, who is off a GM's list, so nothing his team does wants him. */
   off: 100,
 } as const;
+
+/**
+ * ADR-105 §10.1 (build step 7): players against an assistant, and coordinators let go in season
+ * (`personalitySteps({ complaints: true })`, `complaints.ts`). `tells` is COUNTED. `behind`, `answer.left` and `unasked` are
+ * FITTED to the real count: 2.3 coordinators a season let go by their head coaches in 2013-25, seven in ten of them on
+ * offense, half by week 10 (ADR-105 §19). Every other number is CHOSEN.
+ */
+export const COMPLAINT = {
+  /** A unit has rejected its coordinator once its acceptance of him sits at `line` or below for `weeks` weekly readings in a row. */
+  line: -12,
+  weeks: 3,
+  /**
+   * How many games a unit's points a game must cover before half of its gap to the league is its own. COUNTED: nfldata's games,
+   * regular seasons 2013-25, 416 team-seasons: 7 for the points a team scores, 18 for the points it allows.
+   */
+  tells: { OC: 7, DC: 18 },
+  /** It plays below its men: as far as its games can tell, its place in the league by points is this much worse than theirs (0.2 is six places of 32). */
+  behind: 0.2,
+  /** A leader (reach `ROOM.leader` or more) who has soured: his own mood below this. */
+  leader: 0,
+  /** With a case, the chance a week that each such leader goes. */
+  go: 0.25,
+  /** After an answer they do not go again for this many weeks. */
+  again: 4,
+  /**
+   * The head coach's answer, in log-odds, as `giveUpChance` reads it: `base`, `asked` more when his players ask, `heat` for a
+   * head coach sure to be fired, `edge` off for the hardest man, `short` for a whole league's places, `worth` off for each
+   * 10 points the man is better at the job than his stand-in, `left` from none to all of the season still to come. `trust`:
+   * how much more that read of the man counts with the best judge of people (and less with the worst, who goes by the record,
+   * his own seat and what his players say). `share`: his error on the man, of an interviewer's; `stranger`: the seat's score
+   * with no assistant to take over.
+   */
+  answer: { base: -2, asked: 1, heat: 2, edge: 1, short: 4, worth: 1, trust: 1, left: 3, share: 0.5, stranger: 45 },
+  /** Nobody asking: only a unit this far below its men, at `scale` of the same chance a week. */
+  unasked: { short: 0.25, scale: 0.15 },
+  /** What the answer does to the mood of each man who went: `heard` when the coordinator goes, `unheard` when he is backed. */
+  heard: 5,
+  unheard: -8,
+} as const;
+
+/**
+ * ADR-105 §11 (its build step 10): off-field marks. COUNTED: nflverse's weekly rosters, 2020 to 2025 (men with a team who
+ * missed regular-season games), each man's reason REPORTED from news reports. The rest CHOSEN.
+ */
+export const OFF_FIELD = {
+  /** Each man's hidden risk, rolled once on his own stream, whoever he is (Q2 a, Q4 b): mean and spread, 1 to 99. */
+  risk: { mean: 40, sd: 18 },
+  /**
+   * How much a point of it matters, in the log of his rate. Read off the men suspended twice: a man once suspended was
+   * suspended again about eight times as often as the rest (3 times in his next 106 seasons, so a rough number).
+   */
+  perPoint: 0.08,
+  /** Marks a season for every 1,000 men with a team, a typical man's risk averaged over the league's. */
+  rate: {
+    /** Arrests and citations: about 38 a year in the league since 2015 (REPORTED, a newspaper's count to 2018), fewer lately: 30. */
+    LEGAL_TROUBLE: 12.5,
+    /** The league's two drug policies, drink-driving aside (that is trouble with the law): 5.8 men a season. */
+    DRUG_POLICY: 2.4,
+    /** One a season (12 men in 2018 to 2025, ten of them in one spring). */
+    GAMBLING: 0.4,
+  },
+  /** A drug-policy mark's age: the rate rises by this much of its log a year around `age` (1.1, 1.9 and 3.4 of 1,000 men under 25, 25 to 28, 29 or older). */
+  drugAge: { perYear: 0.145, age: 27, from: 21, to: 34 },
+  /** How grave a matter with the law is, 0 to 1, evenly spread: the league suspends for the gravest (4.5 of the 30 a season). */
+  suspendedFrom: 0.85,
+  /** The weeks before the league rules on it. */
+  ruling: [4, 30] as const,
+  /** Games by kind: cumulative shares (COUNTED: 27 matters with the law, 35 drug-policy ones). */
+  games: {
+    LEGAL_TROUBLE: [[1, 0.11], [2, 0.22], [3, 0.63], [4, 0.7], [5, 0.78], [6, 0.93], [8, 0.97], [11, 1]],
+    DRUG_POLICY: [[2, 0.28], [4, 0.4], [6, 1]],
+    /** 0 stands for "indefinitely": a whole season's games (4 of the 6). */
+    GAMBLING: [[4, 0.33], [0, 1]],
+    /** His own team's (COUNTED: six of 1 game, three of 3). */
+    TEAM_CONDUCT: [[1, 0.67], [3, 1]],
+  } as const,
+  /** A second drug-policy suspension is a season's games (REPORTED: the policy on performance drugs since 2020). */
+  secondDrug: 17,
+  /** How grave the public and the other teams hold each kind to be, 0 to 1; trouble with the law is as grave as it is. */
+  grave: { DRUG_POLICY: 0.35, GAMBLING: 0.6, TEAM_CONDUCT: 0.25 },
+  /**
+   * His GM's answer to trouble with the law, the day it comes out: the log-odds he lets him go. More the graver it is, for
+   * each mark before it and the likelier he reads the next one to be (`risk`, each 50 points past the typical man); less for a
+   * man he needs (`importance`, 0 to 1) and the more he tolerates (-1 to 1).
+   */
+  answer: { base: -2.6, grave: 3, before: 0.5, risk: 1.5, importance: 3, tolerance: 1.2 },
+  /**
+   * How a team reads a man's risk: as the draft's teams read a prospect's character (the typical man, the league's word and
+   * its own scouts', `LEAGUE_CHARACTER`), and by each mark he has, which says he is at `from` and `grave` more for its
+   * gravity, with an error of `sd` that grows by `fades` of itself a season. Its own man it knows twice as well (`own`).
+   */
+  read: { from: 50, grave: 40, sd: 14, fades: 0.25, own: 0.5 },
+  /** With the GMs' tolerances outside the draft: the middle GM's line for it, about the league's 97th percentile, as `CHARACTER.lines`. */
+  line: 74,
+  /**
+   * His own team suspends him: each week of the regular season, a man whose mood sits below `line`. More for each 100
+   * points below it and each 50 of volatility past the middle, and once the season is lost (COUNTED: eight of the nine real
+   * ones came in week 13 or later).
+   */
+  conduct: { line: -30, base: -10, mood: 3, volatility: 1, lost: 1.5 },
+  /** What it does to his mood: his team stands by him, lets him go, or suspends him itself. */
+  mood: { stoodBy: 6, letGo: -10, suspended: -6 },
+} as const;

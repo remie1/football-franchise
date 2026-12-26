@@ -27,7 +27,8 @@ const PRE_A2_SHA256 = "5f3da43b0650dc83aaf2dc240952b99fbbe9124eb89f6db78abe95673
 const sha256 = (t: string) => createHash("sha256").update(t).digest("hex");
 const players = file.league.players;
 const prov = file.league.provenance as unknown as { seed: string; ratings: Record<string, { talent: number }> };
-const ACTIVE = Object.values(ATTRIBUTE_REGISTRY_V1.attributes).filter((a) => a.status === "active").map((a) => String(a.id));
+/** Every active rating but ADR-105 §11's hidden off-field risk: no file holds one, so no real man's record can have given it. */
+const ACTIVE = Object.values(ATTRIBUTE_REGISTRY_V1.attributes).filter((a) => a.status === "active").map((a) => String(a.id)).filter((id) => id !== "offFieldRisk");
 
 describe("the committed league file's Pocket Feel (ADR-089 P19, A2)", () => {
   it("is on all 2528 men, an integer 0 to 99, just after discipline (then ADR-102's three), and every man carries every active rating", () => {

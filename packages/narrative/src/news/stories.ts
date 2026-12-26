@@ -5,7 +5,7 @@
  * league happens to score, so a rout today fires too often and will read right once scoring is
  * tuned. None of them is derived from the sim's numbers.
  */
-import type { GameId, TeamId } from "@ff/contracts";
+import type { GameId, PlayerId, TeamId } from "@ff/contracts";
 import type { Facts } from "./words.js";
 
 export type Importance = 1 | 2 | 3 | 4 | 5;
@@ -16,6 +16,8 @@ export interface Candidate {
   readonly importance: Importance;
   readonly teams: readonly TeamId[];
   readonly games: readonly GameId[];
+  /** The players it names or is about (ADR-100 step 3). Absent: none. */
+  readonly players?: readonly PlayerId[];
   readonly facts: Facts;
   /** A variant of the kind with lines of its own ("SHOWDOWN.tied"). */
   readonly flavor?: string;
@@ -47,6 +49,12 @@ export const LINES = {
   showdownFromWeek: 8,
   /** A showdown's leader is at least .500: two winless teams sharing first is not a showdown. */
   showdownMinShare: 0.5,
+  /** ADR-111: beating a team that had not lost is the hometown's story from this many of its wins. */
+  unbeaten: 4,
+  /** ADR-111: a first win is the hometown's story after this many losses. */
+  firstWinLosses: 2,
+  /** ADR-111: the hometown's own streaks and skids are news from this long, going on or ending. */
+  run: 3,
 } as const;
 
 /**
@@ -79,6 +87,14 @@ const PLAYOFF = [
   "winner", "loser", "winnerCity", "loserCity", "score", "margin", "deficit", "round", "conference",
   "winnerSeed", "loserSeed",
 ] as const;
+const LOCAL = ["team", "teamCity", "opponent", "score", "margin", "record"] as const;
+const LOCAL_GAME = [...LOCAL, "deficit", "count", "countWord", "nth"] as const;
+const LOCAL_PLAYOFFS = [...LOCAL, "round", "conference", "seed"] as const;
+
+/** ADR-100 step 3: a player in the news, with his team. */
+const PLAYER = [...ONE_TEAM, "player", "lastName", "position", "age"] as const;
+const MOVED = ["newTeam", "newCity"] as const;
+const RIVAL = ["other", "otherLast"] as const;
 
 /** The facts each story kind provides; its headlines may use these placeholders and no others. */
 export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
@@ -122,4 +138,33 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   END_OF_AN_ERA: [...ONE_TEAM, "count"],
   // ADR-102 step 3: the locker room, read from the weekly room reading (one headline at each change of stage or ending).
   LOCKER_ROOM: ONE_TEAM,
+  // ADR-111: the hometown's lead, told from its side, and its place in the playoff field. A flavor
+  // has only the facts its game has: a deficit after a comeback, a count with a streak or skid.
+  LOCAL_WIN: LOCAL_GAME, LOCAL_LOSS: LOCAL_GAME,
+  LOCAL_TIE: ["team", "teamCity", "opponent", "score", "record"],
+  LOCAL_PLAYOFF_WIN: [...LOCAL_PLAYOFFS, "deficit"],
+  LOCAL_CONFERENCE_WIN: LOCAL_PLAYOFFS, LOCAL_CHAMPIONS: LOCAL_PLAYOFFS,
+  LOCAL_PLAYOFF_LOSS: LOCAL_PLAYOFFS, LOCAL_CHAMPIONSHIP_LOSS: LOCAL_PLAYOFFS,
+  LOCAL_FIELD: ["team", "teamCity", "record", "conference", "seed"],
+  // ADR-100 step 3: the players' storylines. A flavor whose story has no such fact may not use it (tested by telling each one).
+  REVENGE_GAME: [...PLAYER, "opponent", "opponentCity", "opponentRecord"],
+  COMEBACK_TRAIL: [...PLAYER, ...RIVAL, "count", "countWord"],
+  CONTRACT_YEAR: [...PLAYER, ...RIVAL, ...MOVED, "count", "countWord"],
+  LAST_RIDE: [...PLAYER, ...RIVAL, ...MOVED, "count", "countWord"],
+  POSITION_BATTLE: [...PLAYER, ...RIVAL],
+  BUST_OR_STEAL: [...PLAYER, ...RIVAL, ...MOVED],
+  HIS_GUYS: [...PLAYER, ...RIVAL, ...MOVED, "count", "countWord"],
+  // The draft: a prospect who fell (`pick`: where he went; `top`: "projected in the top 25"; the opponent: the user's team, when it passed), and a veteran's heir.
+  DRAFT_FALL: [...PLAYER, "opponent", "opponentCity", "opponentRecord", "pick", "top"],
+  SUCCESSOR: [...PLAYER, ...RIVAL],
+  // The players who act on their moods (ADR-105), once it is out.
+  CAMP_HOLDOUT: [...PLAYER, ...MOVED, "fines"],
+  TRADE_DEMAND: [...PLAYER, ...RIVAL, ...MOVED],
+  REHAB_RIFT: [...PLAYER, ...MOVED],
+  RETIREMENT_WATCH: [...PLAYER, ...MOVED],
+  // Trouble off the field (ADR-105 B5), in words as vague as the events.
+  OFF_FIELD: [...PLAYER, ...MOVED, "games"],
+  // Who runs a team (ADR-105 B3 and B4): a unit against its coordinator, by job, and a president who steps in.
+  PLAYERS_VS_ASSISTANT: [...ONE_TEAM, "job", "unit", "since"],
+  THE_BOSS: [...PLAYER, ...MOVED],
 };

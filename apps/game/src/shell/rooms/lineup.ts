@@ -22,6 +22,18 @@ export const jobsOf = (depth: DepthChartView, player: PlayerId): LineupSpot[] =>
 export const orderAt = (depth: DepthChartView | undefined, position: Position): PositionOrder | undefined =>
   depth?.orders?.find((o) => o.position === position);
 
+/**
+ * What a coordinator makes of a man at a position; `other` as `coachSays` takes it. Nothing without orders, of a man
+ * they do not hold, or while the coordinator's job is open.
+ */
+export function wordOn(depth: DepthChartView | undefined, position: Position, player: PlayerId): { coach: string; says: CoachWord; other: boolean } | undefined {
+  const order = orderAt(depth, position);
+  if (order?.coach === undefined) return undefined;
+  const inLine = order.men.find((m) => m.player === player);
+  const man = inLine ?? order.others.find((m) => m.player === player);
+  return man && { coach: order.coach.name, says: man.says, other: inLine === undefined && order.men.length > 0 };
+}
+
 /** The job where one of your orders has him starting; nothing when your staff put him where he is, or he has none. */
 export function yourJob(depth: DepthChartView, player: PlayerId): Position | undefined {
   const spot = jobsOf(depth, player).find((l) => l.yours === true)?.spot;

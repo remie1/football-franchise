@@ -42,7 +42,7 @@ export {
   FORMER_PLAYERS, enterFormerPlayers, fromPlayer, retireeGoes, scoutsReady, standInRetirees, type Retiree,
 } from "./staff/formerPlayers.js";
 // ADR-094 Q13 a: midseason firings, an interim finishing the year.
-export { MIDSEASON, runMidseasonWeek, type MidseasonInput, type MidseasonResult } from "./staff/midseason.js";
+export { MIDSEASON, fireCoordinators, interimFor, interimNow, runMidseasonWeek, type CoordinatorFiringInput, type MidseasonInput, type MidseasonResult } from "./staff/midseason.js";
 export {
   PRESIDENT, PRESIDENT_STREAM, PRESIDENT_TRAITS, drawPresidentTraits, holdPresidentTraits, holdPresidentTraitsIn, holdPresidentTraitsWorld,
   holdsPresidentTraits, patienceScale, patient, roomsOf, voiced, type PresidentInput, type PresidentTrait,
@@ -123,8 +123,8 @@ export {
 export { signRookie, signSquad, signFuture, signStreetVeteran, release, retire, claimedDeal, liveContract, flatCap, type CapForSeason } from "./draft/money.js";
 export {
   apyOf, newPayOf, marketCurves, percentileOf, pointPrice, quantile, ageFactor, ageFactorAt, legacyRuleAge, termFor, termAt, REAL_STRUCTURE, realStructure, valuePlayer, veteranContract, guaranteedShare, firstYearShareFor, REAL_FIRST_YEAR,
-  REAL_TERM_VETERAN,
-  type MarketCurve, type MarketCurves, type PriceList, type TermTable, type Valuation, type ValueAhead, type VeteranDeal,
+  REAL_TERM_VETERAN, REAL_TERM_MIX_VETERAN, termDrawn,
+  type MarketCurve, type MarketCurves, type PriceList, type TermMix, type TermTable, type Valuation, type ValueAhead, type VeteranDeal,
 } from "./cap/value.js";
 export { TYPICAL_PAY_2026 } from "./cap/typicalPay2026.js";
 // ADR-085 step 13: teams judge a man ahead, through their GMs' eyes.
@@ -295,11 +295,11 @@ export { MOOD_STEP_PREFIX, moodSteps, seatedMen, subjectKey, type MoodStepsConfi
 // ADR-102 step 3: the players' weekly mood, the locker room and the coaches' acceptance.
 export { STAGE_AGES, STAGE_WEIGHTS, careerStage, stageWeight, type CareerStage } from "./personality/stage.js";
 export {
-  ACCEPTANCE, CAMP_STANCE, EDGE, EDGE_STREAM, LEAGUE_CHARACTER, OFFSEASON_MOOD, REHAB, RETIREMENT_WATCH, ROOM, SEASON_HOLDOUT, SIGNING, TRADE_REQUEST, WEEKLY_MOOD,
+  ACCEPTANCE, CAMP_STANCE, COMPLAINT, EDGE, EDGE_STREAM, LEAGUE_CHARACTER, OFF_FIELD, OFFSEASON_MOOD, REHAB, RETIREMENT_WATCH, ROOM, SEASON_HOLDOUT, SIGNING, TRADE_REQUEST, WEEKLY_MOOD,
 } from "./personality/rates.js";
 export {
-  emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type PersonalityMemory, type PublicStance, type RehabMemory, type RequestMemory, type RiftMemory,
-  type StanceMemory, type WatchMemory,
+  emptyPersonalityMemory, type AcceptanceSeat, type GrudgeMemory, type OffFieldMark, type PersonalityMemory, type PublicStance, type RehabMemory,
+  type RequestMemory, type RiftMemory, type StanceMemory, type SuspensionMemory, type UnitMemory, type WatchMemory,
 } from "./personality/memory.js";
 export {
   coachingStyleScore, damperOf, injurySour, loyaltyScore, moneyScore, moodMove, playingTimeScore, roleClarityScore, roomScore,
@@ -312,7 +312,7 @@ export {
   holdoutChance, isCampsLastDay, isReportingDay, isTagDeal, offChartForStances, seasonAsk, seasonBonusBackShare, seasonGiveInChance,
   raiseOffered, raiseWanted, signedShare, stakeOf, stanceLimit, stanceShopChance, stanceStep, tableChance, tableReader, yearBonus, type StanceStepConfig,
 } from "./personality/stances.js";
-export { didNotReport, gamesNotReported, hasNotReported, placeDidNotReport, reportedMen, returnDidNotReport } from "./personality/didNotReport.js";
+export { didNotReport, gamesNotReported, hasNotReported, placeDidNotReport, reportedMen, returnDidNotReport, suspendedMen } from "./personality/didNotReport.js";
 // ADR-105 step 3: trade requests.
 export {
   REQUEST_STREAM, causeOf, isRequestMoment, isTalkable, onTheBlock, promisedPlayingTime, publicChance, requestChance, requestMoments,
@@ -329,11 +329,28 @@ export {
   WATCH_DAY, WATCH_STREAM, answerTalkChance, restShare, stopLean, stopPushes, talkStays, watchCause, watchChance, watchStep, type WatchStepConfig,
 } from "./personality/watch.js";
 export { leavingShare, plansForExit, watchOf } from "./personality/leaving.js";
+// ADR-105 step 7: players against an assistant, and coordinators let go in season.
+export {
+  COMPLAINT_STREAM, complaintStep, giveUpChance, goChance, hasCase, keepUnit, shortfall, unitPlay, workRead,
+  type ComplaintStepConfig, type UnitPlay, type UnitReading, type UnitSeat,
+} from "./personality/complaints.js";
+// ADR-105 step 8: the president's hand.
+export {
+  PRESIDENT_HAND, PRESIDENT_HAND_STREAM, fancied, handReach, hasTheTalks, interimCandidates, interimLiking, interimOfHis, keepHim, notForTrade,
+  playedForReader, wantsAName, worthToHim, type MarketMen, type PlayedFor,
+} from "./staff/hand.js";
+export { handStep } from "./staff/handStep.js";
 // ADR-105 step 6: what each team is to a man who weighs its offer, and the GMs' tolerances outside the draft.
 export {
   coStarScore, competitionScore, lastExits, offerReader, orgCompetenceScore, pastSeasons, reunionScore, sharedPast, spitePull,
   type CoachedAt, type LastExit, type OfferFacts, type OfferPeople, type OfferReader, type PastSeasons,
 } from "./personality/offers.js";
+// ADR-105 step 10: off-field marks and suspensions.
+export {
+  OFF_FIELD_STREAM, OFF_FIELD_TOLERANCE_KEY, conductChance, gamesFor, gamesForGrave, gamesServed, graveOf, holdOffFieldTolerances, isSuspended,
+  letGoChance, markChance, marksOf, offFieldTolerance, publicImage, readRisk, rollRisk, servingMen,
+} from "./personality/offField.js";
+export { offFieldStep } from "./personality/offFieldStep.js";
 export { characterStep, leagueCharacter, publicStancesAfter, type LeagueCharacter, type LeagueCharacterInput } from "./personality/character.js";
 export {
   CHARACTER, CHARACTER_KINDS, CHARACTER_TRAITS, KIND_TRAITS, PRIOR, TOLERANCE_KEYS, TOLERANCE_STREAM,

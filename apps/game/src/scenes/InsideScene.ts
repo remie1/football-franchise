@@ -1,18 +1,60 @@
 /**
- * A room of the Building that you walk into. One scene serves all of them, one room at a time: the next is
- * made ready while the one before still shows, and then takes its place.
+ * A room that you walk into, in the Building or on the street. One scene serves all of a place's rooms, one
+ * at a time: the next is made ready while the one before still shows, and then takes its place.
  *
  * A room is its picture by day and at night, a map of how near every point of it is, and whatever it has
- * of: a thing on its wall, steam, a lamp, rain on its glass, water (building.ts). The team's color and
- * signs are painted on the pictures on their way to the graphics card. It knows nothing of the game.
+ * of: a thing on its wall, steam, a lamp, rain on its glass, water. What is painted on the pictures on their
+ * way to the graphics card (the team's color and signs) is for the place to say. It knows nothing of the game.
  */
-import { roomDress, type Hour, type Inside, type RoomSpec, type Wear } from "./building.js";
 import { DressedScene } from "./dressed.js";
 import { compile, type Program } from "./gl.js";
 import { INSIDE_FRAGMENT } from "./insideShaders.js";
+import type { Dress } from "./paint.js";
 import { Fader, type Plate } from "./plates.js";
-import { clamp, homography, smooth, type Framing, type Matrix, type Point, type Quad, type SceneOptions, type Shot } from "./Scene.js";
+import { clamp, homography, smooth, type Box, type Framing, type Matrix, type Point, type Quad, type SceneOptions, type Shot } from "./Scene.js";
 import { ROOM_VERTEX } from "./shaders.js";
+
+export type Hour = "day" | "night";
+
+export interface RoomSpec<Out extends string = string> {
+  day: string;
+  /** Absent: the day's picture serves at night too. */
+  night?: string;
+  maps: string;
+  /** A finer map than the one in `maps`: the water in green, the glass the rain runs on in blue. */
+  mask?: string;
+  /** Where to stand, so that a sheet of paper on the right covers the room's quiet side. */
+  view: { at: Point; zoom: number };
+  /** Where the way out leads. */
+  out: Out;
+  /** How far things move against each other when the camera sways. */
+  reach: number;
+  /**
+   * What is on its wall. A board is white where it is bare, so what is put on it multiplies the picture.
+   * Something pinned up is clear where there is nothing, and lit by the room, `light` times as much as the wall under it.
+   * A screen shines by itself, as strongly as its `light`, and what is on it lights the room around it. Its
+   * `glass` is the outline of its tube in the picture, which clips what is put on it.
+   */
+  wall: { as: "board"; corners: Quad } | { as: "pinned"; corners: Quad; light: number } | { as: "screen"; corners: Quad; light: number; glass?: readonly Point[] };
+  /** Where steam rises (the middle of its foot, how wide, how high), and how much of it. */
+  steam?: readonly { at: Box; much: number }[];
+  /** A lamp that flickers a little: its middle, how far it reaches, how strongly. */
+  lamp?: Box;
+  /** Glass with the rain running on it. */
+  window?: Quad;
+  /** How lively the water is. */
+  water?: number;
+  beam?: Box;
+}
+
+/** The outline of a screen's glass, as parts of what is put on the screen: (0, 0) is its top left corner. */
+export function onGlass(corners: Quad, glass: readonly Point[]): Point[] {
+  const m = homography(corners, SQUARE);
+  return glass.map(([x, y]) => {
+    const [u, v, w] = m.map((r) => r[0]! * x + r[1]! * y + r[2]!) as [number, number, number];
+    return [u / w, v / w];
+  });
+}
 
 export interface RoomLook {
   night: boolean;
@@ -28,8 +70,8 @@ interface RoomPlate extends Plate {
   wide: number;
 }
 /** Everything that belongs to one room. */
-interface Loaded {
-  id: Inside;
+interface Loaded<Id> {
+  id: Id;
   spec: RoomSpec;
   lights: Fader<Hour, RoomPlate>;
   near: WebGLTexture;
@@ -39,26 +81,27 @@ interface Loaded {
   worn: number;
 }
 /** The room that is being made ready. */
-interface Coming {
-  id: Inside;
+interface Coming<Id> {
+  id: Id;
   made: Promise<void>;
-  got: Loaded | null;
+  got: Loaded<Id> | null;
   dropped: boolean;
 }
 
-export class InsideScene extends DressedScene {
+export class InsideScene<Id extends string = string> extends DressedScene {
   private readonly program: Program;
   private readonly board: WebGLTexture;
   private readonly pinned: WebGLTexture;
   private readonly sharp: EXT_texture_filter_anisotropic | null;
-  private loaded: Loaded | null = null;
-  private coming: Coming | null = null;
-  private wearing: Wear = { numbers: [] };
+  private loaded: Loaded<Id> | null = null;
+  private coming: Coming<Id> | null = null;
+  /** What a screen's picture is cut to its glass on. */
+  private glazed: HTMLCanvasElement | null = null;
   private worn = 0;
   private told: RoomLook = { night: false, rain: false };
 
-  /** Throws when the browser has no WebGL 2. */
-  constructor(canvas: HTMLCanvasElement, options: SceneOptions = {}) {
+  /** `dressing` says what is painted on a room's picture. Throws when the browser has no WebGL 2. */
+  constructor(canvas: HTMLCanvasElement, options: SceneOptions, private readonly dressing: (id: Id) => Dress | undefined) {
     super(canvas, options);
     const { gl } = this;
     this.program = compile(gl, ROOM_VERTEX, INSIDE_FRAGMENT);
@@ -69,21 +112,21 @@ export class InsideScene extends DressedScene {
   }
 
   /** The room that is showing. */
-  get room(): Inside | null {
+  get room(): Id | null {
     return this.loaded?.id ?? null;
   }
 
   // ---- loading ----
 
   /** Make a room ready, in the light it is to have. Nothing changes on the screen until `take`. */
-  prepare(id: Inside, spec: RoomSpec, heard?: (bytes: number) => void): Promise<void> {
+  prepare(id: Id, spec: RoomSpec, heard?: (bytes: number) => void): Promise<void> {
     if (this.loaded?.id === id) {
       this.forget();
-      return this.loaded.lights.show(this.hour(), true);
+      return this.loaded.lights.show(this.hour(spec), true);
     }
     if (this.coming?.id === id) return this.coming.made;
     this.forget();
-    const coming: Coming = { id, made: Promise.resolve(), got: null, dropped: false };
+    const coming: Coming<Id> = { id, made: Promise.resolve(), got: null, dropped: false };
     coming.made = this.fetch(id, spec, heard).then(
       (got) => {
         if (coming.dropped || this.gone) this.drop(got);
@@ -119,27 +162,27 @@ export class InsideScene extends DressedScene {
     this.settle();
     this.push(null, true);
     // The hour or the team may have changed on the way.
-    void got.lights.show(this.hour(), true).catch((why: unknown) => console.warn("The room keeps its old light.", why));
+    void got.lights.show(this.hour(got.spec), true).catch((why: unknown) => console.warn("The room keeps its old light.", why));
     if (got.worn !== this.worn) void this.renew(true);
     return true;
   }
 
   /** `prepare` and `take` in one. */
-  async load(id: Inside, spec: RoomSpec, heard?: (bytes: number) => void): Promise<void> {
+  async load(id: Id, spec: RoomSpec, heard?: (bytes: number) => void): Promise<void> {
     await this.prepare(id, spec, heard);
     if (!this.gone) this.take();
   }
 
-  private async fetch(id: Inside, spec: RoomSpec, heard?: (bytes: number) => void): Promise<Loaded> {
+  private async fetch(id: Id, spec: RoomSpec, heard?: (bytes: number) => void): Promise<Loaded<Id>> {
     const { gl } = this;
     const worn = this.worn;
     const lights = new Fader<Hour, RoomPlate>(async (key) => {
-      const picture = await this.plate(spec[key], heard);
+      const picture = await this.plate(spec[key] ?? spec.day, heard);
       const wide = picture.width;
-      const room = this.made(picture, roomDress(id, this.wearing));
+      const room = this.made(picture, this.dressing(id));
       return { room, wide, free: () => gl.deleteTexture(room) };
     }, this.touch);
-    const [maps, mask] = await Promise.all([this.picture(spec.maps, heard), spec.mask === undefined ? undefined : this.picture(spec.mask, heard), lights.show(this.hour(), true)])
+    const [maps, mask] = await Promise.all([this.picture(spec.maps, heard), spec.mask === undefined ? undefined : this.picture(spec.mask, heard), lights.show(this.hour(spec), true)])
       .catch((why: unknown) => { lights.free(); throw why; });
     const read = this.readMaps(maps);
     return {
@@ -149,7 +192,7 @@ export class InsideScene extends DressedScene {
       depth: { of: read.depth, w: read.w, h: read.h },
     };
   }
-  private drop(room: Loaded): void {
+  private drop(room: Loaded<Id>): void {
     room.lights.free();
     this.gl.deleteTexture(room.near);
     if (room.glass !== null) this.gl.deleteTexture(room.glass);
@@ -157,23 +200,24 @@ export class InsideScene extends DressedScene {
 
   // ---- what it is told ----
 
-  private hour(): Hour {
-    return this.told.night ? "night" : "day";
+  /** The light a room is to have: a room without a night picture keeps its day's. */
+  private hour(spec: RoomSpec): Hour {
+    return this.told.night && spec.night !== undefined ? "night" : "day";
   }
 
   /** The hour and the weather; the room eases to them, or with `cut` is there at once. */
   set(look: RoomLook, cut = false): void {
     this.told = look;
     this.weather(look.night, look.rain, cut);
-    void this.loaded?.lights.show(this.hour(), cut || this.still).catch((why: unknown) => console.warn("The room keeps its old light.", why));
+    const spec = this.loaded?.spec;
+    if (spec !== undefined) void this.loaded?.lights.show(this.hour(spec), cut || this.still).catch((why: unknown) => console.warn("The room keeps its old light.", why));
   }
 
-  /** Put the team's color and signs on the rooms; the pictures are made again and fade across. */
-  async wear(wear: Wear, cut = false): Promise<void> {
-    this.wearing = wear;
+  /** The rooms are dressed otherwise now: the pictures are made again and fade across. `arts` are the signs still in use. */
+  async redress(cut: boolean, arts: readonly HTMLCanvasElement[] = []): Promise<void> {
     this.worn++;
     await this.renew(cut || this.still);
-    this.painter.keep([wear.logo, ...wear.numbers].filter((a) => a !== undefined));
+    this.painter.keep(arts);
   }
   private async renew(cut: boolean): Promise<void> {
     const loaded = this.loaded;
@@ -189,10 +233,31 @@ export class InsideScene extends DressedScene {
     if (canvas === null) { this.bare(); return; }
     const { gl } = this;
     const pinned = wall.as !== "board";
+    const shown = wall.as === "screen" && wall.glass !== undefined ? this.behindGlass(canvas, onGlass(wall.corners, wall.glass)) : canvas;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pinned);
-    this.fill(pinned ? this.pinned : this.board, canvas);
+    this.fill(pinned ? this.pinned : this.board, shown);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     if (this.sharp !== null) gl.texParameteri(gl.TEXTURE_2D, this.sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  }
+  /** An old set's glass is round at the corners, and dark toward its edge. */
+  private behindGlass(canvas: HTMLCanvasElement, outline: readonly Point[]): HTMLCanvasElement {
+    const out = (this.glazed ??= document.createElement("canvas"));
+    const { width: wide, height: high } = canvas;
+    if (out.width !== wide || out.height !== high) { out.width = wide; out.height = high; }
+    const c = out.getContext("2d")!;
+    c.clearRect(0, 0, wide, high);
+    c.save();
+    c.beginPath();
+    for (const [u, v] of outline) c.lineTo(u * wide, v * high);
+    c.clip();
+    c.drawImage(canvas, 0, 0);
+    const shade = c.createRadialGradient(wide / 2, high / 2, high * 0.42, wide / 2, high / 2, high * 0.86);
+    shade.addColorStop(0, "rgba(6,9,9,0)");
+    shade.addColorStop(1, "rgba(6,9,9,.72)");
+    c.fillStyle = shade;
+    c.fillRect(0, 0, wide, high);
+    c.restore();
+    return out;
   }
   private bare(): void {
     const { gl } = this;

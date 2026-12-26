@@ -257,6 +257,20 @@ describe("the week's moves on and off the list (ADR-085 step 15 part 2)", () => 
     expect(back(onTheList(week(2), { back: { ovr: 50 } }), week(6))).toEqual([]);
   });
 
+  it("neither activates a man serving a suspension (ADR-105 §11) nor signs or calls one up", () => {
+    const suspended = (people: LeaguePeople, id: string, owes: number): LeaguePeople => ({
+      ...people, playerMemory: { ...emptyMemory(), personality: { ...emptyPersonalityMemory(), suspended: { [id]: { kind: "DRUG_POLICY", by: "LEAGUE", owes, served: 0, from: CUTDOWN } } } },
+    });
+    const back = (people: LeaguePeople) => of(reserveWeek(people, input(week(6))).events, "RESERVE_ACTIVATED");
+    const HIM = `${String(t0.id)}-WR0`;
+    expect(back(suspended(onTheList(week(2)), HIM, 7))).toEqual([]);
+    expect(back(suspended(onTheList(week(2)), HIM, 6))).toHaveLength(1); // his games are served today
+    const short = () => league((team, men) => (team === t0.id ? men.filter((p) => String(p.bio.id) !== HIM) : men), [man("fa-wr-90", "WR", 90, 6), man("fa-wr-70", "WR", 70, 6)]);
+    const signed = (people: LeaguePeople) => of(reserveWeek(people, input(week(3))).events, "CONTRACT_SIGNED").map((e) => String(e.player));
+    expect(signed(short())).toEqual(["fa-wr-90"]);
+    expect(signed(suspended(short(), "fa-wr-90", 8))).toEqual(["fa-wr-70"]);
+  });
+
   it("sends a newer man it lets go through waivers, where a team he makes better by the claim margin takes him", () => {
     // The replacement is two seasons in (63); the other team's weakest receiver is 54.
     const people = onTheList(week(2), { replacement: { ovr: 63, seasons: 2 } });
