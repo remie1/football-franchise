@@ -13,6 +13,56 @@ void main() {
   gl_Position = vec4(p, 0., 1.);
 }`;
 
+/** Noise, a point on a flat thing through its matrix, and whether it is on it. */
+export const NOISE_GLSL = `float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
+vec2 on(mat3 m, vec2 p) { vec3 h = m * vec3(p, 1.); return h.xy / h.z; }
+bool within(vec2 u) { return all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.))); }
+`;
+
+/** The camera of a room: \`uView\`, \`uFocus\`, \`uK\`, \`uRest\`, \`uPic\` and \`uNear\` are the program's own. */
+export const CAMERA_GLSL = `// The point of the picture seen along the line of sight q, for a surface of nearness d.
+vec2 at(vec2 q, float d) { float k = d - uRest; return (q - (uView - uFocus * uK) * k) / (1. + uK * k); }
+float near(vec2 p) { return textureLod(uNear, clamp(p, 0., 1.), 0.).r; }
+
+// Where that line meets the room: walk from near to far, stop at the first surface, then close in on it.
+vec3 meet(vec2 q) {
+  const float HI = .56, LO = .2;
+  float run = length((at(q, HI) - at(q, LO)) * uPic);
+  int n = int(clamp(run / 12., 4., 24.));
+  float st = (HI - LO) / float(n), lo = LO, hi = LO + st;
+  for (int i = 1; i <= n; i++) {
+    float d = HI - st * float(i);
+    if (near(at(q, d)) >= d) { lo = d; hi = d + st; break; }
+  }
+  for (int i = 0; i < 8; i++) { float m = (hi + lo) * .5; if (near(at(q, m)) >= m) lo = m; else hi = m; }
+  return vec3(at(q, lo), lo);
+}
+`;
+
+/** Rain on glass: the streams that run down it and the drops that sit on it, by \`uTime\`. */
+export const RAIN_GLSL = `// Water on a pane a few steps away. xy: how it bends the view. z: how much lighter or darker it makes it. w: how much of it there is.
+vec4 rivers(vec2 u, float n, float seed) {                // thin streams that wander down the glass, with drops running in them
+  float col = floor(u.x * n), r = h1(col + seed), r2 = h1(col * 1.7 + seed + 3.);
+  if (r2 < .42) return vec4(0.);
+  float w = (.07 + .09 * r) / n, path = (col + .5 + .26 * sin(u.y * 4.3 + r * 20.) + .10 * sin(u.y * 12. + r * 50.)) / n;
+  float e = (u.x - path) / w, band = exp(-e * e);
+  float flow = .25 + .75 * smoothstep(.25, .85, n1(u.y * 5. - uTime * (1.1 + 1.8 * r) + r * 40.));
+  vec4 stream = vec4(e * band * flow * .006, 0., band * flow * (.030 - .055 * e), band * flow);
+  float ph = uTime * (.05 + .09 * r2) + r * 7., t = fract(ph), y = 1.3 * (t + .05 * sin(t * 27. + r * 6.) * (1. - t)) - .15;   // a drop hangs, then lets go
+  vec2 d = vec2(e * .62, (u.y - y) / (w * 3.4));
+  float b = exp(-dot(d, d) * 1.3), tail = (1. - smoothstep(0., .34, y - u.y)) * step(u.y, y) * exp(-e * e * 2.);
+  return stream + vec4(d.x * b * .012, d.y * b * .013, b * (.05 + .22 * d.y) + tail * .035, b + tail);
+}
+float specks(vec2 u, float n, float seed) {               // the small drops that gather, sit and dry
+  vec2 g = floor(u * n), f = fract(u * n) - .5;
+  float r = h2(g + seed), life = fract(uTime * (.04 + .05 * h2(g + seed + 4.)) + r), size = .10 + .26 * h2(g + seed + 3.) * h2(g + seed + 5.);
+  vec2 c = (vec2(h2(g + seed + 1.), h2(g + seed + 2.)) - .5) * .5, e = (f - c) / size;
+  return exp(-dot(e, e) * 1.6) * step(.45, h2(g + seed + 6.)) * smoothstep(0., .1, life) * (1. - smoothstep(.6, 1., life)) * (.08 + .30 * e.y);
+}
+`;
+
 export const ROOM_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -35,31 +85,9 @@ uniform int uCount, uTable;
 uniform vec4 uAt[4], uTilt[4];                            // each thing, far to near: its box; its nearness (x + y*px + z*py, at most w)
 float gSoft;                                              // how small a copy of a picture is enough where things are out of focus
 
-float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
-float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
-vec2 on(mat3 m, vec2 p) { vec3 h = m * vec3(p, 1.); return h.xy / h.z; }
-bool within(vec2 u) { return all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.))); }
-float light(vec3 c) { return dot(c, vec3(.3, .6, .1)); }
+${NOISE_GLSL}float light(vec3 c) { return dot(c, vec3(.3, .6, .1)); }
 
-// The point of the picture seen along the line of sight q, for a surface of nearness d.
-vec2 at(vec2 q, float d) { float k = d - uRest; return (q - (uView - uFocus * uK) * k) / (1. + uK * k); }
-float near(vec2 p) { return textureLod(uNear, clamp(p, 0., 1.), 0.).r; }
-
-// Where that line meets the room: walk from near to far, stop at the first surface, then close in on it.
-vec3 meet(vec2 q) {
-  const float HI = .56, LO = .2;
-  float run = length((at(q, HI) - at(q, LO)) * uPic);
-  int n = int(clamp(run / 12., 4., 24.));
-  float st = (HI - LO) / float(n), lo = LO, hi = LO + st;
-  for (int i = 1; i <= n; i++) {
-    float d = HI - st * float(i);
-    if (near(at(q, d)) >= d) { lo = d; hi = d + st; break; }
-  }
-  for (int i = 0; i < 8; i++) { float m = (hi + lo) * .5; if (near(at(q, m)) >= m) lo = m; else hi = m; }
-  return vec3(at(q, lo), lo);
-}
-
+${CAMERA_GLSL}
 vec3 room(vec2 p, float l) {
   vec3 a = textureLod(uRoomA, p, l).rgb;
   return uRoomMix > 0. ? mix(a, textureLod(uRoomB, p, l).rgb, uRoomMix) : a;
@@ -99,26 +127,7 @@ vec3 outside(vec2 v, float soft) {
   return a;
 }
 
-// Water on a pane a few steps away. xy: how it bends the view. z: how much lighter or darker it makes it. w: how much of it there is.
-vec4 rivers(vec2 u, float n, float seed) {                // thin streams that wander down the glass, with drops running in them
-  float col = floor(u.x * n), r = h1(col + seed), r2 = h1(col * 1.7 + seed + 3.);
-  if (r2 < .42) return vec4(0.);
-  float w = (.07 + .09 * r) / n, path = (col + .5 + .26 * sin(u.y * 4.3 + r * 20.) + .10 * sin(u.y * 12. + r * 50.)) / n;
-  float e = (u.x - path) / w, band = exp(-e * e);
-  float flow = .25 + .75 * smoothstep(.25, .85, n1(u.y * 5. - uTime * (1.1 + 1.8 * r) + r * 40.));
-  vec4 stream = vec4(e * band * flow * .006, 0., band * flow * (.030 - .055 * e), band * flow);
-  float ph = uTime * (.05 + .09 * r2) + r * 7., t = fract(ph), y = 1.3 * (t + .05 * sin(t * 27. + r * 6.) * (1. - t)) - .15;   // a drop hangs, then lets go
-  vec2 d = vec2(e * .62, (u.y - y) / (w * 3.4));
-  float b = exp(-dot(d, d) * 1.3), tail = (1. - smoothstep(0., .34, y - u.y)) * step(u.y, y) * exp(-e * e * 2.);
-  return stream + vec4(d.x * b * .012, d.y * b * .013, b * (.05 + .22 * d.y) + tail * .035, b + tail);
-}
-float specks(vec2 u, float n, float seed) {               // the small drops that gather, sit and dry
-  vec2 g = floor(u * n), f = fract(u * n) - .5;
-  float r = h2(g + seed), life = fract(uTime * (.04 + .05 * h2(g + seed + 4.)) + r), size = .10 + .26 * h2(g + seed + 3.) * h2(g + seed + 5.);
-  vec2 c = (vec2(h2(g + seed + 1.), h2(g + seed + 2.)) - .5) * .5, e = (f - c) / size;
-  return exp(-dot(e, e) * 1.6) * step(.45, h2(g + seed + 6.)) * smoothstep(0., .1, life) * (1. - smoothstep(.6, 1., life)) * (.08 + .30 * e.y);
-}
-float fall(vec2 u, float layer) {                         // rain in the air
+${RAIN_GLSL}float fall(vec2 u, float layer) {                         // rain in the air
   float dens = 40. + 46. * layer, x = u.x * dens * uWinA * .42 + u.y * 3., col = floor(x), sp = 1.5 + h1(col + layer * 17.) * .7;
   float y = fract(u.y * .6 - uTime * sp + h1(col * 3.1 + layer));
   return smoothstep(.80, 1., y) * (1. - smoothstep(.05, .26, abs(fract(x) - .5))) * (.5 - .12 * layer) * step(.35, h1(col * 1.7 + layer * 5.));
