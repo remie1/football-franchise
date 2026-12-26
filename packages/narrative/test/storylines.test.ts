@@ -88,6 +88,59 @@ describe("the head coach's seat", () => {
     expect(stagesOf(turned.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(["whispers", "cooled"]);
   });
 
+  it("ends once the coaching changes are done: a coach who was in real trouble survived, and whispers just die down", () => {
+    const over: FranchiseEvent = { type: "CALENDAR_PHASE_ENTERED", payload: { phase: "OFF_EVAL" } };
+    const change = (t: TeamId): FranchiseEvent[] => [
+      { type: "STAFF_DEPARTED", payload: { staff: H(t), team: t, reason: "FIRED" } }, { type: "STAFF_HIRED", payload: { staff: sid(`NEW-${String(t)}`), team: t, role: "HEAD_COACH" } },
+    ];
+    const told = (out: ReturnType<StoryRoom["close"]>) => [...out.headlines, ...out.more].filter((c) => c.kind === "COACH_HOT_SEAT").map((c) => [c.flavor, String(c.teams[0])]);
+
+    const d = driver(createStoryRoom({ league: LEAGUE, seats: SEATS }));
+    for (let w = 1; w <= 10; w++) d.week(day(w, 7), [], weekOf(w)); // A1, A4, B2 and B4 lose them all
+    // The week the season is over, with its firings and hires, and another with one more: nobody has survived yet.
+    expect(told(d.week(day(1, 7, "OFF_EVAL"), [over, ...change(T.B2!)]))).toEqual([]);
+    expect(told(d.week(day(2, 7, "OFF_EVAL"), change(T.B4!)))).toEqual([]);
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(["whispers", "hot", "brink"]);
+    expect(told(d.week(day(3, 7, "OFF_EVAL"), []))).toEqual([["survived", "A1"], ["survived", "A4"]]);
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(["whispers", "hot", "brink", "survived"]);
+    expect([T.B2!, T.B4!].map((t) => stagesOf(d.changes, "COACH_HOT_SEAT", t).at(-1))).toEqual(["fired", "fired"]);
+
+    const talk = driver(createStoryRoom({ league: LEAGUE, seats: SEATS }));
+    for (let w = 1; w <= 3; w++) talk.week(day(w, 7), [], weekOf(w));
+    talk.week(day(1, 7, "OFF_EVAL"), [over]);
+    expect(told(talk.week(day(2, 7, "OFF_EVAL"), []))).toEqual([]);
+    expect(stagesOf(talk.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(["whispers", "survived"]);
+  });
+
+  it("neither opens nor climbs once the season is over, however angry it gets", () => {
+    const d = driver(createStoryRoom({ league: LEAGUE, seats: SEATS }));
+    for (let w = 1; w <= 5; w++) d.week(day(w, 7), [], weekOf(w));
+    const [seats, stages] = [d.headlines.length, stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)];
+    const furious = [T.A1!, T.A2!].map((t): FranchiseEvent => ({ type: "COURSE_ARGUED", payload: { team: t, season: 2027, week: 18, gm: G(t), coach: H(t), gmStance: "SELL", coachStance: "BUY", heat: "RIFT", outcome: "SELL", byRecord: false } as never }));
+    d.week(day(1, 7, "OFF_EVAL"), [{ type: "CALENDAR_PHASE_ENTERED", payload: { phase: "OFF_EVAL" } }, ...furious]);
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(stages);
+    for (let w = 1; w <= 5; w++) d.week(day(w, 7, "OFF_RESET_FA"), furious);
+    for (let w = 1; w <= 3; w++) d.week(day(w, 7, "TRAINING_CAMP"), furious);
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!).slice(stages.length)).toEqual(["survived"]);
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A2!)).toEqual([]);
+    expect(d.headlines.slice(seats).filter((h) => h.kind === "COACH_HOT_SEAT").map((h) => h.flavor).filter((f) => f !== "survived")).toEqual([]);
+  });
+
+  it("stays quiet about a coach whose team wins, however its last games went", () => {
+    const d = driver(createStoryRoom({ league: LEAGUE, seats: SEATS }));
+    for (let w = 1; w <= 8; w++) d.week(day(w, 7), [], weekOf(w, true));
+    for (let w = 9; w <= 13; w++) d.week(day(w, 7), [], weekOf(w)); // 8-0 to 8-5, a share of .615
+    expect(8 / 13).toBeGreaterThan(COACH_HEAT.safeShare);
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)).toEqual([]);
+    d.week(day(14, 7), [], weekOf(14)); // 8-6: six losses' heat at once
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(["hot"]);
+    d.week(day(15, 7), [], weekOf(15)); // 8-7 is still a winning record: hot at the most
+    expect(d.changes.at(-1)!.payload.storyline.heat).toBeLessThan(STAGE_LINES.COACH_HOT_SEAT[2]!.heat);
+    for (const w of [16, 17]) d.week(day(w, 7), [], weekOf(w)); // 8-8, 8-9
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(["hot", "brink"]);
+    expect(d.headlines.filter((h) => h.flavor === "brink" && h.teams[0] === "A1").map((h) => h.week)).toEqual(["REGULAR_SEASON/16"]);
+  });
+
   it("goes easier on a coach in his first season", () => {
     const veteran = driver(createStoryRoom({ league: LEAGUE, seats: SEATS }));
     const rookie = driver(createStoryRoom({ league: LEAGUE, seats: SEATS }));
@@ -96,6 +149,26 @@ describe("the head coach's seat", () => {
     expect(stagesOf(veteran.changes, "COACH_HOT_SEAT", T.A1!)).toEqual(["whispers"]);
     expect(stagesOf(rookie.changes, "COACH_HOT_SEAT", T.A1!)).toEqual([]);
     expect(COACH_HEAT.honeymoon).toBeLessThan(1);
+  });
+});
+
+describe("a coach who takes over during a season (step 3)", () => {
+  it("is no new coach in doubt, and his seat is not hot, until the season after", () => {
+    const d = driver(createStoryRoom({ league: LEAGUE, seats: SEATS }));
+    const change = (at: CalendarStamp, out: string) => d.week(at, [
+      { type: "STAFF_DEPARTED", payload: { staff: H(T.A1!), team: T.A1!, reason: "FIRED" } },
+      { type: "STAFF_HIRED", payload: { staff: sid(out), team: T.A1!, role: "HEAD_COACH" } },
+    ]);
+    change(day(2, 2), "INTERIM");
+    // A1 loses every game, by enough to put any coach on the hot seat.
+    for (let w = 2; w <= 17; w++) d.week(day(w, 7), [], weekOf(w));
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!)).toEqual([]);
+    expect(stagesOf(d.changes, "FIRST_YEAR_COACH", T.A1!)).toEqual(["new"]);
+    expect(d.headlines.filter((h) => h.teams[0] === "A1" && (h.kind === "COACH_HOT_SEAT" || h.kind === "FIRST_YEAR_COACH"))).toEqual([]);
+    // Kept on, he is judged by the next season like any new head coach.
+    for (let w = 1; w <= 9; w++) d.week({ ...day(w, 7), season: day(w, 7).season + 1 }, [], weekOf(w));
+    expect(stagesOf(d.changes, "FIRST_YEAR_COACH", T.A1!)).toEqual(["new", "doubts"]);
+    expect(stagesOf(d.changes, "COACH_HOT_SEAT", T.A1!).length).toBeGreaterThan(0);
   });
 });
 

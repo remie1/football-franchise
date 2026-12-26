@@ -1,5 +1,5 @@
 /**
- * THE STORYLINE ROOM (ADR-100 steps 1 and 2).
+ * THE STORYLINE ROOM (ADR-100 steps 1 to 3).
  *
  * Storylines that last. The room reads the same events as the news desk, one at a time, and at
  * each week's close moves the storylines it keeps: opens them on real events, heats and cools them,
@@ -9,7 +9,8 @@
  *
  * Step 1's storylines, all about the people in charge:
  *  - `COACH_HOT_SEAT`: a head coach heats with each loss and cools with each win; a rift with his GM
- *    and furious fans add to it. Ends when he leaves, when his team makes the playoffs, or when it cools.
+ *    and furious fans add to it. Ends when he leaves, when his team makes the playoffs, when it cools, or when the
+ *    coaching changes after the season are done and he is still there.
  *  - `FIRST_YEAR_COACH`: a new head coach, read at midseason and judged at the end of his first season.
  *  - `FRONT_OFFICE_SPLIT`: the GM and the head coach fall out (a grudge, or a heated argument over
  *    the course). Ends when one leaves, when the grudge is repaired, or when it cools.
@@ -43,9 +44,17 @@
  * departure is the coaching beat's news), or quietly when the season is over. With personality off no
  * reading comes and it never opens. The behaviors note adds its later stages (the room's choices).
  *
+ * Step 3 (`players.ts`): the players' storylines (a revenge game, a comeback, a contract year, a last
+ * ride, a position battle, a bust or a steal, a GM's guy), which the room lends its ledger to. They need
+ * the desk's book of players; without one there are none. A revenge game counts double, as a rivals' one.
+ * `draft.ts` tells of a prospect who fell on draft day and of a veteran whose heir was drafted.
+ * `acts.ts` tells of the players who act on their moods (ADR-105) the same way, and `staffActs.ts` of a unit's players
+ * against their coordinator and of a president who steps in, which need no book of players. `offField.ts` tells of a man's
+ * trouble off the field (step 7), kept vague.
+ *
  * How much (Q3): the cap counts step 1's storylines about the people in charge, which move week by
  * week. The long ones that speak only at their moments (a rebuild, a drought or dynasty, a rivalry, a
- * coaching tree) do not count against it; a team holds one of each at a time.
+ * coaching tree, and every player's) do not count against it; a team holds one of each at a time.
  *
  * Every number here is CHOSEN (ADR-100 provenance) and checked at step 6, except `BIG_SEASON.carry`
  * and the five-win line, which are MEASURED (ADR-100 §11).
@@ -54,20 +63,27 @@
  */
 import {
   CALENDAR_PHASE_ORDER, storylineId,
-  type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type GameKind, type SeasonRecord, type StaffId, type StaffRole,
+  type CalendarStamp, type FranchiseEvent, type FranchiseEventEnvelope, type GameKind, type PlayerId, type SeasonRecord, type StaffId, type StaffRole,
   type StorylineState, type TeamDirection, type TeamId,
 } from "@ff/contracts";
 import type { LeagueIndex } from "../news/league.js";
 import { played, recordOf, recordText, winShare, type Records } from "../news/records.js";
 import type { Candidate, Importance } from "../news/stories.js";
 import { winnersDeficit } from "../news/weekly.js";
+import type { PlayerBook } from "../news/players.js";
 import { numberWord, ordinalWord, type Facts } from "../news/words.js";
+import { ACT_TEMPLATES, createActStories } from "./acts.js";
+import { createDraftStories, DRAFT_TEMPLATES } from "./draft.js";
+import { createOffFieldStories, OFF_FIELD_TEMPLATES } from "./offField.js";
+import { createPlayerStories, PLAYER_TEMPLATES, REVENGE, STAR, type Ledger } from "./players.js";
+import { createStaffActStories, STAFF_ACT_TEMPLATES } from "./staffActs.js";
 
 export type StorylineEnvelope = FranchiseEventEnvelope & { event: Extract<FranchiseEvent, { type: "STORYLINE_CHANGED" }> };
 
 export const TEMPLATES = [
   "COACH_HOT_SEAT", "FIRST_YEAR_COACH", "FRONT_OFFICE_SPLIT", "GM_HOT_SEAT",
   "REBUILD", "DROUGHT_OR_DYNASTY", "RIVALRY", "COACHING_TREE", "LOCKER_ROOM",
+  ...PLAYER_TEMPLATES, ...DRAFT_TEMPLATES, ...ACT_TEMPLATES, ...STAFF_ACT_TEMPLATES, ...OFF_FIELD_TEMPLATES,
 ] as const;
 export type Template = (typeof TEMPLATES)[number];
 
@@ -76,8 +92,13 @@ export const CAPPED: ReadonlySet<string> = new Set<Template>(["COACH_HOT_SEAT", 
 
 /** Q3 a with Q2's "less for other teams": live storylines a team may hold (those the cap counts). */
 export const MAX_LIVE = { focus: 3, other: 2 } as const;
-/** Q3 a: storyline headlines a week, plus one more when it is the focus team's. */
-export const ARC_HEADLINES = { any: 1, focusExtra: 1 } as const;
+/**
+ * Q3 a: storyline headlines a week, plus one more when it is the focus team's. In a week with no games (step 3) up to
+ * `quiet` more may run, in the places the week's other news leaves empty.
+ */
+export const ARC_HEADLINES = { any: 1, focusExtra: 1, quiet: 2 } as const;
+/** At equal news a storyline of a kind the paper told in its last `weeks` weeks waits behind the others (step 3, CHOSEN). */
+export const TOLD_LATELY = { weeks: 2 } as const;
 /** Q2: the focus team's storylines open on lower lines. */
 export const FOCUS_OPEN_SHARE = 0.8;
 
@@ -112,6 +133,11 @@ export const COACH_HEAT = {
   coolOffseason: 4,
   /** Below this, a live hot seat ends as cooled. */
   cooledBelow: 12,
+  /**
+   * Step 3: a coach whose team has won this share of its games or more is asked nothing: his seat neither opens nor
+   * climbs. And with a winning record it is hot at the most, never the brink.
+   */
+  safeShare: 0.6,
   /**
    * Step 2, pressure is relative: with an expectation, a loss heats `loss` times (this plus the
    * share of its games the team was expected to win), so more where winning was expected.
@@ -177,7 +203,35 @@ const IMPORTANCE: Readonly<Record<Template, Readonly<Record<string, Importance>>
   RIVALRY: { heated: 3, bitter: 3 },
   COACHING_TREE: { beatOld: 3, lostToOld: 2, tiedOld: 2 },
   LOCKER_ROOM: { uneasy: 2, lost: 3, mended: 2 },
+  // Step 3: news about a well-known man (`STAR`) is one bigger.
+  REVENGE_GAME: { gameWeek: 2, won: 3, lost: 2, tied: 2, coachGameWeek: 2, coachWon: 3, coachLost: 2, coachTied: 2 },
+  COMEBACK_TRAIL: { out: 2, lostSeason: 2, back: 2, lostJob: 3, cut: 3, neverBack: 3 },
+  CONTRACT_YEAR: { lastYear: 2, hurt: 3, hurtSeason: 3, benched: 3, paid: 2, tagged: 3, walks: 3, traded: 3, cut: 3 },
+  LAST_RIDE: { camp: 2, hurt: 3, hurtSeason: 3, benched: 3, hungItUp: 3, cut: 3, traded: 3, newTeam: 2 },
+  POSITION_BATTLE: { open: 2, held: 2, taken: 3 },
+  BUST_OR_STEAL: { steal: 2, undrafted: 2, bust: 3, storyOver: 2, turnsItAround: 3, cutLoose: 3, freshStart: 3, paid: 3 },
+  HIS_GUYS: { arrival: 3, tradedUp: 3, hurt: 3, hurtSeason: 3, benched: 3, hit: 2, miss: 3, movedOn: 3 },
+  // The draft: the longest fall, and an heir to a well-known veteran.
+  DRAFT_FALL: { fell: 3, fellCharacter: 3, passedOn: 3, starting: 2, provedThem: 3, gotAway: 3, rightToPass: 2, letGo: 3 },
+  SUCCESSOR: { drafted: 2, stepsIn: 2, tookOver: 3, cut: 3, traded: 3, retired: 3, left: 2, heirGone: 2, stillHis: 2 },
+  // Step 3's second half: the players who act (ADR-105).
+  CAMP_HOLDOUT: { holdOut: 3, holdIn: 2, shopped: 3, missesGames: 4, paid: 3, traded: 4, gaveIn: 2, gaveInFined: 3, satOut: 4, released: 3, hungItUp: 3 },
+  TRADE_DEMAND: { asksOut: 3, wantsToPlay: 3, heirBehind: 3, wantsToWin: 3, payMe: 3, notForSale: 2, shopped: 2, traded: 4, withdrawn: 2, paid: 3, released: 3 },
+  REHAB_RIFT: { ownWay: 2, rift: 3, back: 2, traded: 3, released: 3 },
+  RETIREMENT_WATCH: { thinking: 2, hungItUp: 3, oneMore: 2, newTeam: 2 },
+  // Step 7: trouble off the field (ADR-105 B5).
+  OFF_FIELD: {
+    stoodBy: 2, again: 3, letGo: 3, suspended: 3, suspendedAgain: 4, betting: 3, barred: 4, byHisTeam: 3, cut: 3,
+    back: 2, secondChance: 3, tradedFor: 3, fansBalk: 4,
+  },
+  // And who runs a team: a unit against its coordinator, and a president who steps in.
+  PLAYERS_VS_ASSISTANT: { backed: 3, backedAgain: 3, letGo: 3, gaveUp: 4, outAfter: 2, provedRight: 3, playersRight: 3 },
+  THE_BOSS: { talks: 3, signing: 3, trade: 3, interim: 3, again: 4, keptOn: 3, gmOut: 3, gotAway: 3, talksFailed: 3, signingHit: 3, signingMiss: 3 },
 };
+/** One a man, which their files see to: his act, his trouble, his fall. */
+const ONE_A_MAN: ReadonlySet<string> = new Set<string>([...ACT_TEMPLATES, ...OFF_FIELD_TEMPLATES, "DRAFT_FALL"]);
+const STAFF_ACTS: ReadonlySet<string> = new Set<string>(STAFF_ACT_TEMPLATES);
+const PLAYERS: ReadonlySet<string> = new Set<string>([...PLAYER_TEMPLATES, ...DRAFT_TEMPLATES, ...ACT_TEMPLATES, ...OFF_FIELD_TEMPLATES]);
 
 /** The roles a coaching tree grows from: a coordinator hired as head coach elsewhere. */
 const TREE_FROM: ReadonlySet<string> = new Set(["OC", "DC", "STC"]);
@@ -192,11 +246,18 @@ export interface StoryRoomInput {
   readonly focus?: TeamId;
   /** The league's finished seasons from a save (S2), any order. Absent: none, so nothing is expected yet. */
   readonly seasons?: readonly SeasonRecord[];
+  /** Step 3: the desk's book of players, which the room reads and the desk keeps. Absent: no players' storylines. */
+  readonly players?: PlayerBook;
 }
 
 /** What the desk knows of the week that the room does not: its late race games (§4.6), by game id. */
 export interface WeekContext {
   readonly raceGames?: ReadonlySet<string>;
+  /** Step 3: next week's games, for the revenge game a week off, and the weeks the regular season has left. */
+  readonly next?: readonly { readonly home: TeamId; readonly away: TeamId }[];
+  readonly weeksLeft?: number;
+  /** And the weeks until its first game, in an offseason: an injury that heals by then costs nobody a game. */
+  readonly weeksToOpening?: number;
 }
 
 export interface StoryRoom {
@@ -204,11 +265,13 @@ export interface StoryRoom {
   /**
    * Close the week: move every storyline on what happened in it. Returns the changes (each with
    * the `STORYLINE_CHANGED` it makes), the storyline headlines on offer, best first, already capped
-   * (§4.3), and the week's one-off stories, ranked with the rest of the news (a big season).
+   * (§4.3), the best of the rest for a week with places to spare (`more`), and the week's one-off stories,
+   * ranked with the rest of the news (a big season).
    */
   close(at: CalendarStamp, records: Records, context?: WeekContext): {
     changes: Extract<FranchiseEvent, { type: "STORYLINE_CHANGED" }>[];
     headlines: Candidate[];
+    more: Candidate[];
     stories: Candidate[];
   };
   /** Every storyline kept, live and ended, oldest first: what a save holds (S1). */
@@ -252,6 +315,8 @@ const emptyWeek = (): Week => ({
 });
 const OFFSEASON_FROM = CALENDAR_PHASE_ORDER.indexOf("OFF_EVAL");
 const inOffseason = (at: CalendarStamp) => CALENDAR_PHASE_ORDER.indexOf(at.phase) >= OFFSEASON_FROM;
+/** The season a head coach named that day is first judged by: the next, also for the man who takes over during one (step 3: he is the interim until then). */
+const firstOf = (at: CalendarStamp) => at.season + (at.phase === "TRAINING_CAMP" || at.phase === "PRESEASON" ? 0 : 1);
 const clamp = (h: number) => Math.max(0, Math.min(100, h));
 
 function stageFor(lines: readonly { stage: string; heat: number }[], heat: number, share = 1): string | null {
@@ -305,10 +370,20 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
   const inField = new Set<string>();
   /** Heat building on a team before its storyline opens (not saved: it rebuilds from the games). */
   const simmer = new Map<string, number>();
+  const men = input.players === undefined ? undefined : createPlayerStories(input.players, league);
+  const acts = input.players === undefined ? undefined : createActStories(input.players, league);
+  const draft = input.players === undefined ? undefined : createDraftStories(input.players, league);
+  const staffActs = createStaffActStories(league, input.players);
+  const offField = input.players === undefined ? undefined : createOffFieldStories(input.players, league, kept);
+  /** Step 3: head coaches fired and without a job since, by id: the team that fired each. */
+  const fired = new Map<string, TeamId>();
   /** A head coach's first season, by his id. */
   const firstSeason = new Map<string, number>();
-  for (const s of kept) if (s.template === "FIRST_YEAR_COACH" && s.ended === undefined && s.cast.staff[0] !== undefined) firstSeason.set(String(s.cast.staff[0]), s.opened.season + (inOffseason(s.opened) ? 1 : 0));
+  for (const s of kept) if (s.template === "FIRST_YEAR_COACH" && s.ended === undefined && s.cast.staff[0] !== undefined) firstSeason.set(String(s.cast.staff[0]), firstOf(s.opened));
   let week = emptyWeek();
+  /** The weeks closed, and the one each kind last made a headline in. */
+  let closes = 0;
+  const told = new Map<string, number>();
 
   const live = (template?: Template) => kept.filter((s) => s.ended === undefined && (template === undefined || s.template === template));
   const isFocus = (team: TeamId) => String(team) === focus;
@@ -319,6 +394,8 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
   const roomFor = (template: Template, teams: readonly TeamId[]): boolean => {
     if (CAPPED.has(template)) return room(teams[0]!);
     if (template === "RIVALRY") return teams.every((t) => live("RIVALRY").filter((s) => s.cast.teams.includes(t)).length < MAX_RIVALRIES);
+    if (ONE_A_MAN.has(template) || STAFF_ACTS.has(template)) return true; // or one a coordinator or a president, which their file keeps
+    if (template === "REVENGE_GAME") return live(template).filter((s) => s.cast.teams[0] === teams[0]).length < REVENGE.waiting;
     return !live(template).some((s) => s.cast.teams[0] === teams[0]);
   };
   const share = (teams: readonly TeamId[]) => (teams.some(isFocus) ? FOCUS_OPEN_SHARE : 1);
@@ -344,6 +421,11 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
 
   return {
     take(e, at) {
+      men?.take(e, at);
+      draft?.take(e);
+      acts?.take(e);
+      staffActs.take(e);
+      offField?.take(e);
       switch (e.type) {
         case "GAME_COMPLETED": {
           if (e.payload.kind === "PRESEASON") return;
@@ -373,6 +455,7 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
         case "STAFF_DEPARTED": {
           const p = e.payload;
           week.departed.push({ staff: p.staff, team: p.team, reason: p.reason });
+          if (p.reason === "FIRED" && coach.get(String(p.team)) === p.staff) fired.set(String(p.staff), p.team);
           if (coach.get(String(p.team)) === p.staff) coach.delete(String(p.team));
           if (gm.get(String(p.team)) === p.staff) gm.delete(String(p.team));
           teamOf.delete(String(p.staff));
@@ -382,13 +465,19 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
           const p = e.payload;
           const before = lastSeat.get(String(p.staff));
           if (p.role === "HEAD_COACH" || TREE_FROM.has(p.role)) lastSeat.set(String(p.staff), { team: p.team, role: p.role });
+          // Step 3: a head coach one team fired, with a job at another: he meets his old team again.
+          const from = fired.get(String(p.staff));
+          if (from !== undefined && (p.role === "HEAD_COACH" || TREE_FROM.has(p.role))) {
+            fired.delete(String(p.staff));
+            if (from !== p.team) men?.coachMoved(p.staff, from, p.team);
+          }
           // A coordinator hired as another team's head coach: a branch of his old team's coaching tree.
           if (p.role === "HEAD_COACH" && before !== undefined && TREE_FROM.has(before.role) && before.team !== p.team) {
             week.trees.push({ staff: p.staff, team: p.team, from: before.team });
           }
           if (p.role === "HEAD_COACH") {
             coach.set(String(p.team), p.staff);
-            firstSeason.set(String(p.staff), at.season + (inOffseason(at) ? 1 : 0));
+            firstSeason.set(String(p.staff), firstOf(at));
           } else if (p.role === "GM") gm.set(String(p.team), p.staff);
           if (p.role === "HEAD_COACH" || p.role === "GM") {
             teamOf.set(String(p.staff), p.team);
@@ -443,20 +532,29 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
       function change(s: StorylineState, from: string | undefined, headline: boolean, extra: Facts = {}): void {
         changes.push({ type: "STORYLINE_CHANGED", payload: { storyline: structuredClone(s), ...(from === undefined ? {} : { from }) } });
         const key = s.ended?.outcome ?? s.stage;
-        const importance = IMPORTANCE[s.template as Template]?.[key];
-        if (!headline || importance === undefined) return;
+        const plain = IMPORTANCE[s.template as Template]?.[key];
+        if (!headline || plain === undefined) return;
+        const importance = (PLAYERS.has(s.template) && s.heat >= STAR ? plain + 1 : plain) as Importance;
         const [team, other] = s.cast.teams;
         offers.push({
-          c: { kind: s.template, flavor: key, importance, teams: [...s.cast.teams], games: [], facts: { ...(other === undefined ? facts(team!) : pairFacts(team!, other)), ...extra } },
+          c: {
+            kind: s.template, flavor: key, importance, teams: [...s.cast.teams], games: [],
+            facts: { ...(other === undefined ? facts(team!) : pairFacts(team!, other)), ...extra },
+            ...(s.cast.players.length === 0 ? {} : { players: [...s.cast.players] }),
+          },
           heat: s.heat, focus: s.cast.teams.some(isFocus),
         });
       }
-      function open(template: Template, teams: TeamId | readonly TeamId[], staff: StaffId[], stage: string, heat: number, headline = true, extra: Facts = {}): StorylineState | null {
+      function open(
+        template: Template, teams: TeamId | readonly TeamId[], staff: StaffId[], stage: string, heat: number, headline = true, extra: Facts = {}, players: PlayerId[] = [],
+      ): StorylineState | null {
         const cast = typeof teams === "string" ? [teams] : [...(teams as readonly TeamId[])];
         if (!roomFor(template, cast)) return null;
+        // A team may tell two men's stories of one kind in a week (one ends, the next opens), so a player's names him.
+        const whose = [...cast.map(String), ...players.slice(0, 1).map(String), ...((PLAYERS.has(template) && players.length === 0) || STAFF_ACTS.has(template) ? staff.map(String) : [])];
         const s: StorylineState = {
-          id: storylineId(`${template}/${cast.map(String).join("/")}/${at.season}-${at.phase}-${at.week}`),
-          template, cast: { teams: cast, staff, players: [] }, stage, heat: clamp(heat), opened: at, changed: at,
+          id: storylineId(`${template}/${whose.join("/")}/${at.season}-${at.phase}-${at.week}`),
+          template, cast: { teams: cast, staff, players }, stage, heat: clamp(heat), opened: at, changed: at,
         };
         kept.push(s);
         change(s, undefined, headline, extra);
@@ -472,16 +570,27 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
         s.changed = at;
         change(s, from, true, extra);
       }
+      /** Step 3: whether a storyline got past its first stage. An all-clear is news only then: calm does not return where nobody heard of trouble. */
+      const climbed = (s: StorylineState) => s.stage !== linesOf(s)[0]!.stage;
       function end(s: StorylineState, outcome: string, headline: boolean, extra: Facts = {}): void {
         const from = s.stage;
         s.ended = { outcome, at };
         s.changed = at;
         change(s, from, headline, extra);
       }
+      /** Step 3: a stage an event sets, up or back (a player's storyline has no line of heat). */
+      function move(s: StorylineState, stage: string, headline: boolean, extra: Facts = {}): void {
+        if (stage === s.stage) return;
+        const from = s.stage;
+        s.stage = stage;
+        s.changed = at;
+        change(s, from, headline, extra);
+      }
 
       // §4.6: a playoff game, a late race game between two teams still in it, or a game between rivals
-      // (as they stood before this week moved anything) counts double.
-      const rivals = (a: TeamId, b: TeamId) => live("RIVALRY").some((s) => s.cast.teams.includes(a) && s.cast.teams.includes(b));
+      // (as they stood before this week moved anything) counts double. So does a revenge game (step 3).
+      const rivals = (a: TeamId, b: TeamId) => live().some((s) => s.cast.teams.includes(a) && s.cast.teams.includes(b)
+        && (s.template === "RIVALRY" || (s.template === "REVENGE_GAME" && s.stage !== "waiting")));
       const weightOf = new Map<string, number>();
       for (const g of w.games) {
         if (!weightOf.has(g.id)) weightOf.set(g.id, g.kind !== "REGULAR" || raceGames.has(g.id) || rivals(g.team, g.opponent) ? BIG_GAME.weight : 1);
@@ -497,8 +606,11 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
       // beat's news, so no headline; a GM's is not news anywhere else yet, so his seat's ending is, and so is
       // a rebuild starting over.
       for (const s of live()) {
+        if (STAFF_ACTS.has(s.template)) continue; // `staffActs.ts` reads who left, and why
         const gone = s.cast.staff.map((id) => departedStaff.get(String(id))).find((d) => d !== undefined && d.team === s.cast.teams[0]);
         if (gone === undefined) continue;
+        // Step 3: a GM's guy is no longer his; a fired coach's revenge waits for his next team.
+        if (PLAYERS.has(s.template)) { end(s, "gone", false); continue; }
         if (s.template === "REBUILD") { end(s, s.stage === "allIn" ? "newGm" : "reset", s.stage !== "allIn"); continue; }
         const outcome = s.template === "FRONT_OFFICE_SPLIT" ? "oneGone" : gone.reason === "FIRED" ? "fired" : "gone";
         end(s, outcome, s.template === "GM_HOT_SEAT");
@@ -520,9 +632,13 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
       }
 
       // --- the head coach's seat
+      // A seat opens and climbs only between a season's first game and its last, and not on a team that wins. When the season is
+      // over the changes come, and in the first week after them the seats that were in doubt are told of once: he survived.
+      /** The first week of the offseason in which nobody left or was hired, or free agency: the coaching changes are done. */
+      const carouselDone = inOffseason(at) && (at.phase !== "OFF_EVAL" || (!w.seasonOver && w.departed.length === 0 && w.hired.length === 0));
       for (const team of allTeams) {
         const hc = coach.get(String(team));
-        if (hc === undefined) continue;
+        if (hc === undefined || (firstSeason.get(String(hc)) ?? 0) > at.season) continue; // an interim's seat is not his yet (step 3)
         const key = `COACH_HOT_SEAT/${String(team)}/${String(hc)}`;
         const story = live("COACH_HOT_SEAT").find((s) => s.cast.teams[0] === team && s.cast.staff[0] === hc);
         const exp = expected(team);
@@ -542,18 +658,26 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
         if (collapsed.has(String(team))) delta += BIG_SEASON.coachHeat;
         if (delta > 0 && firstSeason.get(String(hc)) === at.season) delta *= COACH_HEAT.honeymoon;
         if (quiet(team) && inOffseason(at)) delta -= COACH_HEAT.coolOffseason;
+        const asked = (at.phase === "REGULAR_SEASON" || at.phase === "PLAYOFFS") && played(r) > 0 && winShare(r) < COACH_HEAT.safeShare;
+        /** The stage his heat gives; nobody hangs by a thread at 10-7. */
+        const stageAt = (heat: number) => {
+          const stage = asked ? stageFor(STAGE_LINES.COACH_HOT_SEAT, heat, share([team])) : null;
+          return stage === "brink" && winShare(r) > 0.5 ? "hot" : stage;
+        };
         if (story === undefined) {
           const heat = clamp((simmer.get(key) ?? 0) + (inField.has(String(team)) ? Math.min(0, delta) : delta));
           simmer.set(key, heat);
-          const stage = stageFor(STAGE_LINES.COACH_HOT_SEAT, heat, share([team]));
+          const stage = stageAt(heat);
           if (stage !== null && open("COACH_HOT_SEAT", team, [hc], stage, heat) !== null) simmer.delete(key);
           continue;
         }
         story.heat = clamp(story.heat + delta);
-        if (w.field?.has(String(team))) { end(story, "saved", true); continue; }
-        // Cooled in the season, or still in his seat once the offseason has cooled it: he survived.
-        if (story.heat < COACH_HEAT.cooledBelow) { end(story, inOffseason(at) ? "survived" : "cooled", true); continue; }
-        restage(story, stageFor(STAGE_LINES.COACH_HOT_SEAT, story.heat, share([team])));
+        if (w.field?.has(String(team))) { end(story, "saved", climbed(story)); continue; }
+        // Step 3: still in his seat when the coaching changes are done, he survived.
+        if (carouselDone) { end(story, "survived", climbed(story)); continue; }
+        if (inOffseason(at)) continue;
+        if (story.heat < COACH_HEAT.cooledBelow) { end(story, "cooled", climbed(story)); continue; }
+        restage(story, stageAt(story.heat));
       }
 
       // --- a new head coach's first season
@@ -595,7 +719,7 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
         if (delta === 0) delta = -SPLIT_HEAT.cool;
         story.heat = clamp(story.heat + delta);
         if (grudges.some((x) => x.rift === "REPAIRED")) { end(story, "patched", true); continue; }
-        if (story.heat < SPLIT_HEAT.cooledBelow) { end(story, "cooled", true); continue; }
+        if (story.heat < SPLIT_HEAT.cooledBelow) { end(story, "cooled", climbed(story)); continue; }
         restage(story, stageFor(STAGE_LINES.FRONT_OFFICE_SPLIT, story.heat, share([team])));
       }
 
@@ -740,7 +864,7 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
           continue;
         }
         story.heat = heat;
-        if (reading > -ROOM_LINES.mended) { end(story, "mended", true); continue; }
+        if (reading > -ROOM_LINES.mended) { end(story, "mended", climbed(story)); continue; }
         restage(story, stageFor(STAGE_LINES.LOCKER_ROOM, heat, share([team])));
       }
       if (w.seasonOver) for (const s of live("LOCKER_ROOM")) end(s, "offseason", false);
@@ -777,13 +901,37 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
         }
       }
 
-      // --- the week's storyline headlines (§4.3): the hottest change, and one more of the focus team's
-      // (A stable sort: at equal importance and heat, the storyline opened first.)
-      offers.sort((a, b) => b.c.importance - a.c.importance || b.heat - a.heat);
-      const top = offers.slice(0, ARC_HEADLINES.any);
-      const extra = top.some((o) => o.focus) ? [] : offers.filter((o) => o.focus && !top.includes(o)).slice(0, ARC_HEADLINES.focusExtra);
+      // --- the players' storylines, and who runs a team (step 3)
+      const ledger: Ledger = {
+        at, live: (template) => live(template),
+        open: (o) => open(o.template, o.teams, [...(o.staff ?? [])], o.stage, o.heat, o.headline, o.facts ?? {}, [...(o.players ?? [])]),
+        move, end, isFocus, gm: (team) => gm.get(String(team)), departed: w.departed, games: w.games, next: context.next ?? [], weeksLeft: context.weeksLeft ?? 0, weeksToOpening: context.weeksToOpening ?? 0,
+      };
+      staffActs.close(ledger);
+      acts?.close(ledger); // before the rest: a man heard to think about stopping is no longer on a last ride like another
+      offField?.close(ledger);
+      men?.close(ledger);
+      draft?.close(ledger); // after the rest: an heir who still waits is no bust the week his veteran has held him off
+
+      // --- the week's storyline headlines (§4.3): the biggest news, of a kind not told lately where there is a
+      // choice, then the hottest; and one more of the focus team's (a stable sort: the storyline opened first)
+      closes++;
+      const lately = (o: { c: Candidate }) => (closes - (told.get(o.c.kind) ?? -TOLD_LATELY.weeks) <= TOLD_LATELY.weeks ? 1 : 0);
+      offers.sort((a, b) => b.c.importance - a.c.importance || lately(a) - lately(b) || b.heat - a.heat);
+      // Step 3: a man is in one headline a week, told from the user's team's side when it is one of his (a big signing is one
+      // team's arrival and the other's loss).
+      const inPaper = new Set<string>(), twice = new Set<(typeof offers)[number]>();
+      for (const o of [...offers.filter((x) => x.focus), ...offers.filter((x) => !x.focus)]) {
+        const cast = (o.c.players ?? []).map(String);
+        if (cast.some((p) => inPaper.has(p))) twice.add(o);
+        else for (const p of cast) inPaper.add(p);
+      }
+      const once = offers.filter((o) => !twice.has(o));
+      const top = once.slice(0, ARC_HEADLINES.any);
+      const extra = top.some((o) => o.focus) ? [] : once.filter((o) => o.focus && !top.includes(o)).slice(0, ARC_HEADLINES.focusExtra);
       const headlines: Candidate[] = [...top, ...extra].map((o) => o.c);
-      return { changes, headlines, stories };
+      for (const c of headlines) told.set(c.kind, closes);
+      return { changes, headlines, more: once.filter((o) => !top.includes(o) && !extra.includes(o)).map((o) => o.c), stories };
     },
 
     storylines() {

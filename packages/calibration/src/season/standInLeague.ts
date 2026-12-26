@@ -38,7 +38,7 @@
  */
 import {
   ABILITY_GROUPS, CALENDAR_PHASE_ORDER, compareStamps, officiatingCrewId,
-  type CalendarStamp, type CrewLeanFamily, type OfficiatingCrew, type PlayerId, type PlayerState, type RatedLeague, type Team,
+  type CalendarStamp, type CrewLeanFamily, type OfficiatingCrew, type PlayerContract, type PlayerId, type PlayerState, type RatedLeague, type Team,
 } from "@ff/contracts";
 import type { League } from "@ff/franchise";
 import { makeProvenancedLeague, type ProvenancedLeague } from "../league/provenance.js";
@@ -137,6 +137,8 @@ interface StandInFile {
   readonly officiating?: StandInOfficiating;
   /** How the players' starting development was made (ADR-087 §2.5); absent in a file from before it. */
   readonly startingDevelopment?: { readonly version: string };
+  /** The players' deals, which the cap check plays on and the news reads (ADR-100 step 3); absent in a file from before them. */
+  readonly contracts?: PlayerContract[];
 }
 
 /** The players' switches (ADR-087 §9), as the season runner takes them. */
