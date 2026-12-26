@@ -40,6 +40,9 @@ import { DRAFT_DAYS } from "../draft/steps.js";
 import { minimumSalary, rookieContract } from "../cap/signings.js";
 import { liveContract, release } from "../draft/money.js";
 import type { LeaguePeople } from "../season/people.js";
+import { talentPlaces } from "../personality/book.js";
+import { presidentOf } from "../cap/leaning.js";
+import { handReach, hasTheTalks, keepHim, notForTrade, PRESIDENT_HAND, PRESIDENT_HAND_STREAM } from "../staff/hand.js";
 import { rating } from "../staff/ratings.js";
 import { currentJob } from "../staff/world.js";
 import { winNowLean } from "../winNow/lean.js";
@@ -102,6 +105,11 @@ export interface TradeStepsConfig {
    * Absent, the buzz is as before.
    */
   personality?: boolean;
+  /**
+   * ADR-105 §10.2 (its build step 8): a hands-on president may stop an agreed trade that sends a star of his away
+   * (`presidentStops`). `runSeason` sets it with `personality.presidentsHand`. Absent, the default: he never does.
+   */
+  presidentsHand?: boolean;
 }
 
 export const TRADE_STREAM = "franchise:trades";
@@ -259,6 +267,11 @@ export interface MarketContext {
   holdForCoach?: (deal: HeldDeal, events: FranchiseEvent[]) => boolean;
   /** The walk's test of fielding a side (`TradeStepsConfig.unfilled`); absent, `canSpare` alone guards the lineup. */
   unfilled?: PlayerStepsConfig["unfilled"];
+  /**
+   * ADR-105 §10.2: each man's place in his position's talent among the men under contract, read once a day, for the
+   * presidents who may stop a trade; absent, none may.
+   */
+  starPlace?: () => ReadonlyMap<string, number>;
 }
 type Ctx = MarketContext;
 
@@ -933,14 +946,15 @@ export function canSpare(men: readonly PlayerState[], position: Position, n = 1,
 }
 
 /**
- * The men a team can deal: under a live deal with it, no no-trade clause, and not men it needs to
- * field a lineup (`canSpare`). A man who did not report (ADR-105 §4.1) is on no lineup, so it can always spare him.
+ * The men a team can deal: under a live deal with it, no no-trade clause, not men its president has said are
+ * not for trade (ADR-105 §10.2), and not men it needs to field a lineup (`canSpare`). A man who did not report
+ * (ADR-105 §4.1) is on no lineup, so it can always spare him.
  */
 export function tradeableMen(team: Team, c: Ctx): PlayerState[] {
   const people = (ids: readonly PlayerId[]) => ids.map((id) => c.byId.get(String(id))).filter((p): p is PlayerState => p !== undefined);
   const dealable = (p: PlayerState) => {
     const k = liveContract(c.people.contracts ?? [], p.bio.id, c.at);
-    return k !== undefined && k.team === team.id && k.noTradeClause !== true;
+    return k !== undefined && k.team === team.id && k.noTradeClause !== true && !notForTrade(c.people.playerMemory?.personality, String(p.bio.id), String(team.id));
   };
   const men = people(team.roster);
   return [...men.filter((p) => canSpare(men, p.bio.position) && dealable(p)), ...people(didNotReport(team)).filter(dealable)];
@@ -1166,6 +1180,18 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
     if (!dealFits(pieces, c)) { ended("NO_DEAL"); return; }
     if (c.holdForCoach({ talk: id, caller, other, direction, about, pieces, agreedBy: deal.receiver.team.id }, events)) return;
   }
+  // ADR-105 §10.2: a hands-on president may stop his GM's agreed deal for a star of his, when it could be made at all.
+  const stopped = presidentStops(pieces, id, c);
+  if (stopped && dealFits(pieces, c)) {
+    events.push({
+      type: "PRESIDENT_STEPPED_IN",
+      payload: { team: stopped.team, act: "OVERRULED_TRADE", subject: stopped.star, talk: id, authority: "PRESIDENT", decidedBy: "NPC" },
+    });
+    ended("VETOED", stopped.team);
+    const memory = c.people.playerMemory!;
+    c.people = { ...c.people, playerMemory: { ...memory, personality: keepHim(memory.personality!, String(stopped.star), String(stopped.team)) } };
+    return;
+  }
   const trial: FranchiseEvent[] = [];
   if (!executeDeal(pieces, id, c, trial)) {
     // Over a cap: the league would refuse it. The talk ends.
@@ -1173,6 +1199,28 @@ function call(caller: Team, c: Ctx, rng: Rng, n: number, events: FranchiseEvent[
     return;
   }
   events.push(...trial);
+}
+
+/**
+ * ADR-105 §10.2: the president who stops this deal, and the star of his it would send away: a man near the top of his
+ * position's talent (`PRESIDENT_HAND.trade.star`), whose going his president has a chance to stop by his reach. Not the
+ * user's team, whose trades the user answers until the game host has the screens (§13), and not a man whose talks he has
+ * taken over himself and broken off: that man he wants gone.
+ */
+function presidentStops(pieces: readonly TradePiece[], talk: TradeId, c: Ctx): { team: TeamId; star: PlayerId } | undefined {
+  if (!c.starPlace || c.people.playerMemory?.personality === undefined) return undefined;
+  const T = PRESIDENT_HAND.trade;
+  for (const piece of pieces) {
+    if (piece.kind !== "PLAYER" || piece.from === c.user?.team) continue;
+    const id = String(piece.player);
+    if ((c.starPlace().get(id) ?? 0) < T.star) continue;
+    const boss = presidentOf(piece.from, c.people.staff);
+    if (!boss) continue;
+    const s = c.people.playerMemory?.personality?.stances?.[id];
+    if (s !== undefined && s.answer === "SHOP" && hasTheTalks(boss, { seed: c.seed, season: c.at.season, player: id, weeks: s.weeks, leverage: s.leverage })) continue;
+    if (createRng(c.seed, `${PRESIDENT_HAND_STREAM}/trade/${String(talk)}/${id}`).next() < T.chance * handReach(boss)) return { team: piece.from, star: piece.player };
+  }
+  return undefined;
 }
 
 /** The day a context is built for (a day step's context, or the user's desk's). */
@@ -1226,6 +1274,7 @@ export function marketContext(
   const drafts = tradeableDrafts(day.at);
   const landing = landingReads(people, day.state, drafts[0]!, day.seed);
   const classOf = classRead(people, day.at, day.seed);
+  let places: ReadonlyMap<string, number> | undefined;
   const c: MarketContext = {
     people, at: day.at, rules: day.rules ?? DEFAULT_LEAGUE_RULES, seed: day.seed, cap, capFor: config.cap,
     value: { people, at: day.at, rules: day.rules, curves, rateFor, view: ahead },
@@ -1233,6 +1282,9 @@ export function marketContext(
     drafts, landing, classOf, rawNotProducing: rawNotProducingReader(people.players, config.rate),
     ...(config.user ? { user: config.user } : {}),
     ...(config.unfilled ? { unfilled: config.unfilled } : {}),
+    ...(config.presidentsHand === true ? { starPlace: () => (places ??= talentPlaces(
+      [...new Set((people.contracts ?? []).filter((k) => k.ended === undefined).map((k) => String(k.player)))]
+        .map((x) => byId.get(x)).filter((p): p is PlayerState => p !== undefined))) } : {}),
     refresh: () => {
       c.byId = new Map(c.people.players.map((p) => [String(p.bio.id), p]));
       c.value = { ...c.value, people: c.people };

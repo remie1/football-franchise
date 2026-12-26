@@ -348,9 +348,11 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   // every need of the sheet with facts behind it, a division's teams each other's rivals.
   const wholeSheet = input.personality?.signings === true
     ? { divisions: new Map(league.structure.divisions.flatMap((d) => d.teams.map((t): [string, string] => [String(t), String(d.id)]))) } : undefined;
+  // ADR-105 §10.2: the president's hand, in the league year's, the market's, the coaches' and the personality's own steps.
+  const hand = input.personality?.presidentsHand === true;
   const yearConfig = yearAhead && input.personality
     ? {
-        ...yearAhead, personality: true, ...(wholeSheet ? { wholeSheet } : {}),
+        ...yearAhead, personality: true, ...(wholeSheet ? { wholeSheet } : {}), ...(hand ? { presidentsHand: true } : {}),
         // §4: the players take camp stances, weighing what their own teams would give them.
         ...(input.personality.holdouts === true ? { campStances: true } : {}),
       } : yearAhead;
@@ -370,6 +372,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   }
   if (input.personality?.signings === true && !input.leagueYear) throw new Error("runSeason: signings by the whole sheet (personality.signings) need the league year");
   if (tolerances && !input.leagueYear) throw new Error("runSeason: the GMs' tolerances outside the draft (personality.tolerances) need the league year");
+  if (input.personality?.presidentsHand === true && !input.coaching) throw new Error("runSeason: the president's hand (personality.presidentsHand) needs the coaches' steps (coaching)");
   if (input.personality?.complaints === true && !input.coaching) throw new Error("runSeason: a unit's complaint about its coordinator (personality.complaints) needs the coaches' steps (coaching)");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
@@ -397,7 +400,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const draftWith = draftConfig && input.personality && draftConfig.personality === undefined ? { ...draftConfig, personality: true } : draftConfig;
   const steps = [
     ...(input.daySteps ?? []), ...(playersConfig ? playerSteps(playersConfig) : []),
-    ...(input.meeting ? meetingSteps(input.meeting) : []),
+    // ADR-105 §10.2: with the president's hand, the meeting keeps the views of the presidents too.
+    ...(input.meeting ? meetingSteps(hand ? { ...input.meeting, context: { ...input.meeting.context, presidents: true } } : input.meeting) : []),
     // ADR-095 §3.3 (step 7): with the trade market on, each GM reads his chances as his style leans.
     ...(input.coaching ? staffSteps({
       ...input.coaching, ...(input.trades ? { honestOdds: true } : {}),
@@ -405,6 +409,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       // sheets, and each president's patience and players' voice judge his head coach and GM (unless the
       // coaching config sets the president by name, for the checks of each part alone, §11).
       ...(input.personality ? { personality: true, president: input.coaching.president ?? true } : {}),
+      // ADR-105 §10.2: a hands-on president picks his own interim, and his men's views of him are kept.
+      ...(hand ? { presidentsHand: true, context: { ...input.coaching.context, presidents: true } } : {}),
     }) : []),
     ...(yearConfig ? leagueYearSteps(yearConfig) : []),
     // ADR-095 step 5c: with classes made two years early, the market grades them against the draft's own class maker.
@@ -412,6 +418,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       ...input.trades,
       // ADR-102 step 4: the buzz's public read with the switch, unless the market's own setting says otherwise (§11).
       ...(input.personality && input.trades.personality === undefined ? { personality: true } : {}),
+      ...(hand ? { presidentsHand: true } : {}),
       ...(!input.trades.ahead && ahead ? { ahead } : {}),
       // ADR-105 §8: a market with no view to share still weighs men by their GMs' tolerances.
       ...(!input.trades.ahead && !ahead && aheadCharacter ? { ahead: aheadView(input.trades.rate, aheadOptionsOf({ aheadCharacter })) } : {}),
@@ -435,7 +442,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     ...(input.personality ? personalitySteps({
       ...input.personality, market: input.trades !== undefined,
       // §10.1: the human answers for the coordinators of the human's own team.
-      ...(input.personality.complaints === true && input.coaching?.context ? { context: input.coaching.context } : {}),
+      ...((input.personality.complaints === true || hand) && (input.coaching?.context || hand)
+        ? { context: { ...input.coaching?.context, ...(hand ? { presidents: true } : {}) } } : {}),
       ...(input.personality.retirement === true && playersConfig?.cap ? { cap: playersConfig.cap } : {}),
     }) : []),
     ...(input.mood ? moodSteps(input.mood) : []),

@@ -122,6 +122,13 @@ export interface PersonalityMemory {
    * today's.
    */
   retirementWatch?: true;
+  /** ADR-105 §10.2: the president's hand runs in this league (`staff/handStep.ts`), so a walk carried on from a save goes on with it. Absent: it never ran. */
+  presidentsHand?: true;
+  /**
+   * ADR-105 §10.2: the men a president has said are not for trade, having stopped a deal that sent one away, by player id,
+   * with the team. His word stands there until the next camp opens (absent or empty: none).
+   */
+  kept?: Record<string, string>;
   /** ADR-105 §7: each man heard thinking about retiring, by player id, until he decides (absent or empty = none). */
   watches?: Record<string, WatchMemory>;
   /** ADR-105 §7: the men their team talked round, by player id: camp is lighter for them on that team. */

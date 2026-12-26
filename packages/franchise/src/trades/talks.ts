@@ -37,6 +37,7 @@ import { DRAFT_DAYS } from "../draft/steps.js";
 import { hasNotReported } from "../personality/didNotReport.js";
 import { applyMove } from "../relationships/ledger.js";
 import { isDay, type LeaguePeople } from "../season/people.js";
+import { notForTrade } from "../staff/hand.js";
 import { rating } from "../staff/ratings.js";
 import {
   addDays, bookOf, endTalk, isOpen, openTalkWith, patienceOf, putTalk, standsUntil, talkEndedEvents, talkKey, USER_TALKS, withBook,
@@ -78,7 +79,7 @@ export type DeskAnswer =
 /** Why the desk would not do it, for the screen to say in plain words. */
 export type DeskRefusal =
   | "WINDOW_CLOSED" | "DRAFT_DAY" | "NOT_TAKING_CALLS" | "NO_SUCH_TALK" | "NOT_YOUR_TURN" | "NOT_YOUR_SEAT"
-  | "TALK_OPEN" | "BAD_PIECES" | "NO_TRADE_CLAUSE" | "LINEUP" | "CAP";
+  | "TALK_OPEN" | "BAD_PIECES" | "NO_TRADE_CLAUSE" | "NOT_FOR_TRADE" | "LINEUP" | "CAP";
 
 export type DeskReply =
   | { kind: "REFUSED"; why: DeskRefusal; until?: CalendarStamp }
@@ -171,11 +172,11 @@ export function dealWorth(side: TradeSide, pieces: readonly TradePiece[], c: Mar
 
 /**
  * Can these pieces be traded between `a` and `b` today: each man on the team sending him (on its roster,
- * or on its reserve list as a man who did not report, ADR-105 §4.1) under a live deal and no no-trade
- * clause, each pick held by its sender in a tradeable draft, nothing twice, each team left enough men to
- * field a lineup (and a computer team its side, `sidesHold`), and both under their caps. A deal sends
- * something each way (step 7 follow-up: every real trade of 2016-25 did); `about`, the pieces a call asks
- * about, may not.
+ * or on its reserve list as a man who did not report, ADR-105 §4.1) under a live deal, with no no-trade
+ * clause and no president's word that he is not for trade (§10.2), each pick held by its sender in a
+ * tradeable draft, nothing twice, each team left enough men to field a lineup (and a computer team its side,
+ * `sidesHold`), and both under their caps. A deal sends something each way (step 7 follow-up: every real
+ * trade of 2016-25 did); `about`, the pieces a call asks about, may not.
  */
 export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId, c: MarketContext, opts: { about?: boolean } = {}): DeskRefusal | undefined {
   if (pieces.length === 0) return "BAD_PIECES";
@@ -197,6 +198,7 @@ export function checkPieces(pieces: readonly TradePiece[], a: TeamId, b: TeamId,
       const k = liveContract(c.people.contracts ?? [], p.player, c.at);
       if (!k || k.team !== p.from) return "BAD_PIECES";
       if (k.noTradeClause === true) return "NO_TRADE_CLAUSE";
+      if (notForTrade(c.people.playerMemory?.personality, String(p.player), String(p.from))) return "NOT_FOR_TRADE";
       if (!listed) lost.set(`${String(p.from)}/${man.bio.position}`, (lost.get(`${String(p.from)}/${man.bio.position}`) ?? 0) + 1);
       lost.set(`${String(p.to)}/${man.bio.position}`, (lost.get(`${String(p.to)}/${man.bio.position}`) ?? 0) - 1);
     } else if (!held.get(p.from)?.has(pieceKey(p))) {

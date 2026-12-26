@@ -33,6 +33,7 @@ import { SEAT_SIDE, STAFF_TUNING, type Seat } from "./tables.js";
 import { currentJob, isInterimContract, isRetired, logistic, seatOf, sideOf, type StaffWorld } from "./world.js";
 import { syncViews, viewKey, type RelationshipContext } from "../relationships/ledger.js";
 import { applyFiring } from "../relationships/staffMoves.js";
+import { interimOfHis } from "./hand.js";
 import { patient, voiced, type PresidentInput } from "./president.js";
 import { RELATIONSHIP_TUNING } from "../relationships/tables.js";
 
@@ -161,16 +162,23 @@ export function runMidseasonWeek(input: MidseasonInput): MidseasonResult {
     leave(hc, team);
     emit({ type: "STAFF_DEPARTED", payload: { staff: hc.id, team: team.id, reason: "FIRED" } });
     moves.push({ season, team: team.id, seat: "HEAD_COACH", staff: hc.id, kind: "DEPARTED", reason: "FIRED" });
-    // The better head coach of his two coordinators takes over.
+    // The better head coach of his two coordinators takes over, unless the president puts his own man in the chair (ADR-105 §10.2).
     const coords = staff.filter((s) => seatOf(s) === "OC" || seatOf(s) === "DC")
       .sort((a, b) => seatScore(b.attributes, "HEAD_COACH") - seatScore(a.attributes, "HEAD_COACH") || (a.id < b.id ? -1 : 1));
-    const up = coords[0];
+    const president = staff.find((s) => s.role === "PRESIDENT");
+    const his = input.president?.hand && president
+      ? interimOfHis(world, team, president, `${seed}/${season}/${week}`, input.president.hand.playedFor) : undefined;
+    const up = his ?? coords[0];
     if (!up) continue;
-    const upSeat = seatOf(up)!;
+    if (his && his.id !== coords[0]?.id) {
+      emit({ type: "PRESIDENT_STEPPED_IN", payload: { team: team.id, act: "PICKED_INTERIM", subject: his.id, authority: "PRESIDENT", decidedBy: "NPC" } });
+    }
+    const upSeat = seatOf(up);
     endJob(up, team, "PROMOTED");
     leave(up, team);
     seatInterim(up, team, "HEAD_COACH", STAFF_TUNING.salary.HEAD_COACH.floor);
-    moves.push({ season, team: team.id, seat: "HEAD_COACH", staff: up.id, kind: "HIRED", source: upSeat === "OC" ? "OC" : "DC", interim: true });
+    moves.push({ season, team: team.id, seat: "HEAD_COACH", staff: up.id, kind: "HIRED", source: upSeat === undefined || upSeat === "HEAD_COACH" ? "POSITION_COACH" : upSeat, interim: true });
+    if (upSeat === undefined) continue; // a position coach leaves no seat open
     // His seat goes to the best position coach on that side, or a new one.
     const fill = seatPositionCoach(team, upSeat as Exclude<Seat, "HEAD_COACH">, `franchise:staff/midseason/${season}/${week}/fill/${String(team.id)}`);
     moves.push({ season, team: team.id, seat: upSeat, staff: fill.id, kind: "HIRED", source: "POSITION_COACH", interim: true });

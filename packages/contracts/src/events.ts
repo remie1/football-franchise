@@ -1318,6 +1318,19 @@ export type FranchiseEvent =
         authority: "COACH";
         decidedBy: "HUMAN" | "NPC";
       } }
+  /**
+   * ADR-105 B4: the president stepped in himself (§10.2), a decision with its authority tag (Iron Rule 6): he took over a
+   * star's talks, signed a man his GM passed on, stopped a trade (`talk`, which ends `VETOED`), or picked the interim head
+   * coach. `subject` is the man it is about.
+   */
+  | { type: "PRESIDENT_STEPPED_IN"; payload: {
+        team: TeamId;
+        act: "TOOK_OVER_TALKS" | "OVERRULED_SIGNING" | "OVERRULED_TRADE" | "PICKED_INTERIM";
+        subject?: PlayerId | StaffId;
+        talk?: TradeId;
+        authority: "PRESIDENT";
+        decidedBy: "NPC";
+      } }
   | { type: "PRESSURE_EVENT"; payload: { source: "OWNER"|"PRESIDENT"|"MEDIA"; delta: number } }
   /**
    * ADR-082 N1: a news story. Narrative writes it from results; it changes nothing.
