@@ -1464,6 +1464,20 @@ When extra rusher (LB or DB) comes:
 > no hand on them on it. Everyone else keeps the time above, unchanged, and so does every play
 > under `legacy`, s1 and s2.
 
+> **Note (ADR-089 step 9, M.26 and M.27; only under the optional `pocket.protection` block, off by
+> default; the named build `pocket-1.s9` carries it):** after the pickups and twists at the snap, a spare
+> blocker, a man of the protection given no rusher and in no pickup contest, or a lineman on the field
+> the card lists nowhere, may help one rusher blocked at the snap by a named blocker; each rusher has
+> at most one helper and each helper one rusher. Linemen take interior rushers and other men edge
+> rushers, nearest first across the field; a man off the line with no edge rusher left may then take
+> an interior one; a lineman never helps on an edge rusher. A helped rusher's positive tick margin on
+> the gradual clock (§7.1) is divided by `help.divisor` (2), and the approach card (§7.1) reads his
+> latent margin divided the same way when it is positive; a margin of zero or less is unchanged. No
+> die is added and the helper's ratings are not read. `help.scope` is `MAX_PROTECT` (help only with
+> `maxProtectMinBlockers`, 7, or more in protection, every lineman on the field counted) or
+> `EVERY_SPARE` (every play, the owner's pick for `pocket-1.s9`). `PLAY_START.offense.help` names each
+> pair. Without the block nothing in this section changes.
+
 ---
 
 ## 8. QB DECISION-MAKING SYSTEM
