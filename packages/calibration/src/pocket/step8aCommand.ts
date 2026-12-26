@@ -109,7 +109,7 @@ export function step8aCommand(argv: readonly string[], log: (line: string) => vo
   if (args.mode === "grade") {
     const there = records.filter((p) => existsSync(p));
     if (there.length > 0) throw new Error(step8aRecordsExistRefusal(there));
-    if (!(o.named ?? step8aNamed()) || (o.pins ?? step8aPins()) === undefined || off === undefined) throw new Error(STEP8A_NO_PINS_REFUSAL);
+    if (!(o.named ?? step8aNamed()) || ("pins" in o ? o.pins : step8aPins()) === undefined || off === undefined) throw new Error(STEP8A_NO_PINS_REFUSAL);
   }
   const preflight = preflightStep8a(filedPath, join(STEP8A_PKG_ROOT, AMENDMENTS_PATH));
   const cacheParent = args.cache ?? join(pkgRoot, STEP8A_CACHE_DIR);

@@ -1,17 +1,17 @@
 /**
- * ADR-089 plan step 3: THE pocket-1.s6l, pocket-1.s7l AND pocket-1.s7j STREAM PINS (`src/pocket/namedPins.ts`).
+ * ADR-089 plan step 3: THE pocket-1.s6l, pocket-1.s7l, pocket-1.s7j AND pocket-1.s8a STREAM PINS (`src/pocket/namedPins.ts`).
  *
  * In the suite: the first 10 golden games a league under each name's bundle, folded with nothing stripped, against
  * `first10`. Under `FF_POCKET_ON=1`: all 50 games, against the 50-game folds too. Also: the pinned stamp is the
- * bundle this build makes, and no fold is shared between the three names or with the s5a, s5b or s6 pins.
+ * bundle this build makes, and no fold is shared between the four names or with the s5a, s5b or s6 pins.
  */
 import { describe, expect, it } from "vitest";
 import { stableDigest } from "../src/harness/digest.js";
 import { goldenGames } from "../src/pocket/corpus.js";
 import { foldDigests, gameBytesDigest, gameDigest, GOLDEN_LEAGUES, type GoldenLeague } from "../src/pocket/golden.js";
 import { NAMED_BUILDS } from "../src/pocket/namedDigests.js";
-import { POCKET_1_NAMED_PIN_STRIP, POCKET_1_NAMED_PINS_MEASURED_AT, POCKET_1_S6L_PINS, POCKET_1_S7J_PINS, POCKET_1_S7J_PINS_MEASURED_AT, POCKET_1_S7L_PINS } from "../src/pocket/namedPins.js";
-import { POCKET_1_S6L_DIGEST, POCKET_1_S6L_RULES, POCKET_1_S7J_DIGEST, POCKET_1_S7J_RULES, POCKET_1_S7L_DIGEST, POCKET_1_S7L_RULES, rulesTunables } from "../src/pocket/rules.js";
+import { POCKET_1_NAMED_PIN_STRIP, POCKET_1_NAMED_PINS_MEASURED_AT, POCKET_1_S6L_PINS, POCKET_1_S7J_PINS, POCKET_1_S7J_PINS_MEASURED_AT, POCKET_1_S7L_PINS, POCKET_1_S8A_PINS, POCKET_1_S8A_PINS_MEASURED_AT } from "../src/pocket/namedPins.js";
+import { POCKET_1_S6L_DIGEST, POCKET_1_S6L_RULES, POCKET_1_S7J_DIGEST, POCKET_1_S7J_RULES, POCKET_1_S7L_DIGEST, POCKET_1_S7L_RULES, POCKET_1_S8A_DIGEST, POCKET_1_S8A_RULES, rulesTunables } from "../src/pocket/rules.js";
 import type { S1PinFolds, S1PinLeague } from "../src/pocket/s1Pins.js";
 import { POCKET_1_S5A_PINS } from "../src/pocket/s5Pins.js";
 import { POCKET_1_S5B_PINS } from "../src/pocket/s5bPins.js";
@@ -25,6 +25,8 @@ const NAMED = [
   { name: POCKET_1_S7L_RULES, pins: POCKET_1_S7L_PINS, digest: POCKET_1_S7L_DIGEST, measuredAt: POCKET_1_NAMED_PINS_MEASURED_AT, arm: NAMED_BUILDS[1]!.arm },
   // Its harness arm is the judgment's Q1 (`pocket -- --judgment --digests`), not one of `--named`'s.
   { name: POCKET_1_S7J_RULES, pins: POCKET_1_S7J_PINS, digest: POCKET_1_S7J_DIGEST, measuredAt: POCKET_1_S7J_PINS_MEASURED_AT, arm: "Q1" },
+  // And step 8a's U3 (`pocket -- --step 8a --digests`).
+  { name: POCKET_1_S8A_RULES, pins: POCKET_1_S8A_PINS, digest: POCKET_1_S8A_DIGEST, measuredAt: POCKET_1_S8A_PINS_MEASURED_AT, arm: "U3" },
 ] as const;
 
 function playFolds(name: (typeof NAMED)[number]["name"], league: GoldenLeague, first: number): { first10: S1PinFolds; all: S1PinFolds } {

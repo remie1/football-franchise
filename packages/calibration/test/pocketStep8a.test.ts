@@ -8,11 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MatchEventEnvelope } from "@ff/contracts";
-import type { CallerVersion } from "../src/caller/anticipate.js";
+import { CALLER_VERSIONS, type CallerVersion } from "../src/caller/anticipate.js";
 import { canonicalise, stableDigest } from "../src/harness/digest.js";
 import { GOLDEN_PINS } from "../src/pocket/golden.js";
 import { judgmentMetrics } from "../src/pocket/judgmentGrade.js";
-import { POCKET_1_S7J_PINS } from "../src/pocket/namedPins.js";
+import { POCKET_1_S7J_PINS, POCKET_1_S8A_OFF, POCKET_1_S8A_PINS } from "../src/pocket/namedPins.js";
 import { checkStamp, POCKET_1_S7J_RULES, rulesTunables, situationBundle, situationOverlay, withOverlay, type SituationFixesBlock } from "../src/pocket/rules.js";
 import { sanitize } from "../src/pocket/step0.js";
 import { buildStep8aArm, STEP8A_FIXES } from "../src/pocket/step8aArms.js";
@@ -20,7 +20,7 @@ import { parseStep8aArgs, step8aCommand, step8aRecordsExistRefusal, STEP8A_NO_PI
 import { emptyStep8aFold, foldStep8aGame, type Step8aFold } from "../src/pocket/step8aFold.js";
 import { gapOf, gradeStep8a, q1q3Clauses, recordKey8a, renderStep8aReport, replayProblems, step8aFaultsOf, type JudgmentArmsJson, type OffRecord } from "../src/pocket/step8aGrade.js";
 import {
-  pinDifferences, planStep8a, playStep8aArm, preflightStep8a, runStep8a, runStep8aDigests, step8aArmsAt, STEP8A_DIRTY_REFUSAL, STEP8A_NOT_NAMED_REFUSAL,
+  EARLIER_BUILD_PINS, pinDifferences, planStep8a, playStep8aArm, preflightStep8a, runStep8a, runStep8aDigests, step8aArmsAt, STEP8A_DIRTY_REFUSAL, STEP8A_NOT_NAMED_REFUSAL,
   type Step8aRecord,
 } from "../src/pocket/step8aRun.js";
 
@@ -299,6 +299,13 @@ describe("the runs", () => {
     expect(stableDigest(got.arms["U0"]!.leagues)).not.toBe(stableDigest(got.arms["U3"]!.leagues));
     expect(() => runStep8aDigests({ env: ENV, preflight, first: 1, legacyPlay: () => ({ canonicalFold: "x", byteFold: "x", events: 0 }), callers: ["v7"] })).toThrow(/OFF proof fails: legacy flat v7/);
   }, 300_000);
+
+  it("records R-1's OFF evidence: every caller under legacy and every earlier named build", () => {
+    expect([...POCKET_1_S8A_OFF.legacyCallers]).toEqual([...CALLER_VERSIONS]);
+    expect([...POCKET_1_S8A_OFF.builds]).toEqual(Object.keys(EARLIER_BUILD_PINS));
+    expect(POCKET_1_S8A_OFF.measuredAt).toBe(POCKET_1_S8A_PINS.measuredAt);
+    expect(POCKET_1_S8A_PINS.stamp.tunablesDigest).toBe(stableDigest(rulesTunables("pocket-1.s8a")));
+  });
 
   it("names a pin's differences field by field", () => {
     const pin = POCKET_1_S7J_PINS.leagues.flat;
