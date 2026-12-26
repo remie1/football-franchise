@@ -54,7 +54,7 @@ import { clamp, flatModifier, tierFor } from "../rolls.js";
 import { TUNABLES } from "../tunables.js";
 import { PLACES_PRESSURE_START, PLACES_PUSH_START } from "../tunables.js";
 import { rankWithGiveGround } from "./giveGround.js";
-import type { AlarmTableEntry, LateBlockTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
+import type { AlarmTableEntry, LateBlockTunables, ProtectionHelpTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
 import type {
   ContestPosition,
   CoverageAssignment,
@@ -77,7 +77,7 @@ import { assertCoherentPlayCall } from "../validate/playCall.js";
 import { applyPlayOutcome } from "./outcome.js";
 import type { PlayOutcome } from "./outcome.js";
 import { readPreSnap, resolvePickups, resolveStunts } from "./preSnap.js";
-import type { RushPlan } from "./preSnap.js";
+import type { RushPlans, RushPlan } from "./preSnap.js";
 import { assertSnapPictureFor, timeFreeRunners } from "./freeRunTiming.js";
 import { readOfReceiver } from "./cone.js";
 import { freeRunRatingsOf } from "../resolve/freeRun.js";
@@ -143,6 +143,8 @@ import {
   stepUpNextTick,
   stepUpWalkOf,
 } from "./sight.js";
+import { assignHelp, helpApplies, helpedRepMargin } from "./help.js";
+import type { Help } from "./help.js";
 import { situationSeconds } from "./situation.js";
 import type { SituationFacts } from "./situation.js";
 import type { AlarmDue, ContactResponse, SightReadings, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
@@ -350,6 +352,8 @@ interface RushMatchup {
    * time `T_L` reads it at a win (`sim/contactBook.ts`). Never set under `legacy`, s1, s2 or s3.
    */
   previousMargin?: number;
+  /** ADR-089 step 9 (`pocket.protection` only): set at the snap on a rusher a spare blocker helps. */
+  helpDivisor?: number;
 }
 
 /** ADR-089 step 3 (E4): what a late block reads, set once when the matchup is built. */
@@ -988,6 +992,17 @@ export function simulatePassPlayWith(
     labelThreat,
     rules.kind !== "LEGACY" && rules.lateBlock !== undefined ? { tunables, lateBlock: rules.lateBlock, player } : undefined,
   );
+  // ADR-089 step 9 (`pocket.protection`; `sim/help.ts`): after the pickups and the twists, so it moves no
+  // free man, no pickup and no late block. No die. Without the block there is no list and no divisor.
+  const protection = tunables.pocket.protection;
+  let help: readonly Help[] | undefined;
+  if (protection !== undefined) {
+    help = helpAtSnap({ help: protection.help, calls, pool: poolRun, pickups, matchups, player });
+    for (const { rusher } of help) {
+      const m = matchups.find((x) => x.rusher.bio.id === rusher);
+      if (m !== undefined) m.helpDivisor = protection.help.divisor;
+    }
+  }
   const recoverySpots = buildRecoverySpots(tunables, state, runCalls, tracks);
   // A man on the places' clock whose card approach is ARC comes round when the quarterback steps up (the overrun).
   if (places !== undefined) {
@@ -1030,6 +1045,8 @@ export function simulatePassPlayWith(
       ...(wantedProtection === undefined
         ? {}
         : { protectionAdjustment: { ...wantedProtection, made: adjusted !== undefined } }),
+      // ADR-089 step 9, the last key: present exactly under the protection block.
+      ...(help === undefined ? {} : { help }),
     },
     defense: {
       team: state.defenseTeam,
@@ -2352,6 +2369,7 @@ export function simulatePassPlayWith(
           rollRef: rep.rollRef,
           tickRng,
           tick,
+          ...(m.helpDivisor === undefined ? {} : { helpDivisor: m.helpDivisor }),
         });
         const tickRollRef: string = rush.check.roll.rngLabel;
         log.check(rush.check);
@@ -2400,7 +2418,8 @@ export function simulatePassPlayWith(
                 origin: "WON_REP",
                 alignment: m.alignment,
                 move: m.move,
-                repMargin: rep.margin,
+                // ADR-089 step 9: a helped rusher's card reads his gain divided, as his ticks do (§4.0's push range).
+                repMargin: m.helpDivisor === undefined ? rep.margin : helpedRepMargin(rep.margin, m.helpDivisor),
                 ...(m.beatenSeen === undefined ? {} : { beatenSeen: m.beatenSeen }),
               },
               m.rusher.bio.id,
@@ -4677,6 +4696,44 @@ function buildMatchups(
       },
     };
   });
+}
+
+/**
+ * ADR-089 step 9: who helps on whom at the snap. The protection is the card's pairings and the pool as run;
+ * its spares are the pool's men who were given no rusher and contested no pickup. Where a man stands is the
+ * snap picture's, so a play without one is refused.
+ */
+function helpAtSnap(a: {
+  readonly help: ProtectionHelpTunables;
+  readonly calls: PlayCalls;
+  readonly pool: readonly PlayerId[];
+  readonly pickups: RushPlans;
+  readonly matchups: readonly RushMatchup[];
+  readonly player: (id: PlayerId) => PlayerState;
+}): readonly Help[] {
+  const blockers = new Set<PlayerId>([...a.calls.offense.protection.map((p) => p.blocker), ...a.pool]);
+  if (!helpApplies(a.help, blockers.size)) return [];
+  const snap = a.calls.snap;
+  if (snap === undefined) {
+    throw new PocketRulesError("the protection block (pocket.protection) on a play with no snap picture (PlayCalls.snap)");
+  }
+  const xOf = (side: readonly { readonly player: PlayerId; readonly x: number }[], id: PlayerId): number => {
+    const spot = side.find((s) => s.player === id);
+    if (spot === undefined) throw new PocketRulesError(`the protection block: ${String(id)} is not on the snap picture`);
+    return spot.x;
+  };
+  const used = new Set<PlayerId>([
+    ...a.pickups.plans.flatMap((p) => (p.blocker === undefined ? [] : [p.blocker.bio.id])),
+    // A lost pickup's man: the first actor of its CHECK.
+    ...a.pickups.checks.map((c) => c.actors[0] as PlayerId),
+  ]);
+  const spares = a.pool
+    .filter((id) => !used.has(id))
+    .map((id) => ({ id, position: a.player(id).bio.position, x: xOf(snap.offense, id) }));
+  const rushers = a.matchups
+    .filter((m) => m.blocker !== undefined)
+    .map((m) => ({ id: m.rusher.bio.id, alignment: m.alignment, x: xOf(snap.defense, m.rusher.bio.id) }));
+  return assignHelp(spares, rushers);
 }
 
 /** A matchup as every rule set before step 3 builds it: blocked, or a free runner travelling from the snap. */
