@@ -27,8 +27,10 @@
  *    (`MONEY_RULES`, the cap thread's step-14 set, "s14": prices from the offers with typical pay, tape,
  *    the street market and squad veterans, injured reserve, asks from bidders, the medical read with its
  *    part for men under contract, the camp read, futures at the season's end, the seat's future (wide),
- *    its cost and the spring's pick seats, the GMs' durability read from each man's injury record, and,
- *    since 2026-12-25, the own read and the extension read (ADR-085, "Cut-down day's dead money")).
+ *    its cost and the spring's pick seats, the GMs' durability read from each man's injury record,
+ *    since 2026-12-25 the own read and the extension read (ADR-085, "Cut-down day's dead money"), and,
+ *    since 2026-12-26, room bids and veterans' deal lengths drawn at their pay (ADR-085, "Unspent cap
+ *    room's fixes" and "Veterans' deal lengths drawn at their pay from real deals by size and age")).
  *    A flag typed beside it with another value is refused; one typed with the same value adds nothing.
  *
  * Futures at the season's end have been the cap check's default since 2026-12-18 (ADR-085, "Futures at
@@ -120,12 +122,18 @@ type ValuedField = (typeof VALUED)[number][1];
  * The own read and the extension read joined it on 2026-12-25 (ADR-085, "Cut-down day's dead money"):
  * graded on the career check's four tuning seeds over 20 seasons, they took the league year's dead money
  * from 22.0% to 19.8% of the cap, with the career check's GATE at 14 of 25 as before. The seasons view
- * (`aheadSeasons`) stays out: it made careers run longer.
+ * (`aheadSeasons`) stays out: it made careers run longer. Room bids and veterans' deal lengths drawn at
+ * their pay joined it on 2026-12-26 (ADR-085, the owner's pick "Merge, turn both on"): graded on the same
+ * seeds over 20 seasons (with backup starts on too, which showed nothing and stays out), they held the room
+ * carried into each league year at 4.7% and 4.4% of the cap in 2033-38 and 2039-44 (16.1% and 24.7%
+ * without them; real 5.3%) and put deals up to 4% of the cap at real veterans' lengths, with the GATE at
+ * 14 of 25 as before.
  */
 export const MONEY_RULES: MoneySwitches = {
   marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, injuredReserve: true,
   asksFromBidders: true, medicalRead: true, medicalReadUnderContract: true, campRead: true, futuresAtSeasonEnd: true,
   seatFuture: "wide", seatCost: true, marketPickSeats: true, durability: "record", ownRead: true, extensionRead: true,
+  roomBids: true, veteranTerms: true,
 };
 
 /** The flags as typed, before `settleMoney` checks them. */

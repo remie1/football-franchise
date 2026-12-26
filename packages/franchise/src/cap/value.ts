@@ -278,6 +278,44 @@ export function valuePlayer(
   return { percentile, apy, years: termFor(p.bio.age, p.bio.position, percentile, cap ? apy / cap : undefined, terms) };
 }
 
+/**
+ * Real veteran deal lengths by size and age (ADR-085, "Unspent cap room's fixes"; the league year's `veteranTerms`,
+ * switched off by default): OverTheCap's deals signed 2021 to 2025 less the drafted and undrafted rookie deals, by
+ * size as a share of the cap, the men 31 or older at signing (the signing year less the birth year) apart from the
+ * rest, the number running one, two, three, four and five or more years (REPORTED; COUNTED 2026-12-26). The deals
+ * with no birth date in the table, about a quarter of them and most of those above 4% of the cap, count with the
+ * rest. Up to 1% of the cap age matters little: 87% of the men 25 or younger sign for one year, 94% of those 26 to
+ * 28 and 98% to 99% of those 29 or older. From 2% the older men's deals run about a year shorter.
+ */
+export type TermMix = readonly { upTo: number; rest: readonly number[]; older: readonly number[] }[];
+export const REAL_TERM_MIX_VETERAN: TermMix = [
+  { upTo: 0.005, rest: [11949, 1051, 39, 1, 0], older: [852, 5, 0, 0, 0] },
+  { upTo: 0.01, rest: [1506, 98, 15, 10, 0], older: [418, 14, 0, 1, 0] },
+  { upTo: 0.02, rest: [382, 194, 47, 9, 0], older: [88, 33, 4, 1, 0] },
+  { upTo: 0.04, rest: [107, 132, 132, 21, 3], older: [40, 24, 8, 0, 0] },
+  { upTo: 0.08, rest: [48, 45, 146, 68, 13], older: [16, 13, 10, 1, 1] },
+  { upTo: Infinity, rest: [21, 11, 37, 80, 35], older: [1, 1, 5, 1, 1] },
+];
+
+/** The age from which a deal is drawn from the older men's lengths (`REAL_TERM_MIX_VETERAN`). */
+const TERM_OLDER_AGE = 31;
+
+/**
+ * How long a deal runs, drawn from real veteran deals its size (`capShare`, its pay as a share of the cap) signed by
+ * men his age (`a`, his age for the rules): `u` is a draw in [0, 1), and the length is the one at that place among
+ * the real deals' lengths, so the deals a league signs run as real ones do, most small ones for one year.
+ */
+export function termDrawn(a: number, capShare: number, u: number, mix: TermMix = REAL_TERM_MIX_VETERAN): number {
+  const band = mix.find((m) => capShare <= m.upTo) ?? mix[mix.length - 1]!;
+  const counts = Math.round(a) >= TERM_OLDER_AGE ? band.older : band.rest;
+  let left = u * counts.reduce((sum, c) => sum + c, 0);
+  for (let k = 0; k < counts.length; k++) {
+    left -= counts[k]!;
+    if (left < 0) return k + 1;
+  }
+  return counts.length;
+}
+
 export interface VeteranDeal {
   player: PlayerId;
   team: TeamId;
