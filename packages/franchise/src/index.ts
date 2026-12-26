@@ -334,6 +334,12 @@ export {
   COMPLAINT_STREAM, complaintStep, giveUpChance, goChance, hasCase, keepUnit, shortfall, unitPlay, workRead,
   type ComplaintStepConfig, type UnitPlay, type UnitReading, type UnitSeat,
 } from "./personality/complaints.js";
+// ADR-105 step 8: the president's hand.
+export {
+  PRESIDENT_HAND, PRESIDENT_HAND_STREAM, fancied, handReach, hasTheTalks, interimCandidates, interimLiking, interimOfHis, keepHim, notForTrade,
+  playedForReader, wantsAName, worthToHim, type MarketMen, type PlayedFor,
+} from "./staff/hand.js";
+export { handStep } from "./staff/handStep.js";
 // ADR-105 step 6: what each team is to a man who weighs its offer, and the GMs' tolerances outside the draft.
 export {
   coStarScore, competitionScore, lastExits, offerReader, orgCompetenceScore, pastSeasons, reunionScore, sharedPast, spitePull,

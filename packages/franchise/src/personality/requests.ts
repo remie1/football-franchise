@@ -50,6 +50,7 @@ import { STARTERS } from "../draft/board.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
 import { headCoachOf } from "../players/lineup.js";
 import { emptyMemory } from "../players/types.js";
+import { notForTrade } from "../staff/hand.js";
 import { rating } from "../staff/ratings.js";
 import { tradeWindowOpen } from "../trades/window.js";
 import { didNotReport } from "./didNotReport.js";
@@ -138,9 +139,11 @@ export function requestOf(memory: PersonalityMemory | undefined, id: string, tea
 
 /**
  * Is he on the block (his team answered his request, or his camp stance, by shopping him), and does the league know: his
- * request is public, or he is holding out or in, which every GM can see (§4)? For the trade market.
+ * request is public, or he is holding out or in, which every GM can see (§4)? For the trade market. Not a man his
+ * president has said is not for trade (§10.2).
  */
 export function onTheBlock(memory: PersonalityMemory | undefined, id: string, team: string | undefined): { public: boolean } | undefined {
+  if (notForTrade(memory, id, team)) return undefined;
   const r = requestOf(memory, id, team);
   const s = campStanceOf(memory, id, team);
   if (r?.answer !== "SHOP" && s?.answer !== "SHOP") return undefined;
@@ -273,9 +276,9 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
       selling: team.stance === "SELL", rebuilding: team.direction === "REBUILD", importance: leverageOf(team, p, bookNow(), stance),
       weeks: r.weeks, public: r.public,
     });
-    // A refusal is weighed again each week; told only when the answer changes.
+    // A refusal is weighed again each week; told only when the answer changes. §10.2: a president's word that he is not for trade stands.
     const was = r.answer;
-    r.answer = shop ? "SHOP" : "REFUSE";
+    r.answer = shop && !notForTrade(memory, id, r.team) ? "SHOP" : "REFUSE";
     if (r.answer !== was) answered(id, r, r.answer);
   };
 

@@ -39,7 +39,7 @@ import { WANTED, type Rate } from "../src/draft/board.js";
 import { league } from "./playersWorld.js";
 import {
   CAMP_WEEK_1, LAST_DAY, REPORTING, ROOKIE, RULES, SEASON, SIGNED, STAR, TA, TB, WALK_SEASON, at, calm, camp, cap, ctxAt, day, dealOf, gmOf, of,
-  stance, walk, walkPeople, withStances, type Man,
+  ovrRate, stance, team53, walk, walkPeople, withStances, type Man,
 } from "./stanceWorld.js";
 
 type Taken = Extract<FranchiseEvent, { type: "PLAYER_STANCE_TAKEN" }>;
@@ -430,37 +430,10 @@ describe("what a stance does", () => {
 });
 
 describe("the league year's answer: extending him at his price (ADR-105 §4)", () => {
-  // One team of the 53's shape, every man paid by his rating, and a star receiver, its best, paid far less in the
-  // second of his deal's three years: it wants him for the years ahead as camp's extensions want a man. It won every game
-  // last season, so it talks at once.
-  const rate: Rate = (p) => p.attributes.values["ovr"] ?? 50;
-  const steps = leagueYearSteps({ rate, cap, scouting: () => 100 });
+  // One team of the 53's shape and its underpaid star (`team53`): it wants him for the years ahead as camp's extensions want a man,
+  // and it won every game last season, so it talks at once.
+  const steps = leagueYearSteps({ rate: ovrRate, cap, scouting: () => 100 });
   const answer = steps.find((s) => s.id === "stance-extensions")!;
-  function team53(): LeaguePeople {
-    const men: PlayerState[] = [];
-    const contracts: PlayerContract[] = [];
-    for (const pos of Object.keys(WANTED) as Position[]) {
-      for (let i = 0; i < WANTED[pos]; i++) {
-        const star = pos === "WR" && i === 0;
-        const id = star ? "star" : `${pos}-${i}`;
-        const ovr = star ? 82 : 66 - 2 * i;
-        men.push({
-          bio: { id: playerId(id), displayName: id, position: pos, age: star ? 25 : 27, heightIn: 74, weightLb: 230, draft: "UDFA", creditedSeasons: star ? 3 : 5 },
-          attributes: { kind: "true", values: { ovr }, traits: new Set<string>() },
-          condition: { stamina: 100, morale: 0 }, personality: { needs: {}, type: "quiet" }, teamId: TA.id,
-        });
-        const apy = star ? 2_000_000 : Math.max(minimumSalary(SEASON - 1, 5, cap), 20_000 * Math.max(0, ovr - 50) ** 2);
-        contracts.push(veteranContract({
-          player: playerId(id), team: TA.id, season: SEASON - 1, signedAt: { ...SIGNED, season: SEASON - 2 }, apy, years: 3, bonusShare: 0.2,
-          guaranteedYears: 0, minimum: (k) => minimumSalary(SEASON - 1 + k, 5 + k, cap),
-        }));
-      }
-    }
-    return {
-      teams: [{ ...TA, roster: men.map((p) => p.bio.id), depthChart: {} }], players: men, picks: [], classes: [], freeAgents: [], contracts, deadMoney: [],
-      staff: [gmOf(TA, 17, 0)], playerMemory: { ...emptyMemory(), personality: emptyPersonalityMemory() },
-    };
-  }
   const holding = (s: Partial<StanceMemory> & Pick<StanceMemory, "stance">): LeaguePeople => {
     const people = team53();
     return { ...people, playerMemory: { ...people.playerMemory!, personality: withStances({ star: stance(s) }) } };
@@ -578,7 +551,7 @@ describe("the league year's answer: extending him at his price (ADR-105 §4)", (
 
   it("notes on the reporting day whom it would give a new deal or a raise, for that day's stances, and only when the players take them", () => {
     const reads = (people: LeaguePeople, campStances: boolean) => {
-      const step = leagueYearSteps({ rate: rate, cap, scouting: () => 100, ...(campStances ? { campStances } : {}) }).find((s) => s.id === "stance-extensions")!;
+      const step = leagueYearSteps({ rate: ovrRate, cap, scouting: () => 100, ...(campStances ? { campStances } : {}) }).find((s) => s.id === "stance-extensions")!;
       return step.run(people, ctxAt(REPORTING, "answer"))?.people.playerMemory!.personality!.wanted;
     };
     expect(reads(team53(), true)).toContain("star");

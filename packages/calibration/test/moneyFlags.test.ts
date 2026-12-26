@@ -46,10 +46,11 @@ describe("the money and market flags", () => {
     const capFlags = new Set([...source.matchAll(/arg === "(--[a-z-]+)"/g)].map((m) => m[1]!));
     // The cap check's own run flags, which a career-check seed sets itself or has no use for (the players'
     // personality is the personality check's arm, ADR-102 step 6, and camp's stances, the trade requests, the
-    // rehab plans, the whole sheet, the GMs' tolerances and the units' complaints go with it, ADR-105 steps 2 to 4, 6 and 7).
+    // rehab plans, the whole sheet, the GMs' tolerances, the units' complaints and the president's hand go with it,
+    // ADR-105 steps 2 to 4 and 6 to 8).
     for (const own of [
       "--seed", "--seasons", "--league", "--out", "--development", "--injuries", "--personality", "--holdouts", "--trade-requests", "--rehab-plans",
-      "--whole-sheet", "--gm-tolerances", "--unit-complaints",
+      "--whole-sheet", "--gm-tolerances", "--unit-complaints", "--presidents-hand",
     ]) capFlags.delete(own);
     const ours = [...capFlags].filter((f) => {
       const into: MoneyFlags = {};

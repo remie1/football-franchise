@@ -8,7 +8,7 @@ import {
   buildLeague, veteranContract, minimumSalary, capForecast, liveIn,
   tradeDesk, talkUpkeep, patienceOf, callWeight, bookOf, withBook, addDays, USER_TALKS, holdForCoach, openToUser,
   marketContext, marketDay, aheadView, aheadOptionsOf, classReads, dealWorth, heldPicks, tradeableMen,
-  makeSave, readSave, peopleFromSave,
+  makeSave, readSave, peopleFromSave, emptyMemory, emptyPersonalityMemory,
   type DeskResult, type LeaguePeople, type MarketDay, type TalkRecord, type UserSeat,
 } from "../src/index.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
@@ -196,6 +196,10 @@ describe("the user calls a team (ADR-095 step 6a, the GM's seat)", () => {
     // A man with a no-trade clause.
     const clause = { ...people0, contracts: people0.contracts!.map((k) => (k.player === prized.bio.id ? { ...k, noTradeClause: true } : k)) };
     expect(refused(clause, [manPiece(prized), latestPick])).toBe("NO_TRADE_CLAUSE");
+    // A man whose president has said he is not for trade (ADR-105 §10.2), there and on no other team.
+    const kept = (team: string): LeaguePeople => ({ ...people0, playerMemory: { ...emptyMemory(), ...people0.playerMemory, personality: { ...emptyPersonalityMemory(), kept: { [String(prized.bio.id)]: team } } } });
+    expect(refused(kept(String(P.id)), [manPiece(prized), latestPick])).toBe("NOT_FOR_TRADE");
+    expect(refused(kept(String(U.id)), [manPiece(prized), latestPick])).not.toBe("NOT_FOR_TRADE");
     // A team's only kicker: it could not field a lineup.
     const kicker = people0.players.find((p) => p.teamId === P.id && p.bio.position === "K")!;
     expect(refused(people0, [manPiece(kicker), latestPick])).toBe("LINEUP");
