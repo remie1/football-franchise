@@ -1,6 +1,6 @@
 /**
- * TRIAL, never merged: ADR-111's contracts edits H14 to H16, which wait for the owner's typed yes, laid over `@ff/contracts`
- * from outside. After the yes the same text goes into contracts and this file goes away.
+ * TRIAL, never merged: ADR-111's contracts edits H14 to H16 and ADR-110's H17, which wait for the owner's typed yes, laid
+ * over `@ff/contracts` from outside. After the yes the same text goes into contracts and this file goes away.
  */
 import type {
   CalendarStamp, HostChoice, HostCommand, HostView, HubView, LeagueGame, ManName, MoodAudience, MoodSeat, SaveFile, TeamId, TeamLabel,
@@ -66,6 +66,16 @@ declare module "@ff/contracts" {
   interface NewFranchise {
     /** H16: absent until you have picked one. */
     look?: CoachLook;
+  }
+
+  /** H17 (ADR-110, amendment 1): `says` of a man at a position also tells how good the coordinator takes him to be there. */
+  interface CoachWord {
+    /**
+     * Somewhere from `low` to `high`, on the scale of the ratings (0 to 99), in whole numbers. He is right about most men,
+     * not about all. A better eye sees a man more narrowly; away from his own position nobody sees him as sharply.
+     */
+    low: number;
+    high: number;
   }
 
   /** What cannot be added to from outside: these stand in for the unions, `HubView.you` and `SaveFile.campaign` meanwhile. */
