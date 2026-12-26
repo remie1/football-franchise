@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { CallPrompt, GameId, HostCommand, HostReply, HubView, LeagueGame, PlayerId, PlayoffsView, SaveFile, SeasonWeek, TeamId, WeekView } from "../src/index.js";
+import type {
+  CallPrompt, GameId, GamePlay, GameView, HostCommand, HostReply, HubView, LeagueGame, PlayBeat, PlayerId, PlayoffsView, SaveFile, SeasonWeek, TeamId, WeekView,
+} from "../src/index.js";
 
-// ADR-098 H1-H4, ADR-107 H6-H8: the game host's messages and the save's player.
+// ADR-098 H1-H4, ADR-107 H6-H8, ADR-108 H9: the game host's messages and the save's player.
 const team = "T01" as TeamId;
 const game = "G1" as GameId;
 
@@ -93,5 +95,64 @@ describe("the game host's messages (ADR-098)", () => {
     for (const view of [before, after]) expect(JSON.parse(JSON.stringify(view))).toEqual(view);
     const places: HubView["playoffs"][] = [undefined, "IN", "FIRST_ROUND_OFF", "OUT"];
     expect(new Set(places).size).toBe(4);
+  });
+
+  const qb = "p1" as PlayerId, receiver = "p2" as PlayerId, safety = "p3" as PlayerId, kicker = "p4" as PlayerId;
+  const kickoff: GamePlay = {
+    kind: "KICKOFF", start: { period: 1, clockSeconds: 900, ball: "T02" as TeamId, yardsToGo: 65, score: { away: 0, home: 0 } },
+    jobs: [], beats: [{ kind: "KICK", by: kicker }], end: { by: "TOUCHBACK", yardsToGo: 35, clockSeconds: 900, score: { away: 0, home: 0 } },
+  };
+  const touchdown: GamePlay = {
+    kind: "PASS", play: 1, drive: 1,
+    start: { period: 1, clockSeconds: 900, ball: team, yardsToGo: 65, down: 1, distance: 10, score: { away: 0, home: 0 } },
+    calls: { offense: { call: "Mesh", formation: "Shotgun Trips Right" }, defense: { call: "Cover 1", front: "Over", personnel: "Nickel", tags: [] } },
+    snap: { ballX: 0, offense: [{ player: qb, x: 0, y: -5, stance: "UP" }], defense: [{ player: safety, x: 3, y: 12, stance: "UP" }] },
+    jobs: [
+      { player: qb, kind: "QUARTERBACK" },
+      { player: receiver, kind: "ROUTE", route: "Post", yards: 25, to: { horizontal: "C", vertical: "DEEP" } },
+      { player: safety, kind: "MAN", man: receiver, technique: "OFF" },
+    ],
+    reads: [receiver],
+    beats: [
+      { at: 1, kind: "LOOK", receiver },
+      { at: 2, kind: "WINDOW", receiver, window: "WIDE_OPEN" },
+      { at: 2.5, kind: "THROW", to: receiver, touch: "TOUCH", aim: "ON_THE_MONEY" },
+      { kind: "CATCH", by: receiver, yards: 25, contested: false },
+      { kind: "MISSED_TACKLE", by: safety, yards: 30 },
+    ],
+    end: { by: "TOUCHDOWN", yards: 65, clockSeconds: 891, score: { away: 6, home: 0 }, points: { team, how: "TOUCHDOWN", points: 6 } },
+  };
+
+  it("H9: a played game is told play by play, kicks among them, in facts and no numbers from behind the game", () => {
+    const label = { team, name: "Baltimore Phantoms", city: "Baltimore" };
+    const view: GameView = {
+      game: { game, kind: "REGULAR", at: { season: 2026, phase: "REGULAR_SEASON", week: 5, day: 7 }, away: label, home: { ...label, team: "T02" as TeamId }, neutral: false },
+      yours: team,
+      men: [{ player: qb, team, name: "Lou Barrett", position: "QB", number: 12, heightIn: 75, weightLb: 220, skinTone: 4 }],
+      plays: [kickoff, touchdown],
+      drives: [{ drive: 1, team, start: { period: 1, clockSeconds: 900, yardsToGo: 65, after: "OPENING_KICKOFF" }, result: "TOUCHDOWN", plays: 1, yards: 65, seconds: 9, points: 6 }],
+      periods: [{ period: 1, away: 6, home: 0 }],
+      lines: [],
+    };
+    const reply: HostReply = { kind: "VIEW", view: { window: "GAME", view } };
+    expect(JSON.parse(JSON.stringify(reply))).toEqual(reply);
+    const asked: HostCommand[] = [{ kind: "VIEW", window: "GAME" }, { kind: "VIEW", window: "GAME", game }];
+    expect(JSON.parse(JSON.stringify(asked))).toEqual(asked);
+    // @ts-expect-error how open a man is comes as one of five words, never as the engine's number
+    const open: PlayBeat = { kind: "WINDOW", receiver, window: 72 };
+    // @ts-expect-error a beat has no place for a roll
+    const rolled: PlayBeat = { kind: "DROP", by: receiver, roll: 41 };
+    expect([open.kind, rolled.kind]).toEqual(["WINDOW", "DROP"]);
+  });
+
+  it("H9: a prompt may bring the plays since the last one, and its calls under headings", () => {
+    const prompt: CallPrompt = {
+      game, play: 2, kind: "OFFENSE", situation: { period: 1, clockSeconds: 850, down: 1, distance: 10, yardsToGo: 65, yourScore: 7, theirScore: 0 },
+      coordinatorCall: { id: "c3", label: "Mesh", group: "Pass" },
+      options: [{ id: "c1", label: "Inside Zone", group: "Run" }, { id: "c3", label: "Mesh", group: "Pass" }],
+      played: [kickoff, touchdown],
+    };
+    expect(JSON.parse(JSON.stringify(prompt))).toEqual(prompt);
+    expect(new Set(prompt.options.map((o) => o.group))).toEqual(new Set(["Run", "Pass"]));
   });
 });

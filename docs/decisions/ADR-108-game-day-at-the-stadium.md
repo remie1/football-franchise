@@ -3,9 +3,10 @@
 - **Date:** 2026-12-26
 - **Proposed by:** Orchestrator, for `packages/contracts`, `packages/host`, `apps/game` (`ui-layout`) and
   `assets/scenes`. Thread "Plan the visual game design".
-- **Status:** PROPOSED. Nothing of it is built. The look is shown to the owner first (the page below); contracts
-  edit H9 needs the owner's typed yes.
-- **The look, as put to the owner:** see the plan, https://claude.ai/artifact/8ArqribrqBTNva1hhicib7
+- **Status:** ACCEPTED. The owner was shown one play in the look below and then typed "Yes, make contracts edit H9"
+  (2026-12-26 02:41Z, this thread). H9 is in, and the host fills it; the staging and the Stadium follow.
+- **The look, as shown to the owner:** https://claude.ai/artifact/7RmnbQ1oHV92R7uxm2aYvt (the plan:
+  https://claude.ai/artifact/8ArqribrqBTNva1hhicib7)
 - This is step 3 of ADR-106 and step S3 of ADR-098.
 
 > Phase note: no engine or play code changes, and no number of the simulation changes. The host hands over more
@@ -22,6 +23,8 @@
 | Every scrimmage play already says where all 22 men stand at the snap | `PLAY_START.snap` (ADR-090), present on 1,636 of 1,636 plays of the 12 games | COMPUTED |
 | The season runner already hands each played game's events to its caller | `RealSeasonInput.onGame`, `calibration/src/season/realSeason.ts` | COMPUTED (read) |
 | The words for how open a receiver is, and their bounds | `docs/design/match-engine.md` §8.4 | COMPUTED (read) |
+| A `GamePlay`'s score, clock, spot, down, catches, runs, sacks and interceptions agree with the box score | 84 exported games (72 `legacy`, 6 `pocket-1.s6l`, 6 `pocket-1.s7l`), 16,274 plays; held by `packages/host/test/film.test.ts` | COMPUTED |
+| A filmed game is about 0.7 MB as JSON and 2 MB in memory, and takes about 10 ms to make | the same games | COMPUTED |
 | How the men move between those facts, the camera, the crowd | made by eye in the study | CHOSEN, by eye |
 
 ## 1. Need
@@ -30,29 +33,32 @@ Game day is where the franchise is won or lost, and today the playable game show
 your game being played: the field from the top row, 22 men doing what the engine says they did, and what TV
 puts over it. For that the screens need the played game, and no view hands it over yet.
 
-## 2. Contracts edit H9 (needs the owner's typed yes)
+## 2. Contracts edit H9 (the owner's typed yes, 2026-12-26 02:41Z)
 
 All of it facts anybody in the stands could have seen, plus your own side's call. No dice, no targets, no
 ratings, no openness number (ADR-098 §4). Additions only, in `contracts/src/host.ts`.
 
 **H9a. A window for a played game.** `VIEW` gets the window `GAME`, with a game's id, or none for your last one.
-It answers with a `GameView`: the game (`LeagueGame`), the men who were on the field, every play in order, the
-drives, and the box score (`PlayerGameLine`, ADR-100 S3).
+It answers with a `GameView`: the game (`LeagueGame`), both squads that day (name, position, shirt number, height,
+weight, skin tone), every play in order, the drives, the points of each quarter, and the box score
+(`PlayerGameLine`, ADR-100 S3).
 
 A play (`GamePlay`) has:
 
-- its number, from 1, the same as `CallPrompt.play`, and its kind: run, pass, punt, kickoff, field goal, extra
-  point;
+- its kind: run, pass, punt, kickoff, field goal, extra point; and from scrimmage its number, from 1, the same as
+  `CallPrompt.play` (a kick has none);
 - how it starts: quarter, clock, down, distance, the spot, who has the ball, the score;
 - both calls in plain football words: concept and formation, coverage and front. A screen shows the other side's
   call only when the play is over;
-- where all 22 stand at the snap (`SnapPicture`, ADR-090) and every receiver's route;
+- where all 22 stand at the snap (`SnapPicture`, ADR-090) and what each was sent to do, as film shows it afterwards
+  (`PlayJob`): a route, a block, a rush, a man or a zone to cover. The league names only the kicker and the
+  returner on a kick;
 - on your own offense, whom the quarterback looks to first. The other side's order is never sent;
 - what happened, in order, each with its second after the snap (`PlayBeat`): a block held or lost, a rusher free,
   the quarterback on the run, how open a receiver is in the engine's five words (no window, covered, tight window,
   open, wide open), the throw, the catch, the drop, the ball knocked away or picked off, a missed tackle, the
   tackle, the sack, the kick and its return, points;
-- how it ends: yards, clock, score, and whether the ball was lost.
+- how it ends: yards, where the ball is then, clock, score, and whether the ball was lost.
 
 **H9b. The plays travel with a call prompt.** `CallPrompt` gets an optional `played`: the plays since the last
 prompt, in the same shape. While the game waits for your call (ADR-098 §6.2) the host cannot answer a `VIEW`, so
@@ -87,8 +93,23 @@ league's other scores of that week are kept back with it. "Skip to the final sco
 **D7. Without WebGL 2, or with "still" pictures,** game day is the play log, the drives and the box score in the
 broadcast look. They are one click away for everybody.
 
+While your game is on you are at the Stadium: the other places cannot be opened, and leaving asks whether to stay
+or to skip to the final score.
+
 **D8. A place for your call.** The lower left, where the call's plate is: the coordinator's call in large, one key
 takes it, the other options one step behind, no time limit (ADR-098 §6.2, step S4).
+
+**D9. The host builds the plays, off the event stream alone** (`packages/host/src/film.ts`; Iron Rule 3). Where the
+stream has no event for a fact (a sack, a tackle, an interception) it is read as the box score reads it. The same
+function serves a call prompt's `played` (H9b), so it is exported and takes a game's events so far. Before a kickoff
+the `GAME` window could answer with both squads and no plays, which step S4 needs to dress the field.
+
+**D10. Your games of this sitting.** The host keeps your own played games in memory. A save holds none, so after a
+load the window says in plain words that the film was not kept.
+
+**D11. What the league does not keep yet, the host hands out:** shirt numbers by the NFL's rule (5-1-2), the numbers
+a position usually wears first, the same every time for the same squad; and a skin tone drawn by the man's id, alike
+at every position. A man with an `Appearance` keeps his own.
 
 ## 4. Rejected
 
@@ -102,13 +123,30 @@ takes it, the other options one step behind, no time limit (ADR-098 §6.2, step 
 
 None that change a number: this ADR changes no simulation.
 
+## Findings, for the engine's owner
+
+The film and the box score differ in three places, each a rule of the box score's own. Nothing was changed there.
+
+- **One tackle in five is credited to nobody.** The box score reads the tackler off the last contest the runner lost
+  by the dice; a partial tackle or a hit he won by a few points still brings him down, and then no one gets it. The
+  film names the man who brought him down: 5,292 tackles over 72 games, 1,103 of them not in the box score. A sack
+  on a scramble has the same gap under the newer pocket rules. Unruled.
+- **A touchdown catch counts its yards past the goal line.** A route 15 yards deep from the 6 gives a 15-yard
+  touchdown in the box score, 6 on the film and in the drive. Unruled.
+- **A tackle is rolled, and may be credited, after a catch in the end zone.** The film stops at the catch. Unruled.
+
 ## Implied scope
 
+- The men the league does not name on a kick (twenty of them) are staged with men of the squads and never named.
+  Coverage and return units come with ADR-104. Unruled.
+- Where the quarterback and the rushers stand, second by second, is in the stream of the newer pocket rules
+  (`POCKET_PLACES`) and not in H9. When those rules become the plain game's, the film should get it: a petition of
+  its own. Unruled.
 - Jersey numbers belong to the league. Until it keeps them, the host hands them out by the NFL's number rules, the
   same every time for the same squad. A petition of its own. Unruled.
 - Weather and kickoff times are not in the league yet, so night and rain stay the player's own switches (ADR-107
   D7). Unruled.
-- Watching another team's game, and any game of an earlier week. Unruled.
+- Watching another team's game, and keeping film in a save. Unruled.
 - Crowd and stadium sound. Unruled.
 
 ## Inertness proof
