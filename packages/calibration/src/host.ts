@@ -6,7 +6,7 @@
  * ADR-109 D7, Charter Amendment 17: `nextLineup`, who takes the field in a team's next game.
  */
 export { runRealSeason, seasonToPlay, officiatingFor, type RealSeasonInput } from "./season/realSeason.js";
-export { nextLineup, type LineupPick } from "./league/snapshot.js";
+export { nextLineup } from "./league/snapshot.js";
 export { readStandInFile } from "./season/standInLeague.js";
 export { CALLER_VERSIONS, DEFAULT_CALLER_VERSION, type CallerVersion } from "./caller/anticipate.js";
 export { savePlayedWith, seasonRules } from "./season/stamp.js";
