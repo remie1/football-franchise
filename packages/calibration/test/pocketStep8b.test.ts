@@ -61,6 +61,8 @@ describe("step 8b's block and arms (R66 to R68)", () => {
       expect(arm.overlayDigest).toBe(overlayDigestOf(arm.tunables));
       expect(checkStamp(arm.tunables, "pocket-1.s7")).toBe(arm.tunables);
     }
+    const named = buildStep8bArm("V5");
+    expect([named.rules, named.tunables]).toEqual(["pocket-1.s8b", rulesTunables("pocket-1.s8b")]);
     expect(new Set(STEP8B_ARM_IDS.map((id) => buildStep8bArm(id, { harness: true }).tunablesDigest)).size).toBe(6);
   });
 
@@ -340,14 +342,14 @@ describe("the runs", () => {
 
   it("R-1 folds V0 to V5, holds V0 to its pins and the named build to the harness's V5", () => {
     const preflight = preflightStep8b();
-    const named = (): ReturnType<typeof situationTermBundle> => situationTermBundle(V5);
-    const got = runStep8bDigests({ env: ENV, preflight, first: 1, named });
+    const got = runStep8bDigests({ env: ENV, preflight, first: 1 });
+    expect(got.arms["V5"]!.rules).toBe("pocket-1.s8b");
     expect(Object.keys(got.arms)).toEqual([...STEP8B_ARM_IDS]);
     expect(got.check).toEqual({ flat: { games: 1, differing: 0 }, gen: { games: 1, differing: 0 } });
     expect(got.v0Pins.compared).toBe(false);
     expect(stableDigest(got.arms["V0"]!.leagues)).not.toBe(stableDigest(got.arms["V5"]!.leagues));
     // A difference from the pins V0 is held to fails the run.
-    expect(() => runStep8bDigests({ env: ENV, preflight, first: 1, named, v0Pins: POCKET_1_S8A_PINS.leagues })).toThrow(/V0 does not replay pocket-1\.s8a's pins/);
+    expect(() => runStep8bDigests({ env: ENV, preflight, first: 1, v0Pins: POCKET_1_S8A_PINS.leagues })).toThrow(/V0 does not replay pocket-1\.s8a's pins/);
     expect(buildStep8aArm("U3").tunablesDigest).toBe(buildStep8bArm("V0").tunablesDigest);
   }, 300_000);
 });
