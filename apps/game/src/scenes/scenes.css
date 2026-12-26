@@ -261,30 +261,9 @@
   .shade, .at-league .shade { --top: 180px; }
 }
 /* taller than it is wide: the sheet of paper lies below what was picked, not beside it */
-@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+@media (max-width: 640px) and (min-height: 561px), (max-width: 900px) and (orientation: portrait) {
   .paper, .paper.left, .paper.wide { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 60dvh; --head: 24px; padding: var(--head) max(20px, calc(50vw - 270px)) 0; transform: none; animation-name: lay-up; }
   @keyframes lay-up { from { opacity: 0; transform: translateY(40px); } }
-}
-/* a phone held sideways, or any very short window */
-@media (max-height: 560px) {
-  .room-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 12px; padding: 8px 20px; align-items: center; }
-  .places { grid-column: auto; grid-row: auto; justify-self: center; margin: 0; }
-  .places button::after { bottom: 4px; }
-  .shade, .at-league .shade { --top: 92px; }
-  .table-week { bottom: 4px; }
-  .club .mark { width: 36px; height: 36px; }
-  .room-foot { padding: 0 20px 14px; }
-  .desk-room .go { min-height: 48px; padding: 6px 16px; font-size: 1rem; }
-  /* under the header, so that the places can still be pressed */
-  .paper, .paper.wide { top: calc(50% + 26px); width: min(420px, 50vw); max-height: calc(100dvh - 68px); --head: 20px; padding: var(--head) 24px 0; }
-  .over-room .start { padding-block: 24px; }
-  .over-room .start .tagline { margin-bottom: 16px; }
-}
-/* short and not wide: the club gets the room its name needs, and the places what is left */
-@media (max-height: 560px) and (min-width: 641px) and (max-width: 900px) {
-  .room-top { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .desk-room .places button { padding-inline: 7px; }
-  .places button::after { left: 7px; right: 7px; }
 }
 @media (max-width: 640px) {
   .room-top { padding: 16px; }
@@ -295,8 +274,6 @@
   .table-week { bottom: 74px; }
   .quiet-row { position: relative; gap: 0; }
   .menu-box { position: static; }
-  /* the row has no room for it: by itself, above the row */
-  .desk-room .quiet-row .from-above { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); white-space: nowrap; color: #fff; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.8); }
   .desk-room .go { min-width: 0; min-height: 54px; padding: 8px 16px; font-size: 1.0625rem; }
   .spot b { font-size: 0.875rem; }
   .over-room .start { padding: 32px 24px; justify-content: safe flex-end; background: linear-gradient(transparent, rgba(13, 11, 10, 0.72) 38%, rgba(13, 11, 10, 0.94)); }
@@ -316,6 +293,33 @@
   .air .sheet :is(th, td) { padding-inline: 6px; }
   .air .sheet :is(th, td):first-child { padding-left: 12px; }
   .air .sheet .mark { width: 24px; height: 24px; }
+}
+/* the row has no room for it: by itself, above the row */
+@media (max-width: 640px) and (min-height: 561px) {
+  .desk-room .quiet-row .from-above { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); white-space: nowrap; color: #fff; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.8); }
+}
+/* a phone held sideways, or any very short window */
+@media (max-height: 560px) {
+  .room-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 12px; padding: 8px 20px; align-items: center; }
+  .places { grid-column: auto; grid-row: auto; justify-self: center; margin: 0; }
+  .places button::after { bottom: 4px; }
+  .shade, .at-league .shade { --top: 92px; }
+  .table-week { bottom: 4px; }
+  .club .mark { width: 36px; height: 36px; }
+  .room-foot { padding: 0 20px 14px; }
+  .desk-room .go { min-height: 48px; padding: 6px 16px; font-size: 1rem; }
+  /* under the header, so that the places can still be pressed, and at the edge, so that more of the room is seen */
+  .paper.left { left: 0; }
+  .paper:not(.left) { right: 0; }
+  .paper, .paper.wide { top: calc(50% + 26px); width: min(420px, 50vw); max-height: calc(100dvh - 68px); --head: 20px; padding: var(--head) 24px 0; }
+  .over-room .start { padding-block: 24px; }
+  .over-room .start .tagline { margin-bottom: 16px; }
+}
+/* short and not wide: the club gets the room its name needs, and the places what is left */
+@media (max-height: 560px) and (max-width: 900px) {
+  .room-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .desk-room .places button { padding-inline: 7px; }
+  .places button::after { left: 7px; right: 7px; }
 }
 
 /* the computer's own setting for less motion (ADR-106 D6); the game's own switch is in style.css */

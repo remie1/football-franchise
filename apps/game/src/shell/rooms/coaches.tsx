@@ -6,10 +6,11 @@ import { bare, curve, dry, ghosts, INK, line, PEN, wild, word, type Draw, type S
 import { Pages } from "../leagueWindows.js";
 import type { Views } from "../place.js";
 import { useView } from "../useView.js";
-import { isNeutral } from "../words.js";
+import { isNeutral, noGameLeft } from "../words.js";
+import { shortBack } from "./hurt.js";
 import type { PaperProps, Room, RoomNews } from "./room.js";
-import { lineupLines, LineupPage, namer, noGameLeft, StaffPage, ThisWeek, type LineupLine } from "./staff.js";
-import { backShort, weekPhrase } from "./words.js";
+import { lineupLines, LineupPage, namer, StaffPage, ThisWeek, type LineupLine } from "./staff.js";
+import { weekPhrase } from "./words.js";
 
 // --- the door ------------------------------------------------------------------------------------
 
@@ -23,7 +24,7 @@ function says({ hub, views }: RoomNews): string {
 }
 
 function sub({ hub }: RoomNews): string {
-  if (noGameLeft(hub)) return "The season is over for you. This was the last lineup.";
+  if (noGameLeft(hub)) return "The season is over for you. This is the lineup as it stands.";
   const next = hub.nextGame;
   if (next === undefined) return "The first round is off. This is the lineup as it stands.";
   const where = isNeutral(next) ? `against ${next.opponent.city}, on neutral ground`
@@ -41,7 +42,7 @@ const ROUNDS: Partial<Record<ScheduleRow["kind"], string>> = {
 
 /** The game, as a coach jots it between the two columns. */
 export function boardGame(hub: HubView): string {
-  if (noGameLeft(hub)) return "the last lineup";
+  if (noGameLeft(hub)) return "as it stands";
   const next = hub.nextGame;
   if (next === undefined) return "first round off";
   const round = next.kind === "PRESEASON" ? `preseason ${next.at.week}` : (ROUNDS[next.kind] ?? `week ${next.at.week}`);
@@ -75,7 +76,7 @@ function crossed(c: Draw, name: string, back: string, x: number, y: number, room
 
 const TONES: Record<LineupLine["tone"], string> = { same: INK.black, new: INK.green, hurt: "#b35a10" };
 
-function row(c: Draw, entry: LineupLine, name: ReturnType<typeof namer>, x: number, y: number, end: number, i: number): void {
+function row(c: Draw, hub: HubView, entry: LineupLine, name: ReturnType<typeof namer>, x: number, y: number, end: number, i: number): void {
   const { spot, man } = entry.spot;
   word(c, spot, x, y, 54, { color: "#5a6473", start: true });
   if (man === undefined) {
@@ -84,7 +85,7 @@ function row(c: Draw, entry: LineupLine, name: ReturnType<typeof namer>, x: numb
     line(c, [x + 120, y - 16], [x + 190, y - 19]);
   } else word(c, name(man), x + 118, y, 62, { color: TONES[entry.tone], tilt: wild(i * 7) * 0.014, most: 330, start: true });
   const room = end - THIRD;
-  if (entry.out?.injury !== undefined) crossed(c, name(entry.out), backShort(entry.out.injury), x + THIRD, y, room, i);
+  if (entry.out?.injury !== undefined) crossed(c, name(entry.out), shortBack(entry.out.injury, hub, "you"), x + THIRD, y, room, i);
   else if (entry.next !== undefined) word(c, name(entry.next), x + THIRD, y, 54, { color: "#6d7686", most: Math.min(330, room), start: true });
 }
 
@@ -100,7 +101,7 @@ export function drawLineup(c: Draw, { hub, views }: RoomNews): void {
   const lines = lineupLines(hub, views);
   const name = namer(views);
   COLUMNS.forEach(([title, x, end], side) => {
-    lines.filter((l) => l.spot.unit === title).forEach((entry, i) => row(c, entry, name, x, TOP + i * STEP + wild(i + side * 20) * 5, end, i + side * 20));
+    lines.filter((l) => l.spot.unit === title).forEach((entry, i) => row(c, hub, entry, name, x, TOP + i * STEP + wild(i + side * 20) * 5, end, i + side * 20));
   });
   dry(c, [W, H], { seed: 47, streaks: 200 });
 }

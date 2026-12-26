@@ -17,6 +17,7 @@ import { Sheet, type Frame } from "./Sheet.js";
 import { TeamFolder, TeamTitle } from "./TeamFolder.js";
 import { useView, type Send } from "./useView.js";
 import { Walls } from "./Walls.js";
+import { noGameLeft } from "./words.js";
 
 /** Where you stand when nothing is picked up. */
 type Stands = Extract<Where, "hall" | "above">;
@@ -47,9 +48,7 @@ const WAITS: Readonly<Record<string, string>> = {
 /** What is said at a door that stays shut; at the Stadium, while there is no game of yours to see. */
 export function shutWords(id: string, hub: HubView): string {
   if (id !== "stadium") return WAITS[id] ?? "";
-  // A first round off is a week without a game, not the end of them.
-  const done = hub.seasonOver || (hub.nextGame === undefined && hub.playoffs !== "FIRST_ROUND_OFF");
-  return done ? "Your season's games are over." : "Your games are played here. Press Advance to play the next one.";
+  return noGameLeft(hub) ? "Your season's games are over." : "Your games are played here. Press Advance to play the next one.";
 }
 
 /** What stands under a door's name. */

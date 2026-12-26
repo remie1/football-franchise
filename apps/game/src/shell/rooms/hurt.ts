@@ -1,5 +1,6 @@
 /** How an injury is told in the men's rooms. Wording only, but for how long a man is out in all, which adds two counts the host sent. */
 import type { CalendarStamp, HubView, InjuryNote, SeasonWeek } from "@ff/contracts";
+import { noGameLeft } from "../words.js";
 import { backShort, capital, weekPhrase, weeksWord } from "./words.js";
 
 /** Whose man he is: yours ("if you get there") or another team's. */
@@ -78,13 +79,10 @@ export function sinceWords({ since, where }: InjuryNote, now: CalendarStamp): st
   return since.phase === "PLAYOFFS" ? `since practice in ${ROUNDS[since.week]?.week ?? "the playoffs"}` : `since practice in week ${since.week}`;
 }
 
-/** Whether your own team has no game left to play. */
-export const seasonDone = (hub: HubView): boolean => hub.seasonOver || hub.playoffs === "OUT";
-
 /** He has no game left to come back for: the host gives no week, or only a playoff round your team will not play. */
 export function lostSeason({ plays, back }: InjuryNote, hub: HubView, side: Side): boolean {
   if (plays) return false;
-  return back === undefined || (side === "you" && back.kind !== "REGULAR" && seasonDone(hub));
+  return back === undefined || (side === "you" && back.kind !== "REGULAR" && noGameLeft(hub));
 }
 
 /** "week 16", "the divisional round, if you get there". */

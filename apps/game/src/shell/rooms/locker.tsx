@@ -3,7 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { DepthChartView, HubView, InjuryNote, PlayerId, Position, RosterRow, RosterView, TeamLogView } from "@ff/contracts";
 import { AIR, wild, type Draw, type Size } from "../../scenes/pens.js";
 import { Pages } from "../leagueWindows.js";
-import { awayWords, cause, injuryName, lostSeason, outcome, seasonDone, shortBack, stampName } from "./hurt.js";
+import { noGameLeft } from "../words.js";
+import { awayWords, cause, injuryName, lostSeason, outcome, shortBack, stampName } from "./hurt.js";
 import type { Look, PaperProps, Room, RoomNews } from "./room.js";
 import { Rows, type Row } from "./Rows.js";
 import { capital, lastNames, positionWord, weeksWord } from "./words.js";
@@ -176,7 +177,7 @@ function ManPage({ man, roster, depth, log, hub, onBack }: {
     back.current!.focus({ preventScroll: true });
   }, [man.player]);
   // With no game left to play there is no lineup to have a place in.
-  const done = seasonDone(hub);
+  const done = noGameLeft(hub);
   const place = done || depth === undefined ? "" : placeThisWeek(man, roster, depth);
   const hurt = man.injury === undefined ? "" : `${cause(man.injury, hub.calendar)} ${outcome(man.injury, hub, "you")}`;
   const over = man.injury !== undefined && lostSeason(man.injury, hub, "you") ? man.injury : undefined;

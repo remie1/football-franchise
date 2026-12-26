@@ -8,7 +8,14 @@ export interface Frame {
   clear?: Shot["clear"];
 }
 
-const UPRIGHT = "(max-width: 640px), (max-width: 900px) and (orientation: portrait)";
+const UPRIGHT = "(max-width: 640px) and (min-height: 561px), (max-width: 900px) and (orientation: portrait)";
+
+/** What was picked comes to stand in the middle of what the sheet leaves free beside it. */
+function beside(paper: HTMLElement, left: boolean): Frame {
+  const screen = window.innerWidth;
+  const free = left ? (paper.offsetLeft + paper.offsetWidth + screen) / 2 : paper.offsetLeft / 2;
+  return { side: free / screen - 0.5 };
+}
 
 export function Sheet({ title, sub, wide = false, left = false, back, go, onClose, children }: {
   title: ReactNode;
@@ -43,7 +50,7 @@ export function Sheet({ title, sub, wide = false, left = false, back, go, onClos
       // While something covers the whole screen there is nothing to measure.
       if (paper.offsetHeight === 0) return;
       const top = document.querySelector(".room-top")!.getBoundingClientRect().bottom / window.innerHeight;
-      const walk = move.current(upright.matches ? { clear: [Math.min(0.2, top), 1 - paper.offsetHeight / window.innerHeight] } : { side: (left ? 1 : -1) * (wide ? 0.22 : 0.17) });
+      const walk = move.current(upright.matches ? { clear: [Math.min(0.2, top), 1 - paper.offsetHeight / window.innerHeight] } : beside(paper, left));
       if (first && walk instanceof Promise) {
         paper.classList.add("walking");
         void walk.then(lay, lay);
@@ -58,8 +65,8 @@ export function Sheet({ title, sub, wide = false, left = false, back, go, onClos
     // Below the thing it grows upward as its page arrives, so the camera stands again.
     const grown = new ResizeObserver(() => { if (upright.matches) stand(); });
     grown.observe(paper);
-    upright.addEventListener("change", stand);
-    return () => { live = false; grown.disconnect(); upright.removeEventListener("change", stand); void move.current(null); };
+    window.addEventListener("resize", stand);
+    return () => { live = false; grown.disconnect(); window.removeEventListener("resize", stand); void move.current(null); };
   }, [wide, left]);
   return (
     <section ref={box} className={`paper ${left ? "left" : ""} ${wide ? "wide" : ""}`} role="dialog" aria-labelledby="paper-title" tabIndex={-1}>

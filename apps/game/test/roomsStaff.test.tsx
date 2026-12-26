@@ -56,7 +56,7 @@ describe("the Coaches' Room at its door", () => {
     ["the wild card", playoff("WILD_CARD", false), "Your lineup for the wild card round", "Your lineup for the wild card round, at Baltimore.", "wild card at Baltimore"],
     ["the championship", playoff("CHAMPIONSHIP", false), "Your lineup for the championship", "Your lineup for the championship, against Baltimore, on neutral ground.", "championship vs Baltimore"],
     ["the first round off", hub(at(18), { playoffs: "FIRST_ROUND_OFF" }), "Your lineup for the playoffs", "The first round is off. This is the lineup as it stands.", "first round off"],
-    ["no game left", done, "Your staff", "The season is over for you. This was the last lineup.", "the last lineup"],
+    ["no game left", done, "Your staff", "The season is over for you. This is the lineup as it stands.", "as it stands"],
   ])("%s", (_, h, door, under, board) => {
     expect(coaches.says({ hub: h, views: v })).toBe(door);
     expect(coaches.sub({ hub: h, views: v })).toBe(under);
@@ -109,7 +109,9 @@ describe("this week in the lineup", () => {
     expect(line(hurt("Hayes", "TE", "concussion", 3, 14))).toBe("Tight end|STAFF|Tate starts for Hayes (concussion), who is due back for week 14.");
     expect(line(hurt("Hayes", "TE", "back", 30))).toBe("Tight end|STAFF|Tate starts for Hayes (back), who is out for the season.");
     expect(line(hurt("Hayes", "TE", "ankle", 0))).toBe("Tight end|STAFF|Tate starts for Hayes (ankle).");
-    expect(line(hurt("Hayes", "TE", "concussion", 3, 14), done)).toBe("Tight end|STAFF|Tate starts for Hayes (concussion).");
+    const january = { ...hurt("Hayes", "TE", "concussion", 3), injury: { ...hurt("Hayes", "TE", "concussion", 3).injury!, back: { kind: "DIVISIONAL", week: 2 } as const } };
+    expect(line(january)).toBe("Tight end|STAFF|Tate starts for Hayes (concussion), who is due back for the divisional round, if you get there.");
+    expect(line(january, done)).toBe("Tight end|STAFF|Tate starts for Hayes (concussion), who is out for the season.");
   });
   it("says a man is out when nobody came up, and stamps your own decisions", () => {
     expect(says(views([], [], [change("FORM", undefined, hayes, true)]))).toEqual(["Tight end|YOU|Hayes is out of the lineup."]);
@@ -261,6 +263,17 @@ describe("the walls", () => {
     // The offense stays left of the line down the middle.
     for (const w of written.filter((x) => x.left < 940 && x.y > 150)) expect(w.right, w.text).toBeLessThanOrEqual(950);
   });
+  it("writes when a man is back, and that his season is over once yours is", () => {
+    const rhodes = fit("Rhodes", "CB", { injury: { what: "back", since: at(1), where: "GAME", plays: false, weeks: 2, back: { kind: "CONFERENCE_FINAL", week: 3 } } });
+    const v = views([spot("CB", man("Odom", "CB"), false, "DEFENSE")], [rhodes]);
+    const words = (h: HubView): string[] => {
+      const { c, words: all } = canvas();
+      drawLineup(c, { hub: h, views: v });
+      return all.map((w) => w.text);
+    };
+    expect(words(hub(at(18, "REGULAR_SEASON"), { playoffs: "IN", nextGame: row("WILD_CARD", 1) }))).toEqual(expect.arrayContaining(["Rhodes", "playoffs"]));
+    expect(words(done)).toEqual(expect.arrayContaining(["Rhodes", "season", "as it stands"]));
+  });
   it("draws an empty board and a bare screen with nothing to go on", () => {
     const board = canvas();
     drawLineup(board.c, { hub: now, views: {} });
@@ -295,8 +308,8 @@ describe("the Film Room", () => {
   const next = hub(at(2), { nextGame: row("REGULAR", 3) });
 
   it.each<[string, HubView, Views, string, string]>([
-    ["with a next game", next, played, "Your games, and Baltimore's last one", "Every game of yours there is film of."],
-    ["without one", done, played, "Your games", "Every game of yours there is film of."],
+    ["with a next game", next, played, "Your games, and Baltimore's last one", "Every game you have played this season."],
+    ["without one", done, played, "Your games", "Every game you have played this season."],
     ["before the first game", next, unplayed, "Nothing to watch yet", "The first film comes after week 1."],
     ["before the schedule is there", next, {}, "", ""],
   ])("at its door %s", (_, h, v, door, under) => {

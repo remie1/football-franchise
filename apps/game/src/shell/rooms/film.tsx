@@ -31,7 +31,7 @@ function says({ hub, views }: RoomNews): string {
 
 function sub({ views }: RoomNews): string {
   if (views.SCHEDULE === undefined) return "";
-  if (playedGames(views.SCHEDULE).length > 0) return "Every game of yours there is film of.";
+  if (playedGames(views.SCHEDULE).length > 0) return "Every game you have played this season.";
   const first = views.SCHEDULE.games[0];
   return first === undefined ? "" : `The first film comes after week ${first.at.week}.`;
 }

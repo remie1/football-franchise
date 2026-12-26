@@ -142,12 +142,12 @@ export function rooms(base: string): Record<Inside, RoomSpec> {
   const room = (id: Inside) => ({ day: `${base}in-${id}.webp`, night: `${base}in-${id}-night.webp`, maps: `${base}in-${id}-maps.png`, out: "hall" as const, reach: 0.02 });
   return {
     locker: {
-      ...room("locker"), view: { at: px(330, 400), zoom: 1.08 },
+      ...room("locker"), view: { at: px(260, 400), zoom: 1.08 },
       wall: { as: "pinned", corners: quad(px, [27, 349], [93, 347], [94.4, 434.6], [28.6, 437.4]), light: 3.1 },
       lamp: [...px(680, 190), 0.3, 0.09],
     },
     training: {
-      ...room("training"), view: { at: px(330, 380), zoom: 1.06 },
+      ...room("training"), view: { at: px(265, 380), zoom: 1.06 },
       wall: { as: "board", corners: quad(px, [0, 184], [273.5, 244], [273.5, 472.5], [0, 517]) },
       steam: [{ at: at(656, 446, 150, 96), much: 0.5 }],
       lamp: [...px(454, 264), 0.09, 0.05],
@@ -164,7 +164,7 @@ export function rooms(base: string): Record<Inside, RoomSpec> {
       lamp: [...px(563, 404), 0.06, 0.05],
     },
     rehab: {
-      ...room("rehab"), out: "above", view: { at: px(440, 390), zoom: 1.3 }, mask: `${base}in-rehab-mask.webp`,
+      ...room("rehab"), out: "above", view: { at: px(400, 390), zoom: 1.3 }, mask: `${base}in-rehab-mask.webp`,
       wall: { as: "board", corners: quad(px, [199, 259], [332, 295], [332, 430], [199, 446]) },
       window: quad(px, [1164, 243], [1299, 198], [1299, 429], [1164, 422]),
       water: 1,

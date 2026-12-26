@@ -4,14 +4,12 @@
  */
 import type { CoachJob, CoachRow, HubView, InjuryNote, LineupSpot, ManName, PlayerId, Position, RosterRow, StaffRole, StaffView, TeamLogView, TeamNote } from "@ff/contracts";
 import type { Views } from "../place.js";
-import { recordWord } from "../words.js";
+import { noGameLeft, recordWord } from "../words.js";
+import { backWords, lostSeason } from "./hurt.js";
 import { Rows, type Row } from "./Rows.js";
-import { capital, lastNames, positionWord, weekPhrase } from "./words.js";
+import { capital, lastNames, positionWord } from "./words.js";
 
 type Spot = LineupSpot["spot"];
-
-/** No game is left for you: not one on the schedule, and not one after a first round off. */
-export const noGameLeft = (hub: HubView): boolean => hub.seasonOver || (hub.nextGame === undefined && hub.playoffs !== "FIRST_ROUND_OFF");
 
 /** Which listed positions a spot of the lineup takes its men from. The returner is nobody's listed position. */
 const LISTED: Record<Spot, readonly Position[]> = {
@@ -98,26 +96,25 @@ export function namer(views: Views): (man: { player: PlayerId; name: string }) =
 
 // --- this week -----------------------------------------------------------------------------------
 
-/** "is due back for week 16", "is out for the season", or nothing when you have no game left to be back for. */
-function returnWord({ plays, back }: InjuryNote, over: boolean): string {
-  if (plays) return "";
-  if (back === undefined) return "is out for the season";
-  return over ? "" : `is due back for ${weekPhrase(back)}`;
+/** "is due back for week 16", "is out for the season", or nothing for a man who plays. */
+function returnWord(injury: InjuryNote, hub: HubView): string {
+  if (injury.plays) return "";
+  if (injury.back === undefined || lostSeason(injury, hub, "you")) return "is out for the season";
+  return `is due back for ${backWords(injury.back, "you")}`;
 }
 
 type Name = (man: { player: PlayerId; name: string }) => string;
 
-function fillInWord(line: LineupLine, man: ManName, name: Name, over: boolean): string {
+function fillInWord(line: LineupLine, man: ManName, name: Name, hub: HubView): string {
   const moves = `${name(man)} moves over from ${positionWord(man.position)}.`;
   const injury = line.out?.injury;
   if (line.out === undefined || injury === undefined) return moves;
-  const back = returnWord(injury, over);
-  return back === "" ? moves : `${moves} ${name(line.out)} (${injury.what}) ${back}.`;
+  return `${moves} ${name(line.out)} (${injury.what}) ${returnWord(injury, hub)}.`;
 }
 
 type LineupNote = Extract<TeamNote, { kind: "LINEUP" }>;
 
-function lineupWord({ up, down, why }: LineupNote, name: Name, injuryOf: (man: ManName) => InjuryNote | undefined, over: boolean): string | undefined {
+function lineupWord({ up, down, why }: LineupNote, name: Name, injuryOf: (man: ManName) => InjuryNote | undefined, hub: HubView): string | undefined {
   if (up === undefined) return down === undefined ? undefined : `${name(down)} is out of the lineup.`;
   const a = name(up);
   const b = down === undefined ? undefined : name(down);
@@ -126,7 +123,7 @@ function lineupWord({ up, down, why }: LineupNote, name: Name, injuryOf: (man: M
       if (down === undefined) return `${a} steps in for a hurt man.`;
       const injury = injuryOf(down);
       if (injury === undefined) return `${a} starts for ${b}.`;
-      const back = returnWord(injury, over);
+      const back = returnWord(injury, hub);
       return `${a} starts for ${b} (${injury.what})${back === "" ? "" : `, who ${back}`}.`;
     }
     case "STARTER_RETURNS": return b === undefined ? `${a} is healthy and back in the lineup.` : `${a} is healthy and has his job back from ${b}.`;
@@ -150,7 +147,6 @@ function openWord(men: readonly ManName[], name: Name): string {
 export function changeRows(hub: HubView, views: Views): Row[] {
   if (views.DEPTH_CHART === undefined) return [];
   const name = namer(views);
-  const over = noGameLeft(hub);
   const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
   const injuryOf = (man: ManName): InjuryNote | undefined => roster.get(man.player)?.injury;
   const lines = lineupLines(hub, views);
@@ -162,11 +158,11 @@ export function changeRows(hub: HubView, views: Views): Row[] {
   lines.forEach((line, i) => {
     const { man, fillsIn, spot } = line.spot;
     if (man === undefined) {
-      const signed = over ? "" : " A man will be signed before the game.";
+      const signed = noGameLeft(hub) ? "" : " A man will be signed before the game.";
       rows.push({ id: `empty-${i}`, what: SPOT_WORDS[spot], say: `Nobody healthy is left.${signed}` });
     } else if (fillsIn) {
       covered.add(`${man.player} ${line.out?.player ?? ""}`);
-      rows.push({ id: `fill-${i}`, what: SPOT_WORDS[spot], stamp: "STAFF", say: fillInWord(line, man, name, over) });
+      rows.push({ id: `fill-${i}`, what: SPOT_WORDS[spot], stamp: "STAFF", say: fillInWord(line, man, name, hub) });
     }
   });
 
@@ -178,7 +174,7 @@ export function changeRows(hub: HubView, views: Views): Row[] {
     switch (n.kind) {
       case "LINEUP": {
         if (n.why === "INJURY_COVER" && n.up !== undefined && n.down !== undefined && covered.has(`${n.up.player} ${n.down.player}`)) return;
-        const say = lineupWord(n, name, injuryOf, over);
+        const say = lineupWord(n, name, injuryOf, hub);
         if (say !== undefined) rows.push({ id, what: capital(positionWord(n.position)), stamp, say });
         return;
       }
