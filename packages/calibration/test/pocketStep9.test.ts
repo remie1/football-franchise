@@ -14,7 +14,7 @@ import { canonicalise, stableDigest } from "../src/harness/digest.js";
 import { approachesOfPlay, pushMarginOf } from "../src/pocket/approach.js";
 import { judgmentMetrics } from "../src/pocket/judgmentGrade.js";
 import { streamTickMargin } from "../src/pocket/m2ForcingSource.js";
-import { POCKET_1_S8B_PINS } from "../src/pocket/namedPins.js";
+import { POCKET_1_S8B_PINS, POCKET_1_S9_PINS } from "../src/pocket/namedPins.js";
 import { helpedRepMargin, helpedRushersOf, helpOfPlayStart, PROTECTION_HELP_DIVISOR } from "../src/pocket/protectionHelp.js";
 import { checkStamp, overlayDigestOf, protectionBundle, protectionOverlay, rulesTunables, withOverlay, type ProtectionHelp } from "../src/pocket/rules.js";
 import { sanitize } from "../src/pocket/step0.js";
@@ -361,6 +361,9 @@ describe("the plan, the command line and the runs", () => {
     expect(() => step9Command(["--step", "9"], () => {}, { env: DIRTY })).toThrow(STEP9_DIRTY_REFUSAL);
     const root = join(tmp, "pkg");
     expect(() => step9Command(["--step", "9", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: null })).toThrow(STEP9_NO_PINS_REFUSAL);
+    expect([POCKET_1_S9_PINS.stamp.harnessArm, POCKET_1_S9_PINS.stamp.tunablesDigest, POCKET_1_S9_PINS.stamp.overlayDigest]).toEqual(
+      [STEP9_NAMED_ARM, stableDigest(rulesTunables("pocket-1.s9")), rulesTunables("pocket-1.s9").engineRules!.overlayDigest],
+    );
     expect(() => step9Command(["--step", "9", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: "Y2", pins: undefined })).toThrow(STEP9_NO_PINS_REFUSAL);
     mkdirSync(join(root, "reports"), { recursive: true });
     writeFileSync(join(root, "reports/adr-089-step9.json"), "x");
