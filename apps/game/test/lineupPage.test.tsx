@@ -2,7 +2,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type {
-  CoachWord, DepthChartSituation, DepthChartView, HubView, InjuryNote, LineupSpot, ManName, PlayerId, Position, PositionOrder, RosterRow, TeamLogView, TeamNote,
+  CoachWord, DepthChartSituation, DepthChartView, HubView, InjuryNote, LineupSpot, ManInLine, ManName, PlayerId, Position, PositionOrder, RosterRow,
+  TeamLogView, TeamNote,
 } from "@ff/contracts";
 import { rooms } from "../src/scenes/building.js";
 import { cssMatrix, onWall, tallOnScreen, through } from "../src/scenes/onWall.js";
@@ -40,10 +41,15 @@ const injury = (what: string, weeks: number, back?: number): InjuryNote => ({
 });
 const spot = (s: LineupSpot["spot"], m: ManName | undefined, fillsIn = false, extra: Partial<LineupSpot> = {}): LineupSpot =>
   ({ unit: "OFFENSE", spot: s, ...(m === undefined ? {} : { man: m }), fillsIn, ...extra });
-const inLine = (name: string, says: CoachWord = { place: 1, low: 67, high: 78 }) => ({ player: id(name), says });
+const inLine = (name: string, says: CoachWord = { place: 1, range: { low: 67, high: 78 } }) => ({ player: id(name), says });
 const order = (position: Position, men: string[], others: string[] = [], yours = false): PositionOrder => ({
   position, yours, coach: { role: "OC", name: "Gerald Stone" }, men: men.map((n) => inLine(n)), others: others.map((n) => inLine(n)),
 });
+/** An order as it comes while nobody holds the coordinator's job: no name, and no ranges. */
+const vacant = ({ coach: _, men, others, ...rest }: PositionOrder): PositionOrder => {
+  const unsaid = ({ player, says: { range: _, ...says } }: ManInLine): ManInLine => ({ player, says });
+  return { ...rest, men: men.map(unsaid), others: others.map(unsaid) };
+};
 
 /** Banks of the right side starts on the left by your order; Hooper of the guards takes his place. */
 const banksLeft = spot("LT", man("Banks", "RT"), true, { yours: true });
@@ -94,7 +100,7 @@ describe("the order a tap sends", () => {
 });
 
 describe("the coach's word", () => {
-  it.each<[Omit<CoachWord, "low" | "high">, boolean, string]>([
+  it.each<[CoachWord, boolean, string]>([
     [{ place: 1 }, false, "His first choice."],
     [{ place: 2, gap: "EVEN" }, false, "His second choice, and it is close."],
     [{ place: 3, gap: "WELL_BEHIND" }, false, "His third choice, by a distance."],
@@ -105,7 +111,7 @@ describe("the coach's word", () => {
     [{ place: 1 }, true, "He would take him over anybody in line."],
     [{ place: 2, gap: "EVEN" }, true, "Would be his second choice here, and it is close."],
     [{ place: 12 }, true, "Far down his list here."],
-  ])("%o", (word, other, text) => expect(coachSays({ ...word, low: 67, high: 78 }, other)).toBe(text));
+  ])("%o", (word, other, text) => expect(coachSays(word, other)).toBe(text));
 });
 
 describe("what a man does this week", () => {
@@ -235,7 +241,7 @@ describe("a job's page", () => {
     expect(text).not.toContain("Somebody else");
   });
   it("has a word for each of the others who comes close, and one for all the rest", () => {
-    const far: CoachWord = { place: 2, gap: "WELL_BEHIND", low: 40, high: 55 };
+    const far: CoachWord = { place: 2, gap: "WELL_BEHIND", range: { low: 40, high: 55 } };
     const lineup = [spot("LT", man("Banks", "RT"), true)];
     const line = (others: PositionOrder["others"]) => read(job("LT", views(depth({ lineup, orders: [{ ...order("LT", ["Hale"]), others }] }))));
     const mixed = line([inLine("Hooper"), inLine("Banks", far)]);
@@ -247,7 +253,7 @@ describe("a job's page", () => {
     expect(none).not.toContain("choice here");
   });
   it("ranks them all where nobody is in line", () => {
-    const others = [inLine("Hooper"), inLine("Banks", { place: 2, gap: "EVEN", low: 60, high: 72 })];
+    const others = [inLine("Hooper"), inLine("Banks", { place: 2, gap: "EVEN", range: { low: 60, high: 72 } })];
     const text = read(job("FB", views(depth({ orders: [{ ...order("FB", []), others }] }))));
     expect(text).toContain("|His first choice.|Put him here|");
     expect(text).toContain("|His second choice, and it is close.|Put him here|");
@@ -258,8 +264,7 @@ describe("a job's page", () => {
     expect(job("QB")).not.toContain('class="edge"');
   });
   it("says so of a job off the board, and has no coach's word without a coach", () => {
-    const { coach: _, ...alone } = order("FB", ["Hooper"]);
-    const text = read(job("FB", views(depth({ orders: [alone] }))));
+    const text = read(job("FB", views(depth({ orders: [vacant(order("FB", ["Hooper"]))] }))));
     expect(text).toContain("Not on the field in your usual eleven.");
     expect(text).not.toContain("choice");
     expect(text).not.toContain("rates");
@@ -309,7 +314,7 @@ describe("the coordinator's range", () => {
     expect(band(10, 20)).toEqual([0, 0]);
   });
 
-  const word = (name: string, low: number, high: number, place = 1) => inLine(name, { place, low, high });
+  const word = (name: string, low: number, high: number, place = 1) => inLine(name, { place, range: { low, high } });
   const oc = { role: "OC", name: "Drew Hollis" } as const;
   const chart = depth({
     lineup: [spot("QB", man("Stone", "QB"))],
@@ -318,7 +323,7 @@ describe("the coordinator's range", () => {
       { position: "RB", yours: false, coach: oc, men: [], others: [word("Stone", 41, 60)] },
     ],
   });
-  const open = depth({ lineup: chart.lineup, orders: chart.orders!.map(({ coach: _, ...o }) => o) });
+  const open = depth({ lineup: chart.lineup, orders: chart.orders!.map(vacant) });
   const { orders: _, ...plain } = chart;
   const paper = (v: Views, player?: string) => read(renderToStaticMarkup(<locker.Paper hub={now} views={v} look={player === undefined ? {} : { man: id(player) }}
     send={async () => ({ kind: "ERROR", message: "" })} onLook={() => {}} films={new Set()} onWatch={() => {}} onTeam={() => {}} />));

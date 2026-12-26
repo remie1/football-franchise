@@ -27,8 +27,8 @@ import type { PlayerMemory, TeamOrders } from "./types.js";
 
 export type { TeamOrders } from "./types.js";
 
-// TRIAL (H17): `low` and `high` wait for contracts' `CoachWord`.
-type Seen = CoachWord & { low: number; high: number };
+// TRIAL (H17): `range` waits for contracts' `CoachWord`.
+type Seen = CoachWord & { range?: { low: number; high: number } };
 
 /** Who is in line at a position. */
 export interface PositionLine {
@@ -345,8 +345,7 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
       const half = halfWidth(sd, atHisOwn(id));
       return {
         place: ahead.length + 1,
-        low: Math.max(ATTR_SCALE.min, middle - half),
-        high: Math.min(ATTR_SCALE.max, middle + half),
+        ...(coordinator === undefined ? {} : { range: { low: Math.max(ATTR_SCALE.min, middle - half), high: Math.min(ATTR_SCALE.max, middle + half) } }),
         ...(ahead.length === 0 ? {} : gap <= WORDS.even ? { gap: "EVEN" as const } : gap > WORDS.wellBehind ? { gap: "WELL_BEHIND" as const } : {}),
         ...(Math.abs(looks) < WORDS.practice ? {} : { practice: looks > 0 ? "BETTER" as const : "WORSE" as const }),
         // Not of a man whose form has dropped, which is what he is told when he loses the job for it.

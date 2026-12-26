@@ -52,7 +52,7 @@ function InLine({ ready, position, views, onMove, onBack }: {
             <div className="who">
               <b>{man?.name ?? who}</b>
               {does !== "" && <span className={missing(man) || man?.injury !== undefined ? "does hurt" : "does"}>{does}</span>}
-              {order.coach !== undefined && <Range low={m.says.low} high={m.says.high} />}
+              {m.says.range !== undefined && <Range {...m.says.range} />}
               {order.coach !== undefined && <p>{coachSays(m.says)}</p>}
               {elsewhere !== undefined && (
                 <p className="away">
@@ -99,7 +99,7 @@ function Others({ ready, needed, views, onPut }: {
         <div className="who">
           <b>{man?.name ?? name(m.player)}</b>
           <span className={man?.injury === undefined ? "does" : "does hurt"}>{[listed, does].filter((w) => w !== "").join(" · ")}</span>
-          {says && order.coach !== undefined && <Range low={m.says.low} high={m.says.high} />}
+          {says && m.says.range !== undefined && <Range {...m.says.range} />}
           {says && order.coach !== undefined && <p>{coachSays(m.says, order.men.length > 0)}</p>}
         </div>
         <button type="button" className="put" aria-label={`Put ${name(m.player)} here`} onClick={() => onPut(m)}>Put him here</button>

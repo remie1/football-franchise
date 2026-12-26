@@ -203,7 +203,7 @@ function Rating({ man, depth }: { man: RosterRow; depth: DepthChartView | undefi
           <h3>How {coach} rates him</h3>
           {said.filter((s) => s.coach === coach).map(({ position, says, other }) => (
             <Fragment key={position}>
-              <Range low={says.low} high={says.high} at={positionWord(position)} />
+              {says.range !== undefined && <Range {...says.range} at={positionWord(position)} />}
               {position === man.position && <p>{coachSays(says, other)}</p>}
             </Fragment>
           ))}
@@ -260,8 +260,8 @@ function Squad({ men, depth, unit, onPick }: { men: readonly RosterRow[]; depth:
   // With your coordinators' word on the unit, "Rated" takes the place of "Size", which is on a man's page: six do not fit.
   const rated = depth?.orders?.some((o) => o.coach !== undefined && unitOf(o.position) === unit) === true;
   const range = (m: RosterRow): string => {
-    const word = wordOn(depth, m.position, m.player);
-    return word === undefined ? "" : `${word.says.low}-${word.says.high}`;
+    const seen = wordOn(depth, m.position, m.player)?.says.range;
+    return seen === undefined ? "" : `${seen.low}-${seen.high}`;
   };
   return (
     <>

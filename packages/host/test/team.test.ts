@@ -297,7 +297,7 @@ describe("what the Building's windows say", () => {
       "age", "at", "back", "championships", "city", "coach", "coaches", "colors", "day", "down", "draft", "editable", "employer", "fillsIn",
       "from", "games", "gap", "heightIn", "high", "injuries", "injury", "jobs", "kind", "level", "lineup", "losses", "low", "man", "mark", "men", "name",
       "notes", "number", "orders", "others", "phase", "pick", "place", "player", "players", "playoffs", "plays", "position", "positions",
-      "practice", "primary", "record", "role", "round", "says", "scheme", "season", "secondary", "since", "spot", "staff", "status", "team",
+      "practice", "primary", "range", "record", "role", "round", "says", "scheme", "season", "secondary", "since", "spot", "staff", "status", "team",
       "through", "ties", "to", "unit", "up", "week", "weeks", "weightLb", "what", "where", "why", "wins", "year", "you", "yours",
     ]);
   });

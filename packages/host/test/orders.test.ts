@@ -34,7 +34,8 @@ describe("setting your lineup (ADR-110)", () => {
       const role = ["K", "P", "LS"].includes(position) ? "STC" : ["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"].includes(position) ? "OC" : "DC";
       expect(coach, position).toEqual({ role, name: coaches.find((c) => c.role === role)!.name });
       // A range on the scale of the ratings, never one number (H17).
-      for (const { says: { low, high } } of [...men, ...others]) {
+      for (const { says } of [...men, ...others]) {
+        const { low, high } = says.range!;
         expect([low, high].every(Number.isInteger), position).toBe(true);
         expect(low, position).toBeGreaterThanOrEqual(ATTR_SCALE.min);
         expect(high, position).toBeGreaterThan(low);

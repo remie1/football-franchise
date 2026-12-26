@@ -68,14 +68,18 @@ declare module "@ff/contracts" {
     look?: CoachLook;
   }
 
-  /** H17 (ADR-110, amendment 1): `says` of a man at a position also tells how good the coordinator takes him to be there. */
-  interface CoachWord {
-    /**
-     * Somewhere from `low` to `high`, on the scale of the ratings (0 to 99), in whole numbers. He is right about most men,
-     * not about all. A better eye sees a man more narrowly; away from his own position nobody sees him as sharply.
-     */
+  /** H17 (ADR-110, amendment 1): how good somebody takes a man to be, on the scale of the ratings (0 to 99), in whole numbers. Never the rating itself. */
+  interface RatingRange {
     low: number;
     high: number;
+  }
+  interface CoachWord {
+    /**
+     * H17: how good he takes him to be at this position. He is right about most men, not about all. A better eye sees a man
+     * more narrowly, and the same coach sees him less sharply away from the position he is listed at. Absent while nobody
+     * holds the job.
+     */
+    range?: RatingRange;
   }
 
   /** What cannot be added to from outside: these stand in for the unions, `HubView.you` and `SaveFile.campaign` meanwhile. */

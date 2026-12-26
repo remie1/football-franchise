@@ -530,7 +530,7 @@ describe("what the room shows (R7)", () => {
 
 /** Every man in every position's lists, with the middle and the half width of his range. */
 const ranges = (room: LineupOrders) => room.positions.flatMap((p) => [...p.men, ...p.others].map((m) => ({
-  position: p.position, id: String(m.player), ...m.says, middle: (m.says.low + m.says.high) / 2, half: (m.says.high - m.says.low) / 2,
+  position: p.position, id: String(m.player), place: m.says.place, ...m.says.range!, middle: (m.says.range!.low + m.says.range!.high) / 2, half: (m.says.range!.high - m.says.range!.low) / 2,
 })));
 /** Whole numbers on the scale, the right way round, and by place the middles never go up. */
 function sound(room: LineupOrders) {
@@ -586,6 +586,14 @@ describe("the range he gives (H17)", () => {
     const [good, poor] = [ranges(lineupOrders(eyed(w, 90), T)), ranges(lineupOrders(eyed(w, 10), T))];
     const width = new Map(poor.map((r) => [`${r.position}/${r.id}`, r.high - r.low]));
     for (const r of good) expect(r.high - r.low).toBeLessThan(width.get(`${r.position}/${r.id}`)!);
+  });
+
+  it("is not given while nobody holds the coordinator's job", () => {
+    const save = new World(squad()).save();
+    save.world.staff = staff.filter((c) => c.role !== "DC");
+    for (const { position, men, others } of lineupOrders(save, T).positions) {
+      for (const { says } of [...men, ...others]) expect(says.range !== undefined, position).toBe(sideOf(position) !== "defense");
+    }
   });
 
   it("gives no exact difference between two positions away", () => {

@@ -234,21 +234,33 @@ three weeks between the first day and the first game.
 | One and a quarter standard deviations either side | counted on the same men: 1.0 leaves out nearly one in five, 1.5 one in 25 | CHOSEN |
 
 ```ts
-// host.ts, added to CoachWord
-  /**
-   * H17: how good he takes him to be at this position: somewhere from `low` to `high`, on the scale of the ratings (0 to 99),
-   * in whole numbers. He is right about most men, not about all. A better eye sees a man more narrowly; away from his own
-   * position nobody sees him as sharply.
-   */
+// host.ts, beside CoachWord
+/** H17 (ADR-110, amendment 1): how good somebody takes a man to be, on the scale of the ratings (0 to 99), in whole numbers. Never the rating itself. */
+export interface RatingRange {
   low: number;
   high: number;
+}
 
-// host.ts, the header: "in words and in order" becomes
- * in words, in order and as a range, never the exact number
+// host.ts, added to CoachWord
+  /**
+   * H17: how good he takes him to be at this position. He is right about most men, not about all. A better eye sees a man
+   * more narrowly, and the same coach sees him less sharply away from the position he is listed at. Absent while nobody
+   * holds the job.
+   */
+  range?: RatingRange;
 
-// players.ts, at TrueAttributes: "in words and in order only" becomes
- in words, in order and as a range (H17), never as it is.
+// host.ts, the header: "and no player ratings at all until the perception system exists (ADR-098 §4). The one thing that
+// comes of them is H13: your own coordinators' blurred read of your men, in words and in order." becomes
+ * and no player's rating itself until the perception system exists (ADR-098 §4). What comes of them is H13 and H17: your
+ * own coordinators' blurred read of your men, in words, in order and as a range, never the exact number.
+
+// players.ts, at TrueAttributes, in place of H13's line
+ * ADR-110 H13, H17: that read reaches the screen for your own team, in words, in order and as a range, never as it is. Away
+ * from the position a man is listed at, what is said of him has a draw of its own, which the depth chart does not use.
 ```
+
+ADR-098 §4 says that views carry "no player ratings at all" until the perception system exists. From here on that reads: no
+player's rating itself. Your own coordinators' ranges of your own men are the one exception.
 
 **D11. The range is his read, as wide as he usually misses by.** Its middle is what he makes of the man, recent play and
 practice included, so it moves a little from week to week. Its width comes from his eye alone and is the same for every man
@@ -265,8 +277,14 @@ same scale everywhere; on his own page in the Locker Room ("How Drew Hollis rate
 his height and weight, which are on his page. No middle, no color that judges a man, and nothing while the
 coordinator's job is open.
 
-**Not in this step:** other teams' men, single skills, free agents and rookies. They need the scouting system (Spec #6).
-A man on your practice squad has no range either, since the orders hold the 53.
+**Not in this step:** other teams' men, single skills, free agents and rookies. They need the scouting system (Spec #6),
+which can use the same `RatingRange`. A man on your practice squad has no range either, since the orders hold the 53. And a
+coordinator misjudges a man anew each season (ADR-087), so a range can jump when the year turns; that he should know a man
+better the longer he has him is the scouting system's to say.
+
+**What a sharp player can work out:** a narrower range than the one shown, by comparing the first day of a season with
+later weeks, since what a man shows in practice is closer to the truth. Not the number: the coach's own error stays the
+same all season. And how good his coordinator's eye is, from the widths, which is meant.
 
 **Kept as it was:** charts, events and games are the same to the byte (franchise's own tests of ADR-110 pass without a
 changed expectation). Only the order in which "Somebody else" lists men from other positions can differ from before.
