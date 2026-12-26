@@ -8,13 +8,14 @@ import {
   COACHES_CLOTH, COACHES_STEEL, FAR_SHIRTS, FILM_STEEL, HALL_SHIRTS, HALL_STEEL, HALL_WALK, LOCKER_CLOTH, LOCKER_STEEL,
   REHAB_CLOTH, REHAB_STEEL, TRAINING_CLOTH, TRAINING_STEEL, type Outlines,
 } from "./buildingShapes.js";
+import type { Hour, RoomSpec as InsideRoom } from "./InsideScene.js";
 import { dress, type Dress, type Paint, type Sign } from "./paint.js";
 import type { Box, Framing, Point, Quad } from "./Scene.js";
 
 export type Inside = "locker" | "training" | "film" | "coaches" | "rehab";
 export type Where = "hall" | "above" | Inside;
 export type HallLight = "sun" | "gray" | "night";
-export type Hour = "day" | "night";
+export type { Hour };
 
 /** What the team gives the Building: its color, and what is drawn for it (signs.ts). */
 export interface Wear {
@@ -109,33 +110,8 @@ export const AT_NIGHT: readonly string[] = ["film", "training", "coaches", "lock
 
 // ---- the rooms ----
 
-export interface RoomSpec {
-  day: string;
+export interface RoomSpec extends InsideRoom<"hall" | "above"> {
   night: string;
-  maps: string;
-  /** A finer map than the one in `maps`: the water in green, the glass the rain runs on in blue. */
-  mask?: string;
-  /** Where to stand, so that a sheet of paper on the right covers the room's quiet side. */
-  view: { at: Point; zoom: number };
-  /** Where the way out leads. */
-  out: "hall" | "above";
-  /** How far things move against each other when the camera sways. */
-  reach: number;
-  /**
-   * What is on its wall. A board is white where it is bare, so what is put on it multiplies the picture.
-   * Something pinned up is clear where there is nothing, and lit by the room, `light` times as much as the wall under it.
-   * A screen shines by itself, as strongly as its `light`, and what is on it lights the room around it.
-   */
-  wall: { as: "board"; corners: Quad } | { as: "pinned" | "screen"; corners: Quad; light: number };
-  /** Where steam rises (the middle of its foot, how wide, how high), and how much of it. */
-  steam?: readonly { at: Box; much: number }[];
-  /** A lamp that flickers a little: its middle, how far it reaches, how strongly. */
-  lamp?: Box;
-  /** Glass with the rain running on it. */
-  window?: Quad;
-  /** How lively the water is. */
-  water?: number;
-  beam?: Box;
 }
 
 export function rooms(base: string): Record<Inside, RoomSpec> {

@@ -19,9 +19,9 @@ export const AIR = '"Barlow Condensed", "Arial Narrow", sans-serif';
 /** The fonts the canvases need: they must be there before anything is drawn. */
 export const CANVAS_FONTS = [`400 20px ${MARKER}`, `400 20px ${PEN}`, `700 20px ${TYPE}`, `700 20px ${AIR}`, `600 20px ${AIR}`];
 
-/** The fonts are there, or have had three seconds to come. */
-export async function canvasFonts(): Promise<void> {
-  const fonts = Promise.all(CANVAS_FONTS.map((f) => document.fonts.load(f).catch(() => [])));
+/** The fonts, and `more`, are there, or have had three seconds to come. */
+export async function canvasFonts(more: readonly string[] = []): Promise<void> {
+  const fonts = Promise.all([...CANVAS_FONTS, ...more].map((f) => document.fonts.load(f).catch(() => [])));
   await Promise.race([fonts, new Promise((ok) => setTimeout(ok, 3000))]);
 }
 

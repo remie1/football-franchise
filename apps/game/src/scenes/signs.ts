@@ -10,7 +10,9 @@ import { markUrl } from "./marks.js";
 /** Three times the footbridge's face, which is 690 x 29 points of the hall's picture. */
 export const NAME_SIZE = [2070, 87] as const;
 const LOGO_SIZE = 1024;
-const NUMBER_SIZE = [450, 95] as const;
+/** How high a number over a locker is drawn, and how wide the canvas of any number is, as a part of its height. */
+const NUMBER_HIGH = 95;
+const NUMBER_WIDE = 450 / 95;
 const AIR = '"Barlow Condensed", "Arial Narrow", sans-serif';
 /** The font the signs need: it must be there before anything is drawn. */
 export const SIGN_FONT = `700 20px ${AIR}`;
@@ -105,15 +107,16 @@ export function drawLogo(mark: HTMLImageElement): HTMLCanvasElement {
   return c.canvas;
 }
 
-export function drawNumber(n: number): HTMLCanvasElement {
-  const [wide, high] = NUMBER_SIZE;
+/** A man's number, in the middle of a canvas far wider than itself. */
+export function drawNumber(n: number, high = NUMBER_HIGH): HTMLCanvasElement {
+  const wide = Math.round(high * NUMBER_WIDE);
   const c = page(wide, high);
   c.font = `700 ${high}px ${AIR}`;
   c.fillStyle = "#cfc6b2";
   c.textAlign = "center";
   c.textBaseline = "alphabetic";
   c.fillText(String(n), wide / 2, high * 0.85);
-  weather(c, 1.5);
+  weather(c, (1.5 * high) / NUMBER_HIGH);
   return c.canvas;
 }
 
