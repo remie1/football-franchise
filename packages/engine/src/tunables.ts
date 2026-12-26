@@ -4102,6 +4102,48 @@ export const JUDGMENT_THROWAWAY_TERMS: readonly { readonly attr: "decisionMaking
 ]);
 
 /**
+ * ADR-089 §4.9, step 8a, the two situation fixes (`game.situationFixes`; `pocket-1` only, absent from
+ * DEFAULT_TUNABLES until step 11). Each leaf is one fix, and both are stated. With the block present, whatever
+ * its leaves, the game loop puts the period, the scores and the two-minute flag on the play state and
+ * `PLAY_START.situation` publishes the flag. `sim/situation.ts` reads the leaves; `sim/pocketRules.ts` refuses
+ * the block anywhere else.
+ */
+export interface SituationFixTunables {
+  /** The two-minute flag (and the huddle burn) only in a period that ends a half: the second, the fourth and overtime. */
+  readonly twoMinuteOnHalves: boolean;
+  /** A new first down inside the 10 is the yards to the goal line. */
+  readonly goalToGo: boolean;
+}
+
+/**
+ * ADR-089 §4.9, step 8b, the situation term (`pocket.situation`; `pocket-1` only, absent from
+ * DEFAULT_TUNABLES and every named build). One number `s`, in seconds, set at the snap with no die
+ * (`sim/situation.ts`, `situationSeconds`): the sticks, the end of a half and behind late, less the
+ * league's average of them. It reads no rating. Every leaf is stated; `sim/pocketRules.ts` refuses the
+ * block anywhere else.
+ */
+export interface SituationTunables {
+  /** Seconds each piece adds: on third or fourth down (at the cap's distance), in a half's last two minutes, and behind in them. */
+  readonly weights: { readonly sticks: number; readonly halfEnd: number; readonly trailingLate: number };
+  /** The yards to go at which the sticks piece is whole. */
+  readonly distanceCap: number;
+  /** The league's share of each piece over its dropbacks, which centers `s` (measured on V0, ADR-089 R67). */
+  readonly mix: { readonly sticksFactor: number; readonly halfEnd: number; readonly trailingLate: number };
+  /** The four places `s` is used, each on its own leaf. */
+  readonly places: {
+    /** The clean-pocket time budget set at the snap grows by `s`; the reset after a climb does not. */
+    readonly count: boolean;
+    /** At must act the THROWAWAY appeal falls by `pointsPerSecond` x `s`. */
+    readonly mustAct: boolean;
+    /** So does the contact choice's. */
+    readonly contact: boolean;
+    /** So does the pursuit deadline's; RUN's appeal is left alone. */
+    readonly deadline: boolean;
+  };
+  readonly pointsPerSecond: number;
+}
+
+/**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
@@ -4132,8 +4174,12 @@ export type Tunables = typeof TUNABLES & {
     readonly places?: PlacesTunables;
     /** ADR-089 M.17: the quarterback's judgment (on `pocket-1.s7l`'s tree only; absent from every earlier bundle). */
     readonly judgment?: JudgmentTunables;
+    /** ADR-089 step 8b: the situation term (absent from every named bundle). */
+    readonly situation?: SituationTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
+  /** ADR-089 step 8a: the two situation fixes (absent from every earlier bundle). */
+  readonly game: { readonly situationFixes?: SituationFixTunables };
 };
 
 // --- the base a patch is a patch OF (ADR-016 item 2) -------------------------

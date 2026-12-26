@@ -29,6 +29,7 @@
 import type { PenaltyEnforcement } from "@ff/contracts";
 import type { Tunables } from "../tunables.js";
 import { clamp } from "../rolls.js";
+import { firstDownDistance } from "./situation.js";
 import type { MatchGameState } from "../types.js";
 
 /** What one play did to the ball. Produced by both simulators. */
@@ -51,7 +52,17 @@ export function applyPlayOutcome(
   const clockSeconds = Math.max(0, state.clockSeconds - outcome.clockRunoff);
   // ADR-091 step S-a: what happened at the line belongs to the play just run, never to the next one, and so
   // does the officials' context (ADR-089 step 7, 2.15).
-  const { atTheLine: _played, officials: _officials, ...carried } = state;
+  // ADR-089 step 8a: nor are the period, the score and the two-minute flag, which are the snap's own; on a
+  // turnover the sides swap, so a carried score would be the wrong way round.
+  const {
+    atTheLine: _played,
+    officials: _officials,
+    period: _period,
+    offenseScore: _offenseScore,
+    defenseScore: _defenseScore,
+    twoMinute: _twoMinute,
+    ...carried
+  } = state;
   const base = {
     ...carried,
     nextEventSeq: nextSeq,
@@ -81,7 +92,7 @@ export function applyPlayOutcome(
       defenseTeam: state.offenseTeam,
       ballOn: 100 - ballOn,
       down: 1,
-      distance: tunables.result.firstDownResetsDistance,
+      distance: firstDownDistance(tunables, 100 - ballOn, tunables.result.firstDownResetsDistance),
     };
   }
 
@@ -91,7 +102,7 @@ export function applyPlayOutcome(
     ballOn,
     down: gotFirstDown ? 1 : state.down + 1,
     distance: gotFirstDown
-      ? tunables.result.firstDownResetsDistance
+      ? firstDownDistance(tunables, ballOn, tunables.result.firstDownResetsDistance)
       : Math.max(1, state.distance - outcome.yards),
   };
 }

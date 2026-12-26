@@ -40,8 +40,11 @@ import {
   rulesRefusal,
   rulesTunables,
   saveRulesName,
+  situationBundle,
+  situationTermBundle,
   withOverlay,
 } from "../src/pocket/rules.js";
+import { STEP8B_TERMS } from "../src/pocket/step8bArms.js";
 import { TUNE_CONE_FREE_BASE, fittedTune, readTuneFits } from "../src/pocket/step5bTune.js";
 import { buildT6Arm } from "../src/pocket/t6Arms.js";
 import { savePlayedWith, seasonRules } from "../src/season/stamp.js";
@@ -53,6 +56,12 @@ const NAMES = [
 
 /** `pocket-1.s7j` (ADR-089 M.17): the judgment on `pocket-1.s7l`'s tree, its harness arm Q1. */
 const JUDGED = { name: "pocket-1.s7j", digest: "fnv1a:17417696", step: 7 } as const;
+
+/** `pocket-1.s8a` (ADR-089 M.20): step 8a's two situation fixes on `pocket-1.s7j`'s tree, the harness's U3. */
+const FIXED = { name: "pocket-1.s8a", digest: "fnv1a:3bebb6e1", step: 7 } as const;
+
+/** `pocket-1.s8b` (ADR-089 M.22): step 8b's situation term on `pocket-1.s8a`'s tree, the harness's V5. */
+const TERM = { name: "pocket-1.s8b", digest: "fnv1a:c368f888", step: 7 } as const;
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
 
@@ -121,7 +130,45 @@ describe("the named 6-second builds", () => {
     expect([pocketStepOf(name), readsStep6Facts(name), readsStep7Facts(name)]).toEqual([step, true, true]);
   });
 
-  it.each([...NAMES, JUDGED])("$name: a save round-trips as <name>@<digest>, a season carries it on, another digest is refused", ({ name, digest }) => {
+  it("pocket-1.s8a is pocket-1.s7j's tree with both situation fixes and nothing else", () => {
+    const { name, digest, step } = FIXED;
+    const t = rulesTunables(name);
+    expect(t.engineRules).toEqual({ name, overlayDigest: digest });
+    expect([engineRulesDigestOf(name), overlayDigestOf(t)]).toEqual([digest, digest]);
+    expect(checkStamp(t, name)).toBe(t);
+    expect(engineRulesNamed(name, "w")).toBe(name);
+    expect(rulesTunables(name)).toBe(t);
+    expect(Object.isFrozen(t.game.situationFixes)).toBe(true);
+    const judged = rulesTunables("pocket-1.s7j");
+    const { situationFixes, ...game } = t.game;
+    expect(situationFixes).toEqual({ twoMinuteOnHalves: true, goalToGo: true });
+    expect({ ...t, game, engineRules: undefined }).toEqual({ ...judged, engineRules: undefined });
+    const { engineRules: _a, ...mine } = t;
+    const { engineRules: _b, ...theirs } = situationBundle(situationFixes!);
+    expect(mine).toEqual(theirs);
+    expect([pocketStepOf(name), readsStep6Facts(name), readsStep7Facts(name)]).toEqual([step, true, true]);
+  });
+
+  it("pocket-1.s8b is pocket-1.s8a's tree with the situation term and nothing else", () => {
+    const { name, digest, step } = TERM;
+    const t = rulesTunables(name);
+    expect(t.engineRules).toEqual({ name, overlayDigest: digest });
+    expect([engineRulesDigestOf(name), overlayDigestOf(t)]).toEqual([digest, digest]);
+    expect(checkStamp(t, name)).toBe(t);
+    expect(engineRulesNamed(name, "w")).toBe(name);
+    expect(rulesTunables(name)).toBe(t);
+    expect(Object.isFrozen(t.pocket.situation)).toBe(true);
+    const fixed = rulesTunables("pocket-1.s8a");
+    const { situation, ...pocket } = t.pocket;
+    expect(situation).toEqual(STEP8B_TERMS.V5);
+    expect({ ...t, pocket, engineRules: undefined }).toEqual({ ...fixed, engineRules: undefined });
+    const { engineRules: _a, ...mine } = t;
+    const { engineRules: _b, ...theirs } = situationTermBundle(situation!);
+    expect(mine).toEqual(theirs);
+    expect([pocketStepOf(name), readsStep6Facts(name), readsStep7Facts(name)]).toEqual([step, true, true]);
+  });
+
+  it.each([...NAMES, JUDGED, FIXED, TERM])("$name: a save round-trips as <name>@<digest>, a season carries it on, another digest is refused", ({ name, digest }) => {
     expect(saveRulesName(name)).toBe(`${name}@${digest}`);
     const league = buildLeague("adr-089:named");
     const calendar: CalendarStamp = { season: 2027, phase: "TRAINING_CAMP", week: 1, day: 1 };
@@ -134,7 +181,7 @@ describe("the named 6-second builds", () => {
     expect(() => rulesOfSave({ engineRules: name })).toThrow(/carries no overlay digest/);
   });
 
-  it.each([...NAMES, JUDGED])("$name: export-game takes it and stamps the file", ({ name, digest }) => {
+  it.each([...NAMES, JUDGED, FIXED, TERM])("$name: export-game takes it and stamps the file", ({ name, digest }) => {
     expect(parseExportArgs(["--seed", "a", "--engine-rules", name])).toMatchObject({ engineRules: name });
     const file = exportGame({ seed: "named", engineRules: name });
     expect([file.engineRules, file.engineRulesDigest]).toEqual([name, digest]);

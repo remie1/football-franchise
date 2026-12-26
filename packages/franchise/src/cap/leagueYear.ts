@@ -44,6 +44,7 @@ import { seatFuture, type SeatOptions } from "./seatFuture.js";
 import { askingPrice, lastPays, lowestPrice, offerWorth, takesMinimum, type LowestPrice, type MarketWindow } from "./negotiation.js";
 import { floorShortfall, planWithFloor, teamCapPlan, type CapPlan } from "./leaning.js";
 import { barredAt, outAtCamp, type MedicalRead } from "./medicalRead.js";
+import { secondDealShape } from "./secondDeals.js";
 import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
 import { seasonAsk, stanceLimit } from "../personality/stances.js";
 
@@ -308,6 +309,18 @@ export interface LeagueYearConfig {
    * Built switched off (default absent or false).
    */
   extensionRead?: boolean;
+  /**
+   * Own young stars' second deals (ADR-085, 2026-12-25, the owner's pick "Build all three, then grade"): how a
+   * team extends its own man before his deal runs out, at camp and in its answer to a camp stance. The new deal
+   * starts light on the cap as real second deals do (`secondDealShape`: the season it takes over counts 0.38 of
+   * its yearly average, the next 0.69, the rest share what is left), and when the team checks that the deal's
+   * second season fits it counts the room it leaves this season, which rolls over into the next under the real
+   * rule. At camp it extends only a man it sees as one of its starters (`wouldStart`, by the grade camp's
+   * extensions read him on); the rest come to re-signing day as anyone whose deal is ending. Without it the new
+   * deal counts more in the season after signing than in the one it takes over, and the check reads next
+   * season's room alone, less the cushion. Built switched off (default absent or false).
+   */
+  secondDeals?: boolean;
   /** The camp read the season plays (`DraftStepsConfig.campRead`), for the extension read; absent, none. */
   campRead?: CampRead;
 }
@@ -380,15 +393,17 @@ function unusedRoom(team: TeamId, season: number, people: Pick<LeaguePeople, "ca
  * `own`: a deal with one of the team's own men (a re-signing or an extension) keeps only the cushion.
  * Next March's free-agency room is money to replace men like him, so a team keeping him does not hold
  * it back from him, as real teams keep their own before they shop.
+ * `carried`: room the team will bring into that season from this one (own young stars' second deals,
+ * `LeagueYearConfig.secondDeals`: what it leaves unspent now rolls over); none unless given.
  */
-function secondYearFits(team: TeamId, c: PlayerContract, book: Book, cap: CapForSeason, plan: CapPlan, totals?: Map<number, number>, own = false): boolean {
+function secondYearFits(team: TeamId, c: PlayerContract, book: Book, cap: CapForSeason, plan: CapPlan, totals?: Map<number, number>, own = false, carried = 0): boolean {
   const y = c.years.filter((x) => !x.voidYear)[1];
   if (!y) return true;
   const keep = plan.cushion + (own ? 0 : plan.marchRoom * MARKET.freeAgencyShare * cap(y.season));
   // `totals` keeps a team's top-51 totals by season while its book does not change (one team's pass in a round).
   let total = totals?.get(y.season);
   if (total === undefined) { total = teamCapTotal(team, y.season, book.contracts, book.dead, { top51: true }).total; totals?.set(y.season, total); }
-  return capNumber(y) <= cap(y.season) - total - keep;
+  return capNumber(y) <= cap(y.season) - total - keep + carried;
 }
 
 /**
@@ -786,6 +801,20 @@ function reSign(
 
 // ---------- camp extensions (TRAINING_CAMP week 1 day 1) ----------
 
+/** An extension as the team builds it: in the real shape with own young stars' second deals (`secondDealShape`), else as offered. */
+function shapedExtension(config: LeagueYearConfig, fresh: PlayerContract, minimum: number): PlayerContract {
+  return config.secondDeals === true ? secondDealShape(fresh, minimum) : fresh;
+}
+
+/**
+ * The room a team carries into next season from this one once it signs an extension costing it `extra` now:
+ * with own young stars' second deals, what is left of this season's room (`room`), which rolls over in full
+ * under the real rule; else none, as before.
+ */
+function carriedRoom(config: LeagueYearConfig, room: number, extra: number): number {
+  return config.secondDeals === true ? Math.max(0, room - extra) : 0;
+}
+
 /**
  * Late summer (owner, 2026-11-07: the real windows): camp is when real teams extend the men in the
  * last year of their deals, their stars above all, before the season starts. A player the team rates
@@ -841,6 +870,8 @@ function campExtensions(
       const g = grade(p);
       // The extension read: only a man who makes the 53 by the grade cut-down day will give him.
       if (campView && !makesTheRoster(g, p.bio.position, gradesAt(p.bio.position))) return [];
+      // Own young stars' second deals: before his deal runs out a team extends only a man it sees as one of its starters.
+      if (config.secondDeals === true && !wouldStart(g, p.bio.position, gradesAt(p.bio.position))) return [];
       const floor = minimumSalary(season, cs, config.cap);
       const v = valuePlayer(p, g, curves, floor, config.cap(season), config.ahead.value(team.id, p));
       return v.percentile < MARKET.extendPercentile ? [] : [{ p, g, cs, floor, v }];
@@ -849,7 +880,7 @@ function campExtensions(
     for (const { p, g, cs, floor, v } of candidates) {
       const oi = oldDeal(p);
       const old = book.contracts[oi]!;
-      const fresh = buildOffer(p, team.id, season, at, v.apy, v.years, cs, config.cap, "EXTENSION");
+      const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, v.apy, v.years, cs, config.cap, "EXTENSION"), floor);
       const left = old.years.filter((y) => y.season >= season).reduce((a, y) => a + proration(y), 0);
       const each = prorate(left, fresh.years.filter((y) => !y.voidYear).length);
       const lastYear = old.years.find((y) => y.season === season);
@@ -875,7 +906,8 @@ function campExtensions(
         if (extra > roomIn(trial)) continue;
         b = trial;
       }
-      if (!secondYearFits(team.id, offer, { ...b, contracts: b.contracts.map((c, j) => (j === oi ? shortened : c)) }, config.cap, plan, undefined, true)) continue;
+      const carried = carriedRoom(config, roomIn(b), extra);
+      if (!secondYearFits(team.id, offer, { ...b, contracts: b.contracts.map((c, j) => (j === oi ? shortened : c)) }, config.cap, plan, undefined, true, carried)) continue;
       // Step 14's small walk-away: his ask never goes below the least he will sign for (switched off, his minimum).
       const ask = Math.max(lowestPrice(p, pays?.get(String(p.bio.id)) ?? 0, floor, config.lowestPrice),
         askingPrice(p, askValue(p, config, curves, floor, config.cap(season)), "VALUE", 0, floor, ctx.seed, ctx.season, config.personality));
@@ -972,7 +1004,7 @@ function stanceExtensions(
       stance.season === undefined ? price : Math.max(floor, seasonAsk(price, stance.season.missed + 1)));
     // His team's limit this week: its value of him, a little more each week he is not with it (this week's answer counted).
     if (ask > stanceLimit(v.apy, stance.weeks + 1)) continue;
-    const fresh = buildOffer(p, team.id, season, at, ask, v.years, cs, config.cap, "EXTENSION");
+    const fresh = shapedExtension(config, buildOffer(p, team.id, season, at, ask, v.years, cs, config.cap, "EXTENSION"), floor);
     const left = old.years.filter((y) => y.season >= season).reduce((a, y) => a + proration(y), 0);
     const each = prorate(left, fresh.years.filter((y) => !y.voidYear).length);
     const lastYear = old.years.find((y) => y.season === season);
@@ -997,7 +1029,8 @@ function stanceExtensions(
       if (extra > roomIn(trial)) continue;
       b = trial;
     }
-    if (!secondYearFits(team.id, offer, { ...b, contracts: b.contracts.map((c, j) => (j === oi ? shortened : c)) }, config.cap, plan, undefined, true)) continue;
+    const carried = carriedRoom(config, roomIn(b), extra);
+    if (!secondYearFits(team.id, offer, { ...b, contracts: b.contracts.map((c, j) => (j === oi ? shortened : c)) }, config.cap, plan, undefined, true, carried)) continue;
     const worth = offerWorth(p, {
       apy: apyOf(fresh), guaranteed: guaranteedShare(offer), winShare: winShareOf(team.id, ctx.state),
       starts: wouldStart(g, p.bio.position, gradesAt(p.bio.position)), ownTeam: true,

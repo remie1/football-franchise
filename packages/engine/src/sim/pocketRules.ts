@@ -1523,6 +1523,80 @@ function checkJudgment(block: unknown): JudgmentTunables {
   return block as unknown as JudgmentTunables;
 }
 
+const SITUATION_FIXES_BLOCK = "the situation fixes' block (game.situationFixes)";
+
+/**
+ * ADR-089 step 8a: the situation fixes are a `pocket-1` rule, so the block is refused without the block clock
+ * (`legacy`, and kind T) or without the rules stamp, and so is a block that is not exactly its two booleans.
+ * A block with both off is a bundle: it fixes nothing, and still publishes the flag and fills the play state.
+ */
+function assertSituationFixes(tunables: Tunables): void {
+  const block: unknown = tunables.game.situationFixes;
+  if (block === undefined) return;
+  const label = "game.situationFixes";
+  if (!isObject(block)) throw new PocketRulesError(`${SITUATION_FIXES_BLOCK} must be an object, got ${String(block)}`);
+  closedKeys(block, ["twoMinuteOnHalves", "goalToGo"], label, "the situation fixes");
+  isBoolean(block.twoMinuteOnHalves, `${label}.twoMinuteOnHalves`);
+  isBoolean(block.goalToGo, `${label}.goalToGo`);
+  if (tunables.passRush.repClock === undefined) {
+    throw new PocketRulesError(`${SITUATION_FIXES_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
+  }
+  if (tunables.engineRules === undefined) {
+    throw new PocketRulesError(`${SITUATION_FIXES_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  }
+}
+
+const SITUATION_BLOCK = "the situation term's block (pocket.situation)";
+const SITUATION_WEIGHTS = ["sticks", "halfEnd", "trailingLate"] as const;
+const SITUATION_MIX = ["sticksFactor", "halfEnd", "trailingLate"] as const;
+const SITUATION_PLACES = ["count", "mustAct", "contact", "deadline"] as const;
+
+/**
+ * ADR-089 step 8b (R66): the situation term is a `pocket-1` rule that reads the period and the scores
+ * step 8a put on the play state, so the block is refused without the block clock (`legacy`, and kind T),
+ * without the rules stamp or without `game.situationFixes`, and so is a block with any leaf missing,
+ * unknown or of the wrong type.
+ */
+function assertSituationTerm(tunables: Tunables): void {
+  const block: unknown = tunables.pocket.situation;
+  if (block === undefined) return;
+  const label = "pocket.situation";
+  if (!isObject(block)) throw new PocketRulesError(`${SITUATION_BLOCK} must be an object, got ${String(block)}`);
+  closedKeys(block, ["weights", "distanceCap", "mix", "places", "pointsPerSecond"], label, "the situation term");
+  const part = (name: string, keys: readonly string[]): Readonly<Record<string, unknown>> => {
+    const value: unknown = block[name];
+    if (!isObject(value)) throw new PocketRulesError(`${label}.${name} must be an object { ${keys.join(", ")} }, got ${String(value)}`);
+    closedKeys(value, keys, `${label}.${name}`, `the situation term's ${name}`);
+    return value;
+  };
+  const weights = part("weights", SITUATION_WEIGHTS);
+  for (const name of SITUATION_WEIGHTS) finite(weights[name], `${label}.weights.${name}`);
+  const mix = part("mix", SITUATION_MIX);
+  for (const name of SITUATION_MIX) {
+    const share = mix[name];
+    finite(share, `${label}.mix.${name}`);
+    if ((share as number) < 0 || (share as number) > 1) {
+      throw new PocketRulesError(`${label}.mix.${name} must be a share from 0 to 1, got ${String(share)}`);
+    }
+  }
+  const places = part("places", SITUATION_PLACES);
+  for (const name of SITUATION_PLACES) isBoolean(places[name], `${label}.places.${name}`);
+  positive(block.distanceCap, `${label}.distanceCap`);
+  if (!Number.isInteger(block.distanceCap)) {
+    throw new PocketRulesError(`${label}.distanceCap must be a whole number above 0, got ${String(block.distanceCap)}`);
+  }
+  finite(block.pointsPerSecond, `${label}.pointsPerSecond`);
+  if (tunables.passRush.repClock === undefined) {
+    throw new PocketRulesError(`${SITUATION_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
+  }
+  if (tunables.engineRules === undefined) {
+    throw new PocketRulesError(`${SITUATION_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  }
+  if (tunables.game.situationFixes === undefined) {
+    throw new PocketRulesError(`${SITUATION_BLOCK} without ${SITUATION_FIXES_BLOCK}: it reads the period and the scores that block puts on the play state`);
+  }
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1671,6 +1745,8 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.sight === undefined &&
     tunables.pocket.feel === undefined &&
     tunables.pocket.judgment === undefined &&
+    tunables.pocket.situation === undefined &&
+    tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
 }
@@ -1708,6 +1784,8 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.sight === undefined &&
     tunables.pocket.feel === undefined &&
     tunables.pocket.judgment === undefined &&
+    tunables.pocket.situation === undefined &&
+    tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
 }
@@ -1728,6 +1806,8 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   assertNoDeletedBlockClock(tunables);
   if (playsLegacyRules(tunables)) return LEGACY;
   assertJudgmentBase(tunables);
+  assertSituationFixes(tunables);
+  assertSituationTerm(tunables);
   const stamp = tunables.engineRules;
   const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;

@@ -136,8 +136,12 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * and 5b's view from `fnv1a:16147f9c` to `fnv1a:d717bedb` (AM-1 to AM-26).
  * AM-27 (the quarterback's judgment: ADR-089 M.17, R45 to R51), filed before step 8a and before any of its arms, moved the whole file and
  * the views from 8a on from `fnv1a:d717bedb` to `fnv1a:0d711e0f` (AM-1 to AM-27); 5b's view and pin stay `fnv1a:d717bedb`.
+ * AM-28 (step 8a: ADR-089 M.20, R58 to R63), filed before step 8a's first arm, moved the whole file and the views from 8a on from
+ * `fnv1a:0d711e0f` to `fnv1a:7d18775c` (AM-1 to AM-28); the judgment's view, cut after AM-27, stays `fnv1a:0d711e0f`.
+ * AM-29 (step 8b: ADR-089 M.22 and M.23, R66 to R71), filed before step 8b's first arm, moved the whole file and the views from 8b on from
+ * `fnv1a:7d18775c` to `fnv1a:44d28316` (AM-1 to AM-29); step 8a's view, cut after AM-28, stays `fnv1a:7d18775c`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:0d711e0f";
+export const AMENDMENTS_DIGEST = "fnv1a:44d28316";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

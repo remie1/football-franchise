@@ -1202,7 +1202,7 @@ export interface ContactChoiceArgs {
  * its own appeal (`choice.fight` at the urgency, base 40 + strength/5 + agility/5 with slope 0 as
  * filed) plus `pushOrBlockedBonus` against a PUSH or BLOCKED man; THROWAWAY where it is offered, at
  * today's spec (`pocketMovement.appeal.throwaway`, 25 + decisionMaking/3 + awareness/4 + 8 x urgency;
- * the situation term is 0 until step 8b builds it, D35); SIDESTEP where he is eligible, at the appeal
+ * step 8b's situation term, D35, reaches it as the caller's appeal); SIDESTEP where he is eligible, at the appeal
  * given. The throw is not an option: the throw checks ran before the contact site (ADR:651; critique 2
  * item 20). Ties keep FIGHT, THROWAWAY, SIDESTEP. No die: the caller's one d100 picks from it
  * (`rollRankedResponse`).

@@ -68,6 +68,7 @@ import { groundingAfterPlay } from "../sim/grounding.js";
 import { rollD100 } from "../rolls.js";
 import { simulatePlay } from "../sim/play.js";
 import { assertNoDeletedBlockClock, pocketRulesOf, playsTodaysLine } from "../sim/pocketRules.js";
+import { firstDownDistance, twoMinuteAt } from "../sim/situation.js";
 import { reduceStatlines } from "../stats/statline.js";
 import type { StatLine } from "../stats/statline.js";
 import { TUNABLES } from "../tunables.js";
@@ -183,6 +184,11 @@ export function simulateGame(
   assertNoDeletedBlockClock(tunables);
   // ADR-089 M.17: a judgment block the rules refuse is refused before the first snap, not at the first pass play.
   if (tunables.pocket.judgment !== undefined) pocketRulesOf(tunables);
+  // ADR-089 step 8b: and the situation term's block.
+  if (tunables.pocket.situation !== undefined) pocketRulesOf(tunables);
+  // ADR-089 step 8a: so is the situation fixes' block, which the loop reads before any play does.
+  const situationFixes = tunables.game.situationFixes !== undefined;
+  if (situationFixes) pocketRulesOf(tunables);
 
   const gameRng = createRng(seed, `game:${String(state.gameId)}`);
   const log = new GameEventLog(state.gameId, state.at, state.nextEventSeq);
@@ -224,7 +230,7 @@ export function simulateGame(
     defense: other(s.possession),
     offenseScore: scoreFor(s.possession),
     defenseScore: scoreFor(other(s.possession)),
-    twoMinute: s.clockSeconds <= G.twoMinuteSeconds,
+    twoMinute: twoMinuteAt(tunables, s.period, s.clockSeconds),
   });
 
   // --- clock --------------------------------------------------------------
@@ -274,7 +280,7 @@ export function simulateGame(
       ...s,
       driveNumber,
       down: 1,
-      distance: G.field.firstDownYards,
+      distance: firstDownDistance(tunables, s.ballOn, G.field.firstDownYards),
       phase: "SCRIMMAGE",
       drive: {
         driveNumber,
@@ -323,7 +329,8 @@ export function simulateGame(
 
   const changePossession = (to: TeamId, cause: PossessionCause, ballOn: number): void => {
     const from = s.possession;
-    s = { ...s, possession: to, ballOn, down: 1, distance: G.field.firstDownYards };
+    const distance = firstDownDistance(tunables, ballOn, G.field.firstDownYards);
+    s = { ...s, possession: to, ballOn, down: 1, distance };
     log.possessionChange(from, to, cause, ballOn);
   };
 
@@ -711,6 +718,16 @@ export function simulateGame(
       ...(offenseSnapshot.chemistry === undefined ? {} : { chemistry: offenseSnapshot.chemistry }),
       ...(beforeTheSnap === undefined || beforeTheSnap.records.length === 0 ? {} : { atTheLine: beforeTheSnap.records }),
       ...(callsGrounding ? { officials: groundingOfficialsAt(s.period, scoreFor(offenseTeam), scoreFor(defenseTeam)) } : {}),
+      // ADR-089 step 8a: the score, the period and the flag the callers were just given, from the decision
+      // situation itself; refilled before every snap, and only under the block.
+      ...(situationFixes
+        ? {
+            period: situation.period,
+            offenseScore: situation.offenseScore,
+            defenseScore: situation.defenseScore,
+            twoMinute: situation.twoMinute,
+          }
+        : {}),
     };
     // ADR-090 S5: where every man stands at the snap, asked of the defense's caller (the defense
     // lines up last, to the offense it sees) and carried on the calls. A caller with no playbook
@@ -895,7 +912,7 @@ export function simulateGame(
     // play clock runs BEFORE the snap, and charging it afterwards steals half a
     // minute from the end of every half.
     if (!s.clockStopped) {
-      burn(s.clockSeconds <= G.twoMinuteSeconds ? G.twoMinuteHuddleSeconds : G.huddleSeconds);
+      burn(twoMinuteAt(tunables, s.period, s.clockSeconds) ? G.twoMinuteHuddleSeconds : G.huddleSeconds);
       if (s.clockSeconds <= 0) continue;
     }
     if (s.drive === undefined) {
