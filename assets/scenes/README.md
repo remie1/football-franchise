@@ -7,7 +7,7 @@ The pictures and films of the game's places (ADR-106). They are not in this repo
 - **Without them** the game shows the same windows on plain paper, so a fresh clone, the tests and CI need nothing.
 - **A new picture** gets a new pack with the next number, and its list here changes with it.
 
-How a place's files belong together is in `docs/design/art-style.md` §6.1; what each place does with them is in `apps/game/src/scenes/` (`office.ts`, `league.ts`, `building.ts`, `grounds.ts`) and `apps/game/src/gameday/` (`files.ts`, `look/stadium.ts`).
+How a place's files belong together is in `docs/design/art-style.md` §6.1; what each place does with them is in `apps/game/src/scenes/` (`office.ts`, `league.ts`, `building.ts`, `grounds.ts`, `street.ts`, `you.ts`) and `apps/game/src/gameday/` (`files.ts`, `look/stadium.ts`).
 
 | Place | List | Pack | Files |
 |---|---|---|---|
@@ -15,3 +15,5 @@ How a place's files belong together is in `docs/design/art-style.md` §6.1; what
 | The League, "The map table" | `league.json` | `league-1.tar` | 4 (7 MB) |
 | The Stadium, "The top row" | `stadium.json` | `stadium-1.tar` | 8 (7 MB) |
 | The Building, "The great hall" and "From above" | `building.json` | `building-1.tar` | 38 (40 MB) |
+| The City, "Down the street", and the four places on it that open | `city.json` | `city-1.tar` | 32 (45 MB) |
+| You, "The dressing room" | `you.json` | `you-1.tar` | 24 (6 MB) |
