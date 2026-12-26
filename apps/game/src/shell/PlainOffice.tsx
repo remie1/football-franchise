@@ -5,7 +5,7 @@
  * they open, so they always show the league as it stands.
  */
 import { useEffect, useRef, useState } from "react";
-import type { HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
+import type { HostChoice, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
 import type { Inside } from "../scenes/building.js";
 import { Folder, RoomPage, useRoomViews } from "./Building.js";
 import { keepTheirs, useKeptFilms } from "./films.js";
@@ -84,6 +84,11 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
     setPlaying(false);
   }
 
+  /** One of your choices; the windows ask again by themselves when the league has moved. */
+  async function set(choice: HostChoice): Promise<boolean> {
+    return !playing && (await send({ kind: "SET", choice })).kind === "OK";
+  }
+
   async function saveToFile() {
     const r = await send({ kind: "SAVE" });
     if (r.kind === "SAVED") downloadSave(r.saveText, `${hub.you.team.name} ${whenWord(hub.calendar)}.json`.replace(/[^\w .-]+/g, ""));
@@ -136,7 +141,7 @@ export function PlainOffice({ hub: latest, stadium, send, quiet, error, onWeekPl
             {win === "WEEK" && <ScoresWindow hub={hub} send={send} week={week} onWeek={setWeek} onTeam={openTeam} />}
             {win === "STANDINGS" && <StandingsWindow hub={hub} send={send} onTeam={openTeam} />}
             {win === "PLAYOFFS" && <PlayoffsWindow hub={hub} send={send} onTeam={openTeam} />}
-            {room !== undefined && <RoomWindow key={room} id={room} hub={hub} send={send} films={films} onWatch={stadium.watch} />}
+            {room !== undefined && <RoomWindow key={room} id={room} hub={hub} send={send} films={films} onWatch={stadium.watch} onSet={set} />}
           </div>
         </section>
       </div>
@@ -173,7 +178,7 @@ function PlayoffsWindow({ hub, send, onTeam }: Linked) {
 }
 
 /** A room of the Building: its paper, without the wall beside it. */
-function RoomWindow({ id, hub, send, films, onWatch }: Asking & { id: Inside; films: ReadonlySet<string>; onWatch: (film: string) => void }) {
+function RoomWindow({ id, hub, send, films, onWatch, onSet }: Asking & { id: Inside; films: ReadonlySet<string>; onWatch: (film: string) => void; onSet: (choice: HostChoice) => Promise<boolean> }) {
   const views = useRoomViews(send, hub);
   const [look, onLook] = useState<Look>({});
   const sub = ROOMS[id].sub({ hub, views });
@@ -181,7 +186,7 @@ function RoomWindow({ id, hub, send, films, onWatch }: Asking & { id: Inside; fi
     <div className="room-page">
       <h1>{ROOMS[id].name}</h1>
       {sub !== "" && <p className="sub">{sub}</p>}
-      <RoomPage id={id} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} />
+      <RoomPage id={id} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} onSet={onSet} />
     </div>
   );
 }

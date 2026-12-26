@@ -187,7 +187,7 @@ describe("the lineup in print", () => {
     expect(page).toContain("|Offense|LT|74|Al Banks|from right tackle|");
     expect(page).toContain("|Defense|CB|25|Al Bradley|ankle|");
     expect(page).toContain("|Special teams|Returner|15|Al Vance|");
-    expect(page).toContain("Your staff sets the lineup. Setting it yourself comes in a later build.");
+    expect(page).toContain("Your head coach sets the lineup.");
   });
 });
 

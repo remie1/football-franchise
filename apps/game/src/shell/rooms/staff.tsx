@@ -6,20 +6,18 @@ import type { CoachJob, CoachRow, HubView, InjuryNote, LineupSpot, ManName, Play
 import type { Views } from "../place.js";
 import { noGameLeft, recordWord } from "../words.js";
 import { backWords, lostSeason } from "./hurt.js";
+import { listedFor, missing, orderAt, stepIns, type StepIn } from "./lineup.js";
 import { Rows, type Row } from "./Rows.js";
 import { capital, lastNames, positionWord, spotWord } from "./words.js";
 
 type Spot = LineupSpot["spot"];
 
-/** Which listed positions a spot of the lineup takes its men from. The returner's is nobody's own. */
-function listedFor(spot: Spot): readonly Position[] {
-  if (spot === "KR") return [];
-  if (spot === "DT") return ["DT", "NT"];
-  return spot === "MLB" ? ["MLB", "ILB"] : [spot];
-}
+export const isUntold = (note: TeamNote): boolean => "untold" in note && note.untold === true;
 
 /** What came of each job, without the turns on the way there. */
 const settled = (notes: readonly TeamNote[]): TeamNote[] => notes.filter((n, i) => {
+  // What you have decided and nobody has been told stands as it is.
+  if (isUntold(n)) return true;
   const later = notes.slice(i + 1).filter((m) => (m.kind === "LINEUP" || m.kind === "SPOT_WON" || m.kind === "OPEN_SPOT"));
   if (n.kind === "OPEN_SPOT") return !later.some((m) => m.position === n.position);
   if (n.kind !== "LINEUP") return true;
@@ -49,7 +47,6 @@ export interface LineupLine {
   next?: { player: PlayerId; name: string };
 }
 
-const missing = (man: RosterRow | undefined): boolean => man?.injury !== undefined && !man.injury.plays;
 /** Soonest back first, then those whose season is over, the fewest weeks first. */
 const soonest = (a: RosterRow, b: RosterRow): number => {
   const over = (m: RosterRow): number => (m.injury?.back === undefined ? 1 : 0);
@@ -60,7 +57,10 @@ const soonest = (a: RosterRow, b: RosterRow): number => {
 export function lineupLines(hub: HubView, views: Views): LineupLine[] {
   const lineup = views.DEPTH_CHART?.lineup ?? [];
   const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
-  const newcomers = new Set(weekNotes(hub, views.TEAM_LOG).flatMap((n) => (n.kind === "LINEUP" && n.up !== undefined ? [n.up.player] : [])));
+  const newcomers = new Set([
+    ...weekNotes(hub, views.TEAM_LOG).flatMap((n) => (n.kind === "LINEUP" && n.up !== undefined ? [n.up.player] : [])),
+    ...stepIns(views).map((s) => s.man.player),
+  ]);
   const starting = new Set(lineup.flatMap((s) => (s.man === undefined ? [] : [s.man.player])));
   const hurt = [...roster.values()].filter((m) => missing(m) && m.status !== "PRACTICE_SQUAD").sort(soonest);
   const taken = new Set<PlayerId>();
@@ -108,9 +108,33 @@ function fillInWord(line: LineupLine, man: ManName, name: Name, hub: HubView): s
   return `${moves} ${name(line.out)} (${injury.what}) ${returnWord(injury, hub)}.`;
 }
 
+export const stepWord = ({ man, position, away, to }: StepIn, name: Name): string =>
+  `${name(man)} steps in at ${positionWord(position)} while ${name(away)} plays ${positionWord(to)}.`;
+
 type LineupNote = Extract<TeamNote, { kind: "LINEUP" }>;
 
-function lineupWord({ up, down, why }: LineupNote, name: Name, injuryOf: (man: ManName) => InjuryNote | undefined, hub: HubView): string | undefined {
+/** A change of yours. A man you bring from another position is told with where he comes from. */
+function yourWord({ position, up, down, why, untold }: LineupNote, name: Name): string | undefined {
+  if (up === undefined || (why !== "SUDDEN" && why !== "FORM" && why !== "OPEN_COMPETITION")) return undefined;
+  const a = name(up);
+  const b = down === undefined ? undefined : name(down);
+  const from = listedFor(position).includes(up.position) ? undefined : positionWord(up.position);
+  const after = (words: string): string => (untold === true && b !== undefined && why !== "OPEN_COMPETITION" ? ` ${words}` : "");
+  const sudden = after(`${b} will not see it coming.`);
+  if (why === "FORM") {
+    if (b === undefined) return from === undefined ? `You put ${a} in the lineup.` : `${a} moves over from ${from}.`;
+    const takes = from === undefined ? `${a} takes over for ${b}` : `${a} moves over from ${from} for ${b}`;
+    return `${takes}, whose play had slipped.${after("He knows it.")}`;
+  }
+  if (from !== undefined) return b === undefined ? `${a} moves over from ${from}.` : `${a} moves over from ${from}, ahead of ${b}.${sudden}`;
+  if (b === undefined) return `You put ${a} in the lineup.`;
+  return why === "SUDDEN" ? `You prefer ${a} to ${b}.${sudden}` : `You give ${a} the job over ${b}.`;
+}
+
+export function lineupWord(note: LineupNote, name: Name, injuryOf: (man: ManName) => InjuryNote | undefined, hub: HubView): string | undefined {
+  const yours = note.you ? yourWord(note, name) : undefined;
+  if (yours !== undefined) return yours;
+  const { up, down, why } = note;
   if (up === undefined) return down === undefined ? undefined : `${name(down)} is out of the lineup.`;
   const a = name(up);
   const b = down === undefined ? undefined : name(down);
@@ -132,6 +156,18 @@ function lineupWord({ up, down, why }: LineupNote, name: Name, injuryOf: (man: M
   }
 }
 
+/** The sentences for what you have changed at a job and nobody has been told. */
+export function untoldAt(hub: HubView, views: Views, position: Position): string[] {
+  const name = namer(views);
+  const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
+  return weekNotes(hub, views.TEAM_LOG).flatMap((n) => {
+    if (!isUntold(n)) return [];
+    if (n.kind === "LINEUP" && n.position === position) return lineupWord(n, name, (m) => roster.get(m.player)?.injury, hub) ?? [];
+    return n.kind === "SPOT_WON" && n.position === position ? [`You give ${name(n.man)} the job.`] : [];
+  });
+}
+export const NOT_TOLD = "Nobody has been told yet. They hear it when you press Advance.";
+
 function openWord(men: readonly ManName[], name: Name): string {
   const names = men.map(name);
   if (names.length < 2) return "The job is open.";
@@ -139,46 +175,56 @@ function openWord(men: readonly ManName[], name: Name): string {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are fighting for the job.`;
 }
 
+export type ChangeRow = Row & { untold?: true };
+
 /** What is different in the lineup, a line a change. */
-export function changeRows(hub: HubView, views: Views): Row[] {
+export function changeRows(hub: HubView, views: Views): ChangeRow[] {
   if (views.DEPTH_CHART === undefined) return [];
   const name = namer(views);
   const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
   const injuryOf = (man: ManName): InjuryNote | undefined => roster.get(man.player)?.injury;
   const lines = lineupLines(hub, views);
   const notes = weekNotes(hub, views.TEAM_LOG);
-  const rows: Row[] = [];
+  const rows: ChangeRow[] = [];
   /** Who is already said to be filling in for whom. */
   const covered = new Set<string>();
+  const steps = stepIns(views);
+  const stepped = new Set(steps.map((s) => s.man.player));
 
   lines.forEach((line, i) => {
     const { man, fillsIn, spot } = line.spot;
     if (man === undefined) {
       const signed = noGameLeft(hub) ? "" : " A man will be signed before the game.";
       rows.push({ id: `empty-${i}`, what: capital(spotWord(spot)), say: `Nobody healthy is left.${signed}` });
-    } else if (fillsIn) {
+    } else if (fillsIn && !stepped.has(man.player) && !yourOwn(views, spot, man.player)) {
       covered.add(`${man.player} ${line.out?.player ?? ""}`);
       rows.push({ id: `fill-${i}`, what: capital(spotWord(spot)), stamp: "STAFF", say: fillInWord(line, man, name, hub) });
     }
   });
 
+  steps.forEach((s, i) => rows.push({ id: `step-${i}`, what: capital(positionWord(s.position)), stamp: "STAFF", say: stepWord(s, name) }));
+
   const moved = new Set(notes.flatMap((n) => (n.kind === "LINEUP" && n.up !== undefined ? [n.up.player] : [])));
   const signed = (man: ManName): string => `${man.name}, ${positionWord(man.position)}`;
   notes.forEach((n, i) => {
     const id = `note-${i}`;
+    const untold = isUntold(n) ? { untold: true as const } : {};
     const stamp = "you" in n && n.you ? "YOU" : "STAFF";
     switch (n.kind) {
       case "LINEUP": {
         if (n.why === "INJURY_COVER" && n.up !== undefined && n.down !== undefined && covered.has(`${n.up.player} ${n.down.player}`)) return;
         const say = lineupWord(n, name, injuryOf, hub);
-        if (say !== undefined) rows.push({ id, what: capital(positionWord(n.position)), stamp, say });
+        if (say !== undefined) rows.push({ id, what: capital(positionWord(n.position)), stamp, say, ...untold });
         return;
       }
       case "OPEN_SPOT":
         rows.push({ id, what: capital(positionWord(n.position)), stamp, say: openWord(n.men, name) });
         return;
       case "SPOT_WON":
-        if (!moved.has(n.man.player)) rows.push({ id, what: capital(positionWord(n.position)), stamp, say: `${name(n.man)} won the job.` });
+        if (!moved.has(n.man.player)) {
+          const say = isUntold(n) ? `You give ${name(n.man)} the job.` : `${name(n.man)} won the job.`;
+          rows.push({ id, what: capital(positionWord(n.position)), stamp, say, ...untold });
+        }
         return;
       case "SIGNED":
         rows.push({ id, what: signed(n.man), say: `Signed. He wears number ${n.man.number}.` });
@@ -190,8 +236,24 @@ export function changeRows(hub: HubView, views: Views): Row[] {
   return rows;
 }
 
+/** A job your own order gave the man. */
+function yourOwn(views: Views, spot: Spot, player: PlayerId): boolean {
+  const order = spot === "KR" ? undefined : orderAt(views.DEPTH_CHART, spot);
+  return order?.yours === true && order.men.some((m) => m.player === player);
+}
+
 export function ThisWeek({ hub, views }: { hub: HubView; views: Views }) {
   const rows = changeRows(hub, views);
+  const yours = rows.filter((r) => r.untold === true);
+  if (yours.length > 0) {
+    return (
+      <>
+        <Rows title="What you have changed" rows={yours} />
+        <p className="meta untold">{NOT_TOLD}</p>
+        <Rows title="Since the last game" rows={rows.filter((r) => r.untold !== true)} />
+      </>
+    );
+  }
   if (rows.length > 0) return <Rows rows={rows} />;
   return views.DEPTH_CHART === undefined || views.TEAM_LOG === undefined ? null : <p>No changes this week.</p>;
 }
@@ -206,30 +268,86 @@ function asideWord({ spot, playing }: LineupLine): string {
   return [from, playing?.what ?? ""].filter((w) => w !== "").join(", ");
 }
 
-export function LineupPage({ hub, views }: { hub: HubView; views: Views }) {
+/** The positions of the chart that the eleven of the board leave out. */
+export const BESIDE: readonly Position[] = ["FB", "NT", "ILB", "LS"];
+
+interface JobLine {
+  /** Which line of the page this is, for the keyboard's way back. */
+  key: string;
+  label: string;
+  number: number | undefined;
+  name: string;
+  aside: string;
+  hurt: boolean;
+  /** The job it opens; none for the returner, and none while the lineup is not yours to set. */
+  position?: Position;
+  yours: boolean;
+}
+
+function JobList({ title, lines, wide = false, onOpen }: { title: string; lines: readonly JobLine[]; wide?: boolean; onOpen: (position: Position, key: string) => void }) {
+  return (
+    <section className={`lineup-list ${wide ? "wide" : ""}`}>
+      <h3>{title}</h3>
+      <ul>
+        {lines.map((l) => {
+          const cells = (
+            <>
+              <span className="spot-name">{l.label}</span>
+              <span className="number">{l.number}</span>
+              <span>{l.name}</span>
+              <span className={l.hurt ? "aside hurt" : "aside"}>{l.aside}{l.yours && <em>yours</em>}</span>
+            </>
+          );
+          const { position } = l;
+          return (
+            <li key={l.key}>
+              {position === undefined ? <div className="job-line">{cells}</div>
+                : <button type="button" className="job-line" data-job={l.key} data-position={position} onClick={() => onOpen(position, l.key)}>{cells}</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** What stands under the lineup: how to change it, or why you cannot. */
+export function lineupFoot(hub: HubView, views: Views): string {
+  if (noGameLeft(hub)) return "";
+  if (views.TEAM_LOG?.injuries === false) return "This franchise began before men could get hurt, and its lineup stays as it is.";
+  return views.DEPTH_CHART?.orders === undefined ? "Your head coach sets the lineup." : "Pick a job to change it. The ones you set stand in blue on the board.";
+}
+
+export function LineupPage({ hub, views, onOpen = () => {} }: { hub: HubView; views: Views; onOpen?: (position: Position, key: string) => void }) {
   const lines = lineupLines(hub, views);
   if (lines.length === 0) return null;
+  const depth = views.DEPTH_CHART!;
+  const job = (position: Spot): { position?: Position; yours: boolean } => {
+    const order = position === "KR" ? undefined : orderAt(depth, position);
+    return order === undefined ? { yours: false } : { position: order.position, yours: order.yours };
+  };
+  const roster = new Map((views.ROSTER?.players ?? []).map((m) => [m.player, m]));
+  const beside = BESIDE.flatMap((position): JobLine[] => {
+    const order = orderAt(depth, position);
+    if (order === undefined) return [];
+    const man = order.men.map((m) => roster.get(m.player)).find((m) => m !== undefined && !missing(m));
+    const playing = man?.injury?.what ?? "";
+    return [{ key: position, label: position, number: man?.number, name: man?.name ?? "Nobody healthy", aside: playing, hurt: playing !== "", position, yours: order.yours }];
+  });
+  const foot = lineupFoot(hub, views);
   return (
     <>
       {UNITS.map(([unit, title]) => (
-        <table key={unit} className="sheet lineup">
-          <caption>{title}</caption>
-          <tbody>
-            {lines.filter((l) => l.spot.unit === unit).map((line, i) => {
-              const { spot, man } = line.spot;
-              return (
-                <tr key={`${spot}-${i}`}>
-                  <th scope="row">{unit === "SPECIAL_TEAMS" ? capital(spotWord(spot)) : spot}</th>
-                  <td className="number">{man?.number}</td>
-                  <td>{man?.name ?? "Nobody healthy"}</td>
-                  <td className={line.playing === undefined ? "aside" : "aside hurt"}>{asideWord(line)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <JobList key={unit} title={title} wide={unit === "SPECIAL_TEAMS"} onOpen={onOpen} lines={lines.filter((l) => l.spot.unit === unit).map((line, i) => {
+          const { spot, man } = line.spot;
+          return {
+            key: `${spot}-${i}`, label: unit === "SPECIAL_TEAMS" ? capital(spotWord(spot)) : spot, number: man?.number, name: man?.name ?? "Nobody healthy",
+            aside: asideWord(line), hurt: line.playing !== undefined, ...job(spot),
+          };
+        })} />
       ))}
-      <p className="meta">Your staff sets the lineup. Setting it yourself comes in a later build.</p>
+      {beside.length > 0 && <JobList title="Also on the chart" lines={beside} onOpen={onOpen} />}
+      {foot !== "" && <p className="meta">{foot}</p>}
     </>
   );
 }

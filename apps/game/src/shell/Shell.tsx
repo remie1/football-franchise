@@ -26,6 +26,7 @@ import { startHost, type HostClient } from "./hostClient.js";
 import { AUTOSAVE, readSlot, writeSlot, type SavedSlot } from "./saves.js";
 import { loadSettings, storeSettings, type Settings } from "./settings.js";
 import type { ListedTeam } from "./teams.js";
+import { useSoon } from "./useSoon.js";
 import { useStadium } from "./useStadium.js";
 
 type Screen = "start" | "settings" | "new" | "game" | "viewer";
@@ -34,6 +35,8 @@ type Screen = "start" | "settings" | "new" | "game" | "viewer";
 const OFFICE_FILES = `${import.meta.env.BASE_URL}scenes/office/`;
 const LEAGUE_FILES = `${import.meta.env.BASE_URL}scenes/league/`;
 const BUILDING_FILES = `${import.meta.env.BASE_URL}scenes/building/`;
+/** How long after your last change the franchise is kept (ms). */
+const SAVE_AFTER = 2000;
 const makeBuilding = (canvas: HTMLCanvasElement, options: SceneOptions): BuildingStage => new BuildingStage(canvas, options);
 const makeOffice = (canvas: HTMLCanvasElement, options: SceneOptions): OfficeStage => new OfficeStage(canvas, options);
 const openOffice = (stage: OfficeStage, heard: (bytes: number) => void): Promise<void> => stage.open(OFFICE_FILES, heard);
@@ -120,9 +123,15 @@ export function Shell() {
   };
   const openSettings = () => { setBack(screen); setScreen("settings"); };
 
+  // A save is large: after your choices it is kept once, when you have stopped for a moment.
+  const later = useSoon(SAVE_AFTER);
+
   /** Send a command; an OK reply brings the desk up to date. Errors show in plain words. */
   async function send(command: HostCommand): Promise<HostReply> {
+    // A week that begins, or another franchise: a save still waiting is not wanted.
+    if (command.kind === "ADVANCE" || command.kind === "LOAD" || command.kind === "NEW_FRANCHISE") later.drop();
     const reply = await host.send(command);
+    if (command.kind === "SET" && reply.kind === "OK" && settings.autosave) later.do(() => void keep(reply.hub));
     if (reply.kind === "OK") { setHub(reply.hub); setError(null); }
     if (reply.kind === "ERROR") setError(reply.message);
     return reply;
@@ -150,7 +159,7 @@ export function Shell() {
     send, quiet, error, stadium: stadium.door,
     onWeekPlayed: (h: HubView) => { if (settings.autosave) void keep(h); },
     onSettings: openSettings,
-    onMainMenu: () => { setPlace("office"); setScreen("start"); },
+    onMainMenu: () => { later.drop(); setPlace("office"); setScreen("start"); },
   };
   return (
     <>

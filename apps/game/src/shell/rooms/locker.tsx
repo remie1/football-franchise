@@ -5,6 +5,7 @@ import { AIR, wild, type Draw, type Size } from "../../scenes/pens.js";
 import { Pages } from "../leagueWindows.js";
 import { noGameLeft } from "../words.js";
 import { awayWords, cause, injuryName, lostSeason, outcome, shortBack, stampName } from "./hurt.js";
+import { listedFor, yourJob } from "./lineup.js";
 import type { Look, PaperProps, Room, RoomNews } from "./room.js";
 import { Rows, type Row } from "./Rows.js";
 import { capital, lastNames, positionWord, spotWord, weeksWord } from "./words.js";
@@ -95,6 +96,10 @@ export function placeThisWeek(man: RosterRow, roster: RosterView, depth: DepthCh
   const spots = depth.lineup.filter((l) => l.man?.player === man.player);
   const first = spots.find((l) => l.spot !== "KR");
   const returns = spots.some((l) => l.spot === "KR");
+  const job = yourJob(depth, man.player);
+  if (job !== undefined && !listedFor(job).includes(man.position)) {
+    return `Starts at ${positionWord(job)}, where you put him${returns ? ", and returns kicks" : ""}.`;
+  }
   if (first !== undefined) return `${first.fillsIn ? "Fills in" : "Starts"} at ${spotWord(first.spot)}${returns ? " and returns kicks" : ""}.`;
   if (returns) return "Returns kicks.";
   for (const { position, players } of depth.positions) {
@@ -131,6 +136,19 @@ function hurtWords({ what, where, plays, weeks }: Extract<Note, { kind: "HURT" }
   return `${how} ${ended ? "Out for the season." : `Out ${weeksWord(weeks)}.`}`;
 }
 
+/** What he has not heard yet of what you have decided; "" when nothing names him. */
+export function untoldWords(man: PlayerId, log: TeamLogView, roster: RosterView): string {
+  const name = lastNames(roster.players);
+  const said = log.weeks.flatMap((w) => w.notes).flatMap((n) => {
+    if (n.kind === "SPOT_WON") return n.untold === true && n.man.player === man ? ["You have given him the job. He has not been told."] : [];
+    if (n.kind !== "LINEUP" || n.untold !== true) return [];
+    if (n.up?.player === man) return ["You have given him the job. He has not been told."];
+    if (n.down?.player !== man) return [];
+    return [n.up === undefined ? "You have taken him out of the lineup. He has not been told." : `You have given his job to ${name(n.up)}. He has not been told.`];
+  });
+  return [...new Set(said)].join(" ");
+}
+
 /** What one note says of this man; "" when it is not about him. */
 function noteWords(note: Note, man: PlayerId, name: Name, ended: boolean): string {
   if (note.kind === "LINEUP") return note.up?.player === man || note.down?.player === man ? lineupWords(note, man, name) : "";
@@ -159,7 +177,9 @@ export function season(man: PlayerId, log: TeamLogView, roster: RosterView, over
   return log.weeks.flatMap(({ at, notes }) => {
     // The week's lineup note may already say the job is won.
     const ended = over !== undefined && over.since.phase === at.phase && over.since.week === at.week;
-    const said = [...new Set(notes.map((n) => noteWords(n, man, name, ended)).filter((s) => s !== ""))];
+    // What nobody has been told has not happened yet.
+    const past = notes.filter((n) => !("untold" in n && n.untold === true));
+    const said = [...new Set(past.map((n) => noteWords(n, man, name, ended)).filter((s) => s !== ""))];
     return said.length === 0 ? [] : [{ id: `${at.phase}-${at.week}`, what: stampName(at), say: said.join(" ") }];
   }).reverse();
 }
@@ -181,17 +201,19 @@ function ManPage({ man, roster, depth, log, hub, onBack }: {
   const over = man.injury !== undefined && lostSeason(man.injury, hub, "you") ? man.injury : undefined;
   const lines = log === undefined ? [] : season(man.player, log, roster, over);
   const draft = draftWord(man);
+  const coming = done || log === undefined ? "" : untoldWords(man.player, log, roster);
   return (
     <div className="man-page">
       <button ref={back} type="button" className="quiet" onClick={onBack}>The whole squad</button>
       <h2>{man.number} {man.name}</h2>
       <p>{capital(positionWord(man.position))}, {man.age} years old. {sizeWord(man)} pounds.</p>
       {draft !== "" && <p>{draft}</p>}
-      {(place !== "" || hurt !== "") && (
+      {(place !== "" || hurt !== "" || coming !== "") && (
         <>
           <h3>{done ? "Injury" : "This week"}</h3>
           {place !== "" && <p>{place}</p>}
           {hurt !== "" && <p>{hurt}</p>}
+          {coming !== "" && <p>{coming}</p>}
         </>
       )}
       {log !== undefined && (

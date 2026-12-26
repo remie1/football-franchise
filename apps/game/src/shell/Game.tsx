@@ -3,7 +3,7 @@
  * picked up, the header and the footer, and plays a week. Each place draws what is its own.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
+import type { HostChoice, HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
 import { comesNext, finalWord, standingWord, weekAhead } from "../scenes/notes.js";
 import type { BuildingStage } from "../scenes/BuildingStage.js";
 import type { LeagueStage } from "../scenes/LeagueStage.js";
@@ -23,6 +23,8 @@ import { ask, type Send } from "./useView.js";
 import { recordWord, whenWord } from "./words.js";
 
 const VIEWS = ["SCHEDULE", "STANDINGS", "ROSTER", "DEPTH_CHART", "STAFF", "TEAM_LOG"] as const;
+/** What setting your lineup can have changed. */
+const LINEUP_VIEWS = ["DEPTH_CHART", "TEAM_LOG"] as const;
 
 export function Game({ office, league, building, stadium, place, onPlace, onTable, onBuilding, onSeasonOver, sky, onSky, hub: latest, send, quiet, error, still, onWeekPlayed, onSettings, onMainMenu }: {
   office: OfficeStage | undefined;
@@ -156,6 +158,20 @@ export function Game({ office, league, building, stadium, place, onPlace, onTabl
     }
   }
 
+  /** One of your choices, sent; the news come with the answer, and nothing on the screen moves otherwise. */
+  async function set(choice: HostChoice): Promise<boolean> {
+    if (playing) return false;
+    const r = await send({ kind: "SET", choice });
+    if (r.kind !== "OK") return false;
+    const got: Views = {};
+    await Promise.all(LINEUP_VIEWS.map(async (window) => {
+      const view = await ask(send, window);
+      if (view !== undefined) Object.assign(got, { [window]: view });
+    }));
+    if (!gone.current) setNews((was) => ({ hub: r.hub, views: { ...was.views, ...got } }));
+    return true;
+  }
+
   async function saveToFile(): Promise<void> {
     const r = await send({ kind: "SAVE" });
     if (r.kind === "SAVED") downloadSave(r.saveText, `${hub.you.team.name} ${whenWord(hub.calendar)}.json`.replace(/[^\w .-]+/g, ""));
@@ -181,7 +197,7 @@ export function Game({ office, league, building, stadium, place, onPlace, onTabl
       )}
       {at === "building" && (
         <Building ref={here} stage={building ?? null} hub={hub} views={views ?? {}} open={open?.in === "building" ? open.at : null} onOpen={openDoor}
-          above={above} onAbove={setAbove} send={send} still={still} playing={playing} films={films} onWatch={stadium.watch} onStadium={onStadium} onOffice={toOffice} />
+          above={above} onAbove={setAbove} send={send} still={still} playing={playing} films={films} onWatch={stadium.watch} onStadium={onStadium} onOffice={toOffice} onSet={set} />
       )}
       {/* In the Building the menu stays in reach beside a paper. */}
       <Footer sky={sky} onSky={onSky} shut={playing || (pushed && at !== "building")} error={error} playing={playing} over={hub.seasonOver} what={ahead.what}

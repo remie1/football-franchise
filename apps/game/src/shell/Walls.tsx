@@ -23,21 +23,52 @@ function useMarks(): Marks {
   }, [got]);
 }
 
-function Wall({ id, stage, hub, views, look }: RoomNews & { id: Inside; stage: BuildingStage; look: Look }) {
+/** How long a wall takes from what it showed to what it shows, and how far apart its pictures on the way are (ms). */
+const TURN = 700;
+const BEAT = 66;
+
+const sameDay = ({ calendar: a }: RoomNews["hub"], { calendar: b }: RoomNews["hub"]): boolean =>
+  a.season === b.season && a.phase === b.phase && a.week === b.week && a.day === b.day;
+
+function Wall({ id, stage, hub, views, look, still }: RoomNews & { id: Inside; stage: BuildingStage; look: Look; still: boolean }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const marks = useMarks();
+  /** What the wall shows, or is on the way to. */
+  const shown = useRef<{ news: RoomNews; look: Look }>();
   useEffect(() => {
     const page = (canvas.current ??= document.createElement("canvas"));
-    // Setting its size clears it and puts everything back as it was at first.
-    [page.width, page.height] = ROOMS[id].size;
-    ROOMS[id].draw(page.getContext("2d")!, { hub, views }, look, marks);
-    stage.put(id, page);
-  }, [id, stage, hub, views, look, marks]);
+    const room = ROOMS[id];
+    const news = { hub, views };
+    const was = shown.current;
+    shown.current = { news, look };
+    const paint = <T,>(draw: (c: CanvasRenderingContext2D) => T): T => {
+      // Setting its size clears it and puts everything back as it was at first.
+      [page.width, page.height] = room.size;
+      const drawn = draw(page.getContext("2d")!);
+      stage.put(id, page);
+      return drawn;
+    };
+    // Only news of the same day turns the wall; a look, a new week and the first drawing are simply there.
+    const turns = !still && room.turn !== undefined && was !== undefined && was.look === look
+      && (was.news.views !== views || was.news.hub !== hub) && sameDay(was.news.hub, hub);
+    const turn = (t: number): boolean => paint((c) => room.turn!(c, was!.news, news, look, marks, t));
+    if (!turns || !turn(0)) {
+      paint((c) => room.draw(c, news, look, marks));
+      return;
+    }
+    const start = performance.now();
+    let timer = setTimeout(function step() {
+      const t = Math.min(1, (performance.now() - start) / TURN);
+      turn(t);
+      if (t < 1) timer = setTimeout(step, BEAT);
+    }, BEAT);
+    return () => clearTimeout(timer);
+  }, [id, stage, hub, views, look, marks, still]);
   return null;
 }
 
 const NOTHING: Look = {};
-export function Walls({ stage, hub, views, look }: RoomNews & { stage: BuildingStage; look: Look }) {
+export function Walls({ stage, hub, views, look, still = false }: RoomNews & { stage: BuildingStage; look: Look; still?: boolean }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let live = true;
@@ -48,5 +79,5 @@ export function Walls({ stage, hub, views, look }: RoomNews & { stage: BuildingS
   const plates = stalls({ hub, views }, look).slice(1).join();
   useEffect(() => stage.numbers(plates === "" ? [] : plates.split(",").map(Number)), [stage, plates]);
   if (!ready) return null;
-  return <>{ROOM_IDS.map((id) => <Wall key={id} id={id} stage={stage} hub={hub} views={views} look={ROOMS[id].follows === true ? look : NOTHING} />)}</>;
+  return <>{ROOM_IDS.map((id) => <Wall key={id} id={id} stage={stage} hub={hub} views={views} look={ROOMS[id].follows === true ? look : NOTHING} still={still} />)}</>;
 }

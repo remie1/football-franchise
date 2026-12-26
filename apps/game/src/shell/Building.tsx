@@ -5,7 +5,7 @@
  * the same rooms are a list on a sheet.
  */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import type { HubView, TeamLabel } from "@ff/contracts";
+import type { HostChoice, HubView, TeamLabel } from "@ff/contracts";
 import { DOORS, NAMES, type Door, type Inside, type Where } from "../scenes/building.js";
 import type { BuildingStage } from "../scenes/BuildingStage.js";
 import { DOORS as YARD_DOORS, NAMES as YARD_NAMES } from "../scenes/grounds.js";
@@ -16,6 +16,7 @@ import type { Look, RoomNews } from "./rooms/room.js";
 import { Sheet, type Frame } from "./Sheet.js";
 import { TeamFolder, TeamTitle } from "./TeamFolder.js";
 import { useView, type Send } from "./useView.js";
+import { WallPresses } from "./WallPresses.js";
 import { Walls } from "./Walls.js";
 import { noGameLeft } from "./words.js";
 
@@ -73,6 +74,8 @@ export interface BuildingProps extends RoomNews {
   playing: boolean;
   films: ReadonlySet<string>;
   onWatch: (film: string) => void;
+  /** Sends one of your choices; true when the host took it. */
+  onSet?: (choice: HostChoice) => Promise<boolean>;
   /** To your last game; absent while there is none to see. */
   onStadium: (() => void) | undefined;
   onOffice: () => void;
@@ -130,7 +133,7 @@ function useStanding(stage: BuildingStage, open: string | null, where: Stands, o
   return open === null && placed === where ? placed : null;
 }
 
-function InPictures({ stage, hub, views, open, onOpen, above, onAbove, send, playing, films, onWatch, onStadium }: BuildingProps & { stage: BuildingStage }) {
+function InPictures({ stage, hub, views, open, onOpen, above, onAbove, send, still, playing, films, onWatch, onSet, onStadium }: BuildingProps & { stage: BuildingStage }) {
   const where: Stands = above ? "above" : "hall";
   const [look, onLook] = useLooked(open);
   useStepBack(stage, where);
@@ -148,15 +151,24 @@ function InPictures({ stage, hub, views, open, onOpen, above, onAbove, send, pla
     else onOpen(door.id);
   };
   const room = open !== null && isRoom(open) ? open : null;
+  // The room the camera has walked into: what lies on its wall can be laid there.
+  const [stood, setStood] = useState<Inside | null>(null);
+  if (room === null && stood !== null) setStood(null);
   return (
     <>
-      <Walls stage={stage} hub={hub} views={views} look={look} />
+      <Walls stage={stage} hub={hub} views={views} look={look} still={still} />
       <Doors box={names} stage={stage} where={where} placed={placed !== null} news={{ hub, views }} film={onStadium !== undefined} onPick={pick} />
       <div className="step-out" hidden={open === null || playing} onClick={close} />
+      {room !== null && stood === room && !playing && <WallPresses id={room} stage={stage} hub={hub} views={views} onLook={onLook} />}
       {room !== null && (
         <Sheet key={room} title={ROOMS[room].name} sub={ROOMS[room].sub({ hub, views })} back={back} onClose={close}
-          go={(to) => (to === null ? undefined : stage.go(room, to))}>
-          <RoomPage id={room} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} />
+          go={(to) => {
+            if (to === null) return undefined;
+            const walk = stage.go(room, to);
+            void walk.then((there) => { if (there) setStood(room); });
+            return walk;
+          }}>
+          <RoomPage id={room} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} {...(onSet === undefined ? {} : { onSet })} />
         </Sheet>
       )}
       {open !== null && room === null && (
@@ -205,13 +217,13 @@ function Doors({ box, stage, where, placed, news, film, onPick }: {
 }
 
 /** Without the pictures: the rooms as a list, and each room's paper. */
-function OnPaper({ hub, views, open, onOpen, send, films, onWatch, onOffice }: BuildingProps) {
+function OnPaper({ hub, views, open, onOpen, send, films, onWatch, onSet, onOffice }: BuildingProps) {
   const [look, onLook] = useLooked(open);
   const room = open !== null && isRoom(open) ? open : null;
   if (room !== null) {
     return (
       <Sheet key={room} title={ROOMS[room].name} sub={ROOMS[room].sub({ hub, views })} back="Back to the Building" go={() => {}} onClose={() => onOpen(null)}>
-        <RoomPage id={room} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} />
+        <RoomPage id={room} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} {...(onSet === undefined ? {} : { onSet })} />
       </Sheet>
     );
   }
@@ -243,13 +255,14 @@ export function RoomList({ news, onPick }: { news: RoomNews; onPick: (id: Inside
  * A room's paper. A team's name on it opens that team's folder in its place; the paper stays behind the folder, so it is
  * as it was on the way back.
  */
-export function RoomPage({ id, hub, views, send, look, onLook, films, onWatch }: RoomNews & {
+export function RoomPage({ id, hub, views, send, look, onLook, films, onWatch, onSet }: RoomNews & {
   id: Inside;
   send: Send;
   look: Look;
   onLook: (look: Look) => void;
   films: ReadonlySet<string>;
   onWatch: (film: string) => void;
+  onSet?: (choice: HostChoice) => Promise<boolean>;
 }) {
   const { Paper, name } = ROOMS[id];
   const [team, setTeam] = useState<TeamLabel | null>(null);
@@ -273,7 +286,7 @@ export function RoomPage({ id, hub, views, send, look, onLook, films, onWatch }:
     <div ref={page}>
       {team !== null && <Folder key={String(team.team)} team={team} back={`Back to ${within(name)}`} hub={hub} send={send} onBack={leaveTeam} />}
       <div hidden={team !== null}>
-        <Paper hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} onTeam={openTeam} />
+        <Paper hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} onTeam={openTeam} {...(onSet === undefined ? {} : { onSet })} />
       </div>
     </div>
   );
