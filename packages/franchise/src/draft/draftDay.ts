@@ -10,6 +10,7 @@
  * (90) cuts its weakest veterans to make room, as real teams do, keeping every position at its roster shape.
  */
 import type { CalendarStamp, DraftPick, FranchiseEvent, LeagueRules, PlayerId, PlayerState, Team, TeamId } from "@ff/contracts";
+import { plansForExit } from "../personality/leaving.js";
 import type { LeaguePeople } from "../season/people.js";
 import { flatCap, release, signRookie, type CapForSeason } from "./money.js";
 import { WANTED, boardValue, buildBoard, choose, consensusBoard, draftNeedAt, positionScale, scaledRate, type Board, type Rate } from "./board.js";
@@ -122,6 +123,9 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
   };
   const consensus = character ? character.consensus(consensusBoard(prospects, rate, seed, draft)) : consensusBoard(prospects, rate, seed, draft);
   const rosterOf = (team: TeamId) => teams.get(team)!.roster.map((id) => byId.get(String(id))!);
+  // ADR-105 §7: a team planning for the exit of a man who may retire drafts as if he were gone (nobody is with the switch off).
+  const personality = people.playerMemory?.personality;
+  const countedOn = (team: TeamId) => rosterOf(team).filter((p) => !plansForExit(personality, String(p.bio.id), String(team)));
   const available = new Map(prospects.map((p) => [String(p.bio.id), p]));
   const events: FranchiseEvent[] = [];
   const selections: { pick: DraftPick; player: PlayerId }[] = [];
@@ -148,7 +152,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
   for (let i = 0; i < made.length; i++) {
     if (input.onTheClock) {
       const traded = input.onTheClock({
-        draft, index: i, order: made, available: [...available.values()], boardOf, consensus, rosterOf, people: { ...people, contracts }, at, rate,
+        draft, index: i, order: made, available: [...available.values()], boardOf, consensus, rosterOf: countedOn, people: { ...people, contracts }, at, rate,
       });
       if (traded) {
         made = traded.order;
@@ -162,7 +166,7 @@ export function runDraftDay(people: LeaguePeople, input: DraftDayInput): DraftDa
       board: boardOf(pick.owner),
       consensus,
       available: [...available.values()],
-      roster: rosterOf(pick.owner),
+      roster: countedOn(pick.owner),
       rate,
       othersBeforeNext: next < 0 ? Infinity : next - i - 1,
     });

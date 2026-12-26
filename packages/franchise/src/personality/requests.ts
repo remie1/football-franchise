@@ -57,6 +57,7 @@ import type { PersonalityMemory, RequestMemory, StanceMemory } from "./memory.js
 import { loyaltyBond, lostCoachWeeks } from "./bond.js";
 import { TRADE_REQUEST, WEEKLY_MOOD } from "./rates.js";
 import { readBook, type Book } from "./book.js";
+import { watchOf } from "./leaving.js";
 import { campStanceOf } from "./stances.js";
 
 export const REQUEST_STREAM = "franchise:personality:request";
@@ -327,9 +328,9 @@ function requestDay(people: LeaguePeople, ctx: DayStepContext): { people: League
         const newStance = stance !== undefined && compareStamps(stance.since, day) === 0;
         if (p === undefined || memory.requests[id] !== undefined || g === undefined || g.team !== teamKey || g.low < R.weeks
           || (g.weighed === g.low && !newStance) || p.condition.morale >= R.line) continue;
-        // §3: one stance at a time but a camp stance's: a man rehabbing his own way (§6) does not ask too.
+        // §3: one stance at a time but a camp stance's: a man rehabbing his own way (§6), or thinking about retiring (§7), does not ask too.
         const rehab = memory.rehab?.[id];
-        if (rehab !== undefined && rehab.team === teamKey && rehab.plan === "OWN") continue;
+        if ((rehab !== undefined && rehab.team === teamKey && rehab.plan === "OWN") || watchOf(memory, id, teamKey) !== undefined) continue;
         const lost = lostCoachWeeks(memory, id, teamKey, coachId);
         const veteran = p.bio.age >= R.veteranAge;
         const turned = team.stance === "SELL" || team.direction === "REBUILD";

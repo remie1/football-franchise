@@ -50,6 +50,12 @@
  *   age table gives a man with a deal for the coming season the REAL rate per such man, in place of
  *   AB9's table, which matched the list's rate over every man on a final-week 53. Every other term and
  *   every draw are today's.
+ * - **Each man's own push** (ADR-105 §7, `push`; absent by default): the players' personality moves each
+ *   man's log-odds at every moment by a push of his own (how much of his life football is, his mood, a
+ *   retirement watch: `personality/watch.ts`, the only reader of his sheet; this file is handed a number a
+ *   man), and one shift per group (every age band of the table by free agent, signed starter, signed
+ *   other) holds the group's mean chance, so as many men go in each band and role as without it. The stop
+ *   chance of the let-go men is pushed the same way. `yearlyChances` gives the chances the watch opens by.
  * - **Who goes, and how** (`ownRetirements`): a signed man (on a team: its 53, practice squad or
  *   reserve) has his money booked through `draft/money.ts` `retire()` and is taken off his team's
  *   roster, depth chart, practice squad and reserve; a free agent leaves `freeAgents`. Either way he
@@ -515,6 +521,8 @@ export interface OwnRetirementInput {
   readonly hurtRetire?: boolean;
   /** §12.19: the age table fitted per man with a deal (`RETIREMENT_CHANCE_DEALS`, `FREE_AGENT_CHANCE_DEALS` with `freeAgents`) unless `chance`. Default off. */
   readonly dealRates?: boolean;
+  /** ADR-105 §7: each man's own push on his log-odds, group totals held (`pushEach`). Default none. */
+  readonly push?: (p: PlayerState) => number;
 }
 
 export interface OwnRetirementResult {
@@ -582,6 +590,120 @@ function pushGroups(items: readonly { readonly key: string; readonly chance: num
 }
 
 /**
+ * ADR-105 §7: each man's own push on one group: his log-odds move by it, then one shift comes off every man's so the
+ * group's mean chance is what it was (bisection, 60 steps, between the least push and the most). Chances of 0 or 1
+ * stay. Returns new chances in the same order; equal pushes change nothing.
+ */
+export function pushEach(chances: readonly number[], pushes: readonly number[]): number[] {
+  const movable = (p: number) => p > 0 && p < 1;
+  const own = pushes.filter((_, i) => movable(chances[i]!));
+  let lo = Math.min(...own);
+  let hi = Math.max(...own);
+  if (own.length === 0 || lo === hi) return [...chances];
+  const odds = chances.map((p, i) => (movable(p) ? Math.log(p / (1 - p)) + pushes[i]! : 0));
+  const at = (c: number): number[] => chances.map((p, i) => (movable(p) ? 1 / (1 + Math.exp(c - odds[i]!)) : p));
+  const sum = (xs: readonly number[]) => xs.reduce((t, x) => t + x, 0);
+  const target = sum(chances);
+  for (let k = 0; k < 60; k++) {
+    const mid = (lo + hi) / 2;
+    if (sum(at(mid)) > target) lo = mid;
+    else hi = mid;
+  }
+  return at((lo + hi) / 2);
+}
+
+/** Push every group of `items` (by `key`) with `pushEach`; chances come back in the items' order. */
+function pushEachGroup(items: readonly { readonly key: string; readonly chance: number; readonly push: number }[]): number[] {
+  const groups = new Map<string, number[]>();
+  items.forEach((it, i) => { (groups.get(it.key) ?? groups.set(it.key, []).get(it.key)!).push(i); });
+  const out = items.map((it) => it.chance);
+  for (const idx of groups.values()) {
+    const pushed = pushEach(idx.map((i) => items[i]!.chance), idx.map((i) => items[i]!.push));
+    idx.forEach((i, k) => { out[i] = pushed[k]!; });
+  }
+  return out;
+}
+
+/** The men who weigh retiring, not prospects, on a team or free agents, in player-id order. */
+function weighers(people: LeaguePeople): PlayerState[] {
+  const free = new Set(people.freeAgents.map(String));
+  return people.players
+    .filter((p) => p.bio.draft !== "PROSPECT" && (p.teamId !== undefined || free.has(String(p.bio.id))))
+    .sort((a, b) => (String(a.bio.id) < String(b.bio.id) ? -1 : String(a.bio.id) > String(b.bio.id) ? 1 : 0));
+}
+
+/** The memory with every one of `men` reviewed for `season` (`reviewOf`), as the IMMEDIATE moment keeps it. */
+function reviewed(memory: PlayerMemory, men: readonly PlayerState[], season: number): PlayerMemory {
+  const lastReview: Record<string, RetirementReview> = { ...(memory.lastReview ?? {}) };
+  for (const p of men) {
+    const id = String(p.bio.id);
+    lastReview[id] = reviewOf(p, season, memory.starts?.[id], memory.lastReview?.[id]);
+  }
+  return { ...memory, lastReview };
+}
+
+/** The chance model the options ask for. */
+function modelOf(input: Pick<OwnRetirementInput, "chance" | "freeAgents" | "dealRates">): RetirementChanceModel {
+  if (input.chance) return input.chance;
+  if (input.dealRates === true) return input.freeAgents === true ? FREE_AGENT_CHANCE_DEALS : RETIREMENT_CHANCE_DEALS;
+  return input.freeAgents === true ? FREE_AGENT_CHANCE : RETIREMENT_CHANCE;
+}
+
+/**
+ * Each man's chance after the options' pushes, in the men's order: `chance` as the model gives it, then the hurt push
+ * (`hurtRetire`) and each man's own (`push`), each with its groups' means held. `season` is the season reviewed.
+ */
+function pushedChances(
+  men: readonly PlayerState[], chance: (p: PlayerState) => number, memory: PlayerMemory, season: number,
+  input: Pick<OwnRetirementInput, "at" | "hurtRetire" | "push">,
+): number[] {
+  const kindOf = (p: PlayerState) => (p.teamId === undefined ? "free" : startedIn(memory.starts?.[String(p.bio.id)], season) ? "starter" : "other");
+  const ageOf = (p: PlayerState) => p.bio.age - (input.at.season - season);
+  let chances = men.map(chance);
+  if (input.hurtRetire === true) {
+    chances = pushGroups(men.map((p, i) => {
+      const band = bandFrom(ageOf(p), HURT_RETIRE.fromAge);
+      const id = String(p.bio.id);
+      return { key: band < 0 ? `none/${id}` : `${band}/${kindOf(p)}`, chance: chances[i]!, hurt: band >= 0 && hurtThisSeason(memory.injuries[id], season, input.at) };
+    }));
+  }
+  if (input.push !== undefined) {
+    const { push } = input;
+    chances = pushEachGroup(men.map((p, i) => ({ key: `${bandLabel(ageOf(p))}/${kindOf(p)}`, chance: chances[i]!, push: push(p) })));
+  }
+  return chances;
+}
+
+/** The age bands of the stop chance and the hurt push (29-30, 31-32, 33 and over; -1 under `from`). */
+const bandFrom = (age: number, from: number): number => (age < from ? -1 : age >= 33 ? 2 : age >= 31 ? 1 : 0);
+
+/** The age table's own bands (`RETIREMENT_CHANCE.byAge`), every age, for each man's own push. */
+const bandLabel = (age: number): string => {
+  const bands = RETIREMENT_CHANCE.byAge;
+  return (bands.find((b) => b.upTo === null || age <= b.upTo) ?? bands[bands.length - 1]!).label;
+};
+
+/**
+ * ADR-105 §7: each man's chance of retiring by his own choice over the year whose regular season has just ended, by
+ * player id, with the inputs behind it, for the retirement watch, which opens before the year's first moment: read as
+ * that moment will read it (its review taken here and not kept), with the options' pushes.
+ */
+export function yearlyChances(input: Omit<OwnRetirementInput, "timing" | "seed" | "rules" | "letGoStop">): Map<string, { readonly chance: number; readonly inputs: RetirementInputs }> {
+  const men = weighers(input.people);
+  const season = input.at.season;
+  const memory = reviewed(input.people.playerMemory ?? emptyMemory(), men, season);
+  const model = modelOf(input);
+  const inputs = new Map(men.map((p) => [p, inputsOf(p, memory, season, input)]));
+  const chances = pushedChances(men, (p) => retirementChance(inputs.get(p)!, model), memory, season, input);
+  return new Map(men.map((p, i) => [String(p.bio.id), { chance: chances[i]!, inputs: inputs.get(p)! }]));
+}
+
+const inputsOf = (p: PlayerState, memory: PlayerMemory, season: number, input: Pick<OwnRetirementInput, "people" | "at" | "cap" | "freeAgents">): RetirementInputs => retirementInputs({
+  player: p, memory, at: input.at, season, ...(input.people.contracts ? { contracts: input.people.contracts } : {}), cap: input.cap,
+  ...(input.freeAgents === true ? { freeAgents: true } : {}),
+});
+
+/**
  * One own-choice moment (§12.4.2-12.4.4). At IMMEDIATE every man is reviewed first (`reviewOf`, kept
  * in `PlayerMemory.lastReview`). Then each man not a prospect, on a team or a free agent, retires
  * with this moment's share of his yearly chance, drawn on his own fork. A signed man's money goes
@@ -592,50 +714,19 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
   const { people, at, timing } = input;
   const season = reviewSeason(at, timing);
   const free = new Set(people.freeAgents.map(String));
-  const candidates = people.players
-    .filter((p) => p.bio.draft !== "PROSPECT" && (p.teamId !== undefined || free.has(String(p.bio.id))))
-    .sort((a, b) => (String(a.bio.id) < String(b.bio.id) ? -1 : String(a.bio.id) > String(b.bio.id) ? 1 : 0));
-  let memory: PlayerMemory = people.playerMemory ?? emptyMemory();
-  if (timing === "IMMEDIATE") {
-    const lastReview: Record<string, RetirementReview> = { ...(memory.lastReview ?? {}) };
-    for (const p of candidates) {
-      const id = String(p.bio.id);
-      lastReview[id] = reviewOf(p, season, memory.starts?.[id], memory.lastReview?.[id]);
-    }
-    memory = { ...memory, lastReview };
-  }
+  const candidates = weighers(people);
+  const held: PlayerMemory = people.playerMemory ?? emptyMemory();
+  const memory = timing === "IMMEDIATE" ? reviewed(held, candidates, season) : held;
   const root = createRng(input.seed, RETIREMENT_STREAM).fork(`retire/${at.season}/${timing}`);
   const gone: PlayerState[] = [];
-  const freeAgents = input.freeAgents === true;
-  const model = input.chance ?? (input.dealRates === true
-    ? (freeAgents ? FREE_AGENT_CHANCE_DEALS : RETIREMENT_CHANCE_DEALS)
-    : (freeAgents ? FREE_AGENT_CHANCE : RETIREMENT_CHANCE));
-  const moment = (p: PlayerState): number => momentChance(retirementChance(retirementInputs({
-    player: p, memory, at, season, ...(people.contracts ? { contracts: people.contracts } : {}), cap: input.cap,
-    ...(freeAgents ? { freeAgents } : {}),
-  }), model), timing);
+  const model = modelOf(input);
+  const moment = (p: PlayerState): number => momentChance(retirementChance(inputsOf(p, memory, season, input), model), timing);
   const hurtOf = (p: PlayerState): boolean => hurtThisSeason(memory.injuries[String(p.bio.id)], season, at);
-  // The age bands (29-30, 31-32, 33 and over; -1 under `from`): the stop chance's own are fixed at 29 (§12.15),
-  // the push's start at `HURT_RETIRE.fromAge` (§12.16), so changing one never moves the other.
-  const bandFrom = (p: PlayerState, from: number): number => {
-    const age = p.bio.age - (at.season - season);
-    return age < from ? -1 : age >= 33 ? 2 : age >= 31 ? 1 : 0;
-  };
-  const bandOf = (p: PlayerState): number => bandFrom(p, HURT_RETIRE.fromAge);
-  const stopBandOf = (p: PlayerState): number => bandFrom(p, 29);
-  if (input.hurtRetire === true) {
-    const chances = pushGroups(candidates.map((p) => {
-      const band = bandOf(p);
-      const id = String(p.bio.id);
-      const kind = p.teamId === undefined ? "free" : startedIn(memory.starts?.[id], season) ? "starter" : "other";
-      return { key: band < 0 ? `none/${id}` : `${band}/${kind}`, chance: moment(p), hurt: band >= 0 && hurtOf(p) };
-    }));
-    candidates.forEach((p, i) => { if (root.fork(String(p.bio.id)).next() < chances[i]!) gone.push(p); });
-  } else {
-    for (const p of candidates) {
-      if (root.fork(String(p.bio.id)).next() < moment(p)) gone.push(p);
-    }
-  }
+  // The stop chance's own bands are fixed at 29 (§12.15), the hurt push's start at `HURT_RETIRE.fromAge` (§12.16),
+  // so changing one never moves the other.
+  const ageOf = (p: PlayerState): number => p.bio.age - (at.season - season);
+  const chances = pushedChances(candidates, moment, memory, season, input);
+  candidates.forEach((p, i) => { if (root.fork(String(p.bio.id)).next() < chances[i]!) gone.push(p); });
   if (input.letGoStop === true && timing === "SLOW") {
     const sroot = createRng(input.seed, RETIREMENT_STREAM).fork(`stop/${at.season}`);
     const already = new Set(gone.map((p) => String(p.bio.id)));
@@ -643,12 +734,14 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
     for (const p of candidates) {
       const id = String(p.bio.id);
       if (already.has(id) || !free.has(id) || !letGoToday(people.contracts, id, at, input.cap)) continue;
-      const band: number = stopBandOf(p);
+      const band = bandFrom(ageOf(p), 29);
       const starter = startedIn(memory.starts?.[id], season);
       const q = band < 0 ? 0 : starter ? LET_GO_STOP.starters[band]! : LET_GO_STOP.rest[band]!;
-      stops.push({ p, key: `${band}/${starter ? "starter" : "other"}`, chance: q, hurt: input.hurtRetire === true && bandOf(p) >= 0 && hurtOf(p) });
+      stops.push({ p, key: `${band}/${starter ? "starter" : "other"}`, chance: q, hurt: input.hurtRetire === true && bandFrom(ageOf(p), HURT_RETIRE.fromAge) >= 0 && hurtOf(p) });
     }
-    const qs = input.hurtRetire === true ? pushGroups(stops) : stops.map((s) => s.chance);
+    const { push } = input;
+    const hurtPushed = input.hurtRetire === true ? pushGroups(stops) : stops.map((s) => s.chance);
+    const qs = push === undefined ? hurtPushed : pushEachGroup(stops.map((s, i) => ({ key: s.key, chance: hurtPushed[i]!, push: push(s.p) })));
     stops.forEach((s, i) => { if (qs[i]! > 0 && sroot.fork(String(s.p.bio.id)).next() < qs[i]!) gone.push(s.p); });
   }
   if (gone.length === 0) {
