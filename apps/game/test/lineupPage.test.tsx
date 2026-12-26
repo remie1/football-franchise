@@ -269,6 +269,13 @@ describe("the Locker Room", () => {
     expect(placeThisWeek(roster[0]!, all, depth())).toBe("Starts at left tackle, where you put him.");
     expect(placeThisWeek(roster[2]!, all, depth())).toBe("Fills in at right tackle.");
   });
+  it("gives each job of a man who has two its own word, the one you gave him last", () => {
+    const place = (...lineup: LineupSpot[]) => placeThisWeek(fit("Hooper", "RG"), all, depth({ lineup }));
+    const [hooper, atCorner] = [man("Hooper", "RG"), spot("CB", man("Hooper", "RG"), true, { yours: true })];
+    expect(place(atCorner, spot("RT", hooper, true))).toBe("Fills in at right tackle and starts at cornerback, where you put him.");
+    expect(place(atCorner, spot("RG", hooper), spot("KR", hooper, true))).toBe("Starts at right guard and at cornerback, where you put him, and returns kicks.");
+    expect(place(spot("DE", hooper, true), spot("RG", hooper))).toBe("Starts at right guard and fills in at defensive end.");
+  });
   it("says what a man has not heard, and leaves it out of his season", () => {
     const told = log([change("SUDDEN", "LT", man("Banks", "RT"), man("Hale", "LT"), true)]);
     expect(untoldWords(id("Banks"), told, all)).toBe("You have given him the job. He has not been told.");

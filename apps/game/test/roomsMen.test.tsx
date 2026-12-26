@@ -173,6 +173,10 @@ describe("the Training Room", () => {
       ["Out for the season", ["Sam Price, quarterback. Knee, in the week 2 game.", "Kevin Odom, cornerback. Hamstring, in the week 6 game."]],
     ]);
   });
+  it("leaves camp's news out of the first day's report", () => {
+    const camp = log([[at(2, "TRAINING_CAMP"), [{ kind: "BACK", man: name(healthy), what: "hamstring" }]]]);
+    expect(report(roster(healthy), camp, hub(at(1, "PRESEASON", 2027, 1)), "you")).toEqual([]);
+  });
   it("says a man hurt for the season this week is out for it", () => {
     const [group] = report(roster(man("Al Stone", "DE", { injury: seasonOver() })), undefined, HUB, "you");
     expect(group!.rows[0]!.say).toBe("Hamstring, in Sunday's game. Out for the season.");

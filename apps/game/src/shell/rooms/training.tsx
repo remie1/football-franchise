@@ -118,7 +118,9 @@ export function report(roster: RosterView, log: TeamLogView | undefined, hub: Hu
   const fresh = hurt.filter((m) => thisWeek(m.injury.since, calendar));
   const older = hurt.filter((m) => !fresh.includes(m));
   const coming = older.filter((m) => !m.injury.plays && !lostSeason(m.injury));
-  const notes = log?.weeks.at(-1)?.notes ?? [];
+  const last = log?.weeks.at(-1);
+  // On a franchise's first day the last week in the log is one of camp.
+  const notes = last !== undefined && thisWeek(last.at, calendar) ? last.notes : [];
   const groups = [
     { title: "Hurt this week", rows: fresh.map((m) => row(m, `${cause(m.injury, calendar)} ${outcome(m.injury, calendar, side)}`)) },
     {

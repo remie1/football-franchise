@@ -94,13 +94,14 @@ export function placeThisWeek(man: RosterRow, roster: RosterView, depth: DepthCh
   if (man.status === "PRACTICE_SQUAD") return "On the practice squad.";
   if (man.status === "RESERVE") return "On a reserve list.";
   const returns = depth.lineup.some((l) => l.spot === "KR" && l.man?.player === man.player);
-  // His own job first, for a man who plays on both sides of the ball.
-  const away = (l: LineupSpot): boolean => !listedFor(l.spot).includes(man.position);
-  const jobs = jobsOf(depth, man.player).sort((a, b) => Number(away(a)) - Number(away(b)));
+  // A man on both sides of the ball: his own job first, then where he fills in, then where you put him.
+  const put = (l: LineupSpot): boolean => l.yours === true && !listedFor(l.spot).includes(man.position);
+  const verb = (l: LineupSpot): string => (l.fillsIn && l.yours !== true ? "fills in" : "starts");
+  const jobs = jobsOf(depth, man.player).sort((a, b) => Number(put(a)) - Number(put(b)) || Number(a.fillsIn) - Number(b.fillsIn));
   if (jobs.length > 0) {
-    const does = jobs.some((l) => !l.fillsIn || l.yours === true) ? "Starts" : "Fills in";
-    const put = jobs.some((l) => l.yours === true && away(l)) ? ", where you put him" : "";
-    return `${does} ${jobs.map((l) => `at ${spotWord(l.spot)}`).join(" and ")}${put}${returns ? `${put === "" ? "" : ","} and returns kicks` : ""}.`;
+    const said = jobs.map((l, i) => `${i > 0 && verb(l) === verb(jobs[i - 1]!) ? "" : `${verb(l)} `}at ${spotWord(l.spot)}`);
+    const words = `${capital(said.join(" and "))}${jobs.some(put) ? ", where you put him" : ""}`;
+    return `${words}${returns ? `${jobs.some(put) ? "," : ""} and returns kicks` : ""}.`;
   }
   if (returns) return "Returns kicks.";
   for (const { position, players } of depth.positions) {
