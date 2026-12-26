@@ -153,15 +153,35 @@ export function ageFactor(age: number, position: Position): number {
   return ageFactorAt(legacyRuleAge(age, position));
 }
 
+/** Real average deal lengths by a deal's size as a share of the cap, smallest first (`REAL_TERM`, `REAL_TERM_VETERAN`). */
+export type TermTable = readonly { upTo: number; years: number }[];
+
 /**
  * The real average length of a new deal by its size as a share of the cap: deals signed 2021 to 2025
  * in OverTheCap's table (REPORTED; counted 2026-10-31): up to 0.5% 1.41 years, to 1% 1.80, to 2%
- * 1.85, to 4% 2.28, to 8% 2.78, above 8% 3.55.
+ * 1.85, to 4% 2.28, to 8% 2.78, above 8% 3.55. The count took in the drafted and undrafted rookie
+ * deals, whose lengths are set by rule (`REAL_TERM_VETERAN` leaves them out).
  */
-const REAL_TERM: readonly { upTo: number; years: number }[] = [
+const REAL_TERM: TermTable = [
   { upTo: 0.005, years: 1.41 }, { upTo: 0.01, years: 1.8 }, { upTo: 0.02, years: 1.85 },
   { upTo: 0.04, years: 2.28 }, { upTo: 0.08, years: 2.78 }, { upTo: Infinity, years: 3.55 },
 ];
+
+
+/**
+ * The same, counted over veteran deals alone (ADR-085, "Unspent cap room's fixes", 2026-12-26; the league year's
+ * `veteranTerms`, switched off by default): OverTheCap's deals signed 2021 to 2025 less the drafted and undrafted
+ * rookie deals, whose lengths are set by rule (REPORTED; COUNTED 2026-12-26): up to 0.5% of the cap 1.08 years
+ * (13,897 deals, 92% of them for one year), to 1% 1.08 (2,062, 93%), to 2% 1.47 (758, 62%), to 4% 2.09 (467,
+ * 31%), to 8% 2.75 (361, 18%), above 8% 3.52 (193, 11%). The same count with the rookie deals left in gives
+ * 1.41, 1.65, 1.85, 2.28, 2.80 and 3.52, about `REAL_TERM`'s figures, so `REAL_TERM` reads a role veteran's
+ * deal as long as a mid-round pick's four-year rookie deal makes the average.
+ */
+export const REAL_TERM_VETERAN: TermTable = [
+  { upTo: 0.005, years: 1.08 }, { upTo: 0.01, years: 1.08 }, { upTo: 0.02, years: 1.47 },
+  { upTo: 0.04, years: 2.09 }, { upTo: 0.08, years: 2.75 }, { upTo: Infinity, years: 3.52 },
+];
+
 /** Years a younger player adds to the real length (an older one takes off), a year of age (CHOSEN). */
 const TERM_PER_AGE = 0.2;
 
@@ -170,16 +190,16 @@ const TERM_PER_AGE = 0.2;
  * deal's share of the cap, the length starts from the real average for deals that size, longer for
  * a younger man and shorter for an older one, within the age limits.
  */
-export function termFor(age: number, position: Position, percentile: number, capShare?: number): number {
-  return termAt(legacyRuleAge(age, position), percentile, capShare);
+export function termFor(age: number, position: Position, percentile: number, capShare?: number, table?: TermTable): number {
+  return termAt(legacyRuleAge(age, position), percentile, capShare, table);
 }
 
-/** `termFor` at a rule age (`legacyRuleAge`, or step 13's age by expected change). */
-export function termAt(a: number, percentile: number, capShare?: number): number {
+/** `termFor` at a rule age (`legacyRuleAge`, or step 13's age by expected change), reading `table` (default `REAL_TERM`). */
+export function termAt(a: number, percentile: number, capShare?: number, table: TermTable = REAL_TERM): number {
   let years = a <= 27 ? 4 : a <= 29 ? 3 : a <= 31 ? 2 : 1;
   if (percentile >= 0.9 && a <= 29) years += 1;
   if (capShare !== undefined) {
-    const real = REAL_TERM.find((t) => capShare <= t.upTo)!.years;
+    const real = table.find((t) => capShare <= t.upTo)!.years;
     return Math.max(1, Math.min(years, Math.round(real + TERM_PER_AGE * (27 - a))));
   }
   if (percentile < 0.4) years = Math.min(years, 2);
@@ -237,23 +257,25 @@ export interface ValueAhead {
 
 /**
  * A player's market price from a grade (the grader's own view of him). With `cap`, the deal's length
- * follows the real lengths for its size. With `ahead` (step 13), the length is read first, at the grade,
- * and the price then at his expected rating across that many years.
+ * follows the real lengths for its size (`terms`, `REAL_TERM` unless given). With `ahead` (step 13), the
+ * length is read first, at the grade, and the price then at his expected rating across that many years.
  */
-export function valuePlayer(p: PlayerState, grade: number, curves: MarketCurves, minimum: number, cap?: number, ahead?: ValueAhead): Valuation {
+export function valuePlayer(
+  p: PlayerState, grade: number, curves: MarketCurves, minimum: number, cap?: number, ahead?: ValueAhead, terms?: TermTable,
+): Valuation {
   const curve = curves.get(TAG_GROUP[p.bio.position]);
   const placeOf = (g: number) => (curve ? percentileOf(curve.grades, g) : 0.5);
   const priceAt = (percentile: number, factor: number) =>
     Math.max(minimum, Math.round((curve ? quantile(curve.apys, percentile) : minimum) * factor / 1000) * 1000);
   if (ahead) {
     const first = placeOf(grade);
-    const years = termAt(ahead.ruleAge, first, cap ? priceAt(first, 1) / cap : undefined);
+    const years = termAt(ahead.ruleAge, first, cap ? priceAt(first, 1) / cap : undefined, terms);
     const percentile = placeOf(grade + ahead.shift(years));
     return { percentile, apy: priceAt(percentile, 1), years };
   }
   const percentile = placeOf(grade);
   const apy = priceAt(percentile, ageFactor(p.bio.age, p.bio.position));
-  return { percentile, apy, years: termFor(p.bio.age, p.bio.position, percentile, cap ? apy / cap : undefined) };
+  return { percentile, apy, years: termFor(p.bio.age, p.bio.position, percentile, cap ? apy / cap : undefined, terms) };
 }
 
 export interface VeteranDeal {

@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -78,6 +78,11 @@
  * two seasons, as real second deals are, count the room it leaves this season in next season's check, and at
  * camp extend only a man it sees as one of its starters (`LeagueYearConfig.secondDeals`; own young stars'
  * second deals, 2026-12-25; off by default).
+ * `--room-bids` has a team with spare room bid more in free agency, weighing a dollar of a man's pay less the more
+ * room it has (`LeagueYearConfig.roomBids`); `--veteran-terms` has veterans' deals run as long as real veterans'
+ * deals their size, counted without the rookie deals (`LeagueYearConfig.veteranTerms`); `--backup-starts` has value
+ * for money count each backup seat at the share of games its man would start when the men ahead of him are hurt
+ * (`LeagueYearConfig.backupStarts`). All three off by default (unspent cap room's fixes, 2026-12-26).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -121,6 +126,9 @@ function parse(argv: readonly string[]) {
   let ownRead = false;
   let extensionRead = false;
   let secondDeals = false;
+  let roomBids = false;
+  let veteranTerms = false;
+  let backupStarts = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -178,6 +186,9 @@ function parse(argv: readonly string[]) {
     else if (arg === "--own-read") ownRead = true;
     else if (arg === "--extension-read") extensionRead = true;
     else if (arg === "--second-deals") secondDeals = true;
+    else if (arg === "--room-bids") roomBids = true;
+    else if (arg === "--veteran-terms") veteranTerms = true;
+    else if (arg === "--backup-starts") backupStarts = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
@@ -202,7 +213,7 @@ function parse(argv: readonly string[]) {
     ...(tradeRequests ? { tradeRequests: true } : {}), ...(rehabPlans ? { rehabPlans: true } : {}),
     ...(wholeSheet ? { wholeSheet: true } : {}), ...(gmTolerances ? { gmTolerances: true } : {}),
   } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead, secondDeals };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead, secondDeals, roomBids, veteranTerms, backupStarts };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -262,6 +273,8 @@ const market = {
   ...(args.resignBid ? { resignBid: true } : {}),
   ...(args.ownRead ? { ownRead: true } : {}), ...(args.extensionRead ? { extensionRead: true } : {}),
   ...(args.secondDeals ? { secondDeals: true } : {}),
+  ...(args.roomBids ? { roomBids: true } : {}), ...(args.veteranTerms ? { veteranTerms: true } : {}),
+  ...(args.backupStarts ? { backupStarts: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

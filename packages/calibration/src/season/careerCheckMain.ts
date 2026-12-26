@@ -10,7 +10,8 @@
  *   `[--money-rules] [--market-prices calendar|offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons]`
  *   `[--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price]`
  *   `[--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
- *   `[--gm-durability truth|record] [--own-read] [--extension-read] [--second-deals]` (`--money-rules` is the whole set the AB9 tuning graded
+ *   `[--gm-durability truth|record] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts]`
+ *   (`--money-rules` is the whole set the AB9 tuning graded
  *   with the aging redesign, with cut-down day's own read and extension read since 2026-12-25)
  *
  * ADR-087 §9, row D5b: the 20-season check. Plays ONE seed of the stand-in league with growth and
