@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { canonicalise, stableDigest } from "../src/harness/digest.js";
 import { judgmentMetrics } from "../src/pocket/judgmentGrade.js";
-import { POCKET_1_S8A_PINS } from "../src/pocket/namedPins.js";
+import { POCKET_1_S8A_PINS, POCKET_1_S8B_PINS } from "../src/pocket/namedPins.js";
 import { checkStamp, overlayDigestOf, rulesTunables, situationTermBundle, situationTermOverlay, withOverlay, type SituationTermBlock } from "../src/pocket/rules.js";
 import { deadlineChoiceOf } from "../src/pocket/s6Checks.js";
 import { situationShiftOf } from "../src/pocket/situationShift.js";
@@ -325,6 +325,11 @@ describe("the grade (R69)", () => {
 });
 
 describe("the runs", () => {
+  it("records R-1's pins on the named build", () => {
+    expect([POCKET_1_S8B_PINS.stamp.harnessArm, POCKET_1_S8B_PINS.stamp.tunablesDigest]).toEqual(["V5", stableDigest(rulesTunables("pocket-1.s8b"))]);
+    expect(POCKET_1_S8B_PINS.stamp.overlayDigest).toBe(rulesTunables("pocket-1.s8b").engineRules!.overlayDigest);
+  });
+
   it("cache only from a clean tree, and each arm-set once", () => {
     const preflight = preflightStep8b();
     expect(() => runStep8b({ env: DIRTY, preflight, cacheParent: tmp })).toThrow(STEP8B_DIRTY_REFUSAL);
