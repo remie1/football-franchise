@@ -24,12 +24,14 @@ function places(entries: readonly { id: string; value: number }[]): Map<string, 
   return out;
 }
 
-/** Each man's place, 0 to 1, in his position's talent among `men`, by player id. */
-export function talentPlaces(men: readonly PlayerState[]): Map<string, number> {
+/** Each man's place, 0 to 1, in his position's talent among `men`, by player id. `rate`: his rating (default his overall at his position). */
+export function talentPlaces(
+  men: readonly PlayerState[], rate: (p: PlayerState) => number = (p) => positionOverall(p.bio.position, p.attributes.values),
+): Map<string, number> {
   const by = new Map<string, { id: string; value: number }[]>();
   for (const p of men) {
     const pos = p.bio.position;
-    (by.get(pos) ?? by.set(pos, []).get(pos)!).push({ id: String(p.bio.id), value: positionOverall(pos, p.attributes.values) });
+    (by.get(pos) ?? by.set(pos, []).get(pos)!).push({ id: String(p.bio.id), value: rate(p) });
   }
   return new Map([...by.values()].flatMap((rows) => [...places(rows)]));
 }

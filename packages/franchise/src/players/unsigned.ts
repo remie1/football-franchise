@@ -24,7 +24,8 @@ import {
   CALENDAR_PHASE_ORDER, createRng, type CalendarStamp, type FranchiseEvent, type LeagueRules, type PlayerId, type PlayerState,
 } from "@ff/contracts";
 import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
-import type { PlayerMemory } from "./types.js";
+import { cleanOrders } from "./orderRules.js";
+import type { PlayerMemory, TeamOrders } from "./types.js";
 
 export interface UnsignedInput {
   /** Today: the step runs every day. */
@@ -173,13 +174,16 @@ export function unsignedDay(input: UnsignedInput): UnsignedResult {
  * (`starts`, `lastReview`), his contact taken (`contact`, AB6's wear count, kept only on the ability
  * path) and his injury record (`injuryRecord`, the AB9 refit's, kept only with `keepInjuryRecord`), each
  * only where the memory holds it: a field the memory lacks stays absent, so a memory without them comes
- * back with the same keys. Used by the unsigned rule here and by retirement by choice (`retirement.ts`).
+ * back with the same keys. They go from the lineups set by hand too (`orders`, ADR-110), where an order
+ * with nobody left goes with them. Used by the unsigned rule here and by retirement by choice (`retirement.ts`).
  */
 export function forget(memory: PlayerMemory, gone: ReadonlySet<string>): PlayerMemory {
   const drop = <T>(record: Record<string, T>): Record<string, T> =>
     Object.fromEntries(Object.entries(record).filter(([id]) => !gone.has(id)));
+  const { orders, ...kept } = memory;
+  const left = orders === undefined ? undefined : forgetOrders(orders, gone);
   return {
-    ...memory,
+    ...(left === undefined ? kept : { ...memory, orders: left }),
     injuries: drop(memory.injuries),
     grades: drop(memory.grades),
     battles: memory.battles.map((b) => (b.players.some((id) => gone.has(String(id))) ? { ...b, players: b.players.filter((id) => !gone.has(String(id))) } : b)),
@@ -193,4 +197,22 @@ export function forget(memory: PlayerMemory, gone: ReadonlySet<string>): PlayerM
     // The AB9 refit's injury record, where one is kept (`keepInjuryRecord`); absent stays absent.
     ...(memory.injuryRecord === undefined ? {} : { injuryRecord: drop(memory.injuryRecord) }),
   };
+}
+
+/** The orders without the men gone; undefined when no team has any left. */
+function forgetOrders(orders: Record<string, TeamOrders>, gone: ReadonlySet<string>): Record<string, TeamOrders> | undefined {
+  const keep = (id: string) => !gone.has(id);
+  const left: Record<string, TeamOrders> = {};
+  for (const [team, held] of Object.entries(orders)) {
+    const set = cleanOrders(held.set, keep);
+    const before = held.before === undefined ? undefined : {
+      ...held.before,
+      chart: Object.fromEntries(Object.entries(held.before.chart).map(([p, ids]) => [p, (ids ?? []).filter((id) => keep(String(id)))])),
+      set: cleanOrders(held.before.set, keep),
+      returned: held.before.returned.filter((id) => keep(String(id))),
+    };
+    if (before !== undefined) left[team] = { set, before };
+    else if (set.length > 0) left[team] = { set };
+  }
+  return Object.keys(left).length === 0 ? undefined : left;
 }

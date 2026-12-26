@@ -31,9 +31,10 @@
  * and hold-ins, and holdouts that go on into the season (ADR-105 step 2), which the league year answers (and the
  * trade market, when it is on, deals), `players.tradeRequests` the players' trade requests (ADR-105 step 3),
  * which need the trade market (`trades`), `players.rehabPlans` the rehab plans and rifts of the men out four
- * weeks or more (ADR-105 step 4), which need the injuries, and `players.retirementWatch` who stops by his football
+ * weeks or more (ADR-105 step 4), which need the injuries, `players.retirementWatch` who stops by his football
  * identity and mood, and the men heard thinking about it (ADR-105 step 5), which need retiring by choice
- * (`players.retirement`).
+ * (`players.retirement`), `players.wholeSheet` signings by the players' whole sheets, and `players.gmTolerances` the GMs'
+ * character tolerances outside the draft (both ADR-105 step 6).
  *
  * Watchers for the checks built on this walk: `onDay` sees every day's people, `onEvent` every event
  * as it happens, and `onRun` the whole season's run. They only watch: the walk is the same with or
@@ -757,6 +758,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
   if (input.players?.rehabPlans === true && input.players.injuries !== true) throw new Error("cap check: rehab plans need the players' injuries (--injuries)");
   if (input.players?.retirementWatch === true && !mood) throw new Error("cap check: the retirement watch needs the players' personality (its mood part)");
   if (input.players?.retirementWatch === true && input.players.retirement !== "choice") throw new Error("cap check: the retirement watch needs players who retire by their own choice (players.retirement)");
+  if (input.players?.wholeSheet === true && !mood) throw new Error("cap check: signings by the whole sheet need the players' personality (its mood part)");
+  if (input.players?.gmTolerances === true && !mood) throw new Error("cap check: the GMs' tolerances outside the draft need the players' personality (its mood part)");
   const partSetting = (part: "draft" | "president") => (parts.has(part) === mood ? undefined : parts.has(part));
   const draftPart = partSetting("draft");
   const presidentPart = partSetting("president");
@@ -900,6 +903,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
           ...(input.players?.offseasonMood === true ? { offseason: true } : {}), ...(input.players?.holdouts === true ? { holdouts: true } : {}),
           ...(input.players?.tradeRequests === true ? { requests: true } : {}), ...(input.players?.rehabPlans === true ? { rehab: true } : {}),
           ...(input.players?.retirementWatch === true ? { retirement: true } : {}),
+          // A man's reputation lasts his career, so it is drawn on the walk's seed, as the doctors' read and the least he signs for are.
+          ...(input.players?.wholeSheet === true ? { signings: true } : {}), ...(input.players?.gmTolerances === true ? { tolerances: { seed: input.seed } } : {}),
         },
       } : {}),
     });

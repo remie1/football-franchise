@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { createRng, SAVE_FORMAT_VERSION, storylineId, type CalendarStamp, type SaveFile, type StaffMeeting } from "@ff/contracts";
+import { compareStamps, createRng, SAVE_FORMAT_VERSION, storylineId, type CalendarStamp, type PlayerState, type Position, type SaveFile, type StaffMeeting, type Team } from "@ff/contracts";
 import {
-  buildLeague, buildStaff, makeSave, readSave, runSeason, runStaffOffseason, seatRelationships, summariseSeason, SaveError,
-  type GameResolver,
+  buildLeague, buildStaff, makeSave, readSave, runSeason, runStaffOffseason, seatRelationships, summariseSeason, SaveError, peopleFromSave,
+  type DayStep, type GameResolver, type LeaguePeople,
 } from "../src/index.js";
+import { league as steps, resolve as played, startingPeople } from "./playersWorld.js";
 
 const fake: GameResolver = (game, seed) => {
   const rng = createRng(seed, "fake-game");
@@ -21,6 +22,68 @@ const saveOf = (run: typeof half) => makeSave({ league, calendar: run.calendar, 
 /** Round-trip through JSON text, as a file on disk would. */
 const onDisk = (s: SaveFile) => JSON.stringify(s, null, 2);
 const edited = (f: (s: SaveFile) => void): SaveFile => { const s = JSON.parse(onDisk(saveOf(half))) as SaveFile; f(s); return s; };
+
+describe("a league without contracts, carried on from a save", () => {
+  // Every player at team `n`'s quarterback spot goes to the street on the day, so the side check must sign one.
+  const loses = (id: string, week: number, n: number): DayStep => ({
+    id,
+    run: (people, ctx) => {
+      if (ctx.day.phase !== "REGULAR_SEASON" || ctx.day.week !== week || ctx.day.day !== 1) return undefined;
+      const team = people.teams[n]!;
+      const gone = new Set((team.depthChart.QB ?? []).map(String));
+      return {
+        people: {
+          ...people,
+          teams: people.teams.map((t) => (t.id !== team.id ? t
+            : { ...t, roster: t.roster.filter((x) => !gone.has(String(x))), depthChart: { ...t.depthChart, QB: [] } })),
+          players: people.players.map((p) => {
+            if (!gone.has(String(p.bio.id))) return p;
+            const { teamId: _t, ...rest } = p;
+            return rest;
+          }),
+          freeAgents: [...people.freeAgents, ...team.depthChart.QB!],
+        },
+        events: [],
+      };
+    },
+  });
+  const start = startingPeople();
+  const built = buildStaff(steps, { firstSeason: 2027, historySeasons: 4, lineups: true });
+  const walk = {
+    league: steps, season: 2027, seed: steps.seed, resolve: played, through: "YEAR" as const,
+    coaching: {}, meeting: { headCoach: false }, daySteps: [loses("early", 2, 0), loses("late", 12, 1)],
+    players: {
+      unfilled: (t: Team, available: ReadonlySet<string>, players: ReadonlyMap<string, PlayerState>): Position | undefined =>
+        (t.depthChart.QB ?? []).some((id) => available.has(String(id)) && players.get(String(id))!.bio.position === "QB") ? undefined : "QB",
+    },
+  };
+  const people: LeaguePeople = { ...start, staff: built.world.staff, coaching: { world: built.world } };
+
+  it("holds the straight run's meetings and directions", () => {
+    const whole = runSeason({ ...walk, people: structuredClone(people) });
+    const stop: CalendarStamp = { season: 2027, phase: "REGULAR_SEASON", week: 9, day: 7 };
+    const part = runSeason({ ...walk, people: structuredClone(people), stopAfter: stop });
+    const signings = (run: typeof whole) => run.events.filter((e) => e.event.type === "CONTRACT_SIGNED");
+    expect(signings(part).length).toBeGreaterThan(0);
+    expect(signings(whole).length).toBeGreaterThan(signings(part).length);
+    expect(whole.people!.contracts).toBeUndefined();
+
+    const loaded = readSave(onDisk(makeSave({
+      league: { ...steps, teams: part.people!.teams }, calendar: part.calendar, season: part.state, createdBy: "test",
+      players: part.people!.players, staff: part.people!.coaching!,
+    }))).save;
+    const { contracts: _, ...kept } = structuredClone(part.people!);
+    const { contracts } = peopleFromSave(loaded);
+    const rest = runSeason({
+      ...walk, people: { ...kept, ...(contracts ? { contracts } : {}) }, resumeFrom: loaded.world.season!,
+      stepsDoneThrough: loaded.calendar, resumeEvents: (part.stepEvents ?? []).map((e) => e.envelope),
+    });
+    const held = (run: typeof whole) => run.events
+      .filter((e) => e.event.type === "STAFF_MEETING_HELD" || e.event.type === "TEAM_DIRECTION_SET").map((e) => e.event);
+    expect(held(whole).length).toBeGreaterThan(32);
+    expect(held(rest)).toEqual(held(whole));
+  });
+});
 
 describe("makeSave / readSave (save and load L2)", () => {
   it("writes the shared save shape with empty roster slots", () => {
@@ -182,6 +245,112 @@ describe("saves keep the coaching staff (ADR-080, ADR-084)", () => {
   it.each(brokenStaff)("refuses %s with a plain reason", (_, file, why) => {
     expect(() => readSave(file())).toThrow(SaveError);
     expect(() => readSave(file())).toThrow(why);
+  });
+});
+
+describe("a save knows whose team it is (ADR-098 H4)", () => {
+  const built = buildStaff(league, { firstSeason: 2027, historySeasons: 2 });
+  const team = league.teams[0]!.id;
+  const campaign: NonNullable<SaveFile["campaign"]> = {
+    mode: "HEAD_COACH", team, coachName: "Test Coach", seats: ["COACH", "GM"], duties: [], unlocked: [], flags: {},
+  };
+  const rookie = { ...campaign, mode: "TRAINING" as const };
+  const people: LeaguePeople = {
+    teams: league.teams, players: [], picks: [], classes: [], freeAgents: [],
+    staff: built.world.staff, coaching: { world: built.world },
+  };
+  const walk = { ...base, people, coaching: { context: { userTeam: team } }, through: "YEAR" as const };
+  // Early enough that no president has fired anyone yet.
+  const part = runSeason({ ...walk, stopAfter: { season: 2027, phase: "REGULAR_SEASON", week: 3, day: 7 } });
+  const save = (c?: typeof campaign) => makeSave({
+    league, calendar: part.calendar, season: part.state, createdBy: "test",
+    staff: part.people!.coaching!, ...(c ? { campaign: c } : {}),
+  });
+
+  it("keeps the campaign, and carried on gives the straight season", () => {
+    const whole = runSeason(walk);
+    expect(part.events.map((e) => e.event.type)).not.toContain("STAFF_DEPARTED");
+    const loaded = readSave(onDisk(save(campaign)));
+    expect(loaded.save.campaign).toEqual(campaign);
+    const { world, relationships } = loaded.staff!;
+    const rest = runSeason({
+      ...walk, league: loaded.league, seed: loaded.save.worldSeed, rules: loaded.rules,
+      people: { ...people, teams: loaded.league.teams, staff: world.staff, coaching: { world, relationships: relationships! } },
+      resumeFrom: loaded.save.world.season!, stepsDoneThrough: loaded.save.calendar,
+    });
+    expect(rest.state).toEqual(whole.state);
+    expect(rest.people!.coaching).toEqual(whole.people!.coaching);
+  });
+
+  it("refuses the player's views with a rookie-season campaign, or with none", () => {
+    const s = save(campaign);
+    expect(() => readSave({ ...s, campaign: rookie })).toThrow(/views don't match/);
+    expect(() => readSave({ ...s, campaign: { ...campaign, mode: "TRAINING_OPEN" } })).toThrow(/views don't match/);
+    expect(() => save(rookie)).toThrow(/views don't match/);
+    expect(() => save()).toThrow(/views don't match/);
+  });
+
+  it("loads a rookie-season save with ordinary views", () => {
+    const s = makeSave({
+      league, calendar: half.calendar, season: half.state, createdBy: "test", campaign: rookie,
+      staff: { world: built.world, relationships: seatRelationships(built.world) },
+    });
+    expect(readSave(onDisk(s)).save.campaign).toEqual(rookie);
+  });
+
+  it("loads a campaign with no views", () => {
+    const s = makeSave({ league, calendar: half.calendar, season: half.state, createdBy: "test", campaign, staff: { world: built.world } });
+    expect(readSave(onDisk(s)).staff!.relationships).toBeUndefined();
+    expect(readSave(onDisk({ ...saveOf(half), campaign })).save.campaign).toEqual(campaign);
+  });
+
+  it("refuses a campaign for a team that does not exist", () => {
+    expect(() => readSave({ ...saveOf(half), campaign: { ...campaign, team: "T-ghost" as never } })).toThrow(SaveError);
+    expect(() => readSave({ ...saveOf(half), campaign: { ...campaign, team: "T-ghost" as never } })).toThrow(/team that does not exist \(T-ghost\)/);
+  });
+});
+
+describe("a save made after a midseason firing (ADR-094 Q13 a)", () => {
+  // A league whose presidents fire in the season's first weeks.
+  const league = buildLeague("staff-walk");
+  const built = buildStaff(league, { firstSeason: 2027, historySeasons: 6 });
+  const people: LeaguePeople = {
+    teams: league.teams, players: [], picks: [], classes: [], freeAgents: [],
+    staff: built.world.staff, coaching: { world: built.world },
+  };
+  const walk = { ...base, league, seed: league.seed, people, coaching: {}, through: "YEAR" as const };
+  const whole = runSeason(walk);
+  const saveAt = (run: typeof whole) => makeSave({
+    league, calendar: run.calendar, season: run.state, createdBy: "test", staff: run.people!.coaching!,
+  });
+  const midseasonFirings = (run: typeof whole) =>
+    run.events.filter((e) => e.event.type === "STAFF_DEPARTED" && e.at.phase === "REGULAR_SEASON");
+
+  it("reads the staffs' season as the save's own, and carried on gives the straight season", () => {
+    const fired = midseasonFirings(whole)[0]!;
+    const stop: CalendarStamp = { ...fired.at, week: fired.at.week + 1 };
+    const part = runSeason({ ...walk, stopAfter: stop });
+    expect(midseasonFirings(part).length).toBeGreaterThan(0);
+    const loaded = readSave(onDisk(saveAt(part)));
+    const { world, relationships } = loaded.staff!;
+    expect(world.season).toBe(2027);
+    expect(world).toEqual(part.people!.coaching!.world);
+    const rest = runSeason({
+      ...walk, league: loaded.league, seed: loaded.save.worldSeed, rules: loaded.rules,
+      people: { ...people, teams: loaded.league.teams, staff: world.staff, coaching: { world, relationships: relationships! } },
+      resumeFrom: loaded.save.world.season!, stepsDoneThrough: loaded.save.calendar,
+    });
+    expect(rest.state).toEqual(whole.state);
+    // Not `seq`: the resumed run does not send the steps' events from before the stop again.
+    const afterStop = (run: typeof whole) =>
+      run.events.filter((e) => compareStamps(e.at, stop) > 0).map((e) => ({ at: e.at, event: e.event }));
+    expect(afterStop(rest)).toEqual(afterStop(whole));
+    expect(rest.people!.coaching).toEqual(whole.people!.coaching);
+  });
+
+  it("still reads as the next season once the carousel has run", () => {
+    expect(midseasonFirings(whole).length).toBeGreaterThan(0);
+    expect(readSave(onDisk(saveAt(whole))).staff!.world.season).toBe(2028);
   });
 });
 

@@ -3,61 +3,13 @@
  * the season's page on the desk, and the broadcast on the television. Each draws `notes.ts`'s words on a
  * canvas that the scene lays into the room. On the board and the page, white is what is bare.
  */
-import type { TeamLabel } from "@ff/contracts";
 import { resultWord, versusWord } from "../shell/words.js";
 import { nickname, type AirNotes, type BoardNotes, type SeasonCell } from "./notes.js";
-
-export type Draw = CanvasRenderingContext2D;
-/** A team's logo, if it has come in. */
-export type Marks = (team: TeamLabel) => CanvasImageSource | undefined;
-
-const INK = { black: "#1d2433", blue: "#1d489c", red: "#b0231c", green: "#1c7446" };
-const MARKER = '"Covered By Your Grace", "Segoe Print", cursive';
-const PEN = '"Nanum Pen Script", "Segoe Print", cursive';
-const TYPE = '"Courier Prime", "Courier New", monospace';
-const AIR = '"Barlow Condensed", "Arial Narrow", sans-serif';
-/** The fonts the canvases need: they must be there before anything is drawn. */
-export const CANVAS_FONTS = [`400 20px ${MARKER}`, `400 20px ${PEN}`, `700 20px ${TYPE}`, `700 20px ${AIR}`, `600 20px ${AIR}`];
+import { AIR, bare, curve, dry, INK, line, PEN, TYPE, wild, word, type Draw, type Marks } from "./pens.js";
 
 export const BOARD_SIZE = [1120, 1300] as const;
 export const PAGE_SIZE = [1400, 1085] as const;
 export const AIR_SIZE = [1024, 576] as const;
-
-/** The same "random" number between -0.5 and 0.5 for the same `i`, so that nothing jumps when it is drawn again. */
-const wild = (i: number): number => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5; return x - Math.floor(x) - 0.5; };
-function bare(c: Draw, [w, h]: readonly [number, number]): void {
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.fillStyle = "#fff";
-  c.fillRect(0, 0, w, h);
-  c.textBaseline = "alphabetic";
-  c.lineCap = c.lineJoin = "round";
-}
-function line(c: Draw, ...points: [number, number][]): void {
-  c.beginPath();
-  for (const [x, y] of points) c.lineTo(x, y);
-  c.stroke();
-}
-function curve(c: Draw, from: [number, number], a: [number, number], b: [number, number], to: [number, number]): void {
-  c.beginPath();
-  c.moveTo(...from);
-  c.bezierCurveTo(...a, ...b, ...to);
-  c.stroke();
-}
-/** A word by hand: never quite level, never wider than `most`, around `x`. */
-function word(c: Draw, text: string, x: number, y: number, size: number, { color = INK.black, font = MARKER, tilt = 0, most = 9999 }: { color?: string; font?: string; tilt?: number; most?: number } = {}): number {
-  c.save();
-  c.font = `400 ${size}px ${font}`;
-  const wide = c.measureText(text).width;
-  const k = Math.min(1, most / Math.max(1, wide));
-  c.translate(x, y);
-  c.rotate(tilt);
-  c.scale(k, 1);
-  c.fillStyle = color;
-  c.textAlign = "center";
-  c.fillText(text, 0, 0);
-  c.restore();
-  return wide * k;
-}
 
 /** The whiteboard: the next opponent in marker, with their logo on a magnet. */
 export function drawBoard(c: Draw, notes: BoardNotes, marks: Marks): void {
@@ -84,18 +36,7 @@ export function drawBoard(c: Draw, notes: BoardNotes, marks: Marks): void {
   word(c, `${notes.where} ${notes.city}`.trim(), mid, 874, 190, { tilt: 0.008, most: W - 90 });
   notes.lines.slice(0, 2).forEach((l, i) => word(c, l.text, mid, 1022 + i * 138, 118, { color: { plain: INK.black, good: INK.green, bad: INK.red }[l.tone], tilt: -0.01 + i * 0.016, most: W - 110 }));
   if (notes.lines.length < 2) play(c, mid - 250, notes.lines.length === 1 ? 1176 : 1090);
-  // Dry marker: light streaks where the board shows through.
-  c.save();
-  c.strokeStyle = "#fff";
-  for (let i = 0; i < 150; i++) {
-    const n = 30 + 110 * (wild(i * 3.1) + 0.5);
-    const x = (wild(i) + 0.5) * W;
-    const y = (wild(i * 1.7 + 5) + 0.5) * H;
-    c.globalAlpha = 0.14 + 0.2 * (wild(i * 2.3) + 0.5);
-    c.lineWidth = 1.5 + 2.6 * (wild(i * 5.3) + 0.5);
-    if (Math.hypot(x - mid, y - 482) > 300) line(c, [x, y], [x + n, y + n * (0.12 + wild(i) * 0.3)]);
-  }
-  c.restore();
+  dry(c, BOARD_SIZE, { keep: (x, y) => Math.hypot(x - mid, y - 482) <= 300 });
 }
 /** A run to the right, as every coach draws it: five linemen, the back, and an arrow. */
 function play(c: Draw, x: number, y: number): void {

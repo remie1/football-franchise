@@ -63,13 +63,8 @@ const DEFENSE_PREFERENCE: Readonly<Record<DefenseRole, readonly Position[]>> = {
   S_S: ["SS", "FS", "CB"],
 };
 
-function take(
-  chart: DepthChart,
-  used: Set<string>,
-  preference: readonly Position[],
-  role: string,
-  context: string,
-): PlayerId {
+/** The first man in the preferred lists who is not on the field yet; he is from here on. */
+function take(chart: DepthChart, used: Set<string>, preference: readonly Position[]): PlayerId | undefined {
   for (const position of preference) {
     for (const player of chart[position] ?? []) {
       if (!used.has(String(player))) {
@@ -78,10 +73,30 @@ function take(
       }
     }
   }
-  throw new PersonnelUnavailableError(
-    `${context}: no available player for role ${role} ` +
-      `(tried ${preference.join(", ")}; ${used.size} already on the field)`,
-  );
+  return undefined;
+}
+
+/** Every role bound in the order given. A role nobody is left for throws, or stays absent for a reader that only shows the unit. */
+function bind<R extends string>(
+  roles: readonly R[],
+  preference: Readonly<Record<R, readonly Position[]>>,
+  chart: DepthChart,
+  context: string,
+  gaps: "THROW" | "LEAVE",
+): Partial<Record<R, PlayerId>> {
+  const used = new Set<string>();
+  const unit: Partial<Record<R, PlayerId>> = {};
+  for (const role of roles) {
+    const player = take(chart, used, preference[role]);
+    if (player !== undefined) unit[role] = player;
+    else if (gaps === "THROW") {
+      throw new PersonnelUnavailableError(
+        `${context}: no available player for role ${role} ` +
+          `(tried ${preference[role].join(", ")}; ${used.size} already on the field)`,
+      );
+    }
+  }
+  return unit;
 }
 
 /**
@@ -89,33 +104,41 @@ function take(
  * fixed, so the same depth chart always produces the same package and personnel is
  * never a hidden source of variance across seeds.
  */
-export function buildOffensiveUnit(
-  personnel: OffensePersonnel,
-  chart: DepthChart,
-): AnyOffensiveUnit {
-  const used = new Set<string>();
-  const unit: Partial<Record<OffenseRole, PlayerId>> = {};
-  const context = `offensive personnel ${personnel}`;
+function offenseUnit(personnel: OffensePersonnel, chart: DepthChart, gaps: "THROW" | "LEAVE"): AnyOffensiveUnit {
   const order: readonly OffenseRole[] = [
     ...(SKILL_ROLES[personnel] as readonly OffenseRole[]),
     ...OFFENSE_LINE_ROLES,
     "QB",
   ];
-  for (const role of order) {
-    unit[role] = take(chart, used, OFFENSE_PREFERENCE[role], role, context);
-  }
-  return unit;
+  return bind(order, OFFENSE_PREFERENCE, chart, `offensive personnel ${personnel}`, gaps);
 }
 
-export function buildDefensiveUnit(
-  personnel: DefensePersonnel,
-  chart: DepthChart,
-): AnyDefensiveUnit {
-  const used = new Set<string>();
-  const unit: Partial<Record<DefenseRole, PlayerId>> = {};
-  const context = `defensive personnel ${personnel}`;
-  for (const role of DEFENSE_ROLES[personnel] as readonly DefenseRole[]) {
-    unit[role] = take(chart, used, DEFENSE_PREFERENCE[role], role, context);
-  }
-  return unit;
+function defenseUnit(personnel: DefensePersonnel, chart: DepthChart, gaps: "THROW" | "LEAVE"): AnyDefensiveUnit {
+  return bind(
+    DEFENSE_ROLES[personnel] as readonly DefenseRole[],
+    DEFENSE_PREFERENCE,
+    chart,
+    `defensive personnel ${personnel}`,
+    gaps,
+  );
+}
+
+export function buildOffensiveUnit(personnel: OffensePersonnel, chart: DepthChart): AnyOffensiveUnit {
+  return offenseUnit(personnel, chart, "THROW");
+}
+
+export function buildDefensiveUnit(personnel: DefensePersonnel, chart: DepthChart): AnyDefensiveUnit {
+  return defenseUnit(personnel, chart, "THROW");
+}
+
+/**
+ * The same units for a reader that shows a lineup and plays nothing (ADR-109 D7): a role
+ * nobody is left for is absent, where the units above throw.
+ */
+export function offenseOnPaper(personnel: OffensePersonnel, chart: DepthChart): AnyOffensiveUnit {
+  return offenseUnit(personnel, chart, "LEAVE");
+}
+
+export function defenseOnPaper(personnel: DefensePersonnel, chart: DepthChart): AnyDefensiveUnit {
+  return defenseUnit(personnel, chart, "LEAVE");
 }

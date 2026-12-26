@@ -45,6 +45,10 @@
  *   (`AheadDurability`). A season's walk builds it from `LeagueYearConfig.durability` with the players'
  *   injuries on (`runSeason`).
  *
+ * - **Who he is** (`AheadOptions.character`, ADR-105 §8, built switched off): a man past a line of its GM's
+ *   tolerances reads as worth less to a team, and one far past it, on another team or on none, is off its
+ *   list (`AheadCharacter`). A season's walk builds it with `personality.tolerances` (`runSeason`).
+ *
  * A man with no growth record (growth off) and a prospect read as today, under today's rules.
  */
 import {
@@ -151,6 +155,20 @@ export const DURABILITY_READ = {
   weight: 4.4,
 } as const;
 
+/**
+ * ADR-105 §8 (its build step 6; built switched off): how each team's GM weighs a man's character, by his own
+ * tolerances, in every decision that reads the view (`rate`): the market, re-signing, extensions, cap casualties, the
+ * camp market and cut-down day, claims, practice squads, the season's signings and trades; never the depth charts or
+ * the lineups. Made by `personality/character.ts` (`leagueCharacter`), whose tolerances and reads are the draft's
+ * (`draft/character.ts`, which reads this file, so the shape is here).
+ */
+export interface AheadCharacter {
+  /** Grade points `team`'s GM takes off a man today: 0 within his tolerance. */
+  mark(team: TeamId, p: PlayerState, today: AheadContext): number;
+  /** Is he off this GM's list: one the team signs, claims or trades for on no terms, and gives no new deal when he is its own. */
+  offList(team: TeamId, p: PlayerState, today: AheadContext): boolean;
+}
+
 /** A man as the durability walk reads him: fit (no injury today), at `age`. */
 function fitAt(p: PlayerState, age: number): PlayerState {
   const { injury: _today, ...condition } = p.condition;
@@ -184,17 +202,21 @@ export interface AheadOptions {
    * every man is judged healthy, as before.
    */
   readonly durability?: AheadDurability;
+  /** Weigh each man's character by the team's GM's tolerances (`AheadCharacter`; the module's note, "Who he is"). Absent, nobody's counts, as before. */
+  readonly character?: AheadCharacter;
 }
 
-/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`, `aheadAging`, `aheadDurability`); none set, none. */
+/** The view's options from a config's switches (`aheadSeasons`, `aheadRookieDeals`, `aheadAging`, `aheadDurability`, `aheadCharacter`); none set, none. */
 export function aheadOptionsOf(config: {
   readonly aheadSeasons?: boolean; readonly aheadRookieDeals?: boolean; readonly aheadAging?: AgingOptions; readonly aheadDurability?: AheadDurability;
+  readonly aheadCharacter?: AheadCharacter;
 }): AheadOptions {
   return {
     ...(config.aheadSeasons === true ? { seasons: true } : {}),
     ...(config.aheadRookieDeals === true ? { rookieDeals: true } : {}),
     ...(config.aheadAging && Object.keys(config.aheadAging).length > 0 ? { aging: config.aheadAging } : {}),
     ...(config.aheadDurability ? { durability: config.aheadDurability } : {}),
+    ...(config.aheadCharacter ? { character: config.aheadCharacter } : {}),
   };
 }
 
@@ -219,6 +241,8 @@ export interface AheadView {
   judgesAhead(p: PlayerState): boolean;
   /** The rating `team` judges him on: today's plus his expected change over the team's years, as its GM sees it. No team: the truth over the middle years. */
   rate(team: TeamId | undefined, p: PlayerState): number;
+  /** ADR-105 §8: is he off the list of `team`'s GM (`AheadCharacter`)? Nobody is without `AheadOptions.character`, or in a view that does not say. */
+  offList?(team: TeamId, p: PlayerState): boolean;
   /** `rate` for one team. */
   forTeam(team: TeamId | undefined): Rate;
   /** What to add to `rate(team, p)` to read his expected rating across a deal of `years` instead (§4.1; three at most). */
@@ -705,6 +729,10 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     return line;
   };
 
+  const character = options.character;
+  /** Is his character weighed: a man of the league, by a team, on a day the view has. */
+  const weighed = (team: TeamId | undefined, p: PlayerState): team is TeamId => character !== undefined && now !== undefined && team !== undefined && p.bio.draft !== "PROSPECT";
+
   /** How `team` judges him before any rehab rift or retirement watch: his grade today, his change over its years, and with a GM who reads durability the games he is expected to play. */
   const judge = (team: TeamId | undefined, p: PlayerState): number => {
     const today = base(p);
@@ -716,24 +744,36 @@ export function aheadView(base: Rate, options: AheadOptions = {}): AheadView {
     return judged - (1 - durabilityOf(p, role, now)) * Math.max(0, judged - REPLACEMENT_GRADE);
   };
 
+  /** `judge`, with what a rehab rift or a retirement watch takes off. */
+  const committedRead = (team: TeamId | undefined, p: PlayerState): number => {
+    const judged = judge(team, p);
+    const memory = now?.people.playerMemory?.personality;
+    if (!now || (memory?.rifts === undefined && memory?.watches === undefined)) return judged;
+    const id = String(p.bio.id);
+    // ADR-105 §6: a man it had a rehab rift with this season or last is read lower, his points over the replacement
+    // grade counting for a few weeks fewer (no man has a rift with the switch off).
+    const rift = team !== undefined && holdsRift(memory, id, String(team), decisionSeason(now.at))
+      ? riftShare(gmNow(now, team), (now.rules ?? DEFAULT_LEAGUE_RULES).weeksPerSeason) : 0;
+    // ADR-105 §7: and so is a man thinking about retiring, by the share of such men who go, but by a team that talked
+    // to him (nobody is with the switch off).
+    const less = Math.min(1, rift + leavingShare(memory, id, team === undefined ? undefined : String(team)));
+    return less === 0 ? judged : judged - less * Math.max(0, judged - REPLACEMENT_GRADE);
+  };
+
   const view: AheadView = {
     setToday(ctx) {
       now = ctx;
     },
     judgesAhead,
     rate(team, p) {
-      const judged = judge(team, p);
-      const memory = now?.people.playerMemory?.personality;
-      if (!now || (memory?.rifts === undefined && memory?.watches === undefined)) return judged;
-      const id = String(p.bio.id);
-      // ADR-105 §6: a man it had a rehab rift with this season or last is read lower, his points over the replacement
-      // grade counting for a few weeks fewer (no man has a rift with the switch off).
-      const rift = team !== undefined && holdsRift(memory, id, String(team), decisionSeason(now.at))
-        ? riftShare(gmNow(now, team), (now.rules ?? DEFAULT_LEAGUE_RULES).weeksPerSeason) : 0;
-      // ADR-105 §7: and so is a man thinking about retiring, by the share of such men who go, but by a team that talked
-      // to him (nobody is with the switch off).
-      const less = Math.min(1, rift + leavingShare(memory, id, team === undefined ? undefined : String(team)));
-      return less === 0 ? judged : judged - less * Math.max(0, judged - REPLACEMENT_GRADE);
+      const read = committedRead(team, p);
+      if (!weighed(team, p)) return read;
+      // ADR-105 §8: past a line of its GM's tolerances he is marked down (nobody is with the switch off).
+      const mark = character!.mark(team, p, now!);
+      return mark === 0 ? read : read - mark;
+    },
+    offList(team, p) {
+      return weighed(team, p) && character!.offList(team, p, now!);
     },
     forTeam(team) {
       return (p) => view.rate(team, p);

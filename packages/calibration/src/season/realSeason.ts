@@ -58,7 +58,7 @@ import type { PlayerOverride } from "../pocket/ratingOverride.js";
 import { buildFixture, type GameFixture } from "../harness/schedule.js";
 import { buildFlatLeague } from "../league/flat.js";
 import type { AnyProvenancedLeague } from "../league/provenance.js";
-import { fullStrength, indexLeague, type LeagueIndex, type WeekRoster } from "../league/snapshot.js";
+import { canPlay, fullStrength, indexLeague, type LeagueIndex, type WeekRoster } from "../league/snapshot.js";
 import { buildGeneratedLeague, type GeneratedLeague } from "./generatedLeague.js";
 import { unfilledPosition } from "./lineup.js";
 import { participationFrom } from "./participation.js";
@@ -178,6 +178,19 @@ export interface PlayerSwitches extends AgingSwitches {
    * Absent or false: none, as before.
    */
   readonly retirementWatch?: boolean;
+  /**
+   * ADR-105 step 6 (§8), with `personality`: each man weighs an offer by his whole sheet, what the team itself is to him
+   * beside its terms, and a team calls sooner a free agent it has ties to (franchise's `personality.signings`). Contract
+   * talks and free agency are the league year's, which only the cap check's walk plays (`runCapCheck`), so the season runner
+   * refuses it. Absent or false: none, as before.
+   */
+  readonly wholeSheet?: boolean;
+  /**
+   * ADR-105 step 6 (§8), with `personality`: each GM weighs every man of the league by the character tolerances he weighs
+   * the draft's prospects by (franchise's `personality.tolerances`), in the league year's moves and the trade market's,
+   * which only the cap check's walk plays (`runCapCheck`), so the season runner refuses it. Absent or false: none, as before.
+   */
+  readonly gmTolerances?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -324,9 +337,6 @@ function resultOf(game: ScheduledGame, seed: string, s: GameSummary): GameResult
   };
 }
 
-/** Fit to play this week: no injury, or one he plays through. Franchise's `isAvailable`, which calibration may not import. */
-const canPlay = (p: PlayerState): boolean => p.condition.injury === undefined || p.condition.injury.playable;
-
 /** A player playing hurt, for one game: his penalties taken off a copy of his ratings (ADR-087 §5.3). */
 function asFielded(p: PlayerState): PlayerState {
   const penalty = p.condition.injury?.playable ? p.condition.injury.inGamePenalty : undefined;
@@ -436,6 +446,13 @@ export interface RealSeasonInput {
   readonly onEvent?: (envelope: FranchiseEventEnvelope, schedule: SeasonSchedule) => void;
   /** ADR-087: growth and aging, injuries, or both. Absent or both off, the season is today's. */
   readonly players?: PlayerSwitches;
+  /**
+   * With `players`: the team a person coaches. His staff sets his depth chart, with even leanings and
+   * no quick hook; where there are coaches, his coordinators and GM hold a view of him, the computer
+   * fires nobody on his team and sets no course for it. It is not kept in a save: a season carried on
+   * from one has to be told again.
+   */
+  readonly userTeam?: TeamId;
   /** With `players`: the coaches (their coordinators teach, their head coaches set the depth charts). */
   readonly staff?: readonly StaffState[];
   /**
@@ -499,11 +516,17 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
       `not in ${season} (officiatingFor carries them into ${fileCrewsSeason + 1})`);
   }
   if (input.resume !== undefined && !switched) throw new Error("runRealSeason: carrying on a season's people needs the players' switches");
+  if (input.userTeam !== undefined && !switched) throw new Error("runRealSeason: a user team needs the players' switches (--development or --injuries)");
+  if (input.userTeam !== undefined && !base.teams.some((t) => t.id === input.userTeam)) {
+    throw new Error(`runRealSeason: the user team ${String(input.userTeam)} is not in this league`);
+  }
   if (input.mood && !switched) throw new Error("runRealSeason: mood needs the players' switches (--development or --injuries)");
   if (input.players?.personality === true && !switched) throw new Error("runRealSeason: personality needs the players' switches (--development or --injuries)");
   if (input.players?.offseasonMood === true && input.players.personality !== true) throw new Error("runRealSeason: mood out of the season needs personality (--personality)");
   if (input.players?.holdouts === true) throw new Error("runRealSeason: camp stances (holdouts) need contracts and the league year, which the cap check's walk plays");
   if (input.players?.tradeRequests === true) throw new Error("runRealSeason: trade requests need the trade market, which the cap check's walk plays");
+  if (input.players?.wholeSheet === true) throw new Error("runRealSeason: signings by the whole sheet need contracts and the league year, which the cap check's walk plays");
+  if (input.players?.gmTolerances === true) throw new Error("runRealSeason: the GMs' tolerances outside the draft need contracts and the league year, which the cap check's walk plays");
   if (input.players?.rehabPlans === true && input.players.personality !== true) throw new Error("runRealSeason: rehab plans need personality (--personality)");
   if (input.players?.rehabPlans === true && input.players.injuries !== true) throw new Error("runRealSeason: rehab plans need the players' injuries (--injuries)");
   if (input.players?.retirementWatch === true && input.players.personality !== true) throw new Error("runRealSeason: the retirement watch needs personality (--personality)");
@@ -558,17 +581,19 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
       ...(input.coaching ? { staff: input.coaching.world.staff, coaching: input.coaching } : input.staff ? { staff: [...input.staff] } : {}),
     };
   })();
+  const user = input.userTeam === undefined ? {} : { context: { userTeam: input.userTeam } };
   const run = runSeason({
     ...common,
     resolve: peopleResolver(squads, { rules, ...caller, ...games, ...(growthCurveOn(input.players) ? { uses: true } : {}) }),
     people,
     through: "YEAR",
     // ADR-081: with the coaches, each team's end-of-season meeting too (before the carousel).
-    ...(people.coaching ? { coaching: {}, meeting: growthCurveOn(input.players) ? { growth: "curve" as const } : {} } : {}),
+    ...(people.coaching ? { coaching: { ...user }, meeting: { ...user, ...(growthCurveOn(input.players) ? { growth: "curve" as const } : {}) } } : {}),
     players: {
       development,
       injuries: input.players?.injuries === true,
       ...(input.players?.lineupHopes === false ? { lineupHopes: false } : {}),
+      ...(input.userTeam === undefined ? {} : { ownerTeam: input.userTeam }),
       unfilled: (team, available, players) => unfilledPosition(squads, team, available, players),
       // ADR-087 §12.1: the aging options, only when given (absent, the steps are as before).
       ...agingOf(input.players),

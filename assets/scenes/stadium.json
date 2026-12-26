@@ -1,0 +1,19 @@
+{
+  "schema": "assets/MANIFEST_SCHEMA.md v0",
+  "guideVersion": "STYLE_GUIDE v1",
+  "id": "stadium",
+  "class": "scene",
+  "pack": "stadium-1.tar",
+  "reviewStatus": "approved",
+  "note": "The Stadium on game day, seen from the top row; picked by the owner on 2026-12-25 and seen with a play on it on 2026-12-26. Made with Magnific (Nano Banana 3, Kling 2.5) from our own prompts, enlarged with Topaz Photo AI. The painted field was taken out of the photo: the game paints its own.",
+  "files": [
+    {"file": "crowd.png", "what": "where the crowd sits and how far each seat is, so that it can move", "dimensions": [1324, 568], "bytes": 246122, "sha256": "fa71f6bcad4c125b80a8beb2f159a2abee97498ddbb9f99a80a0cbee603c4e1c"},
+    {"file": "near-posts.png", "what": "the near goal posts, cut out so that a man can stand behind them", "dimensions": [212, 576], "bytes": 11226, "sha256": "94d5383a29d0b4d9ef0667afaecbdbe36cee9c4d56ad40a9f11fd283858f93d4"},
+    {"file": "people-small.mp4", "what": "the people in the row in front, moving (small)", "dimensions": [1920, 1026], "codec": "h264", "seconds": 5.04, "bytes": 365159, "sha256": "1e21d45dd66afcd190ce365d14a507448fa2a4830712c2a39d75443bc74bf09a"},
+    {"file": "people.mp4", "what": "the people in the row in front, moving", "dimensions": [3072, 1642], "codec": "av1", "seconds": 5.04, "bytes": 520214, "sha256": "c2ee76866fabc475449b8c903386f5490b49a2e78d4adda0ecb3087a8ba38b1e"},
+    {"file": "player.json", "what": "a football player's body: its points, triangles and bones, made by our own script", "bytes": 367906, "sha256": "01494c8874a07904cb943aadb4806d6e04bf10a81ea94e8ae225c03900fe3fd5"},
+    {"file": "sun.png", "what": "where on the field the sun falls and where the stands' shadow lies", "dimensions": [960, 426], "bytes": 25330, "sha256": "e71f4428488a3241d90e5444546356462ce729e07cc91ca6568f77db5345b27c"},
+    {"file": "top-row-small.jpg", "what": "the stadium from the top row on a sunny evening, the field without lines (small)", "dimensions": [2648, 1135], "bytes": 1301495, "sha256": "fef7458b5175dcd8ca34ed74a4a5479f0fcc4dd5ed2b366f17ad43e3c3451eb5"},
+    {"file": "top-row.jpg", "what": "the stadium from the top row on a sunny evening, the field without lines", "dimensions": [5296, 2270], "bytes": 4404116, "sha256": "f578076b9e1f292e04c18acb6f3fe4b53166cf03c17b76521414ab635bb9da21"}
+  ]
+}

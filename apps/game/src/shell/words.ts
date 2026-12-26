@@ -2,7 +2,7 @@
  * Plain words for what the host's views say (Spec #8 §7: plain, active, football-native). Wording
  * only: every number shown is one the host sent.
  */
-import type { CalendarStamp, Duty, DutyHolder, FranchiseMode, GameKind, LeagueGame, ScheduleRow, SeasonWeek, TeamId, WeekView, WinLossTie } from "@ff/contracts";
+import type { CalendarStamp, Duty, DutyHolder, FranchiseMode, GameKind, HubView, LeagueGame, ScheduleRow, SeasonWeek, TeamId, WeekView, WinLossTie } from "@ff/contracts";
 
 const DUTY_WORDS: Record<Duty, { name: string; what: string }> = {
   PREP: { name: "Opponent prep", what: "Film study and the week's game plan" },
@@ -51,6 +51,9 @@ export function resultWord(row: ScheduleRow): string {
   const letter = row.result.outcome === "WIN" ? "W" : row.result.outcome === "LOSS" ? "L" : "T";
   return `${letter} ${row.result.for}-${row.result.against}`;
 }
+
+/** No game is left for you: not one on the schedule, and not one after a first round off. */
+export const noGameLeft = (hub: HubView): boolean => hub.seasonOver || (hub.nextGame === undefined && hub.playoffs !== "FIRST_ROUND_OFF");
 
 /** The championship is played on neutral ground, whoever is called the home team. */
 export const isNeutral = (row: ScheduleRow): boolean => row.kind === "CHAMPIONSHIP";

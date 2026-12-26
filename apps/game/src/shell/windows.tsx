@@ -1,6 +1,6 @@
 /**
  * What the game's windows show: the schedule, the depth chart, the roster, the standings, who does what
- * and the next game. The plain desk (Building.tsx) and the office (Office.tsx) both show these; each
+ * and the next game. The plain desk (PlainOffice.tsx) and the office (Office.tsx) both show these; each
  * number is one the host sent.
  */
 import type { DepthChartView, HubView, RosterView, ScheduleRow, ScheduleView, StandingsView, TeamLabel } from "@ff/contracts";

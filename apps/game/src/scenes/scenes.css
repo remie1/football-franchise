@@ -16,6 +16,9 @@
 .room.over.up canvas { opacity: 1; visibility: visible; transition: opacity 0.9s, filter 0.4s, transform 0.4s; }
 /* a little larger, so that the blur has no pale edge */
 .room.over.behind canvas { filter: blur(9px) brightness(0.8); transform: scale(1.05); }
+/* of the places that lie over the office, the one you are in is on top; the one you came from stays under it while it fades in */
+.places-over { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.room.over.top { z-index: 1; }
 .room-wait { position: absolute; inset: 0; display: grid; place-items: center; }
 .room-wait p { margin: 0; padding: 14px 24px 18px; background: rgba(13, 11, 10, 0.9); text-align: center; font: 400 1rem/1.5 "Courier Prime", "Courier New", monospace; color: #cfc6b6; }
 
@@ -82,6 +85,23 @@
 .desk-room.pushed .spot { visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 .step-out { position: absolute; inset: 0; cursor: zoom-out; }
 
+/* ── the Building ── */
+/* its names come once, as the place does; on the way back from a room they are there at once */
+.doors { animation: come 0.5s 0.9s both; }
+.desk-room .doors .spot { animation: none; }
+.desk-room .doors.unplaced .spot { opacity: 0; pointer-events: none; }
+.spot em:empty { display: none; }
+/* a shut door: fainter, and on a darker ground, so that it can still be read on the picture */
+.spot.shut b, .spot.shut em { color: #bdb5a8; }
+.spot.shut > span { background: rgba(24, 20, 17, 0.82); }
+.spot.shut i { border-color: #bdb5a8; }
+/* without the pictures: the rooms as a list */
+.room-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.desk-room .room-list button { display: block; width: 100%; min-height: 56px; padding: 10px 0; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--ink); text-align: left; }
+.desk-room .room-list button:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.room-list b { display: block; font: 700 1.0625rem/1.3 "Courier Prime", "Courier New", monospace; }
+.room-list span { display: block; font-size: 0.875rem; color: var(--warm); }
+
 /* the discs on the table are drawn in the picture: here is only what is pressed, and the name that comes up */
 .desk-room .disc { position: absolute; left: 0; top: 0; width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: #fff; will-change: transform; transition: opacity 0.3s; touch-action: none; animation: come 0.5s 0.9s both; }
 .disc::before { content: ""; position: absolute; left: 0; top: 50%; width: max(44px, var(--disc, 60px)); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
@@ -138,11 +158,14 @@
 .paper.left { right: auto; left: max(32px, 6vw); animation-name: lay-left; }
 @keyframes lay-left { from { opacity: 0; transform: translate(-40px, -50%); } }
 .paper.wide { width: min(620px, 46vw); }
+/* on the page, but not seen until the camera has walked there */
+.desk-room .paper.walking { visibility: hidden; animation: none; }
 .paper:focus-visible { outline: none; }
 .office .paper h1 { margin: 0 0 4px; line-height: 1.15; }
 .office .paper .sub { margin: 0 0 16px; color: var(--warm); opacity: 1; }
 .office .paper h3 { margin: 16px 0 4px; font-size: 1em; color: var(--ink); }
-.desk-room .paper .back { position: sticky; bottom: 0; display: block; width: 100%; margin-top: 8px; padding: 16px 0 24px; border: 0; background: rgb(from var(--pad) r g b / 0.996); font: 700 1rem/1.2 "Courier Prime", "Courier New", monospace; text-align: left; text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
+/* a hair past the sheet's edge: on a screen whose pixels don't fit CSS's, a line of what lies under it would show there */
+.desk-room .paper .back { position: sticky; bottom: -3px; display: block; width: 100%; margin-top: 8px; padding: 16px 0 27px; border: 0; background: rgb(from var(--pad) r g b / 0.996); font: 700 1rem/1.2 "Courier Prime", "Courier New", monospace; text-align: left; text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
 .desk-room .paper button:focus-visible { outline-color: var(--ink); outline-offset: -2px; }
 .paper .sheet { background: none; }
 .paper .sheet th, .paper .sheet td { padding: 6px 12px 6px 0; }
@@ -175,6 +198,11 @@
 .pushed .room-foot, .pushed .room-top .week-ahead, .on-air .room-top { visibility: hidden; }
 .playing .room-foot { visibility: visible; }
 .playing .quiet-row { visibility: hidden; }
+/* In the Building, on a large screen, a paper ends above the footer, so the week and the footer stay beside it. */
+@media (min-width: 901px) and (min-height: 561px), (min-width: 641px) and (min-height: 561px) and (orientation: landscape) {
+  .desk-room.at-building.pushed:not(.playing) :is(.room-foot, .week-ahead) { visibility: visible; }
+  .at-building .paper { top: calc(50% - 16px); max-height: calc(100dvh - 176px - var(--head)); }
+}
 
 /* ── the broadcast (style guide v1 §2): near-black, high contrast, loud ── */
 .air { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; background: rgba(11, 14, 13, 0.93); color: var(--ink); animation: air 0.35s 0.45s both; --rule: #26302c; --warm: #8c9893; --paper: #1d2623; --pad: #141a18; --ink: #f2f5f3; --green: #22e584; --mine: #26302c; }
@@ -218,31 +246,24 @@
   .desk-room .places button { padding-inline: 10px; }
   .places button::after { left: 10px; right: 10px; }
 }
+/* where four places are too long for the header, "The" is left out of sight; a screen reader still reads it */
+@media (max-width: 640px), (min-width: 761px) and (max-width: 1020px), (max-height: 560px) and (max-width: 1100px) {
+  .places .the { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 420px) {
+  .desk-room .places button { padding-inline: 7px; }
+  .places button::after { left: 7px; right: 7px; }
+}
 /* no room in the middle of the header: the places drop to a row of their own under the club */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 900px) and (min-height: 561px) {
   .room-top { grid-template-columns: minmax(0, 1fr) auto; }
   .places { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-left: -10px; }
   .shade, .at-league .shade { --top: 180px; }
 }
 /* taller than it is wide: the sheet of paper lies below what was picked, not beside it */
-@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+@media (max-width: 640px) and (min-height: 561px), (max-width: 900px) and (orientation: portrait) {
   .paper, .paper.left, .paper.wide { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 60dvh; --head: 24px; padding: var(--head) max(20px, calc(50vw - 270px)) 0; transform: none; animation-name: lay-up; }
   @keyframes lay-up { from { opacity: 0; transform: translateY(40px); } }
-}
-/* a phone held sideways, or any very short window */
-@media (max-height: 560px) {
-  .room-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 12px; padding: 8px 20px; align-items: center; }
-  .places { grid-column: auto; grid-row: auto; justify-self: center; margin: 0; }
-  .places button::after { bottom: 4px; }
-  .shade, .at-league .shade { --top: 92px; }
-  .table-week { bottom: 4px; }
-  .club .mark { width: 36px; height: 36px; }
-  .room-foot { padding: 0 20px 14px; }
-  .desk-room .go { min-height: 48px; padding: 6px 16px; font-size: 1rem; }
-  /* under the header, so that the places can still be pressed */
-  .paper, .paper.wide { top: calc(50% + 26px); width: min(420px, 50vw); max-height: calc(100dvh - 68px); --head: 20px; padding: var(--head) 24px 0; }
-  .over-room .start { padding-block: 24px; }
-  .over-room .start .tagline { margin-bottom: 16px; }
 }
 @media (max-width: 640px) {
   .room-top { padding: 16px; }
@@ -272,6 +293,33 @@
   .air .sheet :is(th, td) { padding-inline: 6px; }
   .air .sheet :is(th, td):first-child { padding-left: 12px; }
   .air .sheet .mark { width: 24px; height: 24px; }
+}
+/* the row has no room for it: by itself, above the row */
+@media (max-width: 640px) and (min-height: 561px) {
+  .desk-room .quiet-row .from-above { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); white-space: nowrap; color: #fff; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.8); }
+}
+/* a phone held sideways, or any very short window */
+@media (max-height: 560px) {
+  .room-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 12px; padding: 8px 20px; align-items: center; }
+  .places { grid-column: auto; grid-row: auto; justify-self: center; margin: 0; }
+  .places button::after { bottom: 4px; }
+  .shade, .at-league .shade { --top: 92px; }
+  .table-week { bottom: 4px; }
+  .club .mark { width: 36px; height: 36px; }
+  .room-foot { padding: 0 20px 14px; }
+  .desk-room .go { min-height: 48px; padding: 6px 16px; font-size: 1rem; }
+  /* under the header, so that the places can still be pressed, and at the edge, so that more of the room is seen */
+  .paper.left { left: 0; }
+  .paper:not(.left) { right: 0; }
+  .paper, .paper.wide { top: calc(50% + 26px); width: min(420px, 50vw); max-height: calc(100dvh - 68px); --head: 20px; padding: var(--head) 24px 0; }
+  .over-room .start { padding-block: 24px; }
+  .over-room .start .tagline { margin-bottom: 16px; }
+}
+/* short and not wide: the club gets the room its name needs, and the places what is left */
+@media (max-height: 560px) and (max-width: 900px) {
+  .room-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .desk-room .places button { padding-inline: 7px; }
+  .places button::after { left: 7px; right: 7px; }
 }
 
 /* the computer's own setting for less motion (ADR-106 D6); the game's own switch is in style.css */

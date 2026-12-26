@@ -41,7 +41,7 @@ export interface LeaguePeople {
   waiverOrder?: TeamId[];
   /**
    * Player contracts (ADR-085). The draft signs every pick and undrafted rookie here, cut-down day
-   * ends the deals of players it lets go and signs practice squads. Absent = an empty book.
+   * ends the deals of players it lets go and signs practice squads. Absent: a league without the money side.
    */
   contracts?: PlayerContract[];
   /** Dead money from cut-down day's releases (ADR-085 K3). */

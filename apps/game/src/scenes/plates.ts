@@ -140,8 +140,8 @@ export class View implements Plate {
   private due = false;
   private last = -1;
 
-  /** `wear` stays with the view for its film too, so one that is fading out keeps its color. */
-  constructor(private readonly scene: Projector, still: ImageBitmap, private readonly loop: string | undefined, private readonly wear?: Dress) {
+  /** `wear` stays with the view for its film too, so one that is fading out keeps its color; a film laid out otherwise has `filmWear`. */
+  constructor(private readonly scene: Projector, still: ImageBitmap, private readonly loop: string | undefined, wear?: Dress, private readonly filmWear: Dress | undefined = wear) {
     this.still = scene.fill(scene.gl.createTexture()!, still, wear);
     this.wide = still.width;
     still.close();
@@ -183,7 +183,7 @@ export class View implements Plate {
     }
     if (v !== null && this.due && v.readyState >= 2) {
       this.due = false;
-      this.moving = this.scene.fill(this.moving ?? this.scene.gl.createTexture()!, v, this.wear);
+      this.moving = this.scene.fill(this.moving ?? this.scene.gl.createTexture()!, v, this.filmWear);
       this.wide = v.videoWidth;
     }
     if (this.moving !== null) this.mix = Math.min(1, this.mix + dt / 1.2);
@@ -197,6 +197,8 @@ export class View implements Plate {
   }
 }
 
+/** Whether this browser plays the big films, which are AV1. The small ones are H.264, for everybody. */
+export const playsBigFilms = (): boolean => document.createElement("video").canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably";
 /** A looping film played from memory. Muted, so that a page may start it by itself. */
 export async function openFilm(file: Promise<Blob>): Promise<HTMLVideoElement> {
   const v = document.createElement("video");

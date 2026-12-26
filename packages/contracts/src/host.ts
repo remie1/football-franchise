@@ -1,14 +1,20 @@
 /**
- * ADR-098 H1-H3 and H5, ADR-107 H6-H8: the game host's messages. The game screens (`apps/game`) send a `HostCommand` and
- * get a `HostReply`; the host (`@ff/host`) holds the league and plays it. A view carries only what
- * the screen shows, ready-made, so the screens compute nothing (Charter D7), and no player ratings
- * at all until the perception system exists (ADR-098 §4). Calls are named by opaque ids, so these
- * types know nothing of the engine's or the playbook's shapes.
+ * ADR-098 H1-H3 and H5, ADR-107 H6-H8, ADR-108 H9, ADR-109 H10-H12, ADR-110 H13: the game host's messages. The game
+ * screens (`apps/game`) send a `HostCommand` and get a `HostReply`; the host (`@ff/host`) holds the league and plays it.
+ * A view carries only what the screen shows, ready-made, so the screens compute nothing (Charter D7), and no player
+ * ratings at all until the perception system exists (ADR-098 §4). The one thing that comes of them is H13: your own
+ * coordinators' blurred read of your men, in words and in order. Calls are named by opaque ids, so these types know
+ * nothing of the engine's or the playbook's shapes.
  */
 import type { CalendarStamp, Authority } from "./calendar.js";
-import type { GameId, PlayerId, Position, TeamId } from "./ids.js";
+import type { DepthChartSituation, DriveResult, PocketStatus, PossessionCause, RushAlignment, ScoreKind, ThrowawayCause, ThrowType } from "./events.js";
+import type { GameId, PlayerId, Position, StaffId, TeamId } from "./ids.js";
 import type { GameKind, WinLossTie } from "./league.js";
-import type { TeamColors } from "./players.js";
+import type { BlockType, CoverageTechnique, FieldZone, RunFit, RunGap, RunSide } from "./playcalls.js";
+import type { InjurySetting, PlayerBio, StaffRole, TeamColors } from "./players.js";
+import type { SnapPicture } from "./snap.js";
+import type { CoachingLevel } from "./staff.js";
+import type { PlayerGameLine } from "./storylines.js";
 
 // --- H1: commands and replies -----------------------------------------------------------------
 
@@ -40,7 +46,8 @@ export interface NewFranchise {
 }
 
 /** The windows a screen can ask for. */
-export type HostWindow = "HUB" | "SCHEDULE" | "STANDINGS" | "ROSTER" | "DEPTH_CHART" | "WEEK" | "PLAYOFFS";
+export type HostWindow =
+  | "HUB" | "SCHEDULE" | "STANDINGS" | "ROSTER" | "DEPTH_CHART" | "WEEK" | "PLAYOFFS" | "GAME" | "STAFF" | "TEAM_LOG";
 
 export type HostCommand =
   /** H5: the league's teams for a seed, before a franchise exists (the new-franchise team picker). */
@@ -51,10 +58,15 @@ export type HostCommand =
   /** Play on to the next thing that needs the player (S1: the end of the next week). */
   | { kind: "ADVANCE" }
   | { kind: "VIEW"; window: "HUB" | "STANDINGS" | "PLAYOFFS" }
-  /** H6: a window about one team. Any team's; yours when none is named. */
-  | { kind: "VIEW"; window: "SCHEDULE" | "ROSTER" | "DEPTH_CHART"; team?: TeamId }
+  /** H6, H11, H12: a window about one team. Any team's; yours when none is named. */
+  | { kind: "VIEW"; window: "SCHEDULE" | "ROSTER" | "DEPTH_CHART" | "STAFF" | "TEAM_LOG"; team?: TeamId }
   /** H7: a week around the league. None named: the next one with a game to play, or the last one once the season is over. */
   | { kind: "VIEW"; window: "WEEK"; week?: SeasonWeek }
+  /**
+   * H9: a game of yours, play by play. None named: your last one. H12: also the last game of your next opponent. An ERROR in
+   * plain words when the host has no film of it.
+   */
+  | { kind: "VIEW"; window: "GAME"; game?: GameId }
   /** A choice the player makes: a duty handed back or taken, a depth-chart move. */
   | { kind: "SET"; choice: HostChoice }
   /** The player's answer to a play-call prompt (H3). */
@@ -62,6 +74,7 @@ export type HostCommand =
 
 export type HostChoice =
   | { kind: "DUTY"; duty: Duty; holder: DutyHolder }
+  /** H2, H13: men of your active roster, each once, first choice first. Empty gives the position back to your staff. */
   | { kind: "DEPTH_CHART"; position: Position; order: PlayerId[] };
 
 export type HostView =
@@ -71,7 +84,10 @@ export type HostView =
   | { window: "ROSTER"; view: RosterView }
   | { window: "DEPTH_CHART"; view: DepthChartView }
   | { window: "WEEK"; view: WeekView }
-  | { window: "PLAYOFFS"; view: PlayoffsView };
+  | { window: "PLAYOFFS"; view: PlayoffsView }
+  | { window: "GAME"; view: GameView }
+  | { window: "STAFF"; view: StaffView }
+  | { window: "TEAM_LOG"; view: TeamLogView };
 
 export type HostReply =
   | { kind: "OK"; hub: HubView }
@@ -194,6 +210,30 @@ export interface RosterRow {
   /** Absent when he is a free agent or the contract is not known to the host. */
   contract?: { yearsLeft: number; capHit: number };
   status: "ACTIVE" | "RESERVE" | "PRACTICE_SQUAD";
+  /** H10: on his shirt. */
+  number: number;
+  /** H10: in whole inches and whole pounds. */
+  heightIn: number;
+  weightLb: number;
+  /** H10: how he came into the league. */
+  draft: PlayerBio["draft"];
+  /** H10: he is on the injury report. */
+  injury?: InjuryNote;
+}
+
+/** H10 (ADR-109): a hurt man, as an injury report has him. */
+export interface InjuryNote {
+  /** In plain words: "hamstring". */
+  what: string;
+  since: CalendarStamp;
+  /** AWAY is his life away from football. */
+  where: InjurySetting;
+  /** He is hurt and plays. */
+  plays: boolean;
+  /** How many weeks he still misses; 0 when he plays. */
+  weeks: number;
+  /** The first week he is due back for: a playoff week as long as his team can get there. Absent when he plays, and when his season is over. */
+  back?: SeasonWeek;
 }
 
 export interface RosterView {
@@ -204,8 +244,295 @@ export interface RosterView {
 export interface DepthChartView {
   team: TeamLabel;
   positions: { position: Position; players: { player: PlayerId; name: string }[] }[];
-  /** Whether the player may change it today (his own team's, and the ROSTER duty is his, not locked). */
+  /**
+   * Whether you may set it today: your own team's, once the ROSTER duty is yours, while your season has a game left. Never in
+   * a franchise that began before men could get hurt: its squads stay as they are.
+   */
   editable: boolean;
+  /** H12: who takes the field in the next game, spot by spot, the hurt left out. */
+  lineup: LineupSpot[];
+  /** H13: your order at every position and what your coordinators make of it. There whenever `editable` is true, and only then. */
+  orders?: PositionOrder[];
+}
+
+/** H12 (ADR-109): a man by name. `position` is the one he is listed at. */
+export interface ManName {
+  player: PlayerId;
+  name: string;
+  number: number;
+  position: Position;
+}
+export interface LineupSpot {
+  unit: "OFFENSE" | "DEFENSE" | "SPECIAL_TEAMS";
+  /** The position whose men come first for it, or the kick returner's spot, which is nobody's own. */
+  spot: Position | "KR";
+  /** Absent when nobody healthy is left for it: a man is signed before the next game, if there is one. */
+  man?: ManName;
+  /** He is listed at another job and fills in. Never the returner; and a nose tackle, say, does not fill in at tackle. */
+  fillsIn: boolean;
+  /** H13: an order of yours has him here. */
+  yours?: true;
+  /** H13: he starts for this man, who is ahead of him here and plays another position because you have him there. */
+  standsInFor?: { man: ManName; at: Position };
+}
+
+/** H13 (ADR-110): who is in line at a position of yours. */
+export interface PositionOrder {
+  position: Position;
+  /** You have set it, and it stays so until you give it back (`SET` with an empty order). Else your staff set it after each game. */
+  yours: boolean;
+  /** Whose words these are. Absent while nobody holds that job: then they are nobody's, and a screen leaves them out. */
+  coach?: { role: StaffRole; name: string };
+  /** Everybody in line, first to last, the hurt in the place they come back to. */
+  men: ManInLine[];
+  /** Everybody else on the active roster, the best here first. */
+  others: ManInLine[];
+}
+export interface ManInLine {
+  player: PlayerId;
+  says: CoachWord;
+}
+/** H13: what your coordinator makes of a man at a position. He can be wrong about him. */
+export interface CoachWord {
+  /** Where he would have him among the men in line, or among all of them when nobody is in line: 1 is his first choice. */
+  place: number;
+  /** How he sees him against the man he has one place ahead: about even, or well behind. Absent for what lies between, and for the first. */
+  gap?: "EVEN" | "WELL_BEHIND";
+  /** How he has looked in practice lately, against what he makes of him. Absent for what lies between, and while he is out. */
+  practice?: "BETTER" | "WORSE";
+  /** How his last games went. Absent for what lies between, and while he is out. */
+  games?: "GOOD" | "POOR";
+}
+
+/** H11 (ADR-109): a team's coaches: the head coach, the offense, the defense, special teams. */
+export interface StaffView {
+  team: TeamLabel;
+  coaches: CoachRow[];
+}
+export interface CoachRow {
+  /** Absent for you. */
+  staff?: StaffId;
+  role: StaffRole;
+  name: string;
+  /** This one is you. */
+  you: boolean;
+  age?: number;
+  /** What he likes to run, in plain words: "Tampa 2". */
+  scheme?: string;
+  /** His first season in the job he has now. */
+  since: number;
+  /** The last season he is signed for. */
+  through?: number;
+  /** Every job he has held, the present one first. Empty for you. */
+  jobs: CoachJob[];
+}
+export interface CoachJob {
+  level: CoachingLevel;
+  role: StaffRole;
+  employer: string;
+  from: number;
+  /** Absent while he holds it. */
+  to?: number;
+  /** His teams' regular seasons over it. */
+  record: WinLossTie;
+  /** Seasons that reached the playoffs, and that won it all. */
+  playoffs: number;
+  championships: number;
+}
+
+/** H12: a team's season as everybody was told it, week by week, oldest first. Its men are named as they are today. */
+export interface TeamLogView {
+  team: TeamLabel;
+  /** Whether men get hurt in this franchise: one that began before the league had injuries goes on without them. */
+  injuries: boolean;
+  /**
+   * A week's games are on its last day, and what happens after them belongs to it until the next week's are played. The last
+   * one is the week just played, whether or not there is news of it.
+   */
+  weeks: { at: CalendarStamp; notes: TeamNote[] }[];
+}
+export type TeamNote =
+  /** `weeks`: as he was told that day; 0 when he plays. */
+  | { kind: "HURT"; man: ManName; what: string; where: InjurySetting; plays: boolean; weeks: number }
+  /** After missing time. */
+  | { kind: "BACK"; man: ManName; what: string }
+  /**
+   * The lineup changed. `you`: by your own decision, not your staff's. H13: `untold`: it comes of what you have decided, and
+   * nobody has been told yet: that happens when the next week begins. (`you` is false then at a position you have given back.)
+   */
+  | { kind: "LINEUP"; position: Position; up?: ManName; down?: ManName; why: DepthChartSituation; you: boolean; untold?: true }
+  | { kind: "OPEN_SPOT"; position: Position; men: ManName[] }
+  | { kind: "SPOT_WON"; position: Position; man: ManName; you: boolean; untold?: true }
+  | { kind: "SIGNED"; man: ManName };
+
+// --- H9: a game, play by play -----------------------------------------------------------------
+
+export interface GameScore {
+  away: number;
+  home: number;
+}
+
+/**
+ * H9 (ADR-108): a played game as the stands saw it, with both teams' calls. What the screens are told of a game is
+ * what these types list, never the event stream itself: no dice, no targets, no ratings, no number for how open a
+ * man is (ADR-098 §4).
+ */
+export interface GameView {
+  game: LeagueGame;
+  /** Your team, if it is one of the two. */
+  yours?: TeamId;
+  /** Both squads that day. */
+  men: GameMan[];
+  /** Every play in order, kicks among them. */
+  plays: GamePlay[];
+  drives: GameDrive[];
+  /** The points of each period, in order. */
+  periods: (GameScore & { period: number })[];
+  /** The box score: the men with something on their line. */
+  lines: PlayerGameLine[];
+}
+
+/** H9: a man as he looks from the stands. */
+export interface GameMan {
+  player: PlayerId;
+  team: TeamId;
+  name: string;
+  position: Position;
+  /** On his shirt (`PlayerBio.number`). The host hands one to a man who has none. */
+  number: number;
+  heightIn: number;
+  weightLb: number;
+  /** 1 to 10, as `Appearance.skinTone`. The host hands it out until the league draws its men. */
+  skinTone: number;
+}
+
+/** H9: one play. */
+export interface GamePlay {
+  kind: "RUN" | "PASS" | "KICKOFF" | "PUNT" | "FIELD_GOAL" | "EXTRA_POINT";
+  /** Its number, as `CallPrompt.play` counts: plays from scrimmage, from 1. A kick has none. */
+  play?: number;
+  /** Its drive (`GameDrive.drive`). A kickoff and an extra point belong to none. */
+  drive?: number;
+  /** As the ball is snapped or kicked off. */
+  start: {
+    period: number;
+    clockSeconds: number;
+    /** The team with the ball; on a kick, the kicking team. */
+    ball: TeamId;
+    /** Yards from the ball to the goal line that team is driving at. */
+    yardsToGo: number;
+    /** On plays from scrimmage, punts and field goals. */
+    down?: number;
+    distance?: number;
+    score: GameScore;
+  };
+  /** Both calls, in plain football words. A screen shows the other side's once the play is over. A kick has none. */
+  calls?: {
+    offense: { call: string; formation: string };
+    defense: { call: string; front: string; personnel: string; tags: string[] };
+  };
+  /** Where all 22 stand at the snap (ADR-090). A kick has none: the league names only the kicker and the returner. */
+  snap?: SnapPicture;
+  /** What each man of the 22 was sent to do. A man the calls give nothing to has none; a quarterback who keeps the ball has two. */
+  jobs: PlayJob[];
+  /** On your own offense: whom the quarterback looks to, in order. The other side's order is never sent. */
+  reads?: PlayerId[];
+  /** What happened, in order. */
+  beats: PlayBeat[];
+  end: {
+    by: "TACKLE" | "SACK" | "INCOMPLETE" | "INTERCEPTION" | "TOUCHDOWN" | "SAFETY" | "GOOD" | "NO_GOOD" | "TOUCHBACK" | "DOWNED";
+    /** The yards gained on the field, never past a goal line, as the drive counts them. A kick has none. */
+    yards?: number;
+    /** Where the ball is then, in yards to the same goal line as `start.yardsToGo`. Absent after points and after any extra point. */
+    yardsToGo?: number;
+    clockSeconds: number;
+    score: GameScore;
+    points?: { team: TeamId; how: ScoreKind; points: number };
+    /** The other side has the ball for it, with no kick in between. */
+    lost?: Extract<PossessionCause, "INTERCEPTION" | "DOWNS">;
+  };
+}
+
+/** H9: what a man was sent to do, as film shows it afterwards. */
+export type PlayJob = { player: PlayerId } & (
+  /** He takes the snap. */
+  | { kind: "QUARTERBACK" }
+  /** `yards` past the line, and the part of the field he breaks into. */
+  | { kind: "ROUTE"; route: string; yards: number; to?: FieldZone }
+  /** Pass protection. Without a `man` he looks for work. */
+  | { kind: "PROTECT"; man?: PlayerId }
+  /** A block at the line on a run, alone or together with a teammate. */
+  | { kind: "BLOCK"; man: PlayerId; side: RunSide; gap: RunGap; pulls: boolean; with?: PlayerId }
+  /** A block out in space on a run. */
+  | { kind: "LEAD_BLOCK"; man: PlayerId; how: BlockType }
+  /** The run is drawn up for him, through this gap. */
+  | { kind: "CARRY"; side: RunSide; gap: RunGap }
+  /** After the quarterback, or into his gap on a run. `behind`: he loops around this teammate. */
+  | { kind: "RUSH"; from: RushAlignment; side?: RunSide; gap?: RunGap; behind?: PlayerId }
+  | { kind: "MAN"; man: PlayerId; technique: CoverageTechnique; fit?: RunFit }
+  /** `lanes` and `depths`: how many zones he covers on either side of `zone`. */
+  | { kind: "ZONE"; zone: FieldZone; lanes: number; depths: number; fit?: RunFit }
+);
+
+/** H9: how open a receiver is, in the match engine's own five words (match-engine.md §8.4). */
+export type WindowWord = "NO_WINDOW" | "COVERED" | "TIGHT_WINDOW" | "OPEN" | "WIDE_OPEN";
+
+/** H9: what became of the man who was blocked: from flat on his back to in the backfield, or never reached. */
+export type BlockWord = "PANCAKED" | "DRIVEN_BACK" | "SEALED" | "STANDOFF" | "SHED" | "IN_THE_BACKFIELD" | "NOT_REACHED";
+
+/**
+ * H9: one thing that happened on a play. `at`: seconds after the snap, up to the throw, the sack or the moment a
+ * runner has the ball; what comes after has no time of its own, only its order. `yards`: past the line of scrimmage,
+ * on every beat but KICK and RETURN.
+ */
+export type PlayBeat = { at?: number } & (
+  /** The quarterback turns to a receiver. On your own offense only, as `GamePlay.reads`. */
+  | { kind: "LOOK"; receiver: PlayerId }
+  /** A receiver is this open from now on. */
+  | { kind: "WINDOW"; receiver: PlayerId; window: WindowWord }
+  | { kind: "JAMMED"; receiver: PlayerId; by: PlayerId }
+  | { kind: "POCKET"; now: PocketStatus }
+  /** A rusher nobody blocks any more: how he got loose and past whom, and the second he will be at the quarterback if nothing changes (how close he is). */
+  | { kind: "RUSHER"; rusher: PlayerId; past?: PlayerId; how: "BEAT_HIS_MAN" | "BEAT_THE_PICKUP" | "LOOPED_AROUND" | "UNBLOCKED"; now: "FREE" | "SLOWED" | "SHAKEN_OFF" | "THERE"; due: number }
+  | { kind: "PASSER"; does: "STEPS_UP" | "SLIDES" | "SIDESTEPS" | "GIVES_GROUND" | "BREAKS_OUT" | "HEMMED_IN"; side?: RunSide }
+  /** A rusher gets his hands on the quarterback and does not bring him down: as the ball goes, or shaken off. */
+  | { kind: "HIT"; by: PlayerId; when: "THROWING" | "SHAKEN_OFF" }
+  | { kind: "SACK"; by?: PlayerId; yards: number }
+  | { kind: "THROW"; to: PlayerId; touch: ThrowType; aim: "ON_THE_MONEY" | "CATCHABLE" | "OFF" }
+  | { kind: "THROWN_AWAY"; why: ThrowawayCause }
+  /** On a touchdown `yards` may lie in the end zone. */
+  | { kind: "CATCH"; by: PlayerId; yards: number; contested: boolean }
+  | { kind: "DROP"; by: PlayerId }
+  | { kind: "OUT_OF_REACH" }
+  | { kind: "BROKEN_UP"; by: PlayerId }
+  | { kind: "TIPPED"; by: PlayerId }
+  | { kind: "PICKED_OFF"; by: PlayerId }
+  /** He has the ball and runs: a back through the gap he takes, or a quarterback who tucks it. */
+  | { kind: "CARRY"; by: PlayerId; side?: RunSide; gap?: RunGap }
+  | { kind: "BLOCK"; by: PlayerId; on: PlayerId; went: BlockWord }
+  /** A defender who had a shot at him and never got there. */
+  | { kind: "OUTRUN"; by: PlayerId; yards: number }
+  | { kind: "MISSED_TACKLE"; by: PlayerId; yards: number }
+  /** Nobody left in front of him. */
+  | { kind: "BREAKAWAY"; yards: number }
+  /** The tackler got hold of him at `hit`, and he was down at `yards`. Without `by` the league does not say who it was. */
+  | { kind: "TACKLE"; by?: PlayerId; hit: number; yards: number }
+  /** `yards`: how far the ball went; on a field goal or an extra point the length of the try, made or not. Absent on a kickoff into the end zone. */
+  | { kind: "KICK"; by: PlayerId; yards?: number }
+  | { kind: "RETURN"; by: PlayerId; yards: number }
+);
+
+/** H9: one team's turn with the ball. */
+export interface GameDrive {
+  /** From 1. */
+  drive: number;
+  team: TeamId;
+  start: { period: number; clockSeconds: number; yardsToGo: number; after: PossessionCause };
+  result: DriveResult;
+  plays: number;
+  yards: number;
+  seconds: number;
+  points: number;
 }
 
 // --- H3: calling plays -----------------------------------------------------------------------
@@ -232,6 +559,8 @@ export interface CallOption {
   id: string;
   /** Plain football words: "Shotgun, 11 personnel, Mesh". */
   label: string;
+  /** H9: the heading it stands under when there are dozens: "Run", "Play action". */
+  group?: string;
 }
 
 export interface CallPrompt {
@@ -243,6 +572,8 @@ export interface CallPrompt {
   /** The coordinator's call for the same question (ADR-098 §6.2), one click to take. */
   coordinatorCall: CallOption;
   options: CallOption[];
+  /** H9: the plays since the last prompt, or since the opening kickoff. While the game waits for a call, the host answers no VIEW. */
+  played?: GamePlay[];
 }
 
 export interface CallAnswer {

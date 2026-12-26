@@ -1,154 +1,299 @@
 /**
- * The building on plain paper, for when there are no pictures (ADR-106 D5): your desk (the hub) and its
- * windows (Spec #8 §2, proposal doc). The Advance button is
- * the one bold thing on the screen (style guide §5). Windows ask the host for their view each time
- * they open, so they always show the league as it stands.
+ * The Building, your team's practice facility (ADR-109): the great hall, the five rooms that open off it, the doors that
+ * stay shut, and the grounds seen from above. The drawing is BuildingStage's and what a room says is the room's own
+ * (rooms/); here are the names in the picture, the walking, and the sheets of paper. Without its pictures (`stage` null)
+ * the same rooms are a list on a sheet.
  */
-import { useRef, useState } from "react";
-import type { HostCommand, HostReply, HostWindow, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
-import { downloadSave } from "./saves.js";
-import { weekAhead } from "../scenes/notes.js";
-import { Playoffs } from "./leagueWindows.js";
-import { ScoresPage } from "./ScoresPage.js";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import type { HostChoice, HubView, TeamLabel } from "@ff/contracts";
+import { DOORS, NAMES, type Door, type Inside, type Where } from "../scenes/building.js";
+import type { BuildingStage } from "../scenes/BuildingStage.js";
+import { DOORS as YARD_DOORS, NAMES as YARD_NAMES } from "../scenes/grounds.js";
+import { Labels } from "../scenes/labels.js";
+import { pause, type Place, type Views } from "./place.js";
+import { ROOM_IDS, ROOMS } from "./rooms/index.js";
+import type { Look, RoomNews } from "./rooms/room.js";
+import { Sheet, type Frame } from "./Sheet.js";
 import { TeamFolder, TeamTitle } from "./TeamFolder.js";
-import { TeamMark } from "./TeamMark.js";
 import { useView, type Send } from "./useView.js";
-import { DepthChart, Duties, Roster, Schedule, Standings, nextGameTitle, noGameWord } from "./windows.js";
-import { opponentWord, recordWord, resultWord, whenWord } from "./words.js";
+import { WallPresses } from "./WallPresses.js";
+import { Walls } from "./Walls.js";
+import { noGameLeft } from "./words.js";
 
-const WINDOWS: { window: HostWindow; label: string; group: string }[] = [
-  { window: "HUB", label: "Your desk", group: "This week" },
-  { window: "SCHEDULE", label: "Schedule", group: "This week" },
-  { window: "ROSTER", label: "Roster", group: "Squad" },
-  { window: "DEPTH_CHART", label: "Depth chart", group: "Squad" },
-  { window: "WEEK", label: "Scores", group: "League" },
-  { window: "STANDINGS", label: "Standings", group: "League" },
-  { window: "PLAYOFFS", label: "Playoffs", group: "League" },
-];
-/** Where a team's folder was opened from, in the words of the button back. */
-const BACK: Partial<Record<HostWindow, string>> = { WEEK: "the scores", STANDINGS: "the standings", PLAYOFFS: "the playoffs" };
+/** Where you stand when nothing is picked up. */
+type Stands = Extract<Where, "hall" | "above">;
 
-export function Building({ hub, send, error, onWeekPlayed, onSettings, onMainMenu }: {
-  hub: HubView;
-  send: (c: HostCommand) => Promise<HostReply>;
-  error: string | null;
-  onWeekPlayed: (hub: HubView) => void;
-  onSettings: () => void;
-  onMainMenu: () => void;
-}) {
-  const [win, setWin] = useState<HostWindow>("HUB");
-  const [team, setTeam] = useState<TeamLabel | null>(null);
-  const [week, setWeek] = useState<SeasonWeek>();
-  const [playing, setPlaying] = useState(false);
-  // The team's name the folder was opened from. Its page stays behind the folder, so it can take the keyboard back.
-  const from = useRef<HTMLElement | null>(null);
+const PLACES: Readonly<Record<Stands, { doors: readonly Door[]; names: Readonly<Record<string, string>>; back: string }>> = {
+  hall: { doors: DOORS, names: NAMES, back: "Back to the hall" },
+  above: { doors: YARD_DOORS, names: YARD_NAMES, back: "Back to the grounds" },
+};
+const nameOf = (id: string): string => NAMES[id] ?? YARD_NAMES[id] ?? "";
+const isRoom = (id: string): id is Inside => Object.hasOwn(ROOMS, id);
+/** "the Film Room", for the middle of a sentence. */
+const within = (name: string): string => name.replace(/^The /, "the ");
 
-  function openTeam(t: TeamLabel) {
-    from.current = document.activeElement as HTMLElement | null;
-    setTeam(t);
-  }
-  function leaveTeam() {
-    setTeam(null);
-    // After the page is shown again.
-    requestAnimationFrame(() => { if (from.current?.isConnected) from.current.focus(); });
-  }
-  function open(window: HostWindow) {
-    setTeam(null);
-    setWin(window);
-  }
+const WAITS: Readonly<Record<string, string>> = {
+  draft: "The draft board, the scouts and your picks. It opens with the offseason, in a later build.",
+  gm: "Contracts, trades and the salary cap. The door opens when those are in the game, in a later build.",
+  owner: "What the owner thinks of your season, and of you. It opens in a later build.",
+  weight: "Who is getting stronger, and who has to. It opens with practice plans, in a later build.",
+  indoor: "What the team works on during the week. Practice plans come in a later build.",
+  practice: "What the team works on during the week. Practice plans come in a later build.",
+  dining: "Where the team sits together, and where you hear how it feels. It opens in a later build.",
+  equipment: "Helmets, jerseys and pads. It opens in a later build.",
+  buses: "They leave for every away game. There is nothing to do here yet.",
+  gate: "Fans and reporters wait here. It opens with the news, in a later build.",
+  city: "The city around your team is the next place to open.",
+};
 
-  async function advance() {
-    setPlaying(true);
-    const r = await send({ kind: "ADVANCE" });
-    setPlaying(false);
-    if (r.kind === "OK") {
-      setWeek(undefined);   // the scores open at the week just played
-      onWeekPlayed(r.hub);
-    }
-  }
+/** What is said at a door that stays shut; at the Stadium, while there is no game of yours to see. */
+export function shutWords(id: string, hub: HubView): string {
+  if (id !== "stadium") return WAITS[id] ?? "";
+  return noGameLeft(hub) ? "Your season's games are over." : "Your games are played here. Press Advance to play the next one.";
+}
 
-  async function saveToFile() {
-    const r = await send({ kind: "SAVE" });
-    if (r.kind === "SAVED") downloadSave(r.saveText, `${hub.you.team.name} ${whenWord(hub.calendar)}.json`.replace(/[^\w .-]+/g, ""));
-  }
+/** What stands under a door's name. */
+export function doorSays(door: Door, news: RoomNews, film: boolean): string {
+  if (isRoom(door.id)) return ROOMS[door.id].says(news);
+  if (door.into === "hall") return "Back inside";
+  if (door.id === "stadium") return film ? "Watch your last game" : "Your games are played here";
+  return "Not open yet";
+}
+/** Drawn fainter. */
+export const isShut = (door: Door): boolean => door.into === undefined && door.id !== "stadium";
 
-  const ahead = weekAhead(hub).what;
+export interface BuildingProps extends RoomNews {
+  stage: BuildingStage | null;
+  /** A room or a shut door, by its name. */
+  open: string | null;
+  onOpen: (id: string | null) => void;
+  above: boolean;
+  onAbove: (above: boolean) => void;
+  send: Send;
+  still: boolean;
+  playing: boolean;
+  films: ReadonlySet<string>;
+  onWatch: (film: string) => void;
+  /** Sends one of your choices; true when the host took it. */
+  onSet?: (choice: HostChoice) => Promise<boolean>;
+  /** To your last game; absent while there is none to see. */
+  onStadium: (() => void) | undefined;
+  onOffice: () => void;
+}
+
+export const Building = forwardRef<Place, BuildingProps>(function Building(props, ref) {
+  const { stage, still } = props;
+  useImperativeHandle(ref, () => ({
+    kickoff: () => pause(still || stage === null ? 0 : 1400),
+    whistle: () => Promise.resolve(),
+    home: () => {},
+  }), [stage, still]);
+  return stage === null ? <OnPaper {...props} /> : <InPictures {...props} stage={stage} />;
+});
+
+const NOTHING: Look = {};
+/** What is looked at on the open paper; nothing again once it is put down. */
+function useLooked(open: string | null): [Look, (look: Look) => void] {
+  const [look, setLook] = useState<Look>(NOTHING);
+  if (open === null && look !== NOTHING) setLook(NOTHING);
+  return [look, setLook];
+}
+
+/** The walk back waiting for each stage, after its screen was left. */
+const goingBack = new WeakMap<BuildingStage, ReturnType<typeof setTimeout>>();
+
+/** Once another place has faded in over this one, stand where you stood: nobody sees it, and it is so on your return. */
+function useStepBack(stage: BuildingStage, where: Stands): void {
+  const to = useRef(where);
+  to.current = where;
+  useEffect(() => {
+    clearTimeout(goingBack.get(stage));
+    return () => void goingBack.set(stage, setTimeout(() => void stage.go(to.current), 1000));
+  }, [stage]);
+}
+
+/**
+ * Walks to where you stand whenever nothing is picked up, and says where the names may go: only once the picture shows
+ * that place, and nowhere while something is open.
+ */
+function useStanding(stage: BuildingStage, open: string | null, where: Stands, onAbove: (above: boolean) => void): Stands | null {
+  const [placed, setPlaced] = useState<Stands | null>(null);
+  useEffect(() => {
+    if (open !== null) { setPlaced(null); return; }
+    let live = true;
+    if (stage.where !== where) setPlaced(null);
+    void stage.go(where).then((there) => {
+      if (!live) return;
+      if (there) setPlaced(where);
+      // The way there can't be shown: stay where the picture is.
+      else if (stage.where === "hall" || stage.where === "above") onAbove(stage.where === "above");
+    });
+    return () => { live = false; };
+  }, [stage, open, where, onAbove]);
+  return open === null && placed === where ? placed : null;
+}
+
+function InPictures({ stage, hub, views, open, onOpen, above, onAbove, send, still, playing, films, onWatch, onSet, onStadium }: BuildingProps & { stage: BuildingStage }) {
+  const where: Stands = above ? "above" : "hall";
+  const [look, onLook] = useLooked(open);
+  useStepBack(stage, where);
+  const placed = useStanding(stage, open, where, onAbove);
+  const names = useRef<HTMLDivElement>(null);
+  const { back } = PLACES[where];
+  const close = (): void => onOpen(null);
+
+  const pick = (door: Door): void => {
+    stage.point(null);
+    if (door.into === "hall") {
+      onAbove(false);
+      names.current?.closest(".desk-room")?.querySelector<HTMLElement>(".from-above")?.focus();
+    } else if (door.id === "stadium" && onStadium !== undefined) onStadium();
+    else onOpen(door.id);
+  };
+  const room = open !== null && isRoom(open) ? open : null;
+  // The room the camera has walked into: what lies on its wall can be laid there.
+  const [stood, setStood] = useState<Inside | null>(null);
+  if (room === null && stood !== null) setStood(null);
   return (
-    <div className="building">
-      <header className="desk-bar">
-        <div>
-          <div className="team-name team"><TeamMark team={hub.you.team} size={40} />{hub.you.team.name}</div>
-          <div className="meta">{recordWord(hub.record)} · {whenWord(hub.calendar)} · Coach {hub.you.coachName}</div>
-        </div>
-        <button className="advance" disabled={playing || hub.seasonOver} onClick={() => void advance()}>
-          {hub.seasonOver ? "Season over" : playing ? "Playing the week…" : "Advance"}
-          {!playing && ahead !== "" && <span className="sub">{ahead}</span>}
+    <>
+      <Walls stage={stage} hub={hub} views={views} look={look} still={still} />
+      <Doors box={names} stage={stage} where={where} placed={placed !== null} news={{ hub, views }} film={onStadium !== undefined} onPick={pick} />
+      <div className="step-out" hidden={open === null || playing} onClick={close} />
+      {room !== null && stood === room && !playing && <WallPresses id={room} stage={stage} hub={hub} views={views} onLook={onLook} />}
+      {room !== null && (
+        <Sheet key={room} title={ROOMS[room].name} sub={ROOMS[room].sub({ hub, views })} back={back} onClose={close}
+          go={(to) => {
+            if (to === null) return undefined;
+            const walk = stage.go(room, to);
+            void walk.then((there) => { if (there) setStood(room); });
+            return walk;
+          }}>
+          <RoomPage id={room} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} {...(onSet === undefined ? {} : { onSet })} />
+        </Sheet>
+      )}
+      {open !== null && room === null && (
+        <Sheet key={open} title={nameOf(open)} back={back} onClose={close} go={(to: Frame | null) => { if (to !== null) stage.goTo(open, to); }}>
+          <p>{shutWords(open, hub)}</p>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** The names in the picture. Their buttons are there at once, for the keyboard; they show once they are on their things. */
+function Doors({ box, stage, where, placed, news, film, onPick }: {
+  box: React.RefObject<HTMLDivElement>;
+  stage: BuildingStage;
+  where: Stands;
+  placed: boolean;
+  news: RoomNews;
+  /** There is a game of yours to see. */
+  film: boolean;
+  onPick: (door: Door) => void;
+}) {
+  const { doors, names } = PLACES[where];
+  useLayoutEffect(() => {
+    if (!placed) return;
+    const labels = new Labels(stage.scene, () => Array.from(document.querySelectorAll("[data-keep-clear]")), { waits: true });
+    const buttons = Array.from(box.current!.children) as HTMLElement[];
+    labels.set(doors.map((d, i) => ({ el: buttons[i]!, at: d.at, left: d.left ?? false })));
+    return () => labels.free();
+  }, [stage, box, doors, placed]);
+  const point = (id: string | null): void => { if (where === "above") stage.point(id); };
+  return (
+    <div ref={box} key={where} className={`spots doors ${placed ? "" : "unplaced"}`} data-drags-room>
+      {doors.map((d) => (
+        <button key={d.id} data-spot={d.id} className={`spot ${isShut(d) ? "shut" : ""}`} onClick={() => onPick(d)}
+          onPointerEnter={() => point(d.id)} onPointerLeave={() => point(null)} onBlur={() => point(null)}
+          onFocus={(e) => {
+            point(d.id);
+            if (placed && e.currentTarget.classList.contains("off")) stage.scene.face(d.at);
+          }}>
+          <i /><span><b>{names[d.id]}</b><em>{doorSays(d, news, film)}</em></span>
         </button>
-      </header>
-      <div className="desk">
-        <nav className="rail" aria-label="Windows">
-          {["This week", "Squad", "League"].map((g) => (
-            <div key={g}>
-              <h2>{g}</h2>
-              {WINDOWS.filter((w) => w.group === g).map((w) => (
-                <button key={w.window} aria-current={win === w.window ? "page" : undefined} onClick={() => open(w.window)}>{w.label}</button>
-              ))}
-            </div>
-          ))}
-          <div className="rail-foot">
-            <button className="quiet" onClick={() => void saveToFile()}>Save to a file</button>
-            <button className="quiet" onClick={onSettings}>Settings</button>
-            <button className="quiet" onClick={onMainMenu}>Main menu</button>
-          </div>
-        </nav>
-        <section className={`window ${BACK[win] === undefined ? "" : "league"}`} aria-live="polite">
-          {error !== null && <p className="error" role="alert">{error}</p>}
-          {team !== null && <Folder key={String(team.team)} team={team} back={`Back to ${BACK[win]}`} hub={hub} send={send} onBack={leaveTeam} />}
-          <div hidden={team !== null}>
-            {win === "HUB" && <Desk hub={hub} />}
-            {win === "SCHEDULE" && <ScheduleWindow hub={hub} send={send} />}
-            {win === "ROSTER" && <RosterWindow hub={hub} send={send} />}
-            {win === "DEPTH_CHART" && <DepthWindow hub={hub} send={send} />}
-            {win === "WEEK" && <ScoresWindow hub={hub} send={send} week={week} onWeek={setWeek} onTeam={openTeam} />}
-            {win === "STANDINGS" && <StandingsWindow hub={hub} send={send} onTeam={openTeam} />}
-            {win === "PLAYOFFS" && <PlayoffsWindow hub={hub} send={send} onTeam={openTeam} />}
-          </div>
-        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Without the pictures: the rooms as a list, and each room's paper. */
+function OnPaper({ hub, views, open, onOpen, send, films, onWatch, onSet, onOffice }: BuildingProps) {
+  const [look, onLook] = useLooked(open);
+  const room = open !== null && isRoom(open) ? open : null;
+  if (room !== null) {
+    return (
+      <Sheet key={room} title={ROOMS[room].name} sub={ROOMS[room].sub({ hub, views })} back="Back to the Building" go={() => {}} onClose={() => onOpen(null)}>
+        <RoomPage id={room} hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} {...(onSet === undefined ? {} : { onSet })} />
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet key="list" title="The Building" back="Back to the office" go={() => {}} onClose={onOffice}>
+      <RoomList news={{ hub, views }} onPick={onOpen} />
+    </Sheet>
+  );
+}
+
+export function RoomList({ news, onPick }: { news: RoomNews; onPick: (id: Inside) => void }) {
+  return (
+    <ul className="room-list">
+      {ROOM_IDS.map((id) => {
+        const says = ROOMS[id].says(news);
+        return (
+          <li key={id}>
+            <button type="button" data-spot={id} onClick={() => onPick(id)}>
+              <b>{ROOMS[id].name}</b>{says !== "" && <span>{says}</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * A room's paper. A team's name on it opens that team's folder in its place; the paper stays behind the folder, so it is
+ * as it was on the way back.
+ */
+export function RoomPage({ id, hub, views, send, look, onLook, films, onWatch, onSet }: RoomNews & {
+  id: Inside;
+  send: Send;
+  look: Look;
+  onLook: (look: Look) => void;
+  films: ReadonlySet<string>;
+  onWatch: (film: string) => void;
+  onSet?: (choice: HostChoice) => Promise<boolean>;
+}) {
+  const { Paper, name } = ROOMS[id];
+  const [team, setTeam] = useState<TeamLabel | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  /** The team's name the folder was opened from, and how far down the sheet was then. */
+  const from = useRef<{ link: HTMLElement | null; top: number }>({ link: null, top: 0 });
+  const openTeam = (t: TeamLabel): void => {
+    from.current = { link: document.activeElement as HTMLElement | null, top: page.current?.closest(".paper")?.scrollTop ?? 0 };
+    setTeam(t);
+  };
+  const leaveTeam = (): void => {
+    setTeam(null);
+    // After the paper is shown again.
+    requestAnimationFrame(() => {
+      const sheet = page.current?.closest(".paper");
+      if (sheet) sheet.scrollTop = from.current.top;
+      if (from.current.link?.isConnected) from.current.link.focus({ preventScroll: true });
+    });
+  };
+  return (
+    <div ref={page}>
+      {team !== null && <Folder key={String(team.team)} team={team} back={`Back to ${within(name)}`} hub={hub} send={send} onBack={leaveTeam} />}
+      <div hidden={team !== null}>
+        <Paper hub={hub} views={views} send={send} look={look} onLook={onLook} films={films} onWatch={onWatch} onTeam={openTeam} {...(onSet === undefined ? {} : { onSet })} />
       </div>
     </div>
   );
 }
 
-type Asking = { hub: HubView; send: Send };
-type Linked = Asking & { onTeam: (team: TeamLabel) => void };
-
-function ScheduleWindow({ hub, send }: Asking) {
-  const view = useView(send, "SCHEDULE", hub);
-  return view === undefined ? null : <><h1>Schedule</h1><Schedule view={view} {...(hub.nextGame === undefined ? {} : { next: hub.nextGame.game })} /></>;
-}
-function RosterWindow({ hub, send }: Asking) {
-  const view = useView(send, "ROSTER", hub);
-  return view === undefined ? null : <><h1>Roster</h1><Roster view={view} /></>;
-}
-function DepthWindow({ hub, send }: Asking) {
-  const view = useView(send, "DEPTH_CHART", hub);
-  return view === undefined ? null : <><h1>Depth chart</h1><DepthChart view={view} /></>;
-}
-function ScoresWindow({ hub, send, week, onWeek, onTeam }: Linked & { week: SeasonWeek | undefined; onWeek: (week: SeasonWeek) => void }) {
-  const standings = useView(send, "STANDINGS", hub);
-  return <><h1>Scores</h1><ScoresPage send={send} hub={hub} week={week} onWeek={onWeek} standings={standings} onTeam={onTeam} /></>;
-}
-function StandingsWindow({ hub, send, onTeam }: Linked) {
-  const view = useView(send, "STANDINGS", hub);
-  return view === undefined ? null : <><h1>Standings</h1><Standings view={view} mine={hub.you.team.team} onTeam={onTeam} /></>;
-}
-function PlayoffsWindow({ hub, send, onTeam }: Linked) {
-  const view = useView(send, "PLAYOFFS", hub);
-  return view === undefined ? null : <><h1>Playoffs</h1><Playoffs view={view} mine={hub.you.team.team} onTeam={onTeam} /></>;
-}
-
-/** A team's folder in the window, with the way back over it. */
-function Folder({ team, back, hub, send, onBack }: Asking & { team: TeamLabel; back: string; onBack: () => void }) {
+/** A team's folder where something else was, with the way back over it. */
+export function Folder({ team, back, hub, send, onBack }: { team: TeamLabel; back: string; hub: HubView; send: Send; onBack: () => void }) {
   const standings = useView(send, "STANDINGS", hub);
   return (
     <>
@@ -159,25 +304,11 @@ function Folder({ team, back, hub, send, onBack }: Asking & { team: TeamLabel; b
   );
 }
 
-function Desk({ hub }: { hub: HubView }) {
-  return (
-    <>
-      <h1>Your desk</h1>
-      <div className="cards">
-        <div className="pad">
-          <h2>Next game</h2>
-          {hub.nextGame
-            ? <><p className="big team"><TeamMark team={hub.nextGame.opponent} size={40} />{opponentWord(hub.nextGame)}</p><p className="meta">{nextGameTitle(hub)}</p></>
-            : <p className="meta">{noGameWord(hub)}</p>}
-        </div>
-        <div className="pad">
-          <h2>Last game</h2>
-          {hub.lastGame
-            ? <><p className="big team"><TeamMark team={hub.lastGame.opponent} size={40} />{resultWord(hub.lastGame)}</p><p className="meta">{opponentWord(hub.lastGame)}</p></>
-            : <p className="meta">The season hasn't started. Press Advance to play week 1.</p>}
-        </div>
-      </div>
-      <div className="pad"><h2>Who does what</h2><Duties hub={hub} /></div>
-    </>
-  );
+/** What the rooms are about, asked for on the spot: for a screen that does not keep the news itself. */
+export function useRoomViews(send: Send, hub: HubView): Views {
+  const got = {
+    SCHEDULE: useView(send, "SCHEDULE", hub), STANDINGS: useView(send, "STANDINGS", hub), ROSTER: useView(send, "ROSTER", hub),
+    DEPTH_CHART: useView(send, "DEPTH_CHART", hub), STAFF: useView(send, "STAFF", hub), TEAM_LOG: useView(send, "TEAM_LOG", hub),
+  };
+  return Object.fromEntries(Object.entries(got).filter(([, view]) => view !== undefined));
 }

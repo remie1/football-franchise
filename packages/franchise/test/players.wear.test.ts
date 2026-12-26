@@ -162,7 +162,7 @@ describe("the counter in the players' steps (§12.3.6)", () => {
   const after = (config: Parameters<typeof playerSteps>[0], memory?: PlayerMemory) => {
     const people = { ...startingPeople(), ...(memory ? { playerMemory: memory } : {}) };
     const w = week(people);
-    return { memory: playerSteps(config)[0]!.run(people, w.ctx)!.people.playerMemory!, ...w };
+    return { memory: playerSteps(config).find((s) => s.id === "players:week")!.run(people, w.ctx)!.people.playerMemory!, ...w };
   };
 
   it("counts each man's contact from the week's games, by roll sets, only with aging ability", () => {

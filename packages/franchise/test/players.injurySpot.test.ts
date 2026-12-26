@@ -400,7 +400,7 @@ describe("the spot path in the players' steps (§12.1)", () => {
     });
     const switches = (config: Parameters<typeof playerSteps>[0]) => {
       const people = startingPeople();
-      return playerSteps(config)[0]!.run(people, ctx(people))!.people.playerMemory!.switches;
+      return playerSteps(config).find((s) => s.id === "players:week")!.run(people, ctx(people))!.people.playerMemory!.switches;
     };
     expect(switches({ development: true, injuries: true, injuryRisk: "spot" })).toStrictEqual({ development: true, injuries: true, injuryRisk: "spot" });
     expect(switches({ development: true, injuries: true, injuryRisk: "group" })).toStrictEqual({ development: true, injuries: true });
@@ -455,7 +455,7 @@ describe("the spot path in the players' steps (§12.1)", () => {
     });
     const relisted: LeaguePeople = { ...start, players: start.players.map((p) => (String(p.bio.id) === id ? relist(p, "QB") : p)) };
     const run = (people: LeaguePeople, injuryRisk?: InjuryRisk) => {
-      const r = playerSteps({ injuries: true, ...(injuryRisk ? { injuryRisk } : {}) })[0]!.run(people, ctx())!;
+      const r = playerSteps({ injuries: true, ...(injuryRisk ? { injuryRisk } : {}) }).find((s) => s.id === "players:week")!.run(people, ctx())!;
       return JSON.stringify(r.events.filter((e) => (e.type === "INJURY_OCCURRED" || e.type === "INJURY_HEALED") && String(e.payload.player) === id));
     };
     expect(run(relisted, "spot")).toBe(run(start, "spot"));

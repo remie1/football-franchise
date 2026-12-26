@@ -2,7 +2,7 @@
  * Your office: the hub of the game (Spec #8 §2) as a room. Each thing in it opens a window: the whiteboard
  * the next game, the page on the desk the schedule, the television the league's public pages, and so on.
  * While a week is played you look out at the field, or at the television when the game is away. The plain
- * desk (Building.tsx) shows the same windows without the pictures.
+ * desk (PlainOffice.tsx) shows the same windows without the pictures.
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode, type RefObject } from "react";
 import type { HubView, TeamLabel } from "@ff/contracts";
