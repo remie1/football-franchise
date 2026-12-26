@@ -117,7 +117,7 @@ export function weekDepthChart(team: Team, roster: WeekRoster): DepthChart {
  * deliberately not imported from it, because playbook's chains are keyed by playbook's roles
  * and coupling them would make one package's role rename break the other's snapshot builder.
  */
-const OFFENSE_CHAIN: Readonly<Record<string, readonly Position[]>> = {
+const OFFENSE_CHAIN = {
   quarterback: ["QB"],
   runningBack: ["RB", "FB"],
   tightEnd: ["TE", "FB", "WR"],
@@ -127,43 +127,133 @@ const OFFENSE_CHAIN: Readonly<Record<string, readonly Position[]>> = {
   rightGuard: ["RG", "LG", "C"],
   rightTackle: ["RT", "LT", "RG"],
   receiver: ["WR", "TE", "RB"],
-};
+} as const satisfies Readonly<Record<string, readonly Position[]>>;
 
-const DEFENSE_CHAIN: Readonly<Record<string, readonly Position[]>> = {
+const DEFENSE_CHAIN = {
   edge: ["DE", "OLB", "DT"],
   interior: ["DT", "NT", "DE"],
   linebacker: ["MLB", "ILB", "OLB"],
   corner: ["CB", "SS", "FS"],
   safety: ["FS", "SS", "CB"],
-};
+} as const satisfies Readonly<Record<string, readonly Position[]>>;
 
-const SPECIAL_CHAIN: Readonly<Record<string, readonly Position[]>> = {
+const SPECIAL_CHAIN = {
   kicker: ["K", "P"],
   punter: ["P", "K"],
   returner: ["WR", "RB", "CB"],
-};
+} as const satisfies Readonly<Record<string, readonly Position[]>>;
 
-function take(
+type Role = keyof typeof OFFENSE_CHAIN | keyof typeof DEFENSE_CHAIN | keyof typeof SPECIAL_CHAIN;
+
+interface RolePick {
+  readonly role: Role;
+  /** The role as the error names it. */
+  readonly what: string;
+  readonly chain: readonly Position[];
+  readonly count: number;
+}
+
+const pickOf = (role: Role, what: string, chain: readonly Position[], count = 1): RolePick => ({ role, what, chain, count });
+
+/** The picking order, unit by unit. A man holds one role in a unit, and may hold one in another. */
+const PICK_ORDER: readonly (readonly RolePick[])[] = [
+  [
+    pickOf("quarterback", "quarterback", OFFENSE_CHAIN.quarterback),
+    pickOf("runningBack", "running back", OFFENSE_CHAIN.runningBack),
+    pickOf("receiver", "receiver", OFFENSE_CHAIN.receiver, 3),
+    pickOf("tightEnd", "tight end", OFFENSE_CHAIN.tightEnd),
+    pickOf("leftTackle", "left tackle", OFFENSE_CHAIN.leftTackle),
+    pickOf("leftGuard", "left guard", OFFENSE_CHAIN.leftGuard),
+    pickOf("center", "center", OFFENSE_CHAIN.center),
+    pickOf("rightGuard", "right guard", OFFENSE_CHAIN.rightGuard),
+    pickOf("rightTackle", "right tackle", OFFENSE_CHAIN.rightTackle),
+  ],
+  [
+    pickOf("edge", "edge", DEFENSE_CHAIN.edge, 2),
+    pickOf("interior", "interior lineman", DEFENSE_CHAIN.interior, 2),
+    pickOf("linebacker", "linebacker", DEFENSE_CHAIN.linebacker, 2),
+    pickOf("corner", "corner", DEFENSE_CHAIN.corner, 3),
+    pickOf("safety", "safety", DEFENSE_CHAIN.safety, 2),
+  ],
+  [
+    pickOf("kicker", "kicker", SPECIAL_CHAIN.kicker),
+    pickOf("punter", "punter", SPECIAL_CHAIN.punter),
+    pickOf("returner", "returner", SPECIAL_CHAIN.returner),
+  ],
+];
+
+/**
+ * Every role's men, picked in order from the chart. `nobody` hears of each place left without a man,
+ * with how many of its unit are placed by then.
+ */
+function fill(
   chart: DepthChart,
-  used: Set<string>,
-  chain: readonly Position[],
-  what: string,
-  team: TeamId,
-): PlayerId {
-  for (const position of chain) {
-    for (const id of chart[position] ?? []) {
-      if (!used.has(String(id))) {
-        used.add(String(id));
+  nobody: (pick: RolePick, placed: number) => void,
+): Record<Role, (PlayerId | undefined)[]> {
+  const filled = {} as Record<Role, (PlayerId | undefined)[]>;
+  for (const unit of PICK_ORDER) {
+    const used = new Set<string>();
+    for (const pick of unit) {
+      filled[pick.role] = Array.from({ length: pick.count }, () => {
+        const id = pick.chain.flatMap((position) => chart[position] ?? []).find((man) => !used.has(String(man)));
+        if (id === undefined) nobody(pick, used.size);
+        else used.add(String(id));
         return id;
-      }
+      });
     }
   }
-  throw new RosterUnavailableError(
-    `${String(team)} cannot field a ${what}: tried ${chain.join(", ")}, ` +
-      `${used.size} players already placed. An availability-matched replay that cannot field ` +
-      `eleven men is a data problem, not a simulation to approximate around.`,
-    chain[0],
-  );
+  return filled;
+}
+
+/** Fit to play this week: no injury, or one he plays through. Franchise's `isAvailable`, which calibration may not import. */
+export const canPlay = (p: PlayerState): boolean => p.condition.injury === undefined || p.condition.injury.playable;
+
+/** One spot of a team's lineup, as `nextLineup` gives it. */
+export interface LineupPick {
+  readonly unit: "OFFENSE" | "DEFENSE" | "SPECIAL_TEAMS";
+  readonly spot: "LT" | "LG" | "C" | "RG" | "RT" | "TE" | "QB" | "RB" | "WR" | "DE" | "DT" | "LB" | "CB" | "S" | "K" | "P" | "KR";
+  /** Absent when nobody fit is left for it: the league signs a man before the game. */
+  readonly player?: PlayerId;
+  /** He is listed at a position that is not this spot's own, and fills in. */
+  readonly fillsIn: boolean;
+}
+
+/** The board's order, each role with its spot and the positions that are the spot's own (none: anybody's). */
+const BOARD: readonly (readonly [LineupPick["unit"], LineupPick["spot"], Role, (readonly Position[])?])[] = [
+  ["OFFENSE", "LT", "leftTackle", ["LT"]],
+  ["OFFENSE", "LG", "leftGuard", ["LG"]],
+  ["OFFENSE", "C", "center", ["C"]],
+  ["OFFENSE", "RG", "rightGuard", ["RG"]],
+  ["OFFENSE", "RT", "rightTackle", ["RT"]],
+  ["OFFENSE", "TE", "tightEnd", ["TE"]],
+  ["OFFENSE", "QB", "quarterback", ["QB"]],
+  ["OFFENSE", "RB", "runningBack", ["RB"]],
+  ["OFFENSE", "WR", "receiver", ["WR"]],
+  ["DEFENSE", "DE", "edge", ["DE", "OLB"]],
+  ["DEFENSE", "DT", "interior", ["DT", "NT"]],
+  ["DEFENSE", "LB", "linebacker", ["MLB", "ILB", "OLB"]],
+  ["DEFENSE", "CB", "corner", ["CB"]],
+  ["DEFENSE", "S", "safety", ["FS", "SS"]],
+  ["SPECIAL_TEAMS", "K", "kicker", ["K"]],
+  ["SPECIAL_TEAMS", "P", "punter", ["P"]],
+  ["SPECIAL_TEAMS", "KR", "returner"],
+];
+
+/**
+ * Who takes the field for this team in its next game, spot by spot, from the people as they are:
+ * `buildTeamSnapshot`'s picks, with a spot left empty where it would throw.
+ */
+export function nextLineup(team: Team, players: readonly PlayerState[]): LineupPick[] {
+  const byId = new Map(players.map((p) => [String(p.bio.id), p]));
+  const available = new Set(team.roster.map(String).filter((id) => { const p = byId.get(id); return p !== undefined && canPlay(p); }));
+  const roster: WeekRoster = { team: team.id, season: 0, week: 0, available, source: "SEASON_AVAILABILITY", unavailableCount: team.roster.length - available.size };
+  const filled = fill(weekDepthChart(team, roster), () => {});
+  return BOARD.flatMap(([unit, spot, role, own]) => filled[role].map((id): LineupPick => ({
+    unit,
+    spot,
+    ...(id === undefined ? {} : { player: id }),
+    fillsIn: id !== undefined && own !== undefined && !own.includes(byId.get(String(id))!.bio.position),
+  })));
 }
 
 export interface TeamSnapshotResult {
@@ -182,39 +272,42 @@ export function buildTeamSnapshot(
   }
   const chart = weekDepthChart(team, roster);
 
-  const offUsed = new Set<string>();
+  const filled = fill(chart, ({ what, chain }, placed) => {
+    throw new RosterUnavailableError(
+      `${String(team.id)} cannot field a ${what}: tried ${chain.join(", ")}, ` +
+        `${placed} players already placed. An availability-matched replay that cannot field ` +
+        `eleven men is a data problem, not a simulation to approximate around.`,
+      chain[0],
+    );
+  });
+  // `nobody` threw for any place left empty, so every one holds a man.
+  const all = (role: Role): PlayerId[] => filled[role] as PlayerId[];
+  const one = (role: Role): PlayerId => all(role)[0]!;
+
   const offense: OffensivePersonnel = {
-    quarterback: take(chart, offUsed, OFFENSE_CHAIN.quarterback ?? [], "quarterback", team.id),
-    runningBack: take(chart, offUsed, OFFENSE_CHAIN.runningBack ?? [], "running back", team.id),
-    receivers: [0, 1, 2].map(() =>
-      take(chart, offUsed, OFFENSE_CHAIN.receiver ?? [], "receiver", team.id),
-    ),
-    tightEnd: take(chart, offUsed, OFFENSE_CHAIN.tightEnd ?? [], "tight end", team.id),
-    leftTackle: take(chart, offUsed, OFFENSE_CHAIN.leftTackle ?? [], "left tackle", team.id),
-    leftGuard: take(chart, offUsed, OFFENSE_CHAIN.leftGuard ?? [], "left guard", team.id),
-    center: take(chart, offUsed, OFFENSE_CHAIN.center ?? [], "center", team.id),
-    rightGuard: take(chart, offUsed, OFFENSE_CHAIN.rightGuard ?? [], "right guard", team.id),
-    rightTackle: take(chart, offUsed, OFFENSE_CHAIN.rightTackle ?? [], "right tackle", team.id),
+    quarterback: one("quarterback"),
+    runningBack: one("runningBack"),
+    receivers: all("receiver"),
+    tightEnd: one("tightEnd"),
+    leftTackle: one("leftTackle"),
+    leftGuard: one("leftGuard"),
+    center: one("center"),
+    rightGuard: one("rightGuard"),
+    rightTackle: one("rightTackle"),
   };
 
-  const defUsed = new Set<string>();
   const defense: DefensivePersonnel = {
-    edges: [0, 1].map(() => take(chart, defUsed, DEFENSE_CHAIN.edge ?? [], "edge", team.id)),
-    interior: [0, 1].map(() =>
-      take(chart, defUsed, DEFENSE_CHAIN.interior ?? [], "interior lineman", team.id),
-    ),
-    linebackers: [0, 1].map(() =>
-      take(chart, defUsed, DEFENSE_CHAIN.linebacker ?? [], "linebacker", team.id),
-    ),
-    corners: [0, 1, 2].map(() => take(chart, defUsed, DEFENSE_CHAIN.corner ?? [], "corner", team.id)),
-    safeties: [0, 1].map(() => take(chart, defUsed, DEFENSE_CHAIN.safety ?? [], "safety", team.id)),
+    edges: all("edge"),
+    interior: all("interior"),
+    linebackers: all("linebacker"),
+    corners: all("corner"),
+    safeties: all("safety"),
   };
 
-  const stUsed = new Set<string>();
   const specialTeams: SpecialTeamsPersonnel = {
-    kicker: take(chart, stUsed, SPECIAL_CHAIN.kicker ?? [], "kicker", team.id),
-    punter: take(chart, stUsed, SPECIAL_CHAIN.punter ?? [], "punter", team.id),
-    returner: take(chart, stUsed, SPECIAL_CHAIN.returner ?? [], "returner", team.id),
+    kicker: one("kicker"),
+    punter: one("punter"),
+    returner: one("returner"),
   };
 
   const players: Record<string, PlayerState> = {};

@@ -3,10 +3,11 @@
  * signings act on: nothing when the team can play, else the position it cannot fill.
  */
 import { describe, expect, it } from "vitest";
-import type { Position } from "@ff/contracts";
+import type { PlayerState, Position } from "@ff/contracts";
 import { buildLeague } from "@ff/franchise";
 import { buildGeneratedLeague } from "../src/season/generatedLeague.js";
 import { unfilledPosition } from "../src/season/lineup.js";
+import { buildTeamSnapshot, indexLeague, nextLineup, type LineupPick } from "../src/league/snapshot.js";
 
 const league = buildLeague("lineup-test");
 const rated = buildGeneratedLeague(league, { season: 2027 });
@@ -51,5 +52,44 @@ describe("unfilledPosition", () => {
     expect(unfilledPosition(rated, team, available, players)).toBeUndefined();
     available.delete(ids("C")[1]!);
     expect(["LG", "C", "RG"]).toContain(unfilledPosition(rated, team, available, players));
+  });
+});
+
+describe("nextLineup (ADR-109)", () => {
+  const starter = team.depthChart.QB![0]!;
+  const next = team.depthChart.QB![1]!;
+  const hurt = (playable: boolean, ids: readonly string[]): PlayerState[] =>
+    rated.league.players.map((p) => (ids.includes(String(p.bio.id))
+      ? { ...p, condition: { ...p.condition, injury: { kind: "ankle", weeksRemaining: 1, playable, setting: "GAME" as const, band: "SHORT" as const, since: { season: 2027, phase: "REGULAR_SEASON" as const, week: 1, day: 7 } } } }
+      : p));
+  const at = (picks: readonly LineupPick[], spot: LineupPick["spot"]) => picks.filter((p) => p.spot === spot);
+
+  it("lists the board's spots in order", () => {
+    expect(nextLineup(team, rated.league.players).map((p) => p.spot).join(" "))
+      .toBe("LT LG C RG RT TE QB RB WR WR WR DE DE DT DT LB LB CB CB CB S S K P KR");
+  });
+
+  it("gives a hurt starter's spot to the next man, and leaves it to a man who plays hurt", () => {
+    expect(at(nextLineup(team, hurt(false, [String(starter)])), "QB")[0]!.player).toBe(next);
+    expect(at(nextLineup(team, hurt(true, [String(starter)])), "QB")[0]!.player).toBe(starter);
+  });
+
+  it("leaves a spot empty when nobody is left for it, where the snapshot still refuses", () => {
+    const qbs = team.depthChart.QB!.map(String);
+    const picks = nextLineup(team, hurt(false, qbs));
+    expect(at(picks, "QB")).toStrictEqual([{ unit: "OFFENSE", spot: "QB", fillsIn: false }]);
+    expect(picks.filter((p) => p.player === undefined)).toHaveLength(1);
+    const available = new Set(team.roster.map(String).filter((id) => !qbs.includes(id)));
+    expect(() => buildTeamSnapshot(indexLeague(rated), { team: team.id, season: 2027, week: 1, available, source: "SEASON_AVAILABILITY", unavailableCount: qbs.length }))
+      .toThrow(`${String(team.id)} cannot field a quarterback: tried QB, 0 players already placed.`);
+  });
+
+  it("says who fills in from another position, and never of the returner", () => {
+    const rgs = (team.depthChart.RG ?? []).map(String);
+    expect(at(nextLineup(team, rated.league.players), "RG")[0]!.fillsIn).toBe(false);
+    const picks = nextLineup(team, hurt(false, rgs));
+    expect(at(picks, "RG")[0]!.player).toBeDefined();
+    expect(at(picks, "RG")[0]!.fillsIn).toBe(true);
+    expect(at(picks, "KR")[0]!.fillsIn).toBe(false);
   });
 });
