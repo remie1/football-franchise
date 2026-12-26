@@ -47,6 +47,7 @@ import { GOLDEN_STRIP, gameDigest, type StripEntry } from "./golden.js";
 import { emptyM3Fold, foldM3Dropback, s4SackCreditOf, s6SackCreditOf, sackCreditsOf } from "./m3SackerMix.js";
 import { m5GameOf, type M5Game } from "./m5Mirror.js";
 import { appealOf, crossCheckMovement, emptyM6Fold, movementBandOf, ratingReader, throwawaySpecOf } from "./m6Contact.js";
+import { situationShiftOf, snapStatesOf, type SnapState } from "./situationShift.js";
 import { readsStep4Facts, rulesOnPlayStart, type OutsPart } from "./rules.js";
 import { rowPocketOf, type RowPocket } from "./rows.js";
 import type { S5CleanExpiry, S5Dropback } from "./s5Stream.js";
@@ -321,10 +322,14 @@ export const SPENT_OUTCOMES: Readonly<Record<ReturnType<typeof spentBranchS6>, r
  * own ranking of the deadline's two options at urgency 0, THROWAWAY first on a tie, and the option
  * the CHECK's band takes (`takeRank`, clamped to the two). `ratingOf` reads the quarterback as played.
  */
-export function deadlineChoiceOf(tunables: Tunables, runMargin: number, ratingOf: (name: string) => number, margin: number): { readonly band: string; readonly choice: "THROWAWAY" | "RUN"; readonly tie: boolean } {
+export function deadlineChoiceOf(tunables: Tunables, runMargin: number, ratingOf: (name: string) => number, margin: number, shiftSeconds = 0): { readonly band: string; readonly choice: "THROWAWAY" | "RUN"; readonly tie: boolean } {
   const a = tunables.pocketMovement.appeal;
   // Under the judgment (ADR-089 M.17 R46) THROWAWAY reads its own appeal; RUN stays today's throwaway base plus the margin.
-  const throwaway = appealOf(tunables, throwawaySpecOf(tunables), ratingOf, 0);
+  // ADR-089 step 8b (R66): under the block's `deadline` place THROWAWAY's appeal falls by `pointsPerSecond` x `s`, not rounded; RUN's is left alone.
+  const spec = throwawaySpecOf(tunables);
+  const situation = tunables.pocket.situation;
+  const fall = situation?.places.deadline === true ? situation.pointsPerSecond * shiftSeconds : 0;
+  const throwaway = appealOf(tunables, { ...spec, base: spec.base - fall }, ratingOf, 0);
   const run = appealOf(tunables, { base: a.throwaway.base + runMargin, terms: a.escape.terms, perUrgencyStep: a.escape.perUrgencyStep }, ratingOf, 0);
   const ranked: readonly ("THROWAWAY" | "RUN")[] = run > throwaway ? ["RUN", "THROWAWAY"] : ["THROWAWAY", "RUN"];
   const band = movementBandOf(tunables, margin);
@@ -377,7 +382,7 @@ export function scrambleDropOf(xs: readonly Pick<Indexed, "type" | "payload">[],
  * One step-6 play into the proofs and the counts: `d` its dropback, `s6` its step-6 reading, `x5` its
  * step-5 reading (the clean expiries and the drop floor), `xs` its events with their ticks.
  */
-export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback, s6: S6Play, x5: S5Dropback | undefined, xs: readonly Indexed[], opts: Pick<Step6FoldOptions, "players">): void {
+export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback, s6: S6Play, x5: S5Dropback | undefined, xs: readonly Indexed[], opts: Pick<Step6FoldOptions, "players">, snap?: SnapState): void {
   const outs = outsOf(tunables);
   const parts = new Set(partsOfOuts(outs));
   const c = L.counts;
@@ -592,7 +597,8 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
       const ratingOf = ratingOfQb(opts.players, d.start.quarterback);
       if (ratingOf === undefined) bump(c, "deadline.unrestated");
       else {
-        const want = deadlineChoiceOf(tunables, outs.deadlinePick.runMargin, ratingOf, Number(p.payload["margin"]));
+        const shift = situationShiftOf(tunables, d.start, snap, `S-18: ${at}`);
+        const want = deadlineChoiceOf(tunables, outs.deadlinePick.runMargin, ratingOf, Number(p.payload["margin"]), shift);
         if (want.tie) bump(c, "deadline.ties");
         const got = choice === "THROWAWAY" ? "THROWAWAY" : choice === "SCRAMBLE" ? "RUN" : undefined;
         if (want.band !== p.payload["band"]) fault(L, "S-18", `${at}: the pick's band ${String(p.payload["band"])}, restated ${want.band}`);
@@ -700,6 +706,7 @@ export function foldStep6Game(L: Step6LeagueFolds, game: Step6Game, snapshot: Ga
   let fallbacks = 0;
   const cross = opts.crossCheck === true ? emptyM6Fold() : undefined;
   if (cross !== undefined && opts.players === undefined) throw new Error("s6Checks: the movement cross-check reads the rosters as played (opts.players)");
+  const snaps = snapStatesOf(game.events);
   for (const play of playsOf(game.events)) {
     const d = readDropback(play);
     if (d === undefined) continue;
@@ -724,7 +731,7 @@ export function foldStep6Game(L: Step6LeagueFolds, game: Step6Game, snapshot: Ga
       bump(L.counts, "coverageSacks");
       bump(L.counts, "coverageSackSeconds", d.endTick);
     }
-    if (s6 !== undefined) checkS6Play(L, tunables, d, s6, byPlay.get(d.playId), indexed(play.events), opts);
+    if (s6 !== undefined) checkS6Play(L, tunables, d, s6, byPlay.get(d.playId), indexed(play.events), opts, snaps.get(play.playId));
     if (opts.agree === true) {
       read(L, "S-14");
       const where = `${String(game.seed ?? "?")} ${d.playId}`;
