@@ -69,6 +69,12 @@ describe("the parts a walk plays", () => {
     expect(run({ gmTolerances: true }, "draft")).toThrow(/the GMs' tolerances outside the draft need the players' personality/);
   });
 
+  it("refuses units' complaints (ADR-105 step 7) without the mood part", () => {
+    const players = { development: true, unitComplaints: true };
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players })).toThrow(/units' complaints about their coordinators need the players' personality/);
+    expect(() => runCapCheck({ seed: "parts", file: {} as never, seasons: 1, players, personalityPart: "draft" })).toThrow(/units' complaints about their coordinators need the players' personality/);
+  });
+
   it("an arm's input: the switch on the players for all, the part named for one alone, nothing for none", () => {
     const both = armInput("both");
     expect(withPersonality(both, undefined)).toBe(both);

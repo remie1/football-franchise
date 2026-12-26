@@ -115,6 +115,12 @@
  * plans for his exit, and he goes, signs or comes back by camp. Kept in the steps' memory, so `--save` keeps it and
  * `--load` carries on with it. Off by default; off, the season is exactly today's.
  *
+ * Players against an assistant (ADR-105 step 7): `--unit-complaints`, with `--personality`, has the leaders of a unit that
+ * has rejected its offensive or defensive coordinator for weeks, and plays below its men, go to the head coach, who gives
+ * the coordinator up or backs him; a head coach may also let one go with nobody asking. The best position coach on that
+ * side finishes the year. Kept in the steps' memory, so `--save` keeps it and `--load` carries on with it. Off by default;
+ * off, the season is exactly today's.
+ *
  * Officials (ADR-093 step 1): a new league's 17 crews are made from the world seed, and each week's
  * games are given theirs as the season reaches them. `--save` keeps the crews and each game's crew,
  * and `--load` carries on with them, each saved game keeping its crew (`officiatingFor`); a save from
@@ -160,6 +166,7 @@ function parse(argv: readonly string[]) {
   let offseasonMood = false;
   let rehabPlans = false;
   let retirementWatch = false;
+  let unitComplaints = false;
   let lineupHopes = true;
   let engineRules: string | undefined;
   const agingFlags: AgingFlags = {};
@@ -186,6 +193,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--offseason-mood") offseasonMood = true;
     else if (arg === "--rehab-plans") rehabPlans = true;
     else if (arg === "--retirement-watch") retirementWatch = true;
+    else if (arg === "--unit-complaints") unitComplaints = true;
     else if (arg === "--no-lineup-hopes") lineupHopes = false;
     else if (arg === "--engine-rules") engineRules = next();
     else if (arg === "--rosters") {
@@ -231,11 +239,13 @@ function parse(argv: readonly string[]) {
   if (rehabPlans && !injuries) throw new SyntaxError("--rehab-plans needs --injuries (with no injuries there is nothing to rehab)");
   if (retirementWatch && load !== undefined) throw new SyntaxError("--load carries on with the save's own retirement watch; drop --retirement-watch");
   if (retirementWatch && !personality) throw new SyntaxError("--retirement-watch needs --personality (it reads the players' moods and how much football is to them)");
+  if (unitComplaints && load !== undefined) throw new SyntaxError("--load carries on with the save's own unit complaints; drop --unit-complaints");
+  if (unitComplaints && !personality) throw new SyntaxError("--unit-complaints needs --personality (the units' acceptance of their coaches and the players' moods come from it)");
   if (!lineupHopes && load === undefined && !(development || injuries)) throw new SyntaxError("--no-lineup-hopes needs --development or --injuries (the coaches set depth charts only with the players' steps)");
   // ADR-087 §12.1 (AB3): the aging options; a save carries on under its own (`seasonAging` refuses the rest).
   const aging = seasonAging(agingFlags, { load: load !== undefined, development, injuries });
   if (retirementWatch && aging?.retirement !== "choice") throw new SyntaxError("--retirement-watch needs players who retire by their own choice (--retirement choice, or --ability-rules)");
-  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, personality, offseasonMood, rehabPlans, retirementWatch, engineRules, aging };
+  return { seed, season, callerVersion, out, stopAfter, save, load, switchCaller, rosters, teamStrengthSd, leagueFile, development, injuries, lineupHopes, mood, personality, offseasonMood, rehabPlans, retirementWatch, unitComplaints, engineRules, aging };
 }
 
 function stopDay(text: string, season: number): CalendarStamp {
@@ -299,15 +309,18 @@ const offseasonMood = loaded ? loaded.development?.people.playerMemory?.personal
 const rehabPlans = loaded ? loaded.development?.people.playerMemory?.personality?.rehabPlans === true : args.rehabPlans;
 // ADR-105 step 5: the retirement watch, from the command line or, carrying on, from the save (its memory says it ran).
 const retirementWatch = loaded ? loaded.development?.people.playerMemory?.personality?.retirementWatch === true : args.retirementWatch;
+// ADR-105 step 7: units' complaints, from the command line or, carrying on, from the save (its memory says it ran).
+const unitComplaints = loaded ? loaded.development?.people.playerMemory?.personality?.units !== undefined : args.unitComplaints;
 const players = hoped !== undefined && personality
   ? {
     ...hoped, personality: true, ...(offseasonMood ? { offseasonMood: true } : {}), ...(rehabPlans ? { rehabPlans: true } : {}),
-    ...(retirementWatch ? { retirementWatch: true } : {}),
+    ...(retirementWatch ? { retirementWatch: true } : {}), ...(unitComplaints ? { unitComplaints: true } : {}),
   } : hoped;
 if (personality) console.log("Personality: weekly mood by each man's needs, the locker room read each week, the coaches' acceptance (ADR-102 step 3), the presidents' patience and players' voice (step 5)");
 if (offseasonMood) console.log("Mood out of the season: moods keep moving through the offseason, camp and the preseason, the room read again from camp (ADR-105 §9, step 1)");
 if (rehabPlans) console.log("Rehab plans: the men out four weeks or more choose whose plan they follow, their team's doctors' or their own (ADR-105 §6, step 4)");
 if (retirementWatch) console.log("Retirement watch: who retires leans on how much football is to him and his mood, and men are heard thinking about it at the season's end (ADR-105 §7, step 5)");
+if (unitComplaints) console.log("Unit complaints: a unit that rejects its coordinator may go to the head coach about him, and coordinators may be let go in season (ADR-105 §10.1, step 7)");
 const agingName = players === undefined ? undefined : agingLabel(players);
 if (agingName !== undefined) {
   const rules = [

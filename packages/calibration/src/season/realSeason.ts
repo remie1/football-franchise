@@ -191,6 +191,12 @@ export interface PlayerSwitches extends AgingSwitches {
    * which only the cap check's walk plays (`runCapCheck`), so the season runner refuses it. Absent or false: none, as before.
    */
   readonly gmTolerances?: boolean;
+  /**
+   * ADR-105 step 7 (§10.1), with `personality`: a unit's leaders may go to their head coach about its coordinator, who
+   * gives him up or backs him, and head coaches may let coordinators go in season (franchise's `personality.complaints`).
+   * Absent or false: none, as before.
+   */
+  readonly unitComplaints?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -529,6 +535,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.players?.gmTolerances === true) throw new Error("runRealSeason: the GMs' tolerances outside the draft need contracts and the league year, which the cap check's walk plays");
   if (input.players?.rehabPlans === true && input.players.personality !== true) throw new Error("runRealSeason: rehab plans need personality (--personality)");
   if (input.players?.rehabPlans === true && input.players.injuries !== true) throw new Error("runRealSeason: rehab plans need the players' injuries (--injuries)");
+  if (input.players?.unitComplaints === true && input.players.personality !== true) throw new Error("runRealSeason: units' complaints about their coordinators need personality (--personality)");
   if (input.players?.retirementWatch === true && input.players.personality !== true) throw new Error("runRealSeason: the retirement watch needs personality (--personality)");
   if (input.players?.retirementWatch === true && input.players.retirement !== "choice") {
     throw new Error("runRealSeason: the retirement watch needs players who retire by their own choice (--retirement choice, or --ability-rules)");
@@ -605,6 +612,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
     ...(input.players?.personality === true ? {
       personality: {
         ...(input.players.offseasonMood === true ? { offseason: true } : {}), ...(input.players.rehabPlans === true ? { rehab: true } : {}),
+        ...(input.players.unitComplaints === true ? { complaints: true } : {}),
         ...(input.players.retirementWatch === true ? { retirement: true } : {}),
       },
     } : {}),

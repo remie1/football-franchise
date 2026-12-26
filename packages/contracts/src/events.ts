@@ -1306,6 +1306,18 @@ export type FranchiseEvent =
         authority: Authority;
         decidedBy: "HUMAN" | "NPC";
       } }
+  /**
+   * ADR-105 B3: the leaders of a unit went to their head coach about its coordinator (§10.1), and his answer, a decision
+   * with its authority tag (Iron Rule 6): he lets him go, a `STAFF_DEPARTED` following, or backs him.
+   */
+  | { type: "UNIT_COMPLAINT"; payload: {
+        team: TeamId;
+        seat: "OC" | "DC" | "STC";
+        coach: StaffId;
+        answer: "FIRED" | "BACKED";
+        authority: "COACH";
+        decidedBy: "HUMAN" | "NPC";
+      } }
   | { type: "PRESSURE_EVENT"; payload: { source: "OWNER"|"PRESIDENT"|"MEDIA"; delta: number } }
   /**
    * ADR-082 N1: a news story. Narrative writes it from results; it changes nothing.

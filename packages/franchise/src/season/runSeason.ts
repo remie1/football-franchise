@@ -370,6 +370,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   }
   if (input.personality?.signings === true && !input.leagueYear) throw new Error("runSeason: signings by the whole sheet (personality.signings) need the league year");
   if (tolerances && !input.leagueYear) throw new Error("runSeason: the GMs' tolerances outside the draft (personality.tolerances) need the league year");
+  if (input.personality?.complaints === true && !input.coaching) throw new Error("runSeason: a unit's complaint about its coordinator (personality.complaints) needs the coaches' steps (coaching)");
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
@@ -433,6 +434,8 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
     // his money ahead against the cap the players' own steps do.
     ...(input.personality ? personalitySteps({
       ...input.personality, market: input.trades !== undefined,
+      // §10.1: the human answers for the coordinators of the human's own team.
+      ...(input.personality.complaints === true && input.coaching?.context ? { context: input.coaching.context } : {}),
       ...(input.personality.retirement === true && playersConfig?.cap ? { cap: playersConfig.cap } : {}),
     }) : []),
     ...(input.mood ? moodSteps(input.mood) : []),

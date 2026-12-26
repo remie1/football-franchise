@@ -32,6 +32,7 @@ import { rating, seatScore } from "./ratings.js";
 import { SEAT_SIDE, STAFF_TUNING, type Seat } from "./tables.js";
 import { currentJob, isInterimContract, isRetired, logistic, seatOf, sideOf, type StaffWorld } from "./world.js";
 import { syncViews, viewKey, type RelationshipContext } from "../relationships/ledger.js";
+import { applyFiring } from "../relationships/staffMoves.js";
 import { patient, voiced, type PresidentInput } from "./president.js";
 import { RELATIONSHIP_TUNING } from "../relationships/tables.js";
 
@@ -150,35 +151,7 @@ export function runMidseasonWeek(input: MidseasonInput): MidseasonResult {
   const moves: MidseasonResult["moves"] = [];
   const gmMoves: MidseasonResult["gmMoves"] = [];
   const emit = (event: FranchiseEvent) => events.push({ seq: events.length, at: input.at, event });
-  let made = world.staff.filter((s) => isCoachId(s.id)).length;
-  const taken = new Set(world.staff.map((s) => s.displayName));
-  const contractOf = (s: StaffState, team: Team) =>
-    world.contracts.find((c) => c.staff === s.id && c.team === team.id && c.terminated === undefined && c.lastSeason >= season);
-
-  /** His job ends today; the season so far goes on his résumé. */
-  const endJob = (s: StaffState, team: Team, ended: "FIRED" | "PROMOTED") => {
-    const job = currentJob(s)!;
-    const record = input.records.get(String(team.id))!;
-    if (job.firstSeason <= season && !job.seasons.some((x) => x.season === season)) job.seasons.push({ season, record: { ...record } });
-    job.lastSeason = season;
-    job.ended = ended;
-    const c = contractOf(s, team);
-    // A fired man's salary stays on the books (dead money); a promoted man's old deal ends, as when
-    // he is hired away, and his interim contract takes its place.
-    if (c) c.terminated = { at: input.at, reason: ended === "FIRED" ? "FIRED" : "HIRED_AWAY" };
-  };
-  const seatInterim = (s: StaffState, team: Team, role: Seat | "GM", salary: number) => {
-    world.contracts.push({ staff: s.id, team: team.id, role, firstSeason: season, lastSeason: season, salary, signedAt: input.at });
-    s.career.push({ level: "NFL", role, team: team.id, employer: team.displayName, firstSeason: season, seasons: [] });
-    s.role = role;
-    s.teamId = team.id;
-    if (!team.staff.includes(s.id)) team.staff.push(s.id);
-    emit({ type: "STAFF_HIRED", payload: { staff: s.id, team: team.id, role } });
-  };
-  const leave = (s: StaffState, team: Team) => {
-    team.staff = team.staff.filter((id) => id !== s.id);
-    delete s.teamId;
-  };
+  const { endJob, seatInterim, leave, seatPositionCoach, taken } = staffChanges(world, { ...input, emit });
 
   for (const team0 of fireHc) {
     const team = teamOf.get(String(team0.id))!;
@@ -199,23 +172,7 @@ export function runMidseasonWeek(input: MidseasonInput): MidseasonResult {
     seatInterim(up, team, "HEAD_COACH", STAFF_TUNING.salary.HEAD_COACH.floor);
     moves.push({ season, team: team.id, seat: "HEAD_COACH", staff: up.id, kind: "HIRED", source: upSeat === "OC" ? "OC" : "DC", interim: true });
     // His seat goes to the best position coach on that side, or a new one.
-    const side = SEAT_SIDE[upSeat as Exclude<Seat, "HEAD_COACH">];
-    const pool = world.staff.filter((s) => !isRetired(s) && s.schemeFamily !== undefined && sideOf(s) === side
-      && currentJob(s)?.role === "POSITION_COACH" && currentJob(s)?.team === team.id && currentJob(s)?.level === "NFL")
-      .sort((a, b) => seatScore(b.attributes, upSeat) - seatScore(a.attributes, upSeat) || (a.id < b.id ? -1 : 1));
-    let fill = pool[0];
-    if (fill) {
-      const job = currentJob(fill)!;
-      job.lastSeason = season;
-      job.ended = "PROMOTED";
-    } else {
-      fill = makeCoach(createRng(seed, `franchise:staff/midseason/${season}/${week}/fill/${String(team.id)}`), made++,
-        { kind: "NFL_POSITION", side, team, season }, taken);
-      fill.career[0]!.lastSeason = season;
-      fill.career[0]!.ended = "PROMOTED";
-      world.staff.push(fill);
-    }
-    seatInterim(fill, team, upSeat, STAFF_TUNING.salary[upSeat].floor);
+    const fill = seatPositionCoach(team, upSeat as Exclude<Seat, "HEAD_COACH">, `franchise:staff/midseason/${season}/${week}/fill/${String(team.id)}`);
     moves.push({ season, team: team.id, seat: upSeat, staff: fill.id, kind: "HIRED", source: "POSITION_COACH", interim: true });
   }
 
@@ -247,7 +204,110 @@ export function runMidseasonWeek(input: MidseasonInput): MidseasonResult {
   return { world, events, moves, gmMoves, ...(relationships ? { relationships } : {}) };
 }
 
+/**
+ * What a change in season does to a staff, on a world this call may change: a man's job ends with the season so far on
+ * his résumé, an interim's deal runs to the season's end, and a coordinator's seat goes to the best position coach on
+ * that side. Shared by the presidents' firings above and a head coach's own (`fireCoordinators`).
+ */
+function staffChanges(world: StaffWorld, x: Pick<MidseasonInput, "season" | "at" | "records" | "seed"> & { emit: (event: FranchiseEvent) => void }) {
+  const { season } = x;
+  const taken = new Set(world.staff.map((s) => s.displayName));
+  let made = world.staff.filter((s) => isCoachId(s.id)).length;
+  const contractOf = (s: StaffState, team: Team) =>
+    world.contracts.find((c) => c.staff === s.id && c.team === team.id && c.terminated === undefined && c.lastSeason >= season);
+
+  /** His job ends today; the season so far goes on his résumé. */
+  const endJob = (s: StaffState, team: Team, ended: "FIRED" | "PROMOTED") => {
+    const job = currentJob(s)!;
+    const record = x.records.get(String(team.id))!;
+    if (job.firstSeason <= season && !job.seasons.some((y) => y.season === season)) job.seasons.push({ season, record: { ...record } });
+    job.lastSeason = season;
+    job.ended = ended;
+    const c = contractOf(s, team);
+    // A fired man's salary stays on the books (dead money); a promoted man's old deal ends, as when
+    // he is hired away, and his interim contract takes its place.
+    if (c) c.terminated = { at: x.at, reason: ended === "FIRED" ? "FIRED" : "HIRED_AWAY" };
+  };
+  const seatInterim = (s: StaffState, team: Team, role: Seat | "GM", salary: number) => {
+    world.contracts.push({ staff: s.id, team: team.id, role, firstSeason: season, lastSeason: season, salary, signedAt: x.at });
+    s.career.push({ level: "NFL", role, team: team.id, employer: team.displayName, firstSeason: season, seasons: [] });
+    s.role = role;
+    s.teamId = team.id;
+    if (!team.staff.includes(s.id)) team.staff.push(s.id);
+    x.emit({ type: "STAFF_HIRED", payload: { staff: s.id, team: team.id, role } });
+  };
+  const leave = (s: StaffState, team: Team) => {
+    team.staff = team.staff.filter((id) => id !== s.id);
+    delete s.teamId;
+  };
+  /** The best position coach on that side takes the seat for the rest of the season, or a new one (`label` names his dice). */
+  const seatPositionCoach = (team: Team, seat: Exclude<Seat, "HEAD_COACH">, label: string): StaffState => {
+    let fill = interimFor(world, team, seat);
+    if (fill) {
+      const job = currentJob(fill)!;
+      job.lastSeason = season;
+      job.ended = "PROMOTED";
+    } else {
+      fill = makeCoach(createRng(x.seed, label), made++, { kind: "NFL_POSITION", side: SEAT_SIDE[seat], team, season }, taken);
+      fill.career[0]!.lastSeason = season;
+      fill.career[0]!.ended = "PROMOTED";
+      world.staff.push(fill);
+    }
+    seatInterim(fill, team, seat, STAFF_TUNING.salary[seat].floor);
+    return fill;
+  };
+  return { endJob, seatInterim, leave, seatPositionCoach, taken };
+}
+
+/** The man who would take a coordinator's seat in season: the team's best position coach on that side (undefined: it has none). */
+export function interimFor(world: Pick<StaffWorld, "staff">, team: Pick<Team, "id">, seat: Exclude<Seat, "HEAD_COACH">): StaffState | undefined {
+  const side = SEAT_SIDE[seat];
+  return world.staff.filter((s) => !isRetired(s) && s.schemeFamily !== undefined && sideOf(s) === side
+    && currentJob(s)?.role === "POSITION_COACH" && currentJob(s)?.team === team.id && currentJob(s)?.level === "NFL")
+    .sort((a, b) => seatScore(b.attributes, seat) - seatScore(a.attributes, seat) || (a.id < b.id ? -1 : 1))[0];
+}
+
+export interface CoordinatorFiringInput extends Pick<MidseasonInput, "world" | "season" | "week" | "at" | "records" | "seed" | "relationships"> {
+  /** Whose coordinator goes, and which. */
+  readonly out: readonly { readonly team: TeamId; readonly seat: "OC" | "DC" }[];
+}
+
+/**
+ * ADR-105 §10.1: head coaches let coordinators go in season. As above: his job ends, the best position coach on that side
+ * takes the seat for the rest of the year, and the men on the staff who thought well of him hold it against the head
+ * coach (ADR-084 §5.2). The input world is not changed.
+ */
+export function fireCoordinators(input: CoordinatorFiringInput): Pick<MidseasonResult, "world" | "events" | "moves" | "relationships"> {
+  const { season, week } = input;
+  const world: StaffWorld = structuredClone(input.world);
+  const teamOf = new Map(world.teams.map((t) => [String(t.id), t]));
+  const events: FranchiseEventEnvelope[] = [];
+  const moves: StaffMove[] = [];
+  const emit = (event: FranchiseEvent) => events.push({ seq: events.length, at: input.at, event });
+  const { endJob, leave, seatPositionCoach } = staffChanges(world, { ...input, emit });
+  const ctx = input.relationships?.context ?? {};
+  let views = input.relationships ? [...input.relationships.views] : undefined;
+  for (const { team: id, seat } of input.out) {
+    const team = teamOf.get(String(id))!;
+    const man = team.staff.map((x) => world.staff.find((s) => s.id === x)).find((s) => s !== undefined && seatOf(s) === seat);
+    if (!man) throw new Error(`fireCoordinators: ${String(id)} has no ${seat}`);
+    if (views) {
+      const felt = applyFiring(views, world, team.id, seat, man.id, input.at, ctx, events.length);
+      views = felt.views;
+      events.push(...felt.events);
+    }
+    endJob(man, team, "FIRED");
+    leave(man, team);
+    emit({ type: "STAFF_DEPARTED", payload: { staff: man.id, team: team.id, reason: "FIRED" } });
+    moves.push({ season, team: team.id, seat, staff: man.id, kind: "DEPARTED", reason: "FIRED" });
+    const fill = seatPositionCoach(team, seat, `franchise:staff/midseason/${season}/${week}/fill/${String(team.id)}/${seat}`);
+    moves.push({ season, team: team.id, seat, staff: fill.id, kind: "HIRED", source: "POSITION_COACH", interim: true });
+    if (views) views = syncViews(views, world, ctx);
+  }
+  return { world, events, moves, ...(views ? { relationships: views } : {}) };
+}
+
 /** Is he serving as an interim right now (his contract signed this regular season, running to its end)? */
-function interimNow(world: StaffWorld, s: StaffState, team: Team): boolean {
+export function interimNow(world: Pick<StaffWorld, "contracts">, s: StaffState, team: Pick<Team, "id">): boolean {
   return world.contracts.some((c) => c.staff === s.id && c.team === team.id && c.terminated === undefined && isInterimContract(c));
 }
