@@ -24,9 +24,9 @@
  * the sim reads mood (part 6 is a later step behind its own switch). Rates: `MOOD`, all CHOSEN.
  */
 import {
-  createRng, positionOverall, stampToString,
+  compareStamps, createRng, positionOverall, stampToString,
   type CalendarStamp, type FranchiseEvent, type GameParticipation, type GameResult, type MoodAudience, type MoodReading,
-  type MoodSeat, type MoodSubject, type PlayerState, type Position, type ScheduledGame, type SeasonState, type StaffState,
+  type MoodSeat, type MoodSubject, type PlayerContract, type PlayerId, type PlayerState, type Position, type ScheduledGame, type SeasonState, type StaffState,
   type Team, type TeamId,
 } from "@ff/contracts";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
@@ -37,6 +37,7 @@ import { GROUP_OF, UNIT_OF, leagueStrength, startersOf, strengthWinShare, type T
 import { seasonOverAt } from "../meeting/steps.js";
 import { gameGrade } from "../players/depthChart.js";
 import { expectedOverallChange } from "../players/development.js";
+import { marksOf, publicImage } from "../personality/offField.js";
 import { emptyMemory } from "../players/types.js";
 import { normal, seatOf } from "../staff/world.js";
 import { readGame, type LeagueBase } from "./game.js";
@@ -321,6 +322,16 @@ function moodDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePeo
       const cause = e.payload.stance === "OWN_REHAB" ? "REHAB_RIFT" : e.payload.stance;
       join(board, memory, team, String(e.payload.player), cause);
       pend(team, cause);
+    } else if (e.type === "OFF_FIELD_MARK" && e.payload.team !== undefined) {
+      // ADR-105 §11: the graver the matter, the less they like him.
+      const team = String(e.payload.team);
+      const board = boards.get(team);
+      if (!board) continue;
+      join(board, memory, team, String(e.payload.player), "OFF_FIELD");
+      const s: MoodSubject = { kind: "PLAYER", player: e.payload.player };
+      const grave = marksOf(people.playerMemory?.personality, String(e.payload.player)).at(-1)?.grave ?? 0;
+      for (const a of AUDIENCES) board.set(a, s, board.get(a, s) - MOOD.offField.mark * grave, ["OFF_FIELD"]);
+      pend(team, "OFF_FIELD");
     } else if (e.type === "STANCE_ANSWERED" && e.payload.stance === "HOLDOUT" && day.phase === "REGULAR_SEASON") {
       // ADR-105 §4.1: a holdout into the season is on it each week his team answers him.
       const team = String(e.payload.team);
@@ -328,6 +339,24 @@ function moodDay(people: LeaguePeople, ctx: DayStepContext): { people: LeaguePeo
       if (!board) continue;
       join(board, memory, team, String(e.payload.player), "HOLDOUT");
       pend(team, "HOLDOUT");
+    }
+  }
+  // ADR-105 §11: a man the public holds something against costs the team that signs or trades for him, whatever he is paid.
+  // His own team's new deal with him is no arrival: his last deal before today was another team's.
+  const arrives = (id: PlayerId, to: TeamId) => {
+    const board = boards.get(String(to));
+    const held = publicImage(marksOf(people.playerMemory?.personality, String(id)), decisionSeason(day), MOOD.offField.keep);
+    if (!board || held < 0.01) return;
+    for (const a of AUDIENCES) board.set(a, TEAM, board.get(a, TEAM) - MOOD.offField.arrival * held, ["MARKED_ARRIVAL"]);
+    pend(String(to), "MARKED_ARRIVAL");
+  };
+  const lastTeam = (id: PlayerId) => (people.contracts ?? []).filter((c) => c.player === id && compareStamps(c.signedAt, day) < 0)
+    .reduce<PlayerContract | undefined>((a, c) => (a === undefined || compareStamps(c.signedAt, a.signedAt) >= 0 ? c : a), undefined)?.team;
+  for (const e of ctx.earlier ?? []) {
+    if (e.type === "TRADE_EXECUTED") {
+      for (const x of e.payload.pieces ?? []) if (x.kind === "PLAYER") arrives(x.player, x.to);
+    } else if (e.type === "CONTRACT_SIGNED" && marksOf(people.playerMemory?.personality, String(e.payload.player)).length > 0 && lastTeam(e.payload.player) !== e.payload.team) {
+      arrives(e.payload.player, e.payload.team);
     }
   }
   // §3.2: a free-agent signing among the league year's 20 biggest new deals so far lifts the fans.

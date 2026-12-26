@@ -70,7 +70,9 @@ import { stageWeight } from "./stage.js";
 import { readBook } from "./book.js";
 import { characterStep } from "./character.js";
 import { handStep } from "../staff/handStep.js";
+import { offFieldStep } from "./offFieldStep.js";
 import { campStanceOf, stanceStep } from "./stances.js";
+import { suspendedMen } from "./didNotReport.js";
 import { requestStep } from "./requests.js";
 import { isRift, rehabOf, rehabStep } from "./rehab.js";
 import { watchStep } from "./watch.js";
@@ -142,6 +144,12 @@ export interface PersonalityStepsConfig {
    */
   readonly complaints?: boolean;
   /**
+   * ADR-105 §11 (its build step 10): off-field marks, suspensions and the reserve list for them (`offFieldStep.ts`), after
+   * the players' stances. It needs the players' week (`runSeason`'s `players`, growing or getting hurt), which brings a man
+   * whose games are served back to the 53.
+   */
+  readonly offField?: boolean;
+  /**
    * With `complaints` or `presidentsHand`: how the walk's views are kept (the human's team, whose coordinators are the
    * human's to answer for). `runSeason` sets it from its `coaching`.
    */
@@ -167,6 +175,7 @@ export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[]
     ...(requests ? [requestStep()] : []),
     ...(config.rehab === true ? [rehabStep()] : []),
     ...(complaints ? [complaintStep(config.context ? { context: config.context } : {})] : []),
+    ...(config.offField === true ? [offFieldStep()] : []),
     ...(config.tolerances ? [characterStep()] : []),
     ...(config.presidentsHand === true ? [handStep(config.context)] : []),
   ];
@@ -341,6 +350,7 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
     const coaches = new Map(SEATS.map((seat) => [seat, coachIn(team, seat, people.staff)] as const));
     const headCoach = coaches.get("HEAD_COACH");
     const reserve = new Set((team.reserve ?? []).map(String));
+    const suspended = new Set(suspendedMen(team).map(String));
     const ids = [...team.roster, ...(team.reserve ?? [])].map(String).filter((id) => players.has(id));
     // Positional competition: this season's picks in the first rounds, by position.
     const highPicks = new Map<string, string[]>();
@@ -442,9 +452,9 @@ function personalityDay(people: LeaguePeople, ctx: DayStepContext, offseason: bo
         } else if (unreported === 0) delete memory.unreported[id];
         else memory.unreported[id] = unreported;
       }
-      // ADR-105 §4.1: a man holding out is away from the room, as a man out hurt a long time is: his reach in it is cut
-      // alike. A man in a rehab rift keeps his voice there (§6: a leader's rift reaches the room).
-      const absent = (away && !rift) || campStanceOf(memory, id, teamId)?.stance === "HOLDOUT";
+      // ADR-105 §4.1 and §11: a man holding out or suspended is away from the room, as a man out hurt a long time is: his
+      // reach in it is cut alike. A man in a rehab rift keeps his voice there (§6: a leader's rift reaches the room).
+      const absent = (away && !rift) || campStanceOf(memory, id, teamId)?.stance === "HOLDOUT" || suspended.has(id);
       men.push({
         id, p, side, group: POSITION_GROUP[pos], mood: m.mood,
         reach: reachOf(getAttr(values, attrId("leadership"), 0), standing, absent, WEEKLY_MOOD.injury.reach),

@@ -10,13 +10,14 @@
  * This is a COACH-authority decision (Iron Rule 6), made by the user (`decidedBy: "HUMAN"`). Pure.
  */
 import {
-  positionOverall, stampToString,
+  ATTR_SCALE, positionOverall, stampToString,
   type CalendarStamp, type CoachWord, type FranchiseEvent, type ManInLine, type PlayerId, type PlayerState, type Position, type SaveFile, type StaffId,
   type Team, type TeamId,
 } from "@ff/contracts";
 import { STARTERS } from "../draft/board.js";
 import type { DayStep } from "../season/people.js";
-import { FORM, OPEN_PHASES, change, formDropped, lookOf, readBlur, seatMap, type Labeled } from "./depthChart.js";
+import { clamp } from "../staff/world.js";
+import { FORM, OPEN_PHASES, change, formDropped, lookOf, readBlur, readSd, seatMap, type Labeled } from "./depthChart.js";
 import { isAvailable } from "./injuries.js";
 import {
   POSITIONS, SIDE_SEAT, awayBy, battleWinner, behindOrder, byId, byRead, cleanOrders, handOutJobs, onRecord, orderOf, settle, sideOf, staffLine,
@@ -48,6 +49,22 @@ export interface LineupOrders {
  * in one case of four; a mean game grade is 57.5 or more in one case of ten, 42 or less in one of eight).
  */
 const WORDS = { even: 3, wellBehind: 10, practice: 4, goodGames: 57.5, poorGames: 42 } as const;
+
+/**
+ * How wide the range he gives is: `eye` standard deviations of his blur either side of what he makes
+ * of the man. CHOSEN: over the 1,700 men of a season (four saves) the true overall lies inside for 9
+ * men in 10.
+ */
+export const RANGE = { eye: 1.25 } as const;
+
+/**
+ * Half the width of a range. A whole number, one for all the men he sees at home, so that the widths
+ * tell no more than roughly how good his eye is; always wider away from home, where he misjudges twice.
+ */
+function halfWidth(sd: number, home: boolean): number {
+  const atHome = Math.round(RANGE.eye * sd);
+  return home ? atHome : Math.max(atHome + 1, Math.round(RANGE.eye * sd * Math.SQRT2));
+}
 
 /** One team as the rules read it: its men, who is fit, and each man's home. */
 interface Squad {
@@ -302,7 +319,13 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
       }
       men.unshift(...uncovered);
     }
-    const seen = new Map(everyone.map((id) => [id, read(id, position)] as const));
+    const seat = SIDE_SEAT[sideOf(position)];
+    const coordinator = seats.get(`${String(team)}/${seat}`);
+    const sd = readSd(coordinator);
+    const atHisOwn = (id: string) => players.get(id)!.bio.position === position;
+    // Away from home he misjudges anew, so that two of a man's ranges give no exact difference away.
+    const seen = new Map(everyone.map((id) => [id, read(id, position) + (atHisOwn(id) ? 0
+      : readBlur({ seed: save.worldSeed, at: save.calendar, team, seat, coordinator, player: players.get(id)!.bio.id, awayAt: position }))] as const));
     /** Whom he measures a man against: the men in line, or all of them when nobody is. */
     const field = men.length > 0 ? men : everyone;
     const says = (id: string): CoachWord => {
@@ -315,8 +338,11 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
       const looks = grades === undefined || grades.practice.length === 0
         ? 0 : mean(grades.practice) - (positionOverall(p.bio.position, p.attributes.values) + blurred(id, position));
       const games = grades === undefined || grades.game.length === 0 ? undefined : { mean: mean(grades.game), last: grades.game[grades.game.length - 1]! };
+      const middle = clamp(Math.round(mine), ATTR_SCALE.min, ATTR_SCALE.max);
+      const half = halfWidth(sd, atHisOwn(id));
       return {
         place: ahead.length + 1,
+        ...(coordinator === undefined ? {} : { range: { low: Math.max(ATTR_SCALE.min, middle - half), high: Math.min(ATTR_SCALE.max, middle + half) } }),
         ...(ahead.length === 0 ? {} : gap <= WORDS.even ? { gap: "EVEN" as const } : gap > WORDS.wellBehind ? { gap: "WELL_BEHIND" as const } : {}),
         ...(Math.abs(looks) < WORDS.practice ? {} : { practice: looks > 0 ? "BETTER" as const : "WORSE" as const }),
         // Not of a man whose form has dropped, which is what he is told when he loses the job for it.
@@ -324,10 +350,9 @@ export function lineupOrders(save: SaveFile, team: TeamId): LineupOrders {
           : games.mean <= WORDS.poorGames || games.last <= FORM.badGame ? { games: "POOR" as const } : {}),
       };
     };
-    const line = (ids: readonly string[]): ManInLine[] => ids.map((id) => ({ player: players.get(id)!.bio.id, says: says(id) }));
-    const coach = seats.get(`${String(team)}/${SIDE_SEAT[sideOf(position)]}`);
+    const line = (ids: readonly string[]) => ids.map((id) => ({ player: players.get(id)!.bio.id, says: says(id) }));
     const others = everyone.filter((id) => !men.includes(id)).sort((a, b) => seen.get(b)! - seen.get(a)! || byId(a, b));
-    return { position, yours: order !== undefined, ...(coach === undefined ? {} : { coach: coach.id }), men: line(men), others: line(others) };
+    return { position, yours: order !== undefined, ...(coordinator === undefined ? {} : { coach: coordinator.id }), men: line(men), others: line(others) };
   });
 
   const before = held?.before;

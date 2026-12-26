@@ -33,6 +33,14 @@ export function comesNext(now: CalendarStamp, game: CalendarStamp): boolean {
   if (game.phase !== now.phase) return game.week === 1;
   return game.week === now.week + 1 || (game.week === now.week && game.day > now.day);
 }
+/** The game you play when you press Advance now, if you have one that week. */
+export const nextUp = (hub: HubView): ScheduleRow | undefined =>
+  hub.nextGame !== undefined && comesNext(hub.calendar, hub.nextGame.at) ? hub.nextGame : undefined;
+/** The game you have played today, if there was one. */
+export function playedToday({ calendar: now, lastGame }: HubView): ScheduleRow | undefined {
+  const at = lastGame?.at;
+  return at?.season === now.season && at.phase === now.phase && at.week === now.week && at.day === now.day ? lastGame : undefined;
+}
 /** "Week 4", "Divisional round". */
 export const roundWord = (row: ScheduleRow): string => kindWord(row) || `Week ${row.at.week}`;
 

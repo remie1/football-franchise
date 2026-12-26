@@ -6,7 +6,7 @@ import { AT_NIGHT, BRIDGE, DOORS, FLOOR, MAT, PLATES, hall, hallDress, roomDress
 import * as shapes from "../src/scenes/buildingShapes.js";
 import { DOORS as YARD } from "../src/scenes/grounds.js";
 import { Changes, LIGHTS, NUMBERS, RoomLights, lightsOn, waits } from "../src/scenes/hallLights.js";
-import { across } from "../src/scenes/labels.js";
+import { across, beyond, within } from "../src/scenes/labels.js";
 import { dress, outlinesOf, type Paint } from "../src/scenes/paint.js";
 import { Fader } from "../src/scenes/plates.js";
 import type { Point } from "../src/scenes/Scene.js";
@@ -215,5 +215,17 @@ describe("a name at the edge of the screen", () => {
     expect(across(-50, 1000, true)).toEqual({ x: 22, off: false });
     expect(across(1050, 1000, true)).toEqual({ x: 978, off: false });
     expect(across(-200, 1000, true).off).toBe(true);
+  });
+  it("is led to by an arrow: the nearest of those out of sight on each side", () => {
+    expect(beyond([{ x: -900 }, { x: -60 }, { x: 1300 }, { x: 1080 }], 1000)).toEqual([{ x: -60 }, { x: 1080 }]);
+    expect(beyond([{ x: 1080 }], 1000)).toEqual([undefined, { x: 1080 }]);
+    expect(beyond([], 1000)).toEqual([undefined, undefined]);
+  });
+
+  it("keeps a long name whole on a narrow screen", () => {
+    expect(within(100, 170, 390, false), "room on the right").toBe(100);
+    expect(within(195, 211, 390, false), "in from the right edge").toBe(175);
+    expect(within(300, 170, 390, true), "room on the left").toBe(300);
+    expect(within(219, 240, 390, true), "in from the left edge").toBe(244);
   });
 });

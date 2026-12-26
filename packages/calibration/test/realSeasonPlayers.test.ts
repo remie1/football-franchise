@@ -266,6 +266,21 @@ describe("a real-sim season with the players' switches on", () => {
       expect(() => runRealSeason({ seed, season, players: { ...players, presidentsHand: true } })).toThrow(/the president's hand needs personality/);
     });
 
+    it("with off-field marks (ADR-105 step 10) the memory is marked, every man has a hidden risk and every GM a tolerance for it, from the first day", () => {
+      const risks = (r: typeof on) => r.run.people!.players.map((p) => p.attributes.values["offFieldRisk"]);
+      const gms = (r: typeof on) => r.run.people!.staff!.filter((s) => s.role === "GM" && s.teamId !== undefined).map((s) => s.attributes["toleranceOffField"]);
+      const out = runRealSeason({ seed, season, players: { ...withPersonality, offField: true }, coaching: { world }, stopAfter: week(1), officiating: { kind: "NEW" } });
+      expect(out.run.people!.playerMemory!.personality!.offField).toBe(true);
+      expect(risks(out).every((x) => x !== undefined && x >= 1 && x <= 99)).toBe(true);
+      expect(new Set(risks(out)).size).toBeGreaterThan(50);
+      expect(gms(out)).toHaveLength(32);
+      expect(gms(out).every((x) => x !== undefined)).toBe(true);
+      expect(on.run.people!.playerMemory!.personality!.offField).toBeUndefined();
+      expect(risks(on).every((x) => x === undefined)).toBe(true);
+      expect(gms(on).every((x) => x === undefined)).toBe(true);
+      expect(() => runRealSeason({ seed, season, players: { ...players, offField: true } })).toThrow(/off-field marks need personality/);
+    });
+
     it("plays the stand-ins' leaned volatility (the loader's own switch; off, their rolled one: standInDevelopment.test.ts)", () => {
       const file = readStandInFile(readFileSync(STANDIN_FILE, "utf8"));
       const rolled = rolledVolatility(file);

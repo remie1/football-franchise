@@ -203,6 +203,11 @@ export interface PlayerSwitches extends AgingSwitches {
    * which only the cap check's walk plays, and for the interim head coach when one goes in season. Absent or false: none, as before.
    */
   readonly presidentsHand?: boolean;
+  /**
+   * ADR-105 step 10 (§11), with `personality`: off-field marks, suspensions, his team's answer and the public's
+   * (franchise's `personality.offField`). Absent or false: none, as before.
+   */
+  readonly offField?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -543,6 +548,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.players?.rehabPlans === true && input.players.injuries !== true) throw new Error("runRealSeason: rehab plans need the players' injuries (--injuries)");
   if (input.players?.unitComplaints === true && input.players.personality !== true) throw new Error("runRealSeason: units' complaints about their coordinators need personality (--personality)");
   if (input.players?.presidentsHand === true && input.players.personality !== true) throw new Error("runRealSeason: the president's hand needs personality (--personality)");
+  if (input.players?.offField === true && input.players.personality !== true) throw new Error("runRealSeason: off-field marks need personality (--personality)");
   if (input.players?.retirementWatch === true && input.players.personality !== true) throw new Error("runRealSeason: the retirement watch needs personality (--personality)");
   if (input.players?.retirementWatch === true && input.players.retirement !== "choice") {
     throw new Error("runRealSeason: the retirement watch needs players who retire by their own choice (--retirement choice, or --ability-rules)");
@@ -620,7 +626,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
       personality: {
         ...(input.players.offseasonMood === true ? { offseason: true } : {}), ...(input.players.rehabPlans === true ? { rehab: true } : {}),
         ...(input.players.unitComplaints === true ? { complaints: true } : {}),
-        ...(input.players.presidentsHand === true ? { presidentsHand: true } : {}),
+        ...(input.players.presidentsHand === true ? { presidentsHand: true } : {}), ...(input.players.offField === true ? { offField: true } : {}),
         ...(input.players.retirementWatch === true ? { retirement: true } : {}),
       },
     } : {}),

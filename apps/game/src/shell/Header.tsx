@@ -18,6 +18,9 @@ export function Header({ hub, record, ahead, place, playing, onPlace, onStadium 
   /** Goes to the Stadium, where your last game is; absent while there is none to see. */
   onStadium?: (() => void) | undefined;
 }) {
+  const names = PLACE_NAMES.map(([id, name]) => (
+    <button key={id} aria-current={id === place ? "page" : undefined} disabled={playing} onClick={() => onPlace(id)}><Name name={name} /></button>
+  ));
   return (
     <header className="room-top">
       <div className="club" data-keep-clear>
@@ -25,10 +28,9 @@ export function Header({ hub, record, ahead, place, playing, onPlace, onStadium 
         <div><b>{hub.you.team.name}</b><span>{record}</span></div>
       </div>
       <nav className="places" aria-label="Places" data-keep-clear>
-        {PLACE_NAMES.map(([id, name]) => (
-          <button key={id} aria-current={id === place ? "page" : undefined} disabled={playing} onClick={() => onPlace(id)}><Name name={name} /></button>
-        ))}
+        {names.slice(0, -1)}
         {onStadium !== undefined && <button disabled={playing} onClick={onStadium}><Name name="The Stadium" /></button>}
+        {names.at(-1)}
       </nav>
       <div className="week-ahead" data-keep-clear><b>{ahead}</b><span>{hub.calendar.season} season</span></div>
     </header>

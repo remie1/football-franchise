@@ -132,25 +132,31 @@ describe("the rating groups (§2.3)", () => {
     expect(new Set(listed).size).toBe(listed.length);
     expect(listed.filter((id) => !ACTIVE.includes(id))).toEqual(["disguise"]);
     expect(RATING_GROUPS["disguise"]).toBe("SKILL");
-    expect(GROUP_MEMBERS.FIXED).toEqual(["volatility", "discipline", "footballIdentity", "bodyControl", "leadership"]);
+    expect(GROUP_MEMBERS.FIXED).toEqual(["volatility", "discipline", "footballIdentity", "bodyControl", "leadership", "offFieldRisk"]);
   });
 
   it("matches the copy calibration's 20-season check reads (its RATING_GROUP_DIGEST): change both together", () => {
     // calibration's careerCheck.ts keeps a copy of this table (domains import only contracts) pinned by
     // the same digest, so a change here fails one side or the other until both move.
     expect(createHash("sha256").update(JSON.stringify(GROUP_MEMBERS)).digest("hex"))
+      .toBe("1165462a4b0f88dfc801b2cbc1621c23606446b4394934ba5773b86243437af8");
+  });
+
+  it("is the old table, digest and all, once ADR-105's one is taken out (the old pin fed0d2d652d1)", () => {
+    const old = Object.fromEntries(Object.entries(GROUP_MEMBERS).map(([g, ids]) => [g, ids.filter((id) => id !== "offFieldRisk")]));
+    expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("fed0d2d652d1ca7694366fe005e2fcc9a1e338eb5cb2376b32a1d41e653c3d5f");
   });
 
-  it("is the old table, digest and all, once ADR-102's three are taken out (the old pin 4493d46e9189)", () => {
-    const three = ["footballIdentity", "bodyControl", "leadership"];
+  it("is the old table, digest and all, once ADR-102's three are taken out too (the old pin 4493d46e9189)", () => {
+    const three = ["footballIdentity", "bodyControl", "leadership", "offFieldRisk"];
     const old = Object.fromEntries(Object.entries(GROUP_MEMBERS).map(([g, ids]) => [g, ids.filter((id) => !three.includes(id))]));
     expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
       .toBe("4493d46e918918f5389de33f1379e5bef450b8a4f2259a2168cb7fd1a7f5ba51");
   });
 
   it("is the old table, digest and all, once Pocket Feel and ADR-102's three are taken out (the old pin babfb713ab73)", () => {
-    const gone = ["pocketFeel", "footballIdentity", "bodyControl", "leadership"];
+    const gone = ["pocketFeel", "footballIdentity", "bodyControl", "leadership", "offFieldRisk"];
     const strip = (ids: readonly string[]) => ids.filter((id) => !gone.includes(id));
     const old = Object.fromEntries(Object.entries(GROUP_MEMBERS).map(([g, ids]) => [g, strip(ids)]));
     expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))

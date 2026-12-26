@@ -2,6 +2,7 @@
  * Settings (proposal doc's Settings table). This computer's settings only; gameplay switches that
  * belong to a franchise (who does which job, whether you can be fired) come with the host's SET.
  */
+import { LookRow, MotionRow, PicturesRow, TextSizeRow, Toggle } from "./SettingRows.js";
 import type { Settings } from "./settings.js";
 
 export function SettingsScreen({ settings, onChange, onDone }: { settings: Settings; onChange: (s: Settings) => void; onDone: () => void }) {
@@ -16,10 +17,10 @@ export function SettingsScreen({ settings, onChange, onDone }: { settings: Setti
       </section>
       <section className="pad">
         <h2>Display</h2>
-        <Choice label="Text size" value={settings.textSize} options={[["SMALL", "Small"], ["NORMAL", "Normal"], ["LARGE", "Large"]]} set={(v) => set("textSize", v)} />
-        <Choice label="Look" value={settings.theme} options={[["SYSTEM", "Match my computer"], ["LIGHT", "Light"], ["DARK", "Dark"]]} set={(v) => set("theme", v)} />
-        <Choice label="Pictures" value={settings.pictures} options={[["FULL", "Full: rooms with moving pictures"], ["LIGHT", "Light: the same, with smaller films"], ["STILL", "Still: nothing in them moves"], ["OFF", "Off: plain paper"]]} set={(v) => set("pictures", v)} />
-        <Toggle label="Reduce motion" on={settings.reducedMotion} set={(v) => set("reducedMotion", v)} />
+        <TextSizeRow settings={settings} onChange={onChange} />
+        <LookRow settings={settings} onChange={onChange} />
+        <PicturesRow settings={settings} onChange={onChange} />
+        <MotionRow settings={settings} onChange={onChange} />
       </section>
       <details className="pad">
         <summary>Advanced</summary>
@@ -27,24 +28,5 @@ export function SettingsScreen({ settings, onChange, onDone }: { settings: Setti
       </details>
       <button className="primary" onClick={onDone}>Done</button>
     </main>
-  );
-}
-
-function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
-  return (
-    <label className="toggle">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {label}
-    </label>
-  );
-}
-
-function Choice<T extends string>({ label, value, options, set }: { label: string; value: T; options: [T, string][]; set: (v: T) => void }) {
-  return (
-    <label className="choice">
-      {label}
-      <select value={value} onChange={(e) => set(e.target.value as T)}>
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    </label>
   );
 }

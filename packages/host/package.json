@@ -11,7 +11,8 @@
   "dependencies": {
     "@ff/calibration": "workspace:*",
     "@ff/contracts": "workspace:*",
-    "@ff/franchise": "workspace:*"
+    "@ff/franchise": "workspace:*",
+    "@ff/narrative": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

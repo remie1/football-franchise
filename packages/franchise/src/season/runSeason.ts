@@ -323,7 +323,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const aheadDurability = aheadDurabilityOf(input);
   // ADR-105 §8 (built off): with the GMs' tolerances on, one reader of the league's men's character for every view.
   const tolerances = input.personality?.tolerances;
-  const aheadCharacter = tolerances ? leagueCharacter({ seed: tolerances.seed, seasonSeed: seed }) : undefined;
+  const aheadCharacter = tolerances ? leagueCharacter({ seed: tolerances.seed, seasonSeed: seed, ...(input.personality?.offField === true ? { offField: true } : {}) }) : undefined;
   const withAhead = <C extends { readonly aheadAging?: AgingOptions; readonly aheadDurability?: AheadDurability; readonly aheadCharacter?: AheadCharacter }>(
     c: C | undefined,
   ): C | undefined => {
@@ -374,6 +374,9 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   if (tolerances && !input.leagueYear) throw new Error("runSeason: the GMs' tolerances outside the draft (personality.tolerances) need the league year");
   if (input.personality?.presidentsHand === true && !input.coaching) throw new Error("runSeason: the president's hand (personality.presidentsHand) needs the coaches' steps (coaching)");
   if (input.personality?.complaints === true && !input.coaching) throw new Error("runSeason: a unit's complaint about its coordinator (personality.complaints) needs the coaches' steps (coaching)");
+  if (input.personality?.offField === true && input.players?.development !== true && input.players?.injuries !== true) {
+    throw new Error("runSeason: off-field marks (personality.offField) need the players' week (players.development or players.injuries), which brings a suspended man back to the 53");
+  }
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.

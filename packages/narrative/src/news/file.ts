@@ -39,7 +39,8 @@ export interface NewsFileInput {
 }
 
 export function newsFile(input: NewsFileInput): NewsFile {
-  const named = new Set(input.editions.flatMap((e) => e.stories.flatMap((s) => s.event.payload.games.map(String))));
+  const printed = input.editions.flatMap((e) => (e.lead === undefined ? e.stories : [e.lead.story, ...e.stories]));
+  const named = new Set(printed.flatMap((s) => s.event.payload.games.map(String)));
   const results = input.events.flatMap((e) =>
     e.event.type === "GAME_COMPLETED" && named.has(String(e.event.payload.result.gameId)) ? [e.event.payload.result] : []);
   return {

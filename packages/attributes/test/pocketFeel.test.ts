@@ -21,7 +21,8 @@ const teams: Team[] = Array.from({ length: 32 }, (_, i) => ({
   staffBudget: { limit: 0, committed: 0 },
 }));
 
-const ACTIVE = Object.values(ATTRIBUTE_REGISTRY_V1.attributes).filter((a) => a.status === "active").map((a) => String(a.id));
+/** Every active rating but ADR-105 §11's hidden off-field risk, which franchise's off-field step rolls, not this package. */
+const ACTIVE = Object.values(ATTRIBUTE_REGISTRY_V1.attributes).filter((a) => a.status === "active").map((a) => String(a.id)).filter((id) => id !== "offFieldRisk");
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const sd = (xs: readonly number[]) => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
 
@@ -77,6 +78,7 @@ describe("Pocket Feel is its own value, one rule at every position (ADR-089 P19,
         const v = p.attributes.values[id];
         expect(v !== undefined && Number.isInteger(v) && v >= 0 && v <= 99, `${String(p.bio.id)} ${id}=${v}`).toBe(true);
       }
+      expect("offFieldRisk" in p.attributes.values, String(p.bio.id)).toBe(false);
     }
   });
 

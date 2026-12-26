@@ -3,7 +3,7 @@
  * one run gives for the same seed (Iron Rule 4), and carries on from its own save.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LEAGUE_RULES, type CalendarStamp, type GameId, type HostCommand, type SaveFile, type SeasonWeek, type TeamId, type WeekView } from "@ff/contracts";
+import { compareStamps, DEFAULT_LEAGUE_RULES, type CalendarStamp, type GameId, type HostCommand, type SaveFile, type SeasonWeek, type TeamId, type WeekView } from "@ff/contracts";
 import { DEFAULT_CALLER_VERSION, officiatingFor, runRealSeason, seasonAging, seasonPlayers, seasonToPlay } from "@ff/calibration/host";
 import { buildLeague, buildStaff, makeSave } from "@ff/franchise";
 import { createHost, nextStop, startingDuties, type Host } from "../src/index.js";
@@ -234,6 +234,25 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     const after = saveOf(h);
     expect(after.calendar).toMatchObject({ phase: "PLAYOFFS", week: 1, day: 7 });
     for (const hub of hubs(after).filter((x) => top.includes(x.you.team.team))) expect(hub.nextGame).toMatchObject({ kind: "DIVISIONAL", home: true });
+  }, 60_000);
+
+  it("a paper that came out before a game knows no score of it, and still knows none once it is played (ADR-111 H14)", () => {
+    const h = afterTheLastWeek();
+    const played = new Set(saveOf(h).world.season!.results.map((r) => r.gameId));
+    const { editions } = look(h, "NEWS");
+    // The playoff field, set the morning after, is in the last week's paper, which stays that week's.
+    expect(editions.map((e) => [e.label, e.at.phase, e.at.week, e.at.day])).toEqual(Array.from({ length: 18 }, (_, i) => [`Week ${18 - i}`, "REGULAR_SEASON", 18 - i, 7]));
+    expect(editions[0]!.pages).toHaveLength(2);
+    let ahead = 0;
+    for (const edition of editions) {
+      for (const game of edition.pages.flatMap((p) => p.stories).flatMap((s) => s.games)) {
+        expect(played.has(game.game)).toBe(true);
+        const told = compareStamps(game.at, edition.at) <= 0;
+        if (!told) ahead++;
+        expect(game.result !== undefined, `${edition.label}: ${String(game.game)}`).toBe(told);
+      }
+    }
+    expect(ahead).toBeGreaterThan(0);
   }, 60_000);
 
   it("follows the playoffs to the champion: the seeds, every round, who is off and who is out (H7, H8)", () => {
