@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { compareStamps, createRng, SAVE_FORMAT_VERSION, storylineId, type CalendarStamp, type SaveFile, type StaffMeeting } from "@ff/contracts";
+import { compareStamps, createRng, SAVE_FORMAT_VERSION, storylineId, type CalendarStamp, type PlayerState, type Position, type SaveFile, type StaffMeeting, type Team } from "@ff/contracts";
 import {
-  buildLeague, buildStaff, makeSave, readSave, runSeason, runStaffOffseason, seatRelationships, summariseSeason, SaveError,
-  type GameResolver, type LeaguePeople,
+  buildLeague, buildStaff, makeSave, readSave, runSeason, runStaffOffseason, seatRelationships, summariseSeason, SaveError, peopleFromSave,
+  type DayStep, type GameResolver, type LeaguePeople,
 } from "../src/index.js";
+import { league as steps, resolve as played, startingPeople } from "./playersWorld.js";
 
 const fake: GameResolver = (game, seed) => {
   const rng = createRng(seed, "fake-game");
@@ -21,6 +22,68 @@ const saveOf = (run: typeof half) => makeSave({ league, calendar: run.calendar, 
 /** Round-trip through JSON text, as a file on disk would. */
 const onDisk = (s: SaveFile) => JSON.stringify(s, null, 2);
 const edited = (f: (s: SaveFile) => void): SaveFile => { const s = JSON.parse(onDisk(saveOf(half))) as SaveFile; f(s); return s; };
+
+describe("a league without contracts, carried on from a save", () => {
+  // Every player at team `n`'s quarterback spot goes to the street on the day, so the side check must sign one.
+  const loses = (id: string, week: number, n: number): DayStep => ({
+    id,
+    run: (people, ctx) => {
+      if (ctx.day.phase !== "REGULAR_SEASON" || ctx.day.week !== week || ctx.day.day !== 1) return undefined;
+      const team = people.teams[n]!;
+      const gone = new Set((team.depthChart.QB ?? []).map(String));
+      return {
+        people: {
+          ...people,
+          teams: people.teams.map((t) => (t.id !== team.id ? t
+            : { ...t, roster: t.roster.filter((x) => !gone.has(String(x))), depthChart: { ...t.depthChart, QB: [] } })),
+          players: people.players.map((p) => {
+            if (!gone.has(String(p.bio.id))) return p;
+            const { teamId: _t, ...rest } = p;
+            return rest;
+          }),
+          freeAgents: [...people.freeAgents, ...team.depthChart.QB!],
+        },
+        events: [],
+      };
+    },
+  });
+  const start = startingPeople();
+  const built = buildStaff(steps, { firstSeason: 2027, historySeasons: 4, lineups: true });
+  const walk = {
+    league: steps, season: 2027, seed: steps.seed, resolve: played, through: "YEAR" as const,
+    coaching: {}, meeting: { headCoach: false }, daySteps: [loses("early", 2, 0), loses("late", 12, 1)],
+    players: {
+      unfilled: (t: Team, available: ReadonlySet<string>, players: ReadonlyMap<string, PlayerState>): Position | undefined =>
+        (t.depthChart.QB ?? []).some((id) => available.has(String(id)) && players.get(String(id))!.bio.position === "QB") ? undefined : "QB",
+    },
+  };
+  const people: LeaguePeople = { ...start, staff: built.world.staff, coaching: { world: built.world } };
+
+  it("holds the straight run's meetings and directions", () => {
+    const whole = runSeason({ ...walk, people: structuredClone(people) });
+    const stop: CalendarStamp = { season: 2027, phase: "REGULAR_SEASON", week: 9, day: 7 };
+    const part = runSeason({ ...walk, people: structuredClone(people), stopAfter: stop });
+    const signings = (run: typeof whole) => run.events.filter((e) => e.event.type === "CONTRACT_SIGNED");
+    expect(signings(part).length).toBeGreaterThan(0);
+    expect(signings(whole).length).toBeGreaterThan(signings(part).length);
+    expect(whole.people!.contracts).toBeUndefined();
+
+    const loaded = readSave(onDisk(makeSave({
+      league: { ...steps, teams: part.people!.teams }, calendar: part.calendar, season: part.state, createdBy: "test",
+      players: part.people!.players, staff: part.people!.coaching!,
+    }))).save;
+    const { contracts: _, ...kept } = structuredClone(part.people!);
+    const { contracts } = peopleFromSave(loaded);
+    const rest = runSeason({
+      ...walk, people: { ...kept, ...(contracts ? { contracts } : {}) }, resumeFrom: loaded.world.season!,
+      stepsDoneThrough: loaded.calendar, resumeEvents: (part.stepEvents ?? []).map((e) => e.envelope),
+    });
+    const held = (run: typeof whole) => run.events
+      .filter((e) => e.event.type === "STAFF_MEETING_HELD" || e.event.type === "TEAM_DIRECTION_SET").map((e) => e.event);
+    expect(held(whole).length).toBeGreaterThan(32);
+    expect(held(rest)).toEqual(held(whole));
+  });
+});
 
 describe("makeSave / readSave (save and load L2)", () => {
   it("writes the shared save shape with empty roster slots", () => {
