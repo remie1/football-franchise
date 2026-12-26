@@ -243,3 +243,23 @@ unchanged.
 - **After S2 (ADR-106 step 1):** the season is laid out before the first game, the last regular week
   runs on to the day the playoff field is set, and the desk is a room: its windows open from the things
   in it. The desk bar and rail of S2 stay for Pictures off and for a browser that cannot draw the room.
+- **§6.3's hook** (step S4's first piece, inert): `RealSeasonInput.wrapCaller?(callers, game, replay)`,
+  threaded through both resolvers to `RunGameInput.wrapCallers`. It is handed every game's callers and
+  returns the callers to play it with. `replay(wrap)` plays the same game again from the kickoff (same
+  seed, tunables and snapshot, fresh state and fresh frozen callers wrapped by `wrap`) and returns its
+  whole stream. The engine shows no stream until a game ends, so the host reads the plays already run
+  (H9's `CallPrompt.played`) by replaying the calls made so far, about a tenth of a second a prompt. It
+  adds no engine name. Tests (`calibration/test/callerWrap.test.ts`):
+  - a hook that hands the callers back plays today's game;
+  - a replay plays the same game and moves nothing in the game being played;
+  - a game whose fourth-down choices the hook changed replays the same when the replay is changed alike;
+  - a season with the hook gives the same state.
+
+  Absent, the golden digests hold. Merged after ADR-109's PR #185 on the pocket thread's word, so
+  their fingerprints move once.
+- **Found for S4:** the frozen pair's defense re-derives the offense's call from the same inputs and
+  refuses a call it did not make (`FrozenCallerError`, "the two sides of the frozen pair disagree").
+  So when the person calls the offense, the computer's defense needs its own resolution of the
+  person's call. Hold to an option the frozen offense could have drawn and resolve the defense from
+  it, or give the defense a resolver that takes the call as stated. This is S4's design question; the
+  hook does not answer it.

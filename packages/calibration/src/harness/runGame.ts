@@ -6,7 +6,7 @@
  * main thread would make "the same seeds produce the same numbers on one worker and on eight"
  * an aspiration rather than a property, and that property is the entire determinism claim.
  */
-import type { Tunables } from "@ff/engine";
+import type { PlayCaller, Tunables } from "@ff/engine";
 import type { CoverageMask, FrontLookId } from "@ff/playbook";
 import { createMatchState, deriveGameId, simulateGame, DEFAULT_TUNABLES } from "@ff/engine";
 import type { CallerVersion } from "../caller/anticipate.js";
@@ -18,6 +18,23 @@ import { mirrorCaller } from "../pocket/mirror.js";
 import { applyRatingOverrides, type PlayerOverride } from "../pocket/ratingOverride.js";
 import { checkStamp, LEGACY_RULES, stampedRulesNamed } from "../pocket/rules.js";
 import type { BuiltFixture } from "./schedule.js";
+
+/** One caller per team, as the engine takes them (`GameInputs.callers`). */
+export interface GameCallers {
+  readonly home: PlayCaller;
+  readonly away: PlayCaller;
+}
+
+/**
+ * ADR-098 §6.3, step S4: the game host's hook for the user's own games. It is handed the callers the
+ * game would be played with and returns the callers to play it with (the host's human caller wraps
+ * the user's side). `replay` plays the same game again from the kickoff, on a fresh state with the
+ * same seed, tunables and snapshot, with fresh frozen callers wrapped by the function it is given,
+ * and returns that game's whole stream: the engine shows no stream until a game ends, so a host that
+ * replays the calls made so far reads the plays already run from it. A replay moves no stream of
+ * the game in progress. Absent, the game is played exactly as before.
+ */
+export type CallerWrap = (callers: GameCallers, replay: (wrap: (fresh: GameCallers) => GameCallers) => ReturnType<typeof simulateGame>["events"]) => GameCallers;
 
 export interface RunGameInput {
   readonly built: BuiltFixture;
@@ -62,6 +79,11 @@ export interface RunGameInput {
    * untouched, and the game is today's.
    */
   readonly ratings?: readonly PlayerOverride[];
+  /**
+   * ADR-098 §6.3: see `CallerWrap`. The one field that is not plain data, so a worker is never handed
+   * it; the season walk passes it in process, for the host's games only.
+   */
+  readonly wrapCallers?: CallerWrap;
 }
 
 export interface RunGameOutput {
@@ -80,7 +102,7 @@ export function runOneGame(input: RunGameInput): RunGameOutput {
   checkStamp(tunables, tunables.engineRules === undefined ? LEGACY_RULES : stampedRulesNamed(tunables.engineRules.name, "runOneGame"), "runOneGame");
   const { seed } = input;
   const built = input.ratings === undefined || input.ratings.length === 0 ? input.built : { ...input.built, snapshot: applyRatingOverrides(input.built.snapshot, input.ratings) };
-  const pair = frozenCallerPair({
+  const spec: Parameters<typeof frozenCallerPair>[0] = {
     tendencies: input.tendencies,
     fourthDown: input.fourthDown,
     homeDepthChart: built.homeDepthChart,
@@ -94,7 +116,8 @@ export function runOneGame(input: RunGameInput): RunGameOutput {
     ...(input.drawPressures === undefined ? {} : { drawPressures: input.drawPressures }),
     ...(input.drawLines === undefined ? {} : { drawLines: input.drawLines }),
     ...(input.frontLooks === undefined ? {} : { frontLooks: input.frontLooks }),
-  });
+  };
+  const pair = frozenCallerPair(spec);
 
   const coordinates = {
     season: built.fixture.season,
@@ -104,10 +127,15 @@ export function runOneGame(input: RunGameInput): RunGameOutput {
     ...(built.fixture.replay === 0 ? {} : { replay: built.fixture.replay }),
   };
   const state = createMatchState(coordinates, built.snapshot, tunables);
+  const dressed = (p: GameCallers): GameCallers =>
+    input.mirror === true ? { home: mirrorCaller(p.home), away: mirrorCaller(p.away) } : { home: p.home, away: p.away };
+  const played = dressed(pair);
+  // ADR-098 §6.3: absent, the callers go to the engine exactly as before.
   const callers =
-    input.mirror === true
-      ? { home: mirrorCaller(pair.home), away: mirrorCaller(pair.away) }
-      : { home: pair.home, away: pair.away };
+    input.wrapCallers === undefined
+      ? played
+      : input.wrapCallers(played, (wrap) =>
+          simulateGame(createMatchState(coordinates, built.snapshot, tunables), { coordinates, snapshot: built.snapshot, callers: wrap(dressed(frozenCallerPair(spec))) }, seed, tunables).events);
   const result = simulateGame(
     state,
     { coordinates, snapshot: built.snapshot, callers },
