@@ -31,12 +31,12 @@ describe("the money and market flags", () => {
     expect(money("--market-prices", "offers", "--tape", "--street-market", "--squad-veterans", "--ahead-seasons", "--ahead-rookie-deals",
       "--injured-reserve", "--asks-from-bidders", "--medical-read", "--medical-read-contract", "--lowest-price", "--camp-read",
       "--futures-at-season-end", "--trades", "--classes-ahead", "--seat-future", "view", "--seat-cost", "--market-pick-seats", "--gm-durability", "truth",
-      "--resign-bid", "--own-read", "--extension-read"))
+      "--resign-bid", "--own-read", "--extension-read", "--second-deals"))
       .toStrictEqual({
         marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, aheadSeasons: true, aheadRookieDeals: true,
         injuredReserve: true, asksFromBidders: true, medicalRead: true, medicalReadUnderContract: true, lowestPrice: true, campRead: true,
         futuresAtSeasonEnd: true, trades: true, classesAhead: true, seatCost: true, marketPickSeats: true, seatFuture: "view", durability: "truth",
-        resignBid: true, ownRead: true, extensionRead: true,
+        resignBid: true, ownRead: true, extensionRead: true, secondDeals: true,
       });
     expect(readMoneyFlag("--aging", () => "ability", {})).toBe(false);
   });
@@ -115,6 +115,9 @@ describe("the money and market flags", () => {
     expect(moneyLabel(money("--extension-read", "--own-read"))).toBe("ownread-extread");
     expect(moneyLabel(money("--money-rules", "--own-read", "--extension-read", "--ahead-seasons", "--trades", "--classes-ahead")))
       .toBe("money-aheadseasons-trades-classesahead");
+    // Own young stars' second deals (2026-12-25), built switched off: alone, and beside the AB9 set as its grade plays it.
+    expect(moneyLabel(money("--second-deals"))).toBe("seconddeals");
+    expect(moneyLabel(money("--money-rules", "--second-deals", "--trades", "--classes-ahead"))).toBe("money-trades-classesahead-seconddeals");
     // The set as s14 played it, before the two reads joined: no longer the AB9 set, so its records read back under their own names.
     const { ownRead: _o, extensionRead: _e, ...s14 } = MONEY_RULES;
     expect(moneyLabel(s14)).toBe("offers-tape-street-squadvets-ir-asks-medical-medicalcontract-camp-futures-seatcost-pickseats-seatwide-gmrecord");
@@ -126,6 +129,7 @@ describe("the money and market flags", () => {
       { ...MONEY_RULES, durability: "truth" as const }, { campRead: true }, { durability: "record" as const }, { durability: "truth" as const },
       { seatFuture: "wide" as const }, { seatFuture: "view" as const }, { marketPrices: "offers" as const }, { lowestPrice: true }, { aheadSeasons: true },
       { ownRead: true }, { extensionRead: true }, { ownRead: true, extensionRead: true }, { ...MONEY_RULES, ownRead: true, extensionRead: true, aheadSeasons: true },
+      { secondDeals: true }, { ...MONEY_RULES, secondDeals: true },
     ];
     const labels = sets.map((m) => moneyLabel(m) ?? "(none)");
     expect(new Set(labels).size).toBe(sets.length);

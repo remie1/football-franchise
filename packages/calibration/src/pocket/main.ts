@@ -20,6 +20,7 @@
  * `pnpm --filter @ff/calibration pocket -- --step 5b --reselect --from <file.json>`;
  * `pnpm --filter @ff/calibration pocket -- --step 5b --digests --out <file.json>`, and R-1 at the selection
  * commit, `--step 5b --pass 2 --digests --out <file.json>` (AM-25, `step5bSecond.ts`);
+ * `pocket -- --step 8a [--shard i/n] [--arms U0,U3]`, `--step 8a --digests --out <file.json>` and `--step 8a --grade` (`step8aCommand.ts`);
  * `pocket -- --named --digests --out <file.json>`, R-1 for `pocket-1.s6l` and `pocket-1.s7l` (`namedDigests.ts`);
  * the second pass's plays and fresh bases, `--step 5b --pass 2 [--shard i/n]` and `--fresh-base F0|H0W`, in `step5bPass2.ts`;
  * (the fit and its literal are recorded, so the 5a gate, plan §9 item 10, passes and 5a plays, its

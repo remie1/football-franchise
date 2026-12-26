@@ -2640,6 +2640,183 @@
         ],
         "recordsRule": "Final once written: the grade refuses while either exists. It writes nothing while a stream check of any arm holds a fault (CHOSEN)."
       }
+    },
+    {
+      "id": "AM-28",
+      "name": "step 8a: the two situation fixes' arms, the throwaway clause's construct, the grade and what is shown",
+      "filedBeforeStep": "8a",
+      "steps": [
+        "8a"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "s8a.flag",
+        "s8a.distance",
+        "s8a.q1q3",
+        "s8a.q1q3.passRate",
+        "s8a.q1q3.timeToThrow",
+        "s8a.off"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1100
+      ],
+      "cites": [
+        880,
+        883,
+        949,
+        983,
+        1424
+      ],
+      "record": "ADR-089 M.20",
+      "reason": "The owner answered the judgment's grade on 2026-12-26 (card taps): the read's window judgment is designed before step 10, and step 8a goes on as filed (R57). Step 8a's engine part is built switched off (ca51102f, game.situationFixes). This entry is filed before the first step-8a arm is played. It files readings R58 to R63 word for word (M.20), the four arms, the switch and the flag in the stream, the construct the throwaway clause is graded on, how the clauses are graded and what is shown. It moves no filed band or tolerance, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-26T03:50:16Z",
+        "words": "Before step 10's tuning"
+      },
+      "rule": {
+        "readings": {
+          "R58": "M.20: R58 (step 8a's base and arms; CHOSEN, shown). The base is `pocket-1.s7j`, the latest named build (M.17, M.18). Four arms, both leagues, both seed sets, caller v7 (the step table), at one commit, from a clean tree, cached by source fingerprint: U0, the base; U1, the base with the two-minute fix alone; U2, the base with the goal-to-go fix alone; U3, the base with both. U3 is named `pocket-1.s8a` once R-1 has played the golden 50 a league under U0 to U3 in two processes, byte-identical, and `POCKET_1_S8A_PINS` are recorded on U3 before the grade, as `pocket-1.s7j` was.",
+          "R59": "M.20: R59 (the switch and the play state; shown). As built in `ca51102f`: one optional block, `game.situationFixes`, with two leaves, `twoMinuteOnHalves` and `goalToGo`, both stated. It is refused under `legacy`, without the block clock or the rules stamp, or when malformed, and it is absent from `DEFAULT_TUNABLES` and every named build, so `legacy` (callers v1 to v7) and `pocket-1.s5b`, `.s6l`, `.s7l` and `.s7j` replay by their pins (`s8a.off`, the OFF proof by name). A half ends in the second period, the fourth and every overtime period, and the huddle burn follows the flag. One helper sets every new first down's distance: the drive start (where an interception lands), the change of possession, and the play outcome's turnover and gained-first-down branches. The initial state's distance is always overwritten before the first snap, and the enforcement path sets no new first down, so neither needs the helper. Under the block the play state carries the snap's period, both scores and the flag, filled before every snap and never carried into the next one (a turnover swaps the sides); nothing reads the period or the scores before step 8b. A block with both leaves off is accepted and plays the absent block's game, the published flag apart. `contracts-guardian` confirmed on 2026-12-26 that none of this needs a contracts edit (`CM` T12(d), line 345): `MatchGameState`, the `PLAY_START` payload and `DecisionSituation` are engine-owned (ADR-013, `contracts/src/playcalls.ts:16-17`), and contracts types `PLAY_START`'s payload as `unknown`.",
+          "R60": "M.20: R60 (the flag in the stream; CHOSEN, shown). Under the block, whichever leaves are on, `PLAY_START.situation` carries `twoMinute`, the flag the callers were given for that snap, as its last key. `s8a.flag` is proved from it (Iron Rule 3): with the two-minute fix on (U1, U3), no snap outside the last two minutes of a half carries the flag; U2's stream still shows the per-quarter flag its callers got. `s8a.distance` reads every snap's distance against its yards to the goal line on U2 and U3; the number of turnovers returned inside the 10 in the corpus is reported, and the engine's test (`situationFixes.test.ts`) constructs one, as the step table asks.",
+          "R61": "M.20: R61 (the throwaway clause's construct; CHOSEN before any arm, shown). E.7 left the gap between `s8a.q1q3`'s comparator, `situation_q1q3_last_two` (pressured throwaways per pressured dropback), and its tolerance, filed from M9's throwaway row (throwaways per dropback, E.4), for step 8a to grade. The clause is graded on M9's own row: throwaways per dropback in the last 120 s of the first and third quarters against the rest of regulation, within M9's filed tolerance (0.5813 points), the construct the tolerance was measured on. The comparator is shown beside with its own standard error and the real 8.94 against 8.51, never graded. Why: about a quarter of the window's dropbacks are pressured, so that rate's noise is several times the filed tolerance, and it would pass or fail on noise alone. The pass-rate and time-to-throw clauses read M9's own rows, as filed.",
+          "R62": "M.20: R62 (how it is graded; CHOSEN, shown). The structural clauses hold on every league and seed set they cover: `s8a.flag` on U1 and U3, `s8a.distance` on U2 and U3, `s8a.off` under `legacy` and every named build. The three Q1/Q3 clauses are graded on U3, on the generated league's seed set 1 (D6), with set 2 beside under AM-11's verdict words (PASS, FAIL, split); the flat league is printed beside, and flat moving against gen, each against U0, is recorded beside the clause as AM-12 reads D6. The replay check: U0 plays `pocket-1.s7j`, so its judgment rows must equal Q1's in `reports/adr-089-judgment.json`, each league and seed set; a difference is a fault, and R11 applies.",
+          "R63": "M.20: R63 (what is shown, never graded). Each fix alone and both, against U0, each league and seed set: plays and dropbacks per team-game, the pass rate overall and in each end window, the snaps and the huddle seconds in each window, first-and-goal snaps and their distances, points per game, and M9's three rows in every window on U0 (the per-quarter flag's footprint today) and on U3. The pocket rows of the judgment's records are shown for U3 against U0, since step 8a moves the play mix and the pocket rows move with it (the risk table's R25, line 1424). P2S stays shown, never graded (R49)."
+        },
+        "build": {
+          "base": "pocket-1.s7j",
+          "name": "pocket-1.s8a",
+          "situationFixes": {
+            "twoMinuteOnHalves": true,
+            "goalToGo": true
+          }
+        },
+        "arms": [
+          {
+            "id": "U0",
+            "what": "pocket-1.s7j as named",
+            "situationFixes": null
+          },
+          {
+            "id": "U1",
+            "what": "the base with the two-minute fix alone",
+            "situationFixes": {
+              "twoMinuteOnHalves": true,
+              "goalToGo": false
+            }
+          },
+          {
+            "id": "U2",
+            "what": "the base with the goal-to-go fix alone",
+            "situationFixes": {
+              "twoMinuteOnHalves": false,
+              "goalToGo": true
+            }
+          },
+          {
+            "id": "U3",
+            "what": "the base with both; pocket-1.s8a once named",
+            "situationFixes": {
+              "twoMinuteOnHalves": true,
+              "goalToGo": true
+            }
+          }
+        ],
+        "play": "Every arm on both leagues (the flat league's 496 games and the generated league's 272) and both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint in data-cache/pocket-step8a/.",
+        "r1": "The golden 50 games a league under U0 to U3 with no cache, U3 as the named build pocket-1.s8a, in two processes, byte-identical; the OFF proof beside it: legacy at every caller v1 to v7 against the step-0 golden pins and pocket-1.s5b, .s6l, .s7l and .s7j against their recorded pins. POCKET_1_S8A_PINS are recorded on U3 from it before the grade.",
+        "construct": {
+          "clause": "s8a.q1q3",
+          "gradedRow": "throwaway_rate",
+          "why": "M9's row, the construct the filed tolerance was measured on (R61)",
+          "comparatorShown": "situation_q1q3_last_two",
+          "comparatorReal": [
+            8.94,
+            8.51
+          ]
+        },
+        "grading": {
+          "clauses": [
+            {
+              "id": "s8a.flag",
+              "arms": [
+                "U1",
+                "U3"
+              ],
+              "kind": "structural"
+            },
+            {
+              "id": "s8a.distance",
+              "arms": [
+                "U2",
+                "U3"
+              ],
+              "kind": "structural"
+            },
+            {
+              "id": "s8a.off",
+              "arms": [],
+              "kind": "structural"
+            },
+            {
+              "id": "s8a.q1q3",
+              "arms": [
+                "U3"
+              ],
+              "kind": "graded",
+              "row": "throwaway_rate"
+            },
+            {
+              "id": "s8a.q1q3.passRate",
+              "arms": [
+                "U3"
+              ],
+              "kind": "graded",
+              "row": "pass_rate"
+            },
+            {
+              "id": "s8a.q1q3.timeToThrow",
+              "arms": [
+                "U3"
+              ],
+              "kind": "graded",
+              "row": "time_to_throw"
+            }
+          ],
+          "reading": "Each graded clause reads |Q1Q3_END - REST| on M9's row (rates in points, time to throw in seconds) and passes when it is at most the clause's filed tolerance, read from the step-0 filing.",
+          "gradedLeague": "gen",
+          "gradedSet": 1,
+          "besideSet": 2,
+          "verdicts": "AM-11's words: PASS or FAIL on the generated league's seed set 1, PASS (split) or FAIL (split) when seed set 2 reads the other way. The flat league is printed beside.",
+          "d6": "AM-12's D6 note: the signed gap (Q1Q3_END less REST) of U3 less U0's on the graded seed set, flat and gen; a move of opposite sign, each against U0, is recorded beside the clause and sent to the owner, and never changes gen's verdict (CHOSEN: the signed gap).",
+          "replayCheck": "U0's judgment rows (the judgment fold's measures and throwaway causes) must equal Q1's in reports/adr-089-judgment.json on each league and seed set; a difference is a fault, R11 applies and the grade stops."
+        },
+        "readers": {
+          "gapSE": "CHOSEN: the SE of a gap (Q1Q3_END less REST, and its absolute value) is M9's game-clustered bootstrap (1,000 resamples) with both windows resampled together, the same games. It is printed and never graded.",
+          "comparator": "CHOSEN: situation_q1q3_last_two as the registry reads it, pressured throwaways per pressured dropback with pressure the worst POCKET_STATUS not CLEAN, in Q1Q3_END and REST, with the new count's pressured dropbacks (AM-18 newCount) beside, each with its own game-clustered bootstrap SE.",
+          "flag": "CHOSEN: s8a.flag holds when every snap of U1 and U3 carries PLAY_START.situation.twoMinute equal to the period (PERIOD_START) being 2, 4 or overtime with 120 s or less on the snap's clock. U2 carries the flag its callers got, checked against 120 s or less in any period, and U0 carries none; a difference on U2 or a flag on U0 is a fault that stops the grade.",
+          "distance": "CHOSEN: a snap's yards to the goal line are 100 less PLAY_START.situation.ballOn. A turnover is a POSSESSION_CHANGE with cause INTERCEPTION (returned by construction); it is inside the 10 when its next scrimmage snap has fewer than 10 yards to the goal line.",
+          "huddle": "CHOSEN: the stream states no huddle, so it is read between two scrimmage snaps of one drive and period: the earlier snap's published clock, less its PLAY_RESULT.clockRunoff, less the later snap's published clock, credited to the later snap's window. It is 0, 32 or the two-minute huddle, or other (a grounding runoff sits there).",
+          "firstAndGoal": "CHOSEN: a first-and-goal snap is down 1 with 10 or fewer yards to the goal line.",
+          "playMix": "Plays per team-game are scrimmage snaps (PASS and RUN plays) over twice the games, dropbacks per team-game the same over dropbacks, the pass rate dropbacks over snaps (M9's), points per game the two scores of GAME_END over games."
+        },
+        "shown": [
+          "plays and dropbacks per team-game",
+          "the pass rate overall and in each end window",
+          "the snaps and huddle seconds in each window",
+          "first-and-goal snaps and their distances",
+          "points per game",
+          "M9's three rows in every window on U0 and U3",
+          "situation_q1q3_last_two beside, with its SE",
+          "the judgment's pocket rows for U3 against U0, and P2S, never graded (R49)",
+          "turnovers returned inside the 10 and their distances",
+          "each of U1, U2 and U3 against U0, each league and seed set"
+        ],
+        "records": [
+          "reports/adr-089-step8a.md",
+          "reports/adr-089-step8a.json"
+        ],
+        "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault and unrecorded POCKET_1_S8A_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
+      }
     }
   ]
 }
