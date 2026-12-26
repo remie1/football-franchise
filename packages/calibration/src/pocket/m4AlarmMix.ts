@@ -50,6 +50,7 @@ import type { Tunables } from "@ff/engine";
 import { severityOf } from "../knownTruth/pocketLadder.js";
 import { approachesOfPlay, isPushRep, pushMarginOf } from "./approach.js";
 import { ARM_TODAY, replayPassPlay, type ArmTick, type RusherChannels } from "./m2ForcingSource.js";
+import { helpedRepMargin, helpedRushersOf, PROTECTION_HELP_DIVISOR } from "./protectionHelp.js";
 import { playsOf } from "./throwClass.js";
 import { isCleanPickLabel } from "./cleanPick.js";
 import { isDeadlinePickLabel } from "./s6Stream.js";
@@ -231,8 +232,12 @@ export function s7AlarmsOf(events: readonly MatchEventEnvelope[], play: S7Play, 
     return undefined;
   };
   const push = pushMarginOf(tunables);
+  // ADR-089 step 9 (R77): a helped rusher's gain is read divided, as the approach card reads it.
+  const helped = helpedRushersOf(evs.find((e) => e.type === "PLAY_START")?.payload);
+  const divisor = tunables.pocket.protection?.help.divisor ?? PROTECTION_HELP_DIVISOR;
   const pushByRep = (rusher: string): boolean => {
-    return isPushRep(moveOf(rusher), repMarginOf(rusher), push);
+    const rep = repMarginOf(rusher);
+    return isPushRep(moveOf(rusher), rep === undefined || !helped.has(rusher) ? rep : helpedRepMargin(rep, divisor), push);
   };
   /** The seam of a look: SNAP before the first TICK; TICK when only looks stand between its tick's TICK and it; BEAT otherwise. */
   const seamOfLook = (index: number): "SNAP" | "TICK" | "BEAT" => {

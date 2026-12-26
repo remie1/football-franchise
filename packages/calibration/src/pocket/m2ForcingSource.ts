@@ -81,6 +81,7 @@ import { floorFromArrival } from "../knownTruth/geometryTimeRetirement.js";
 import { reconstructedDepthFor, reconstructedTravelSecondsFor } from "../knownTruth/pocketChannelShares.js";
 import { severityOf } from "../knownTruth/pocketLadder.js";
 import { readS6Play } from "./s6Stream.js";
+import { helpedRushersOf, PROTECTION_HELP_DIVISOR } from "./protectionHelp.js";
 import {
   SHAPE_L_PRICED_R,
   SHAPE_L_PROVISIONAL_R,
@@ -170,6 +171,8 @@ interface Matchup {
   readonly blocker: string;
   readonly rollRef: string;
   readonly repMargin: number;
+  /** ADR-089 step 9: the help's divisor when `PLAY_START.offense.help` names him, else 1. */
+  readonly helpDivisor: number;
   readonly move: RushMove;
   readonly alignment: RushAlignment;
   readonly position: Position;
@@ -250,6 +253,7 @@ export function replayPassPlay(playId: string, events: readonly MatchEventEnvelo
   const { tunables, positions, gameSeed, arm } = ctx;
   const clock = clockOf(tunables);
   const a = tunables.arrival;
+  let helped: ReadonlySet<string> = new Set<string>();
   let start: PassStart | undefined;
   let tick = 0;
   const matchups = new Map<string, Matchup>();
@@ -300,6 +304,7 @@ export function replayPassPlay(playId: string, events: readonly MatchEventEnvelo
     if (stopped) break;
     switch (event.type) {
       case "PLAY_START":
+        helped = helpedRushersOf(event.payload);
         start = passStartOf(event.payload);
         if (start === undefined) return undefined;
         break;
@@ -377,6 +382,7 @@ export function replayPassPlay(playId: string, events: readonly MatchEventEnvelo
             blocker,
             rollRef: c.roll.rngLabel,
             repMargin: c.margin,
+            helpDivisor: helped.has(rusher) ? (tunables.pocket.protection?.help.divisor ?? PROTECTION_HELP_DIVISOR) : 1,
             move: entry.move,
             alignment: entry.alignment,
             position,
@@ -394,7 +400,7 @@ export function replayPassPlay(playId: string, events: readonly MatchEventEnvelo
         if (m === undefined) throw new Error(`m2: ${playId}: a pass_rush_tick for ${String(c.actors[0])} before his rep`);
         if (arm.kind === "STREAM") {
           jitterChecks += 1;
-          if (c.opposedRoll === undefined || streamTickMargin(tunables, tick, m.repMargin, tickJitter(tunables, c.roll.total, c.opposedRoll.total)) !== c.margin) jitterMismatches += 1;
+          if (c.opposedRoll === undefined || streamTickMargin(tunables, tick, m.repMargin, tickJitter(tunables, c.roll.total, c.opposedRoll.total), m.helpDivisor) !== c.margin) jitterMismatches += 1;
         } else {
           jitterChecks += 1;
           if (c.opposedRoll === undefined || tickJitter(tunables, c.roll.total, c.opposedRoll.total) !== c.margin - m.repMargin) jitterMismatches += 1;
@@ -482,10 +488,12 @@ export function replayPassPlay(playId: string, events: readonly MatchEventEnvelo
  * `round(min(t, R) * x / R)` (`s1Stream.ts`'s `lMarginExact`, N3; restated here so this file does
  * not import the stream checks, and `pocketM2.test.ts` checks the two agree).
  */
-export function streamTickMargin(tunables: Tunables, tick: number, repMargin: number, jitter: number): number {
+export function streamTickMargin(tunables: Tunables, tick: number, repMargin: number, jitter: number, helpDivisor: number = 1): number {
   const R = tunables.passRush.repClock?.fullExpressionSeconds;
   const x = repMargin + jitter;
-  return R === undefined ? x : Math.round((Math.min(tick, R) * x) / R) + 0;
+  // ADR-089 step 9 (R77): help divides a positive margin on the gradual clock only.
+  const divisor = x > 0 ? helpDivisor : 1;
+  return R === undefined ? x : Math.round((Math.min(tick, R) * x) / (divisor * R)) + 0;
 }
 
 /**

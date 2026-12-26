@@ -42,6 +42,7 @@
 import type { MatchEventEnvelope, RushAlignment, RushApproach } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
 import { approachesOfPlay, fromOfApproach, pushMarginOf } from "./approach.js";
+import { helpedRushersOf, PROTECTION_HELP_DIVISOR } from "./protectionHelp.js";
 import { armOfDigest, BAND_EDGES, FOLLOWS, HALF, MECHANISMS, type Mechanism } from "./arms.js";
 import {
   clockOf,
@@ -130,6 +131,8 @@ export interface S1Play {
   readonly lateBlocks: readonly LateBlockAt[];
   /** The play's rusher ids (`PLAY_START.defense.rush`). */
   readonly rushers: readonly string[];
+  /** ADR-089 step 9: the rushers `PLAY_START.offense.help` names (empty without the block). */
+  readonly helped: ReadonlySet<string>;
 }
 
 /**
@@ -158,6 +161,7 @@ function readS1Play(playId: string, events: readonly MatchEventEnvelope[]): S1Pl
   const checks: CheckAt[] = [];
   const threats: ThreatAt[] = [];
   const statuses: { index: number; tick: number; status: string }[] = [];
+  let helped: ReadonlySet<string> = new Set<string>();
   events.forEach(({ event }, index) => {
     switch (event.type) {
       case "PLAY_START": {
@@ -165,6 +169,7 @@ function readS1Play(playId: string, events: readonly MatchEventEnvelope[]): S1Pl
         if (p.kind !== "PASS_PLAY_V1") return;
         pass = true;
         rules = rulesOnPlayStart(event.payload);
+        helped = helpedRushersOf(event.payload);
         for (const r of p.defense?.rush ?? []) if (typeof r.rusher === "string" && typeof r.move === "string") moves.set(r.rusher, r.move);
         return;
       }
@@ -228,7 +233,7 @@ function readS1Play(playId: string, events: readonly MatchEventEnvelope[]): S1Pl
     matchups.push({ rusher, move: moves.get(rusher) ?? "", rep, ticks: ticksOfRep.get(label) ?? [] });
   }
   const lateBlocks: LateBlockAt[] = [...late.values()].map((b) => ({ touching: b.touching, ticks: b.ticks }));
-  return { playId, events, rules, checks, threats, statuses, matchups, orphanTicks, lateBlocks, rushers: [...moves.keys()] };
+  return { playId, events, rules, checks, threats, statuses, matchups, orphanTicks, lateBlocks, rushers: [...moves.keys()], helped };
 }
 
 // --- the dials -------------------------------------------------------------------------------------
@@ -280,9 +285,13 @@ export function tierOf(tunables: Tunables, margin: number): string {
   return last.label;
 }
 
-/** Shape L's margin, the engine's exact form (N3): `round(min(t, R) * x / R) + 0`. */
-export function lMarginExact(tick: number, R: number, x: number): number {
-  return Math.round((Math.min(tick, R) * x) / R) + 0;
+/**
+ * Shape L's margin, the engine's exact form (N3): `round(min(t, R) * x / R) + 0`. `capAt` is where the clock stops
+ * growing when the denominator is not it: step 9's help divides a gain, `round(min(t, R) * x / (d * R))`, so it passes
+ * `R * d` as the denominator and `R` as `capAt`.
+ */
+export function lMarginExact(tick: number, R: number, x: number, capAt: number = R): number {
+  return Math.round((Math.min(tick, capAt) * x) / R) + 0;
 }
 
 /**
@@ -432,13 +441,16 @@ export function reproduceMargins(fold: ReproduceFold, play: S1Play, d: Dials): v
   }
   for (const m of play.matchups) {
     const repMargin = m.rep.c.margin;
+    const divisor = play.helped.has(m.rusher) ? (own.tunables.pocket.protection?.help.divisor ?? PROTECTION_HELP_DIVISOR) : 1;
     for (const k of m.ticks) {
       const x = legacyMarginOf(k, 0, own.tunables);
       if (x === undefined) {
         fail(fold, at(play, k), `a ${own.shape} tick without both rolls`);
         continue;
       }
-      const expected = own.shape === "L" ? lMarginExact(k.tick, own.R as number, repMargin + x) : repMargin + x;
+      const gain = repMargin + x;
+      // ADR-089 step 9 (R77): a helped rusher's positive margin on the gradual clock is divided, `round(min(t, R) x / (d R))`.
+      const expected = own.shape !== "L" ? gain : divisor > 1 && gain > 0 ? lMarginExact(k.tick, own.R as number * divisor, gain, own.R as number) : lMarginExact(k.tick, own.R as number, gain);
       fold.ticks[own.shape] += 1;
       const band = passRushBandOf(own.tunables, expected);
       const tier = tierOf(own.tunables, expected);
@@ -595,7 +607,7 @@ export function approachAgreement(fold: ApproachFold, play: S1Play, d: Dials): v
   fold.plays += 1;
   let labels: ReturnType<typeof approachesOfPlay>;
   try {
-    labels = approachesOfPlay(play.events, pushMarginOf(d.tunables));
+    labels = approachesOfPlay(play.events, pushMarginOf(d.tunables), d.tunables.pocket.protection?.help.divisor ?? PROTECTION_HELP_DIVISOR);
   } catch (e: unknown) {
     fail(fold, at(play), e instanceof Error ? e.message : String(e));
     return;
