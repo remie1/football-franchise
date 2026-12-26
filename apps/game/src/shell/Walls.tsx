@@ -44,8 +44,9 @@ export function Walls({ stage, hub, views, look }: RoomNews & { stage: BuildingS
     void canvasFonts().then(() => { if (live) setReady(true); });
     return () => { live = false; };
   }, []);
-  const four = stalls({ hub, views }, look).join();
-  useEffect(() => stage.numbers(four === "" ? [] : four.split(",").map(Number)), [stage, four]);
+  // The near man's number is on his shirt, which is a wall like the others.
+  const plates = stalls({ hub, views }, look).slice(1).join();
+  useEffect(() => stage.numbers(plates === "" ? [] : plates.split(",").map(Number)), [stage, plates]);
   if (!ready) return null;
   return <>{ROOM_IDS.map((id) => <Wall key={id} id={id} stage={stage} hub={hub} views={views} look={ROOMS[id].follows === true ? look : NOTHING} />)}</>;
 }

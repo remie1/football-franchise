@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type {
   CoachRow, DepthChartSituation, DepthChartView, HubView, LineupSpot, ManName, PlayerId, Position, RosterRow, StaffView, TeamLogView, TeamNote,
 } from "@ff/contracts";
-import { filmKey } from "../src/shell/films.js";
+import { rowKey } from "../src/shell/films.js";
 import type { Views } from "../src/shell/place.js";
 import { boardGame, coaches, CoachesPage, drawLineup } from "../src/shell/rooms/coaches.js";
-import { drawScreen, film, filmOf, lineColor, onScreen, TheirTeam, YourGames } from "../src/shell/rooms/film.js";
+import { drawScreen, film, lineColor, onScreen, TheirTeam, YourGames } from "../src/shell/rooms/film.js";
 import { changeRows, lineupLines, LineupPage, StaffPage, ThisWeek } from "../src/shell/rooms/staff.js";
 import type { Draw } from "../src/scenes/pens.js";
 import { THEM, US, at, hub, row, schedule, standings } from "./officeViews.js";
@@ -136,6 +136,25 @@ describe("this week in the lineup", () => {
       "Al Warren, right guard||Signed. He wears number 60.",
       "Al Warren, right guard||Retired.",
     ]);
+  });
+  it("tells before the first game what came of every job in camp, and leaves out the turns on the way", () => {
+    const [vance, burke, tackle] = [man("Vance", "WR"), man("Burke", "WR"), man("Banks", "RT")];
+    const camp = (...weeks: TeamNote[][]): Views => ({
+      ...views([], [hurt("Banks", "RT", "back", 3, 4)]),
+      TEAM_LOG: { team: US, injuries: true, weeks: weeks.map((notes, i) => ({ at: at(i + 1, "TRAINING_CAMP"), notes })) },
+    });
+    const opening = hub(at(1, "PRESEASON", 2027, 1), { nextGame: row("REGULAR", 1, { home: false }) });
+    const open = (position: Position, ...men: ManName[]): TeamNote => ({ kind: "OPEN_SPOT", position, men, you: false });
+    expect(says(camp(
+      [open("WR", vance, burke), change("INJURY_COVER", tate, hayes)],
+      [change("OPEN_COMPETITION", burke, vance, false, "WR"), change("INJURY_COVER", man("Hooper", "RG"), tackle, false, "RT")],
+      [change("STARTER_RETURNS", hayes, tate), open("RG", man("McBride", "RG"), man("Roth", "RG"))],
+    ), opening)).toEqual([
+      "Wide receiver|STAFF|Burke beat out Vance for the job.",
+      "Right tackle|STAFF|Hooper starts for Banks (back), who is due back for week 4.",
+      "Right guard|STAFF|The job is open: McBride against Roth.",
+    ]);
+    expect(says(camp(), opening)).toEqual([]);
   });
   it("says when a spot has nobody, and promises a signing only with a game to come", () => {
     const v = views([spot("QB", undefined)]);
@@ -285,22 +304,17 @@ describe("the Film Room", () => {
     expect(film.sub({ hub: h, views: v })).toBe(under);
   });
 
-  it("knows a film by both teams and the score, visitors first", () => {
-    expect(filmOf(US, first)).toBe(filmKey(first.game, { team: US.team, score: 48 }, { team: THEM.team, score: 47 }));
-    expect(filmOf(US, second)).toBe(filmKey(second.game, { team: THEM.team, score: 31 }, { team: US.team, score: 10 }));
-  });
-
   const yours = (films: string[], v = played) => renderToStaticMarkup(
     <YourGames hub={next} schedule={v.SCHEDULE} films={new Set(films)} onWatch={() => {}} onLook={() => {}} />,
   );
   it("lists your games, the newest first, with a button where there is film", () => {
-    const text = read(yours([filmOf(US, first)]));
+    const text = read(yours([rowKey(US, first)]));
     expect(text.indexOf("Week 2")).toBeLessThan(text.indexOf("Week 1"));
     expect(text).toContain("|Week 2|vs Baltimore Phantoms|L 10-31|No film|");
     expect(text).toContain("|Week 1|at Baltimore Phantoms|W 48-47|Watch|");
     expect(text).toContain("Films are kept in this browser, the newest 60.");
-    expect(yours([filmOf(US, first)])).toContain('aria-label="Watch Week 1 at Baltimore Phantoms"');
-    expect(read(yours([filmOf(US, first), filmOf(US, second)]))).not.toContain("newest 60");
+    expect(yours([rowKey(US, first)])).toContain('aria-label="Watch Week 1 at Baltimore Phantoms"');
+    expect(read(yours([rowKey(US, first), rowKey(US, second)]))).not.toContain("newest 60");
   });
   it("waits for your first game", () => {
     expect(read(yours([], unplayed))).toBe("|Your games come here once you have played them.|");
@@ -321,7 +335,7 @@ describe("the Film Room", () => {
   })));
   it("shows how the opponent stands, their last game and their coaches", () => {
     const last = row("REGULAR", 2, { opponent: US, home: false, score: [21, 14] });
-    const text = theirs(schedule([last]), [filmOf(THEM, last)]);
+    const text = theirs(schedule([last]), [rowKey(THEM, last)]);
     expect(text).toContain("Baltimore Phantoms|2-0, 1st in the American North|Their last game|Week 2, at Cleveland Foundry|W 21-14|Watch|");
     expect(text).toContain("|Their coaches|Head coach|Marcus Reed. Likes to run: Spread.|Defense|Mike Lawson.|");
     expect(text).not.toContain("Terry Parrish");

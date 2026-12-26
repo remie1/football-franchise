@@ -6,7 +6,7 @@ import type { PaperProps, Room, RoomNews } from "./room.js";
 import { Rows, type Row } from "./Rows.js";
 import { byPosition } from "./locker.js";
 import { isHurt, type Hurt } from "./training.js";
-import { capital, lastNames, positionWord, weeksWord } from "./words.js";
+import { backShort, capital, lastNames, positionWord, weeksWord } from "./words.js";
 
 const LONG = 4;
 /** With this many weeks or fewer to go, the week on the board is in green. */
@@ -28,11 +28,11 @@ const SIZE: Size = [1400, 1080];
 const ROWS = 5;
 const PEN_HAND = { font: PEN, start: true } as const;
 
+/** The board hangs across the room: who and when, written large. What he has is on the paper. */
 export interface BoardMan {
   number: number;
   name: string;
-  what: string;
-  /** "week 16", "playoffs". */
+  /** "wk 16", "playoffs". */
   back: string;
   near: boolean;
 }
@@ -51,8 +51,8 @@ export function board(news: RoomNews): Board | undefined {
   const men = due.length > ROWS ? due.slice(0, ROWS - 1) : due;
   return {
     men: men.map((m) => ({
-      number: m.number, name: name(m), what: m.injury.what, near: m.injury.weeks <= NEAR,
-      back: m.injury.back!.kind === "REGULAR" ? `week ${m.injury.back!.week}` : "playoffs",
+      number: m.number, name: name(m), near: m.injury.weeks <= NEAR,
+      back: backShort(m.injury),
     })),
     more: due.length - men.length,
     next: next.length,
@@ -68,15 +68,14 @@ function rule(c: Draw, y: number): void {
 function rows(c: Draw, { men, more, next }: Board): void {
   const count = men.length + (more > 0 ? 1 : 0);
   // Few men are written large; five move together.
-  const step = Math.min(166, 640 / Math.max(1, count));
-  const size = Math.round(48 + step * 0.54);
+  const step = Math.min(196, 640 / Math.max(1, count));
+  const size = Math.round(72 + step * 0.6);
   const at = (i: number): number => 236 + step * (i + 0.8);
   men.forEach((m, i) => {
     const y = at(i);
-    word(c, String(m.number), 80, y, size - 6, { start: true, tilt: -0.02, most: 140 });
-    word(c, m.name, 236, y, size + 4, { ...PEN_HAND, most: 440 });
-    word(c, m.what, 704, y - 4, size - 10, { ...PEN_HAND, most: 344, color: "#3f4958" });
-    word(c, m.back, 1096, y - 4, size, { ...PEN_HAND, most: 262, color: m.near ? INK.green : INK.black });
+    word(c, String(m.number), 80, y, size - 14, { start: true, tilt: -0.02, most: 170 });
+    word(c, m.name, 282, y, size, { ...PEN_HAND, most: 600 });
+    word(c, m.back, 936, y - 4, size, { ...PEN_HAND, most: 384, color: m.near ? INK.green : INK.black });
     rule(c, y + step * 0.2);
   });
   if (more > 0) {

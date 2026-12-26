@@ -24,9 +24,20 @@ const SPOT_WORDS: Record<Spot, string> = {
   S: "Safety", K: "Kicker", P: "Punter", KR: "Returner",
 };
 
-/** What the log says of the week that has just been played; before a week's games, the last thing it says. */
+/** What came of each job, without the turns on the way there. */
+const settled = (notes: readonly TeamNote[]): TeamNote[] => notes.filter((n, i) => {
+  const later = notes.slice(i + 1).filter((m) => (m.kind === "LINEUP" || m.kind === "SPOT_WON" || m.kind === "OPEN_SPOT"));
+  if (n.kind === "OPEN_SPOT") return !later.some((m) => m.position === n.position);
+  if (n.kind !== "LINEUP") return true;
+  // A starter who is back where he was is no news; and of two changes with the same man the last one counts.
+  const has = (man: ManName | undefined): boolean => man !== undefined && man.player === n.up?.player;
+  return n.why !== "STARTER_RETURNS" && !later.some((m) => m.kind === "LINEUP" && (has(m.up) || has(m.down)));
+});
+
+/** What the log says of the week that has just been played; before the first game, all that camp has settled. */
 export function weekNotes(hub: HubView, log: TeamLogView | undefined): readonly TeamNote[] {
   if (log === undefined) return [];
+  if (!log.weeks.some(({ at }) => at.phase === "REGULAR_SEASON" || at.phase === "PLAYOFFS")) return settled(log.weeks.flatMap((w) => w.notes));
   const { phase, week, day } = hub.calendar;
   const played = day < 7 ? log.weeks.at(-1) : log.weeks.find((w) => w.at.phase === phase && w.at.week === week);
   return played?.notes ?? [];
@@ -241,6 +252,7 @@ export const ROLE_WORDS: Record<StaffRole, string> = {
 
 /** "2019-2021", "2007", "since 2026". */
 export const yearsWord = ({ from, to }: CoachJob): string => (to === undefined ? `since ${from}` : to === from ? String(from) : `${from}-${to}`);
+const gamesIn = ({ wins, losses, ties }: CoachJob["record"]): number => wins + losses + ties;
 const titlesWord = (n: number): string => `${n} ${n === 1 ? "title" : "titles"}`;
 
 function tenureWord({ you, since, through }: CoachRow, season: number): string {
@@ -259,8 +271,8 @@ function Jobs({ jobs, of }: { jobs: readonly CoachJob[]; of: string }) {
           <tr key={i}>
             <td>{yearsWord(job)}</td>
             <td><span>{ROLE_WORDS[job.role]}</span><span className="at">{job.employer}</span></td>
-            {/* A college job's seasons are not on the record. */}
-            <td>{job.level === "COLLEGE" ? "" : recordWord(job.record)}</td>
+            {/* A college job's seasons are not on the record, and a season comes on it when it is over. */}
+            <td>{job.level === "COLLEGE" || gamesIn(job.record) === 0 ? "" : recordWord(job.record)}</td>
             <td>
               {job.level === "COLLEGE" || job.playoffs === 0 ? "" : job.playoffs}
               {job.championships > 0 && <span className="at">{titlesWord(job.championships)}</span>}

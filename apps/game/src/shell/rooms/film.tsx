@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { HubView, ScheduleRow, ScheduleView, StaffRole, StaffView, StandingsView, TeamLabel } from "@ff/contracts";
 import { matchup, nickname, roundWord, standingWord, type Matchup } from "../../scenes/notes.js";
 import { AIR, type Draw, type Marks, type Size } from "../../scenes/pens.js";
-import { filmKey } from "../films.js";
+import { rowKey } from "../films.js";
 import { Pages } from "../leagueWindows.js";
 import { TeamMark, TeamName } from "../TeamMark.js";
 import { useView } from "../useView.js";
@@ -17,12 +17,6 @@ type Game = NonNullable<Look["game"]>;
 
 /** A played game of `team`'s, as the screen shows it. */
 export const finalGame = (team: TeamLabel, row: ScheduleRow): Game => ({ tag: `${roundWord(row)}, final`, game: matchup(team, row) });
-
-/** What a game's film goes by. */
-export function filmOf(team: TeamLabel, row: ScheduleRow): string {
-  const { away, home } = matchup(team, row);
-  return filmKey(row.game, { team: away.team.team, score: away.score ?? 0 }, { team: home.team.team, score: home.score ?? 0 });
-}
 
 const playedGames = (schedule: ScheduleView | undefined): ScheduleRow[] => (schedule?.games ?? []).filter((g) => g.result !== undefined);
 
@@ -163,13 +157,13 @@ export function YourGames({ hub, schedule, films, onWatch, onLook }: Watching & 
                   <span className="team"><TeamMark team={row.opponent} size={24} />{opponentWord(row)}</span>
                 </td>
                 <td className={row.result!.outcome.toLowerCase()}>{resultWord(row)}</td>
-                <td><WatchButton film={filmOf(us, row)} say={`${roundWord(row)} ${opponentWord(row)}`} films={films} onWatch={onWatch} onFocus={show} /></td>
+                <td><WatchButton film={rowKey(us, row)} say={`${roundWord(row)} ${opponentWord(row)}`} films={films} onWatch={onWatch} onFocus={show} /></td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      {games.some((row) => !films.has(filmOf(us, row))) && <p className="meta">Films are kept in this browser, the newest 60.</p>}
+      {games.some((row) => !films.has(rowKey(us, row))) && <p className="meta">Films are kept in this browser, the newest 60.</p>}
     </>
   );
 }
@@ -198,7 +192,7 @@ export function TheirTeam({ team, standings, schedule, staff, films, onWatch, on
           {last === undefined ? <p>They have not played yet.</p> : (
             <div className="last-game">
               <p><span>{roundWord(last)}, {opponentWord(last)}</span><span className={last.result!.outcome.toLowerCase()}>{resultWord(last)}</span></p>
-              <WatchButton film={filmOf(team, last)} say={`${roundWord(last)} ${opponentWord(last)}`} films={films} onWatch={onWatch} />
+              <WatchButton film={rowKey(team, last)} say={`${roundWord(last)} ${opponentWord(last)}`} films={films} onWatch={onWatch} />
             </div>
           )}
         </section>
@@ -229,7 +223,7 @@ function Opponent({ team, hub, views, send, films, onWatch, onTeam, onLook }: Pa
   const schedule = season?.team.team === team.team ? season : undefined;
   const staff = men?.team.team === team.team ? men : undefined;
   const last = playedGames(schedule).at(-1);
-  const film = last === undefined ? undefined : filmOf(team, last);
+  const film = last === undefined ? undefined : rowKey(team, last);
   useEffect(() => {
     if (last === undefined) return;
     onLook({ game: finalGame(team, last) });

@@ -77,9 +77,11 @@ export function rosterView(save: SaveFile, team: TeamId = campaignOf(save).team)
   const rows = (ids: readonly PlayerId[] | undefined, status: RosterRow["status"]): RosterRow[] => (ids ?? []).flatMap((id) => {
     const p = people.get(id);
     if (p === undefined) return [];
-    const { position, age, heightIn, weightLb, draft } = p.bio;
+    const { position, age, draft } = p.bio;
+    // A man who grows does so by fractions of a pound.
+    const size = { heightIn: Math.round(p.bio.heightIn), weightLb: Math.round(p.bio.weightLb) };
     const injury = injuryNote(save, p);
-    return [{ ...named(p), position, age, status, heightIn, weightLb, draft, ...(injury === undefined ? {} : { injury }) }];
+    return [{ ...named(p), position, age, status, ...size, draft, ...(injury === undefined ? {} : { injury }) }];
   });
   return {
     team: teamLabel(t),

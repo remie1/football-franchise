@@ -253,7 +253,7 @@ describe("the Rehab Center", () => {
   });
   it("writes five rows at the most, with the near ones marked", () => {
     expect(rehabBoard({ hub: HUB, views })!.men.map((m) => [m.name, m.back, m.near]))
-      .toEqual([["Rhodes", "week 12", true], ["Hale", "week 14", true], ["Gaines", "week 16", false]]);
+      .toEqual([["Rhodes", "wk 12", true], ["Hale", "wk 14", true], ["Gaines", "wk 16", false]]);
     const many = Array.from({ length: 7 }, (_, i) => man(`Man Number${i}`, "WR", { injury: hurt({ weeks: i + 5 }) }));
     const written = wall(rehab, { ROSTER: roster(...many, done) });
     expect(written).toEqual(expect.arrayContaining(["THE WAY BACK", "+ 3 more, back later", "+ 1 next season"]));
@@ -316,9 +316,6 @@ describe("the Locker Room", () => {
     expect(page).toContain("|Gavin Preston|back, season|RB|");
     expect(page).toContain("|Practice squad|No.|Name|Pos|Age|Size|5|Ben Young|");
     expect(page).not.toContain("Calvin Rowe");
-  });
-  it("rounds a weight the league keeps in fractions", () => {
-    expect(read(paper(locker, { ROSTER: roster({ ...passer, weightLb: 192.247 }) }))).toContain("|6-5, 192|");
   });
   it("gives a man his own page", () => {
     const page = read(paper(locker, { ...views, TEAM_LOG: log([]) }, { look: { man: tackle.player } }));

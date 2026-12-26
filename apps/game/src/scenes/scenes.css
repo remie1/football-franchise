@@ -164,7 +164,8 @@
 .office .paper h1 { margin: 0 0 4px; line-height: 1.15; }
 .office .paper .sub { margin: 0 0 16px; color: var(--warm); opacity: 1; }
 .office .paper h3 { margin: 16px 0 4px; font-size: 1em; color: var(--ink); }
-.desk-room .paper .back { position: sticky; bottom: 0; display: block; width: 100%; margin-top: 8px; padding: 16px 0 24px; border: 0; background: rgb(from var(--pad) r g b / 0.996); font: 700 1rem/1.2 "Courier Prime", "Courier New", monospace; text-align: left; text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
+/* a hair past the sheet's edge: on a screen whose pixels don't fit CSS's, a line of what lies under it would show there */
+.desk-room .paper .back { position: sticky; bottom: -3px; display: block; width: 100%; margin-top: 8px; padding: 16px 0 27px; border: 0; background: rgb(from var(--pad) r g b / 0.996); font: 700 1rem/1.2 "Courier Prime", "Courier New", monospace; text-align: left; text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
 .desk-room .paper button:focus-visible { outline-color: var(--ink); outline-offset: -2px; }
 .paper .sheet { background: none; }
 .paper .sheet th, .paper .sheet td { padding: 6px 12px 6px 0; }
@@ -200,6 +201,7 @@
 /* In the Building, on a large screen, a paper ends above the footer, so the week and the footer stay beside it. */
 @media (min-width: 901px) and (min-height: 561px), (min-width: 641px) and (min-height: 561px) and (orientation: landscape) {
   .desk-room.at-building.pushed:not(.playing) :is(.room-foot, .week-ahead) { visibility: visible; }
+  .at-building .paper { top: calc(50% - 16px); max-height: calc(100dvh - 176px - var(--head)); }
 }
 
 /* ── the broadcast (style guide v1 §2): near-black, high contrast, loud ── */

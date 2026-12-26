@@ -49,6 +49,16 @@ describe("the numbers on the shirts (ADR-109 D6)", () => {
   });
 });
 
+describe("a man's size (H10)", () => {
+  it("is in whole inches and pounds, though he grows by fractions", () => {
+    const at = structuredClone(first);
+    const { bio } = at.world.players.find((p) => p.bio.id === squad(at, team)[0])!;
+    bio.weightLb = 192.247;
+    expect(rosterView(at).players.find((p) => p.player === bio.id)!.weightLb).toBe(192);
+    for (const { name, heightIn, weightLb } of look(host, "ROSTER").players) expect([heightIn, weightLb].every(Number.isInteger), name).toBe(true);
+  });
+});
+
 describe("the injury report (H10)", () => {
   const at = structuredClone(first);
   const man = at.world.players.find((p) => p.bio.id === squad(at, team)[0])!;

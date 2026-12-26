@@ -37,7 +37,7 @@ export function paperOrder(roster: RosterView, depth: DepthChartView | undefined
 const SIZE: Size = [330, 435];
 const LINEUP_FOUR = ["QB", "RB", "WR", "TE"] as const;
 
-/** The numbers over the four stalls, from the near one: your next lineup's, or the man looked at and the three after him. */
+/** The numbers of the men at the four stalls, from the near one: your next lineup's, or the man looked at and the three after him. */
 export function stalls({ views }: RoomNews, { man }: Look): number[] {
   const all = views.ROSTER === undefined ? [] : paperOrder(views.ROSTER, views.DEPTH_CHART);
   const at = all.findIndex((m) => m.player === man);
@@ -73,10 +73,9 @@ function draw(c: Draw, news: RoomNews, look: Look): void {
 
 // --- what a man's page says -------------------------------------------------------------------------
 
-/** "6-5, 309". The league keeps a grown man's weight in fractions of a pound. */
+/** "6-5, 309". */
 function sizeWord({ heightIn, weightLb }: RosterRow): string {
-  const inches = Math.round(heightIn);
-  return `${Math.floor(inches / 12)}-${inches % 12}, ${Math.round(weightLb)}`;
+  return `${Math.floor(heightIn / 12)}-${heightIn % 12}, ${weightLb}`;
 }
 
 /** "Round 3, pick 71, in 2025." Nothing for a man who is not in the league yet. */

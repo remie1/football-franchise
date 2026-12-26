@@ -45,7 +45,7 @@ export class BuildingStage {
   private door: string | null = null;
   private readonly walls = new Map<Inside, HTMLCanvasElement>();
   private wearing: Wear = { numbers: [] };
-  private four: readonly number[] = [];
+  private plates: readonly number[] = [];
   private dressing = 0;
   /** A still copy of what showed last, fading away over what shows now. */
   private flat: HTMLCanvasElement | null = null;
@@ -260,7 +260,7 @@ export class BuildingStage {
     const [logo] = await Promise.all([markImage(team), this.font()]);
     if (mine !== this.dressing || this.gone) return;
     this.wearing = {
-      color: team.colors?.primary, name: drawName(team.name), logo: logo === undefined ? undefined : drawLogo(logo), numbers: this.four.map(drawNumber),
+      color: team.colors?.primary, name: drawName(team.name), logo: logo === undefined ? undefined : drawLogo(logo), numbers: this.plates.map(drawNumber),
     };
     void this.hall.wear(this.wearing, this.covered || this.shows !== "hall");
     void this.inside.wear(this.wearing, this.covered || this.shows === "hall" || this.shows === "above");
@@ -269,10 +269,10 @@ export class BuildingStage {
     return Promise.race([document.fonts.load(SIGN_FONT).catch(() => []), new Promise((ok) => setTimeout(ok, 3000))]);
   }
 
-  /** The numbers over the four lockers. */
-  numbers(four: readonly number[]): void {
-    this.four = [...four];
-    this.wearing = { ...this.wearing, numbers: this.four.map(drawNumber) };
+  /** The numbers over the lockers behind the near one. */
+  numbers(plates: readonly number[]): void {
+    this.plates = [...plates];
+    this.wearing = { ...this.wearing, numbers: this.plates.map(drawNumber) };
     void this.inside.wear(this.wearing, this.covered || this.shows === "hall" || this.shows === "above");
   }
 

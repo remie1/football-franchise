@@ -77,8 +77,8 @@ function rows(c: Draw, { men, more, season }: Board): void {
   men.forEach((m, i) => {
     const y = FIRST + i * step;
     word(c, String(m.number), 104, y, size, { ...PEN_HAND, most: 100 });
-    word(c, m.name, 226, y, size, { ...PEN_HAND, most: 340 });
-    word(c, m.what, 590, y - 4, size - 12, { ...PEN_HAND, most: 350, color: "#3f4958" });
+    word(c, m.name, 226, y, size, { ...PEN_HAND, most: 330 });
+    word(c, m.what, 600, y - 4, size - 12, { ...PEN_HAND, most: 340, color: "#3f4958" });
     word(c, m.back, 966, y - 6, size - 4, { ...PEN_HAND, most: 280, color: m.plays ? INK.green : INK.red });
     rule(c, y + step * 0.19);
   });

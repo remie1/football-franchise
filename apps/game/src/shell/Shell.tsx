@@ -77,7 +77,7 @@ export function Shell() {
   const weather = useCallback((s: LeagueStage) => s.outside(sky), [sky]);
 
   const visited = useCallback((team: TeamLabel) => setBuilt((was) => was ?? team), []);
-  const built3d = useCallback((s: BuildingStage | null | undefined) => setBuilding(s), []);
+  const housed = useCallback((s: BuildingStage | null | undefined) => setBuilding(s), []);
   const openBuilding = useCallback((s: BuildingStage, heard: (bytes: number) => void) => s.open(BUILDING_FILES, built!, heard), [built]);
   const hours = useCallback((s: BuildingStage) => s.outside({ ...sky, people: !seasonOver }), [sky, seasonOver]);
 
@@ -161,7 +161,7 @@ export function Shell() {
     <div className="places-over">
       {pictures !== "OFF" && stage !== null && built !== null && building !== null && (
         <Backdrop key={`building ${opening}`} says="Opening the Building" make={makeBuilding} open={openBuilding} tune={hours} bytes={BUILDING_BYTES} pictures={pictures} still={still}
-          over top={place === "building"} hidden={!shows("building") || screen === "viewer" || stadium.covers} behind={screen !== "game"} onStage={built3d} />
+          over top={place === "building"} hidden={!shows("building") || screen === "viewer" || stadium.covers} behind={screen !== "game"} onStage={housed} />
       )}
       {pictures !== "OFF" && stage !== null && hasTable && league !== null && (
         <Backdrop key={`league ${opening}`} says="Opening the League" make={makeLeague} open={openLeague} tune={weather} bytes={TABLE_BYTES} pictures={pictures} still={still}

@@ -21,7 +21,7 @@ export interface Wear {
   color?: string | undefined;
   name?: HTMLCanvasElement | undefined;
   logo?: HTMLCanvasElement | undefined;
-  /** Over the four lockers, from the near end. */
+  /** Over the lockers behind the near one, whose number is on its shirt. */
   numbers: readonly HTMLCanvasElement[];
 }
 
@@ -164,7 +164,7 @@ export function rooms(base: string): Record<Inside, RoomSpec> {
       lamp: [...px(563, 404), 0.06, 0.05],
     },
     rehab: {
-      ...room("rehab"), out: "above", view: { at: px(500, 400), zoom: 1.08 }, mask: `${base}in-rehab-mask.webp`,
+      ...room("rehab"), out: "above", view: { at: px(440, 390), zoom: 1.3 }, mask: `${base}in-rehab-mask.webp`,
       wall: { as: "board", corners: quad(px, [199, 259], [332, 295], [332, 430], [199, 446]) },
       window: quad(px, [1164, 243], [1299, 198], [1299, 429], [1164, 422]),
       water: 1,
@@ -230,9 +230,8 @@ const ROOMS: Record<Inside, { steel: Outlines; cloth?: readonly [number, Outline
   rehab: { steel: REHAB_STEEL, cloth: [0.1, REHAB_CLOTH] },
 };
 
-/** A number over each of four lockers, in the Locker Room. */
+/** A number over each of three lockers in the Locker Room. The near one's own plate lies under the header, and stays bare. */
 export const PLATES: readonly Quad[] = [
-  quad(px, [46.6, 88.4], [107.6, 117.6], [107.6, 130], [46.6, 100.8]),
   quad(px, [201, 160.8], [237.4, 177.8], [237.4, 188.6], [201, 171.6]),
   quad(px, [295.2, 205.6], [318.4, 215.8], [318.4, 224.2], [295.2, 213.8]),
   quad(px, [358.2, 234], [375, 241.8], [375, 249.2], [358.2, 241]),

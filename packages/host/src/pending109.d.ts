@@ -19,6 +19,7 @@ declare module "@ff/contracts" {
   interface RosterRow {
     /** H10: on his shirt. */
     number: number;
+    /** H10: in whole inches and whole pounds. */
     heightIn: number;
     weightLb: number;
     /** H10: how he came into the league. */

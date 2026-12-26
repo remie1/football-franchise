@@ -86,10 +86,14 @@ export function dry(c: Draw, [w, h]: Size, { seed = 0, streaks = 150, keep }: { 
   c.restore();
 }
 
-/** What was on the board before, not quite wiped off. */
+/**
+ * What was on the board before, not quite wiped off: the first thing on a bare board. It is written small in the corner,
+ * and the corner laid over the whole board, which blurs it.
+ */
 export function ghosts(c: Draw, [w, h]: Size, seed: number, words: readonly string[]): void {
+  const small = 8;
   c.save();
-  c.filter = "blur(5px)";
+  c.scale(1 / small, 1 / small);
   words.forEach((text, i) => word(c, text, w * (0.12 + 0.72 * (wild(seed + i) + 0.5)), h * (0.24 + 0.62 * (wild(seed + i * 3 + 2) + 0.5)), 84,
     { color: "rgba(60,80,110,.075)", tilt: wild(seed + i * 7) * 0.12, start: true }));
   c.lineWidth = 60;
@@ -99,5 +103,9 @@ export function ghosts(c: Draw, [w, h]: Size, seed: number, words: readonly stri
     const y = h * (wild(seed + i * 13 + 4) + 0.5);
     line(c, [x, y], [x + 260 + 200 * wild(seed + i), y + 60 * wild(seed + i * 5)]);
   }
+  c.restore();
+  c.save();
+  c.imageSmoothingQuality = "high";
+  c.drawImage(c.canvas, 0, 0, w / small, h / small, 0, 0, w, h);
   c.restore();
 }
