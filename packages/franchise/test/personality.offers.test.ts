@@ -16,7 +16,7 @@ import {
 } from "@ff/contracts";
 import {
   NON_MONEY_REACH, SIGNING, TEAM_NEEDS, WEEKLY_MOOD, buildLeague, capForecast, coStarScore, competitionScore, emptyPersonalityMemory, lastExits,
-  leagueYearSteps, minimumSalary, needWeights, offerReader, offerWorth, orgCompetenceScore, pastSeasons, reunionScore, runSeason, spitePull, stageWeight,
+  leagueYearSteps, minimumSalary, needWeights, offerReader, offerWorth, orgCompetenceScore, pastSeasons, reunionScore, sharedPast, runSeason, spitePull, stageWeight,
   veteranContract,
   type LeaguePeople, type LeagueYearConfig, type OfferReader, type OfferTerms, type TeamNeed, type TeamScores,
 } from "../src/index.js";
@@ -213,17 +213,26 @@ describe("the scores (§8)", () => {
     expect(competitionScore(points, 20)).toBe(1);
   });
 
-  it("reunion and spite keep the real counts' proportions: ×2.3 a former head coach, ×1.12 a doubling of old teammates, ×1.4 a rival of the team that cut him, ×1.16 of the one he left", () => {
-    const ln = Math.log;
+  it("reunion and spite in the real counts' order: an old head coach who has moved (×2.9), one still at the old club (×1.7), a rival of the team that cut him (×1.4), a rival of the one he left (×1.16), a doubling of old teammates (×1.13) a like step", () => {
     const { reunion, spite } = SIGNING;
-    expect(reunion.perDoubling / reunion.headCoach).toBeCloseTo(ln(1.12) / ln(2.29), 1);
-    expect(spite.rival / reunion.headCoach).toBeCloseTo(ln(1.41) / ln(2.29), 1);
-    expect(spite.ranOut / reunion.headCoach).toBeCloseTo(ln(1.16) / ln(2.29), 1);
-    expect(reunionScore(false, false, 0)).toBe(0);
-    expect(reunionScore(true, true, 0)).toBe(reunionScore(true, false, 0));
-    expect(reunionScore(false, true, 0)).toBeLessThan(reunionScore(true, false, 0));
-    expect(reunionScore(false, false, 3)).toBeCloseTo(2 * reunion.perDoubling, 12);
-    expect(reunionScore(true, true, 30)).toBe(1);
+    const order = [reunion.headCoach, reunion.oldClub * reunion.headCoach, spite.rival, spite.ranOut, 0];
+    expect([...order].sort((a, b) => b - a)).toEqual(order);
+    expect(new Set(order).size).toBe(order.length);
+    // The count's own proportions where they hold: half a pull at the old club, and a ninth of one a doubling.
+    const real = (times: number) => Math.log(times) / Math.log(2.92);
+    expect(reunion.oldClub).toBeCloseTo(real(1.67), 1);
+    expect(reunion.perDoubling / reunion.headCoach).toBeCloseTo(real(1.13), 2);
+    expect(reunionScore(undefined, undefined, 0)).toBe(0);
+    expect(reunionScore("ELSEWHERE", "ELSEWHERE", 0)).toBe(reunionScore("ELSEWHERE", undefined, 0));
+    expect(reunionScore(undefined, "ELSEWHERE", 0)).toBeLessThan(reunionScore("ELSEWHERE", undefined, 0));
+    expect(reunionScore("HERE", undefined, 0)).toBe(reunion.oldClub * reunion.headCoach);
+    // The more of the two, where the head coach was here with him and the coordinator somewhere else.
+    expect(reunionScore("HERE", "ELSEWHERE", 0)).toBe(Math.max(reunion.oldClub * reunion.headCoach, reunion.coordinator));
+    expect(reunionScore(undefined, undefined, 3)).toBeCloseTo(2 * reunion.perDoubling, 12);
+    expect(reunionScore("ELSEWHERE", "HERE", 30)).toBe(1);
+    // What they share adds up past 1, for the team's half of it.
+    expect(sharedPast("ELSEWHERE", "HERE", 30)).toBeCloseTo(1 + reunion.perDoubling * Math.log2(31), 12);
+    expect(sharedPast(undefined, "ELSEWHERE", 1)).toBe(reunionScore(undefined, "ELSEWHERE", 1));
   });
 
   it("spite: the team that let him go pushes him away and its division rivals pull him, less when his deal only ran out", () => {
@@ -288,6 +297,12 @@ describe("the day's reader", () => {
     expect(over([coach("DC-A", TA, "DC", [job(TC, "DC", 2023, 2025), job(TA, "DC", 2026)])])[A]).toBe(0);
     // A head coach who was his side's coordinator then has coached him too.
     expect(over([coach("HC-A", TA, "HEAD_COACH", [job(TC, "OC", 2023, 2025), job(TA, "HEAD_COACH", 2026)])])[A]).toBe(1);
+    // Still at the club that had them both, which has let him go since: half of it, though the coach had him elsewhere too.
+    const still = (first: number) => coach("HC-C", TC, "HEAD_COACH", [job(TA, "HEAD_COACH", 2020, first - 1), job(TC, "HEAD_COACH", first)]);
+    const past = [...contracts, deal({ id: "me", team: TA, from: 2023, years: 1, ended: { at: at("OFF_RESET_FA", 1, 3, 2023), reason: "EXPIRED" } })];
+    expect(read({ men: depth, contracts: past, staff: [still(2024)] }, me, "reunion")).toEqual({ [A]: 0, [B]: 0, [C]: SIGNING.reunion.oldClub, [D]: 0 });
+    // He came to the club after the man had left it, and had him elsewhere before: all of it.
+    expect(read({ men: depth, contracts: past, staff: [coach("HC-A", TA, "HEAD_COACH", [job(TC, "HEAD_COACH", 2023, 2025), job(TA, "HEAD_COACH", 2026)])] }, me, "reunion")[A]).toBe(1);
     // His own team, or the one his deal just ran out with, offers him no reunion.
     expect(read({ men: depth, contracts, staff: [headThere(2023, 2025)] }, me, "reunion", true)[A]).toBe(0);
   });
@@ -305,24 +320,38 @@ describe("the day's reader", () => {
     expect(got[A]).toBe(0);
   });
 
-  it("the team's half: a man its head coach has had counts as helping it most, old teammates and a rival's castoff less; a stranger, and at his own last team, no more than he does", () => {
+  it("the team's half: a man its head coach has had counts as helping it most, old teammates and a rival's castoff less, each tie on top of the others, his last team's too; a stranger no more than he does", () => {
     const mates = depth.filter((p) => p.teamId === TB.id).slice(0, 3);
     const contracts = (reason: ContractEndReason) => ["me", ...mates.map((p) => String(p.bio.id))].map((id) => deal({ id, team: TC, from: 2025, ended: { at: at("OFF_RESET_FA", 1, 3, 2025), reason } }));
-    const staff = [coach("HC-A", TA, "HEAD_COACH", [job(TC, "HEAD_COACH", 2025, 2025), job(TA, "HEAD_COACH", 2026)])];
-    const knows = (reason: ContractEndReason) => {
+    const headAt = (team: Team) => [coach("HC-A", team, "HEAD_COACH", [job(TC, "HEAD_COACH", 2025, 2025), job(team, "HEAD_COACH", 2026)])];
+    const knows = (reason: ContractEndReason, staff: StaffState[]) => {
       const r = reader({ men: depth, contracts: contracts(reason), staff });
-      return [TA, TB, TC, TD].map((t) => r.knownHelp(t.id, me, t === TC));
+      return [TA, TB, TC, TD].map((t) => r.knownHelp(t.id, me));
     };
-    const more = (tie: number) => 1 + SIGNING.calls * tie;
-    const ranOut = [more(1), more(2 * SIGNING.reunion.perDoubling), 1, more(SIGNING.spite.ranOut)];
-    knows("EXPIRED").forEach((x, i) => expect(x).toBeCloseTo(ranOut[i]!, 12));
-    expect(knows("RELEASED")[3]).toBeCloseTo(more(SIGNING.spite.rival), 12);
-    // The team that let him go has no more use for him than before, and no less.
-    expect(knows("RELEASED")[2]).toBe(1);
+    const more = (...ties: number[]) => 1 + SIGNING.calls * ties.reduce((a, b) => a + b, 0);
+    const { reunion, spite } = SIGNING;
+    const three = 2 * reunion.perDoubling;
+    knows("EXPIRED", headAt(TA)).forEach((x, i) => expect(x).toBeCloseTo([more(reunion.headCoach), more(three), 1, more(spite.ranOut)][i]!, 12));
+    expect(knows("RELEASED", headAt(TA))[3]).toBeCloseTo(more(spite.rival), 12);
+    // His old coach at B, beside his old teammates there: the two add up, though his own score for it stops at 1.
+    expect(knows("EXPIRED", headAt(TB))[1]).toBeCloseTo(more(reunion.headCoach, three), 12);
+    // The team he has just left, its coach still there, knows him as an old club does; less when it let him go, and never less than a stranger.
+    const stayed = [coach("HC-C", TC, "HEAD_COACH", [job(TC, "HEAD_COACH", 2024)])];
+    const stillThere = reunion.oldClub * reunion.headCoach;
+    expect(knows("EXPIRED", stayed)[2]).toBeCloseTo(more(stillThere), 12);
+    expect(knows("RELEASED", stayed)[2]).toBeCloseTo(more(stillThere, spite.letGo), 12);
+    expect(knows("RELEASED", [])[2]).toBe(1);
+    // Three men he played with there are still there: they speak for him too.
+    const home = Array.from({ length: 3 }, (_, i) => String(depth.filter((p) => p.teamId === TC.id)[i]!.bio.id));
+    const withMates = [...contracts("EXPIRED"), ...home.map((id) => deal({ id, team: TC, from: 2025, years: 3 }))];
+    expect(reader({ men: depth, contracts: withMates, staff: stayed }).knownHelp(TC.id, me)).toBeCloseTo(more(stillThere, three), 12);
+    // A year at B in between: the coach at C asks for him again, no more than before.
+    const since = [deal({ id: "me", team: TC, from: 2024, ended: { at: at("OFF_RESET_FA", 1, 3, 2024), reason: "EXPIRED" } }), deal({ id: "me", team: TB, from: 2025, ended: { at: at("OFF_RESET_FA", 1, 3, 2025), reason: "EXPIRED" } })];
+    expect(reader({ men: depth, contracts: since, staff: stayed }).knownHelp(TC.id, me)).toBeCloseTo(more(stillThere), 12);
     // Nobody he knows anywhere, no day set, or a team it does not know: his help as it is.
-    expect(reader({ men: depth }).knownHelp(TA.id, me, false)).toBe(1);
-    expect(offerReader({ divisions }, rate).knownHelp(TA.id, me, false)).toBe(1);
-    expect(reader({ men: depth }).knownHelp("nobody" as TeamId, me, false)).toBe(1);
+    expect(reader({ men: depth }).knownHelp(TA.id, me)).toBe(1);
+    expect(offerReader({ divisions }, rate).knownHelp(TA.id, me)).toBe(1);
+    expect(reader({ men: depth }).knownHelp("nobody" as TeamId, me)).toBe(1);
   });
 
   it("spite only for a man with no team", () => {

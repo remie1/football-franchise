@@ -327,8 +327,8 @@ export {
 export { leavingShare, plansForExit, watchOf } from "./personality/leaving.js";
 // ADR-105 step 6: what each team is to a man who weighs its offer, and the GMs' tolerances outside the draft.
 export {
-  coStarScore, competitionScore, lastExits, offerReader, orgCompetenceScore, pastSeasons, reunionScore, spitePull,
-  type LastExit, type OfferFacts, type OfferPeople, type OfferReader, type PastSeasons,
+  coStarScore, competitionScore, lastExits, offerReader, orgCompetenceScore, pastSeasons, reunionScore, sharedPast, spitePull,
+  type CoachedAt, type LastExit, type OfferFacts, type OfferPeople, type OfferReader, type PastSeasons,
 } from "./personality/offers.js";
 export { characterStep, leagueCharacter, publicStancesAfter, type LeagueCharacter, type LeagueCharacterInput } from "./personality/character.js";
 export {

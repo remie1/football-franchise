@@ -13,7 +13,8 @@
  *   the window          the course it has set; in the season its stance too (out of it, the stance is last season's)
  *   coaching style      his match with the head coach and with his side's coordinator
  *   the room            the team's last locker-room reading
- *   reunion             a coach there he has played under, and the men there he has played with
+ *   reunion             a coach there he has played under, less one still at the club that once had them both, and the
+ *                       men there he has played with
  *   spite               the team that let him go pushes him away, and its division rivals pull him
  *
  * The first six are read against the league: his score is how far the team's lies from the 32 teams' mean, so what he
@@ -23,7 +24,9 @@
  *
  * A tie has a team's half too (`knownHelp`): most free agents hear from one team at a time, so who calls him settles more
  * than how he weighs its offer. In free agency a team calls first the man who would help it most, and a man its coaches have
- * had, its players have played with or a rival has let go counts as helping it a little more (`SIGNING.calls`).
+ * had, its players have played with or a rival has let go counts as helping it more (`SIGNING.calls`), each tie on top of the
+ * others. The team he has just left knows him the same way: in the real league about four in ten of the men who sign once
+ * the market is open go back to their old team (REPORTED, ADR-105 §19).
  *
  * His history is what the contracts book shows (`pastSeasons`: which teams he was with in each finished season) and the
  * coaches' careers. A copied league's book starts with the deals of its first day, so his seasons before the oldest of
@@ -63,8 +66,8 @@ export interface OfferReader {
   setToday(ctx: { readonly at: CalendarStamp; readonly people: OfferPeople }): void;
   /** `team`'s scores for `p`. `own`: it is his own team, or the one his deal just ran out with, so it offers him no reunion. */
   scores(team: TeamId, p: PlayerState, own: boolean): TeamScores;
-  /** What a free agent's help to `team` counts for when it picks whom to call first: 1 for a man it does not know, more by its ties to him (`SIGNING.calls`). `own` as in `scores`. */
-  knownHelp(team: TeamId, p: PlayerState, own: boolean): number;
+  /** What a free agent's help to `team` counts for when it picks whom to call first: 1 for a man it does not know, more by its ties to him (`SIGNING.calls`). */
+  knownHelp(team: TeamId, p: PlayerState): number;
 }
 
 const keyOf = (team: string, season: number): string => `${team}|${season}`;
@@ -148,10 +151,19 @@ export function competitionScore(lead: number | undefined, footballIdentity: num
   return (1 - taste) * path + taste * fight;
 }
 
-/** Reunion (`SIGNING.reunion`): has the head coach there coached him, has his side's coordinator there, and how many old teammates are there. */
-export function reunionScore(headCoach: boolean, coordinator: boolean, teammates: number): number {
+/** Where a coach has had him: only at other clubs, or at the one he coaches now, which has let the man go since. */
+export type CoachedAt = "ELSEWHERE" | "HERE";
+
+/** What he and a team share (`SIGNING.reunion`): the head coach there who has had him or his side's coordinator there who has, whichever is more, and the old teammates he has there on top. */
+export function sharedPast(headCoach: CoachedAt | undefined, coordinator: CoachedAt | undefined, teammates: number): number {
   const R = SIGNING.reunion;
-  return clamp((headCoach ? R.headCoach : coordinator ? R.coordinator : 0) + R.perDoubling * Math.log2(1 + teammates), 0, 1);
+  const coach = (at: CoachedAt | undefined, full: number): number => (at === undefined ? 0 : at === "HERE" ? R.oldClub * full : full);
+  return Math.max(coach(headCoach, R.headCoach), coach(coordinator, R.coordinator)) + R.perDoubling * Math.log2(1 + teammates);
+}
+
+/** Reunion, his own need's score: what they share, at most 1 as every need's is. */
+export function reunionScore(headCoach: CoachedAt | undefined, coordinator: CoachedAt | undefined, teammates: number): number {
+  return Math.min(1, sharedPast(headCoach, coordinator, teammates));
 }
 
 /** Spite (`SIGNING.spite`): the team he last left itself, and its division rivals, by how he left it. */
@@ -301,11 +313,11 @@ export function offerReader(facts: OfferFacts, rate: Rate): OfferReader {
     return m;
   };
 
-  /** Has this coach coached him in a finished season, as his head coach or his side's coordinator? */
-  const coachedHim = (d: Day, coach: StaffState | undefined, id: string, side: Side): boolean => {
-    if (coach === undefined) return false;
+  /** Where this coach of `team` has coached him in a finished season, as his head coach or his side's coordinator, if he has. */
+  const coachedHim = (d: Day, team: string, coach: StaffState | undefined, id: string, side: Side): CoachedAt | undefined => {
+    if (coach === undefined) return undefined;
     const mine = pastNow().of.get(id);
-    if (!mine) return false;
+    if (!mine) return undefined;
     const key = `${String(coach.id)}|${side}`;
     let seasons = d.coached.get(key);
     if (!seasons) {
@@ -318,21 +330,26 @@ export function offerReader(facts: OfferFacts, rate: Rate): OfferReader {
       seasons = out;
       d.coached.set(key, seasons);
     }
-    for (const k of mine) if (seasons.has(k)) return true;
-    return false;
+    let at: CoachedAt | undefined;
+    for (const k of mine) {
+      if (!seasons.has(k)) continue;
+      if (k.startsWith(`${team}|`)) return "HERE";
+      at = "ELSEWHERE";
+    }
+    return at;
   };
 
-  /** What he and a team are to each other by his own past: a reunion there, and spite. */
-  const tiesOf = (d: Day, t: TeamFacts, p: PlayerState, own: boolean): { readonly reunion: number; readonly spite: number } => {
-    const id = String(t.team.id);
+  /** The coaches there who have had him, and his old teammates there: the arguments of `sharedPast`. */
+  const pastWith = (d: Day, t: TeamFacts, p: PlayerState): [headCoach: CoachedAt | undefined, coordinator: CoachedAt | undefined, teammates: number] => {
     const me = String(p.bio.id);
+    const id = String(t.team.id);
     const side = sideOf(p.bio.position);
-    return {
-      reunion: own ? 0 : reunionScore(coachedHim(d, t.headCoach, me, side), coachedHim(d, t.coordinator[side], me, side), matesOf(d, me).get(id) ?? 0),
-      // A man under contract with a team has none against it, or for its rivals.
-      spite: p.teamId === undefined ? spitePull(id, (d.exits ??= lastExits(now!.people.contracts)).get(me), facts.divisions) : 0,
-    };
+    return [coachedHim(d, id, t.headCoach, me, side), coachedHim(d, id, t.coordinator[side], me, side), matesOf(d, me).get(id) ?? 0];
   };
+
+  /** How a man with no team last left one. One under contract has nothing against his team, or for its rivals. */
+  const exitOf = (d: Day, p: PlayerState): LastExit | undefined =>
+    (p.teamId === undefined ? (d.exits ??= lastExits(now!.people.contracts)).get(String(p.bio.id)) : undefined);
 
   return {
     setToday(ctx) {
@@ -358,16 +375,16 @@ export function offerReader(facts: OfferFacts, rate: Rate): OfferReader {
         championshipWindow: clamp(t.window - d.mean.window, -1, 1),
         coachingStyle: clamp(style.by.get(id)! - style.mean, -1, 1),
         lockerRoom: clamp(t.room - d.mean.room, -1, 1),
-        ...tiesOf(d, t, p, own),
+        reunion: own ? 0 : reunionScore(...pastWith(d, t, p)),
+        spite: spitePull(id, exitOf(d, p), facts.divisions),
       };
     },
-    knownHelp(team, p, own) {
+    knownHelp(team, p) {
       if (now === undefined) return 1;
       const d = (day ??= readDay());
       const t = d.teams.get(String(team));
       if (!t) return 1;
-      const { reunion, spite } = tiesOf(d, t, p, own);
-      return 1 + SIGNING.calls * Math.max(0, reunion + spite);
+      return 1 + SIGNING.calls * Math.max(0, sharedPast(...pastWith(d, t, p)) + spitePull(String(team), exitOf(d, p), facts.divisions));
     },
   };
 }

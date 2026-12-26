@@ -1695,7 +1695,7 @@ function freeAgency(
         // "calendar": the biggest bargain first. "offers", rule 2: of the men worth their price, the one
         // who would help most first. ADR-105 §8: a man the team knows counts as helping it more (`knownHelp`).
         const help = offersPrice && value >= 0 ? helpOf({ position: pos, here, grade: g, curve: curves.get(TAG_GROUP[pos]) }) : value;
-        const ties = config.offers === undefined || help <= 0 ? 1 : config.offers.knownHelp(t.id, p, lastTeam.get(String(p.bio.id)) === t.id);
+        const ties = config.offers === undefined || help <= 0 ? 1 : config.offers.knownHelp(t.id, p);
         const score = hole + help * ties;
         if (!best || score > best.score) best = { p, contract, score, starts: wouldStart(g, pos, here), limit, ...(cut ? { cut: { i: cut.i, p: cut.p } } : {}) };
       }

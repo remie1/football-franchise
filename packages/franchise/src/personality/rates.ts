@@ -472,12 +472,15 @@ export const RETIREMENT_WATCH = {
  *
  * COUNTED (ADR-105 §19, step 6: the 2,665 real deals of $2 million or more a year, in 2026 money, that free agents
  * signed with a new team in 2013-26, Over The Cap's deals joined to nflverse's rosters and nfldata's games): a team
- * whose head coach he had played under signed him 2.3 times as often as another team with as many signings that spring;
- * each doubling of the men on its roster he had played with, 1.12 times; a division rival of the team that had cut
- * him, 1.4 times, and of the team whose deal with him ran out, 1.16 times; a former club was no likelier than any other.
- * The sizes of the reunion and of a rival's pull keep those four in proportion (their logarithms, a former head coach's
- * as 1), and `calls` was fitted to them, his half and the team's together. Every other number is CHOSEN, the push away from
- * the team that let him go (`spite.letGo`) among them.
+ * whose head coach he had played under signed him 2.3 times as often as another team with as many signings that spring,
+ * 2.9 times where the coach had moved to it since and 1.7 where it was the old club with the coach still there; each
+ * doubling of the men on its roster he had played with, 1.12 times; a division rival of the team that had cut him, 1.4
+ * times, and of the team whose deal with him ran out, 1.16 times; a former club without its old coach was no likelier than
+ * any other. The reunion's and the rivals' sizes and `calls` were fitted together, so that with both halves on the
+ * stand-in league shows those numbers. They are not in the count's proportions: a small tie settles many near-equal calls,
+ * so a rival needs less than his share of a coach's. Every other number is CHOSEN, among them the push away from the team
+ * that let him go (`spite.letGo`) and a coordinator's pull (no count has the coordinators; it comes out at about half a
+ * head coach's).
  */
 export const SIGNING = {
   /**
@@ -497,17 +500,22 @@ export const SIGNING = {
    * instead: best where he would have to win the job from his equal, nothing where it is his for the asking.
    */
   competition: { points: 8, from: 50, to: 100 },
-  /** Reunion: a head coach there who has coached him (as his head coach or his side's coordinator); his side's coordinator there who has; and the men on its roster he has played with, a doubling at a time. */
-  reunion: { headCoach: 1, coordinator: 0.5, perDoubling: 0.145 },
+  /**
+   * Reunion: a head coach there who has coached him (as his head coach or his side's coordinator); his side's coordinator
+   * there who has; `oldClub` of either when he had him at that same club, which has let the man go since; and the men on its
+   * roster he has played with, a doubling at a time.
+   */
+  reunion: { headCoach: 1, coordinator: 0.3, oldClub: 0.5, perDoubling: 0.115 },
   /** Spite: the team that let him go (released or traded him) itself, and a division rival of it; `ranOut`, a rival of the team whose deal with him ran out. */
-  spite: { letGo: -0.3, rival: 0.4, ranOut: 0.2 },
+  spite: { letGo: -0.3, rival: 0.16, ranOut: 0.06 },
   /**
    * The team's half: a coach asks for the men he has had, players for their old teammates, and a rival knows a man from two
-   * games a year. When a team picks which free agent to call first, a man it has such a tie to counts as helping it this
-   * share more, by the tie's size (his `reunion` there and its rival's pull, together). Whom it calls first is all it
-   * moves: what the team thinks he is worth, and what it would pay, are as they were.
+   * games a year. When a team picks which free agent to call first, a man it has such ties to counts as helping it this
+   * share more for each point of them: what `reunion` says of him there, each tie on top of the others and not held to 1,
+   * and its rival's pull; the team he has just left too, less if it let him go. Whom it calls first is all it moves: what
+   * the team thinks he is worth, and what it would pay, are as they were.
    */
-  calls: 0.25,
+  calls: 0.75,
 } as const;
 
 /**
