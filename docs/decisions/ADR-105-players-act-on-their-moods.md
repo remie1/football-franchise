@@ -7,7 +7,7 @@
 - **Status:** design questions ruled by the owner 2026-12-25: Q10 to Q16 (§17, numbered on from ADR-102's
   Q7-Q9), typed in the project chat at 02:39Z: 10 a, 11 b, 12 a, 13 a, 14 a, 15 a, 16 a (§18). Q11 b brings
   holdouts into the regular season now (§4.1) and a sixth petition (B6). No contracts edit is made before the
-  owner's typed yes naming it, at its build step. Built so far: steps 1 to 4, with B1, B2 and B6 (§19).
+  owner's typed yes naming it, at its build step. Built so far: steps 1 to 5, with B1, B2 and B6 (§19).
 - **Origin:** ADR-102 (player personality, first part): its implied scope ("Behaviors ... are the next note,
   built on this one"), its build order (§10 step 6: "Checks (§11), then the behaviors note") and what its
   steps left here; the owner's answers in the real NFL stories doc
@@ -41,6 +41,8 @@
 | How holdouts into the season end: of seven from 2010 to 2024, five reported without a new deal after missing 2 to 10 games (one was given his deal days later, one was traded a week later), one took a reworked deal after six games, and one tagged man sat out the year | en.wikipedia.org, the seven players' pages (wiki text read 2026-12-25 for step 2's second half) | REPORTED (examples, not a count) |
 | A team may fine a player for a material failure to follow the rehabilitation program its doctors prescribe: progressively (40%, 70%, then all of the most), at most $14,650 in 2020-21 and $16,984 in 2026 (each year's most to 2030: `REHAB.fine`) | the deal's text, Article 42 §1(a), (b)(xii) and Exhibit A, as Over The Cap hosts it, read 2026-12-25 | REPORTED |
 | A player has the right to follow the reasonable medical advice of a second doctor of his own on the diagnosis, surgery, treatment and rehabilitation, but only after consulting his team's doctor and giving his recommendation due consideration | the deal's text, Article 39 §6, as Over The Cap hosts it (overthecap.com/collective-bargaining-agreement/article/39/section/6), read 2026-12-25 for step 4 | REPORTED |
+| Men weighing retirement before one offseason: ESPN's team reporters listed 16 in January 2020, 13 of them 31 or older, one 30 and two under 30, 11 of them regulars that season (half their side's snaps in eight games or more). 11 of the 16 played at least a snap the next season, five of them for the same team; five did not play | ESPN's list of 15 January 2020 ("NFL players considering retirement in the 2020 offseason", www.espn.com), read 2026-12-25 for step 5; nflverse's snap counts of 2019 and 2020 | COUNTED (one REPORTED list, one year) |
+| When those 16 settled it: about a quarter by the middle of February, about three quarters by the week free agency opened, the rest by summer | general knowledge of their news, not re-read | REPORTED (memory) |
 | Trade requests, rehab disputes, early retirements, coordinators fired in season and owners stepping in, 2016-2026: about sixty real stories by kind | the real NFL stories doc, "The real stories by kind" | REPORTED (examples, not counted) |
 | Coordinators fired in season: at least one or two a season lately (one in 2023, two in 2024, one in 2025 among the doc's examples) | the real NFL stories doc, "Coaches at war" | REPORTED (examples; not a full count) |
 | Suspensions: in 2016-2018, 32 to 54 a year under the drug policies (most for 4 games) and 5 or 6 a year under the personal conduct policy (1 to 8 games); 9 for gambling in 2023 | en.wikipedia.org "List of suspensions in the NFL" (its wiki text read and counted 2026-12-24); the list calls itself incomplete and thins out after 2019, the year before the new deal ended suspensions for marijuana alone | COUNTED (from a REPORTED list) |
@@ -902,3 +904,109 @@ reading pinned in `packages/contracts/test/behaviors.test.ts`.
   scanners and touched tests (14 files, 200 tests).
 - **Not modeled:** a medical staff to rate (every team's doctors read alike); a new head coach taking up an old rift
   again; the user's own team's answer on the screens (§13); the news of a rift, which follows in narrative's own steps.
+
+**Step 5 (2026-12-26): who stops, and the retirement watch (§7).** No contracts edit (B1's `RETIREMENT_WATCH` stance and
+B2's `TALK` and `WAIT` answers carry it).
+
+- **The switch**, off by default: franchise's `personality.retirement`, which needs players who retire by their own
+  choice (`runSeason` refuses it without `players.retirement: "choice"` and growth or injuries), the season command's
+  `--retirement-watch` (with `--personality`, and `--retirement choice` or `--ability-rules`; `--load` carries on with
+  the save's own) and the walk's `players.retirementWatch`. The cap check's command has no flag for it, for it has none
+  for retiring by choice. The step is `personality/watch.ts`, the first of the personality's day steps after the weekly
+  one; its sizes are `RETIREMENT_WATCH` (`personality/rates.ts`).
+- **Who stops:** at each of the year's three own-choice moments (ADR-087 §12.4) a man's log-odds move by how little of
+  his life football is (his football identity) and by his unhappiness, then one shift per age band and role (free agents,
+  the season's starters, the rest) brings each group's mean chance back to what it was (`pushEach`,
+  `players/retirement.ts`). As many men go as without it. The stop chance of the men just let go (ADR-087 §12.15) moves
+  the same way. `retirement.ts` still reads no sheet and no position: it is handed one number a man.
+- **The day men are heard**, the offseason's first (`RETIREMENT_WATCH`, public at once): every man on a roster or a
+  reserve list is heard thinking about it by a chance that grows with his own chance of going that year.
+  - The older he is, the more people ask: all of it from 32 on, a tenth of it at 29 and under, whose retirements come as
+    a surprise.
+  - The better he is, the more people ask: nobody asks about a man in the lower half of his position's talent, everybody
+    about its best, as reporters do (the real list was mostly regulars).
+  - The cause is the largest of his reasons: home and family (a low football identity), his health, a lost job, fading
+    ratings, or his unhappiness (the need behind his grievance, or winning).
+  - A man who signs for the coming season that same day (a practice squad's man, his future deal) has decided. One in a
+    camp stance or rehabbing his own way takes no second stance (§3), and a man on a watch asks for no trade and takes no
+    rehab of his own.
+  - Heard weighing it, he is likelier to go: 3 on his log-odds, in the same groups, so as many still go in all.
+- **His team's answer**, the same day: its GM's (GM, decided by the computer until the game host has the screens, §13).
+  - **Talk to him** (`TALK`: rest, and an early word about his part), more the more his team needs him (his place in his
+    position's talent, half of it off the starting lineup) and on a contender, less on a rebuilding team. The talk takes
+    up to 2 off his log-odds, by his head coach's motivation and culture and his bond with the team, and lifts his mood
+    10 points. What it costs: his team goes on counting on him, so it has nobody ready if he goes all the same, and back
+    on that team he takes part in half of camp's practices, the only thing that reaches his growth (Q14 a).
+  - **Plan for his exit** (`WAIT`): wherever it judges its men (cuts, re-signings, extensions, trades) his points over
+    the replacement grade count 30% less, and on draft day it chooses, and answers its phones, as if he were gone.
+
+  Every other team counts on him 30% less too until he decides, in free agency and in trades.
+- **How a watch ends:** he retires (`RETIRED`), signs a deal of his own (`DEAL`), is traded (`TRADED`), or says he is back
+  (`WITHDRAWN`): one in ten of those still thinking after the first moment has passed, just over half after the second,
+  and everybody on camp's first day. A tag or a tender is his team's doing and ends nothing; a man whose deal runs out, or
+  whose team cuts him, is still thinking.
+- **Changed from §7's words:**
+  - the watch opens by a draw from his chance over the year, once, the day the season is over, not by a line crossed at
+    each moment, which would name every man past it and none short of it;
+  - the answers are two. A lighter role in games waits for the coaches' snap sharing (ADR-097), so his rest is a lighter
+    camp. A new deal is no answer of its own: a man whose deal is up is re-signed or not by the market's own rules, and
+    camp's extensions, by their age rule, would refuse nearly every man this is about;
+  - the bonus his team could ask back does not weigh in his chance: the count of retirements by deal size (2026-12-19)
+    fitted any weight on money ahead, so there is nothing to fit it to.
+- **Sizes** (CHOSEN, `RETIREMENT_WATCH`): the lean `identity` 1.5, `mood` 1; heard `rate` 3.5, `asked` a tenth at 29 to
+  all at 32, `standing` none at 0.5 to all at 1, `heard` 3; the answer `base` -0.5, `importance` 2, `bench` 0.5, `contend`
+  0.5, `rebuild` 1; the talk `most` 2, `base` 0.5, `motivation`, `culture` and `bond` 0.25 each, `lift` 10; `rest` 0.5;
+  `leaving` 0.3; `back` 0.1 and 0.55. The lean is a guess kept near what the rules give a man's health and his job (0.7 and
+  0.6): a man for whom football is little of his life (25) and who is very unhappy (-55) is pushed as hard as by a long
+  injury and a lost job together.
+- **The sizing:** every man's own-choice inputs, sheet, mood, role and team at the season's end and at each moment, over
+  12 offseasons of the stand-in league's walk (the cap check's, four seasons a seed, seeds `s7-size-a` to `d`; the aging
+  redesign's rules and the money rules, growth, injuries, the trade market, the early classes and every earlier part of
+  this ADR on; `/tmp`, not kept), replayed 200 to 300 times an offseason at each set of sizes. Opened by a man's chance
+  alone, nearly half the watches fell to men under 30, whom the real list hardly names; hence people ask an older man more.
+- **What a first look found** (four fresh seeds, `s7-look-a` to `d`), put right before the look below:
+  - a team's need of a man read next season's deals only, so a good man whose deal was up was worth nothing to it and it
+    planned for his exit;
+  - a man who had signed for the coming season that same day could be heard thinking about retiring;
+  - by their chance and age alone, the men heard were often men no team wanted back: 85 of 205 were on a team in the next
+    season's first week. Hence people ask a good man more. In the replay 59% then play the next season, at 15.5 watches
+    an offseason, 81% of the men 31 or older and 27% going.
+- **The look** at the same walk with the switch on too, on the first look's seeds again (four seasons a seed, 12 finished
+  offseasons; `/tmp`, not kept), at the sizes the replay chose, and nothing changed after it. The marks were set before any
+  of the league's numbers were read; the third was first read as "did not retire", and is read here as the real count is.
+
+  | Mark (CHOSEN 2026-12-25 from the real count) | Look | |
+  |---|---|---|
+  | 8 to 20 men heard an offseason (real 16) | 15.7 (7 to 23) | mean in, 9 of 12 offseasons in |
+  | at least 60% of them 31 or older (real 81%) | 79% | in |
+  | 55% to 80% of them on a team's 53 at some time the next season (real 69% played) | 59% | in |
+  | retirements by choice as with the switch off, in each age band | 430 against 438 over the 12 offseasons: 65 and 56 to 25, 100 and 108 at 26-28, 110 and 107 at 29-30, 76 and 82 at 31-32, 79 and 85 from 33 | in, within the draws' noise |
+  | men under 30 who go at least 5 points lower in football identity than those who play on (§16) | 51.1 against 60.6 | in |
+  | nobody still thinking after camp's first day | nobody, in 16 camps | in |
+  | teams talk to 35% to 75% of them (a guess), more the more they need the man | 57%: 85% on contenders, 36% on rebuilding teams; 62% of the third they need most, 54% of the rest | in |
+
+  Of the 188 men 52 went, 29 signed a deal of their own while they thought about it, and 107 said they were back; 29% had
+  settled it by the first moment and 67% by the second. 47 of the 111 who played the next season were with the same team in
+  its first week (five of the real 11). Their reasons were their health (65), a veteran's window on a team that had turned
+  to selling or rebuilding (42), fading ratings (32), home and family (21), a lost job (17), money (9) and the coach (2).
+- **The right call** for the GM is not the same for every man. Of the 88 with a deal for the next season, 8 of the 59 he
+  talked to went, against 13 of the 29 whose exits he planned for, and 35 of the 59 were back in the first week: a talk is
+  right for a man he wants and has under contract. Of the 100 whose deals were up, 7 of 48 went after a talk against 24 of
+  52, but the talk mostly did another team the favor: 28 of the 48 were elsewhere in the first week and 3 with him. Its
+  costs are a lighter camp (about five men a season) and nobody ready behind a man who goes all the same (15 of the 107).
+- **Tests** (`personality.watch.test.ts`, 36): the chances' directions; each man's push with his group's total held, the
+  let-go men's too, and no push as today to the byte; the day men are heard (who, the cause, the answer, one stance at a
+  time, a good man whose deal is up, a man who signed that day); each way a watch ends and the lighter camp; the teams' read
+  of him in the market and on draft day; the other steps and the fans' and media's watch list; and the walk (stopped in the
+  spring and carried on through a save, off, left out or false, event for event, and refused without retiring by choice).
+  The season runner's and the cap check's switch tests cover the walk's switch and `--retirement-watch`.
+- **Switch off = today:** seven runs are main's (21ddb28b) but for timings: two seasons of the stand-in league's walk with
+  every earlier part of this ADR on, every event and the people after each season, once as the look plays them and once
+  with the push after injuries and the let-go men's stop chance on (ADR-087 §12.15 and §12.16, whose code this step
+  shares); the season command's `--out` with `--ability-rules --hurt-retire --let-go-stop --deal-rates`, and with
+  `--personality --offseason-mood`; and the cap check's `--out` for two plain years, for two with `--development --injuries
+  --injured-reserve --personality --trade-requests`, and for one with `--development --injuries --personality`. Franchise's
+  whole suite passes (113 test files, 1,791 tests), and calibration's source scanners and touched tests (14 files,
+  202 tests).
+- **Not modeled:** walking away in the middle of a season; coming out of retirement; less work in games (it waits for
+  ADR-097); the user's own team's answer on the screens (§13); the news of a watch, which follows in narrative's own steps.
