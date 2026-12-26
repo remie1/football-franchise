@@ -382,6 +382,16 @@ function renderPreSnap(events: readonly MatchEventEnvelope[], name: NameLookup):
     );
   }
 
+  // ADR-089 step 9: the spare blockers' help, as PLAY_START states it. A stream without the block has
+  // no list and prints as it did.
+  if (view !== undefined && view.help.length > 0) {
+    out.push(
+      `  ├─ HELP (ADR-089 step 9): ${view.help
+        .map((h) => `${names([h.helper])} on ${names([h.rusher])}`)
+        .join("; ")}`,
+    );
+  }
+
   for (const { event } of events) {
     if (event.type !== "CHECK") continue;
     const p = event.payload;
@@ -1262,6 +1272,8 @@ interface PlayStartView {
   readonly protectionAdjustment:
     | { readonly slideSide: string | undefined; readonly keptIn: readonly string[]; readonly made: boolean }
     | undefined;
+  /** ADR-089 step 9: empty on a stream without the protection block. */
+  readonly help: readonly { readonly helper: string; readonly rusher: string }[];
 }
 
 interface ProtectionView {
@@ -1361,6 +1373,7 @@ function readPlayStart(payload: unknown): PlayStartView | undefined {
     protectionScheme: asProtection(offense["protectionScheme"]),
     pressurePicture: asPicture(offense["pressurePicture"]),
     protectionAdjustment: asAdjustment(offense["protectionAdjustment"]),
+    help: asHelp(offense["help"]),
   };
 }
 
@@ -1403,6 +1416,14 @@ function asAdjustment(value: unknown): PlayStartView["protectionAdjustment"] {
     keptIn: asStringArray(record["keptIn"]),
     made: record["made"] === true,
   };
+}
+
+function asHelp(value: unknown): PlayStartView["help"] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const pair = asRecord(entry);
+    return pair === undefined ? [] : [{ helper: asString(pair["helper"], "?"), rusher: asString(pair["rusher"], "?") }];
+  });
 }
 
 function asHotConversions(value: unknown): PlayStartView["hotConversions"] {

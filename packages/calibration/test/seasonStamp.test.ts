@@ -49,7 +49,7 @@ describe("carrying on (--load)", () => {
       ["pocket-1.s5b@xyz", /^This save's engine rules "pocket-1.s5b@xyz" are malformed/],
       ["@fnv1a:1a2b3c4d", /^This save's engine rules "@fnv1a:1a2b3c4d" are malformed/],
       ["legacy@fnv1a:1a2b3c4d", "This save names engine rules legacy with an overlay digest; a legacy save carries none"],
-      ["pocket-1.s9@fnv1a:1a2b3c4d", "This save was played with engine rules pocket-1.s9, which this version does not have"],
+      ["pocket-1.s10@fnv1a:1a2b3c4d", "This save was played with engine rules pocket-1.s10, which this version does not have"],
       ["pocket-1.s5b@fnv1a:00000000", `This save was played with engine rules pocket-1.s5b at overlay fnv1a:00000000; this build's pocket-1.s5b is ${POCKET_1_S5B_DIGEST}`],
     ];
     for (const [value, message] of cases) {
@@ -90,7 +90,7 @@ describe("the --load conflict (ADR-089:1321, refused, not converted)", () => {
   it("the save's own rules, named, are accepted; an unknown name is refused as unknown first", () => {
     expect(seasonRules(loaded(), "legacy")).toBe("legacy");
     expect(seasonRules(loaded(POCKET_SAVE), "pocket-1.s5b")).toBe("pocket-1.s5b");
-    expect(() => seasonRules(loaded(), "pocket-1.s9")).toThrow(/^season --engine-rules: engine rules "pocket-1.s9" are not in this build/);
+    expect(() => seasonRules(loaded(), "pocket-1.s10")).toThrow(/^season --engine-rules: engine rules "pocket-1.s10" are not in this build/);
   });
 });
 

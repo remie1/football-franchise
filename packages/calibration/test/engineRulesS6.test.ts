@@ -263,7 +263,7 @@ describe("the bundle (plan §1.1): F5's tree plus the outs block, at its own dig
     expect(rulesTunables("legacy")).toBe(DEFAULT_TUNABLES);
     for (const name of ENGINE_RULES.filter((n) => n !== "legacy")) {
       const t = rulesTunables(name);
-      expect("outs" in t.pocket, name).toBe(["pocket-1.s6", "pocket-1.s6l", "pocket-1.s7", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a", "pocket-1.s8b"].includes(String(name)));
+      expect("outs" in t.pocket, name).toBe(["pocket-1.s6", "pocket-1.s6l", "pocket-1.s7", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a", "pocket-1.s8b", "pocket-1.s9"].includes(String(name)));
       expect(t.engineRules?.overlayDigest, name).toBe(engineRulesDigestOf(name));
     }
     expect([...STEP6_BLOCKS]).toEqual(["pocket.outs"]);

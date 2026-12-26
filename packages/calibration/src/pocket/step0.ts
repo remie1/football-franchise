@@ -1701,6 +1701,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     step8bCommand(argv, log);
     return;
   }
+  // ADR-089 step 9 (M.26, AM-30): its own lane, read the same way.
+  if (argv[argv.indexOf("--step") + 1] === "9" && argv.includes("--step")) {
+    const { step9Command } = await import("./step9Command.js");
+    step9Command(argv, log);
+    return;
+  }
   // ADR-089 step 8a (M.20, AM-28): its own lane, read before `--digests` and `--grade` are anyone else's.
   if (argv[argv.indexOf("--step") + 1] === "8a" && argv.includes("--step")) {
     const { step8aCommand } = await import("./step8aCommand.js");

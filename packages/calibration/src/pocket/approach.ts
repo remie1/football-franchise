@@ -59,6 +59,7 @@
  */
 import type { MatchEventEnvelope, RushAlignment, RushApproach, RushMove, ThreatOrigin } from "@ff/contracts";
 import type { Tunables } from "@ff/engine";
+import { helpedRepMargin, helpedRushersOf, PROTECTION_HELP_DIVISOR } from "./protectionHelp.js";
 import { rulesOnPlayStart } from "./rules.js";
 
 export const APPROACHES = ["FREE", "ARC", "THROUGH", "PUSH", "BLOCKED"] as const;
@@ -277,6 +278,8 @@ interface PlayFacts {
   /** Each rusher's first rolled `pass_rush_tick` banded BLOCKER_BEATEN, by place in the play. */
   readonly beatenAt: ReadonlyMap<string, number>;
   /** Whether any `RUSH_THREAT` carried `approach`, and whether any lacked it. */
+  /** ADR-089 step 9: the rushers `PLAY_START.offense.help` names. */
+  readonly helped: ReadonlySet<string>;
   readonly anyPublished: boolean;
   readonly anyUnpublished: string | undefined;
 }
@@ -287,11 +290,13 @@ function readPlay(play: readonly MatchEventEnvelope[]): PlayFacts {
   const checks = new Map<string, CheckFacts>();
   const threats = new Map<string, { readonly origin: ThreatOrigin; readonly rollRef: string; readonly approach: unknown }>();
   const beatenAt = new Map<string, number>();
+  let helped: ReadonlySet<string> = new Set<string>();
   let anyPublished = false;
   let anyUnpublished: string | undefined;
   for (const [index, { event }] of play.entries()) {
     if (event.type === "PLAY_START") {
       start = rushOfPlayStart(event.payload);
+      helped = helpedRushersOf(event.payload);
       pocket1 = rulesOnPlayStart(event.payload) !== undefined;
     } else if (event.type === "CHECK") {
       const c = event.payload;
@@ -311,7 +316,7 @@ function readPlay(play: readonly MatchEventEnvelope[]): PlayFacts {
       if (!threats.has(String(t.rusher))) threats.set(String(t.rusher), { origin: t.origin, rollRef: t.rollRef, approach });
     }
   }
-  return { start, pocket1, checks, threats, beatenAt, anyPublished, anyUnpublished };
+  return { start, pocket1, checks, threats, beatenAt, helped, anyPublished, anyUnpublished };
 }
 
 /**
@@ -325,11 +330,11 @@ function readPlay(play: readonly MatchEventEnvelope[]): PlayFacts {
  *
  * Under `legacy` this is what consumers read; under `pocket-1` it is S-8's cross-check only.
  */
-export function deriveApproachesOfPlay(play: readonly MatchEventEnvelope[], push: PushMargin = PUSH_MARGIN): ReadonlyMap<string, ThreatApproach> {
-  return deriveFrom(readPlay(play), push);
+export function deriveApproachesOfPlay(play: readonly MatchEventEnvelope[], push: PushMargin = PUSH_MARGIN, helpDivisor: number = PROTECTION_HELP_DIVISOR): ReadonlyMap<string, ThreatApproach> {
+  return deriveFrom(readPlay(play), push, helpDivisor);
 }
 
-function deriveFrom(read: PlayFacts, push: PushMargin): ReadonlyMap<string, ThreatApproach> {
+function deriveFrom(read: PlayFacts, push: PushMargin, helpDivisor: number): ReadonlyMap<string, ThreatApproach> {
   const { start, pocket1, checks, threats, beatenAt } = read;
   const out = new Map<string, ThreatApproach>();
   if (start === undefined) return out;
@@ -357,7 +362,9 @@ function deriveFrom(read: PlayFacts, push: PushMargin): ReadonlyMap<string, Thre
       const rep = checkOf(tick.rollRef, "pass_rush_rep", r.rusher);
       // Shape L (a pocket-1 play): BLOCKER_BEATEN before the winning tick (row 5 with the range).
       const beaten = pocket1 ? { beatenBeforeWin: (beatenAt.get(r.rusher) ?? Number.POSITIVE_INFINITY) < tick.index } : {};
-      facts = { threat: true, origin: "WON_REP", latentMargin: rep.margin, ...beaten, ...base };
+      // Step 9 (R77): §4.0's card reads a helped rusher's gain divided, as the engine does.
+      const latent = read.helped.has(r.rusher) ? helpedRepMargin(rep.margin, helpDivisor) : rep.margin;
+      facts = { threat: true, origin: "WON_REP", latentMargin: latent, ...beaten, ...base };
     } else facts = { threat: true, origin: threat.origin, ...base };
     out.set(r.rusher, { rusher: r.rusher, facts, label: approachOf(facts, push) });
   }
@@ -373,9 +380,9 @@ function deriveFrom(read: PlayFacts, push: PushMargin): ReadonlyMap<string, Thre
  * approach, a `legacy` play with one that does, and a published value that is not a threat's
  * approach. `push` is the card's PUSH range, for the derivation.
  */
-export function approachesOfPlay(play: readonly MatchEventEnvelope[], push: PushMargin = PUSH_MARGIN): ReadonlyMap<string, ThreatApproach> {
+export function approachesOfPlay(play: readonly MatchEventEnvelope[], push: PushMargin = PUSH_MARGIN, helpDivisor: number = PROTECTION_HELP_DIVISOR): ReadonlyMap<string, ThreatApproach> {
   const read = readPlay(play);
-  const derived = deriveFrom(read, push);
+  const derived = deriveFrom(read, push, helpDivisor);
   if (!read.pocket1) {
     if (read.anyPublished) throw new Error("approachesOfPlay: a legacy play (no PLAY_START rules) has a RUSH_THREAT that carries an approach");
     return derived;

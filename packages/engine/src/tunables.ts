@@ -4144,6 +4144,24 @@ export interface SituationTunables {
 }
 
 /**
+ * ADR-089 §4.10, step 9, the protection block (`pocket.protection`; `pocket-1` only, absent from
+ * DEFAULT_TUNABLES and every named build). `help` is the spare blocker's help (`sim/help.ts`): no die and
+ * no rating. Every leaf is stated; `sim/pocketRules.ts` refuses the block anywhere else.
+ */
+export interface ProtectionTunables {
+  readonly help: ProtectionHelpTunables;
+}
+
+export interface ProtectionHelpTunables {
+  /** MAX_PROTECT: only on a play with `maxProtectMinBlockers` or more in protection. EVERY_SPARE: every pass play. */
+  readonly scope: "MAX_PROTECT" | "EVERY_SPARE";
+  /** Read under MAX_PROTECT only; stated under both. */
+  readonly maxProtectMinBlockers: number;
+  /** A helped rusher's positive tick margin is divided by this (1 or more; 1 changes no margin). */
+  readonly divisor: number;
+}
+
+/**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
@@ -4176,6 +4194,8 @@ export type Tunables = typeof TUNABLES & {
     readonly judgment?: JudgmentTunables;
     /** ADR-089 step 8b: the situation term (absent from every named bundle). */
     readonly situation?: SituationTunables;
+    /** ADR-089 step 9: the protection block (absent from every named bundle). */
+    readonly protection?: ProtectionTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
   /** ADR-089 step 8a: the two situation fixes (absent from every earlier bundle). */
