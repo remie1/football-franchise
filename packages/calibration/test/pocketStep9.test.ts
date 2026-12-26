@@ -80,8 +80,15 @@ describe("the help block and the arms (R76 to R79)", () => {
       expect(checkStamp(arm.tunables, "pocket-1.s7")).toBe(arm.tunables);
     }
     expect([STEP9_HELP.Y1!.scope, STEP9_HELP.Y2!.scope]).toEqual(["MAX_PROTECT", "EVERY_SPARE"]);
-    // Unnamed until the owner's pick.
-    expect([STEP9_NAMED_ARM, step9Named()]).toEqual([undefined, false]);
+    // The owner's pick (M.27): Y2 is pocket-1.s9, the named bundle; its harness copy differs in the stamp alone.
+    expect([STEP9_NAMED_ARM, step9Named()]).toEqual(["Y2", true]);
+    const named = buildStep9Arm("Y2");
+    expect([named.rules, named.tunables]).toEqual(["pocket-1.s9", rulesTunables("pocket-1.s9")]);
+    const { engineRules: _a, ...mine } = named.tunables;
+    const { engineRules: _b, ...harness } = buildStep9Arm("Y2", { harness: true }).tunables;
+    expect(mine).toEqual(harness);
+    expect(buildStep9Arm("Y1").rules).toBe("pocket-1.s7");
+    expect(checkStamp(named.tunables, "pocket-1.s9")).toBe(named.tunables);
   });
 
   it("refuses the block under another name, under legacy, without the block clock or with a wrong leaf", () => {
@@ -353,7 +360,7 @@ describe("the plan, the command line and the runs", () => {
   it("refuses a dirty tree, existing records, and a grade before the pick is named and pinned", () => {
     expect(() => step9Command(["--step", "9"], () => {}, { env: DIRTY })).toThrow(STEP9_DIRTY_REFUSAL);
     const root = join(tmp, "pkg");
-    expect(() => step9Command(["--step", "9", "--grade"], () => {}, { env: ENV, pkgRoot: root })).toThrow(STEP9_NO_PINS_REFUSAL);
+    expect(() => step9Command(["--step", "9", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: null })).toThrow(STEP9_NO_PINS_REFUSAL);
     expect(() => step9Command(["--step", "9", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: "Y2", pins: undefined })).toThrow(STEP9_NO_PINS_REFUSAL);
     mkdirSync(join(root, "reports"), { recursive: true });
     writeFileSync(join(root, "reports/adr-089-step9.json"), "x");
@@ -377,11 +384,12 @@ describe("the plan, the command line and the runs", () => {
     expect(calls).toBe(1);
   });
 
-  it("R-1 folds Y0 to Y2, holds Y0 to pocket-1.s8b's pins and, once named, the named build to the harness's arm", () => {
+  it("R-1 folds Y0 to Y2, holds Y0 to pocket-1.s8b's pins and the named build to the harness's Y2", () => {
     const preflight = preflightStep9();
     const got = runStep9Digests({ env: ENV, preflight, first: 1 });
     expect(Object.keys(got.arms)).toEqual([...STEP9_ARM_IDS]);
-    expect([got.arms["Y0"]!.rules, got.arms["Y1"]!.rules, got.check, got.y0Pins.compared]).toEqual(["pocket-1.s8b", "pocket-1.s7", {}, false]);
+    expect([got.arms["Y0"]!.rules, got.arms["Y1"]!.rules, got.arms["Y2"]!.rules, got.y0Pins.compared]).toEqual(["pocket-1.s8b", "pocket-1.s7", "pocket-1.s9", false]);
+    expect(got.check).toEqual({ flat: { games: 1, differing: 0 }, gen: { games: 1, differing: 0 } });
     expect(got.arms["Y0"]!.tunablesDigest).toBe(POCKET_1_S8B_PINS.stamp.tunablesDigest);
     expect(stableDigest(got.arms["Y0"]!.leagues)).not.toBe(stableDigest(got.arms["Y2"]!.leagues));
     expect(() => runStep9Digests({ env: ENV, preflight, first: 1, y0Pins: got.arms["Y2"]!.leagues as never })).toThrow(/Y0 does not replay pocket-1\.s8b's pins/);

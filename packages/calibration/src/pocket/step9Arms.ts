@@ -6,8 +6,8 @@
  *  - **Y2** the same with every spare blocker helping (`EVERY_SPARE`).
  *
  * Y1 and Y2 play the harness's own bundle (`protectionBundle`, stamped `pocket-1.s7`, as step 8b's arms are). Which of
- * them is named `pocket-1.s9` is the owner's pick (`STEP9_NAMED_ARM`, unset until it comes); once the build is named the
- * named arm plays the named bundle. A built arm is step 8b's V0 arm (a step-7 arm, `foldId` JF) with its rules and
+ * them is named `pocket-1.s9` is the owner's pick (`STEP9_NAMED_ARM`: Y2, M.27 R82); the named arm plays the named
+ * bundle. A built arm is step 8b's V0 arm (a step-7 arm, `foldId` JF) with its rules and
  * tunables replaced, so step 7's proofs read it.
  */
 import { stableDigest } from "../harness/digest.js";
@@ -20,8 +20,8 @@ export const STEP9_ARM_IDS = Object.freeze(["Y0", "Y1", "Y2"] as const);
 export type Step9ArmId = (typeof STEP9_ARM_IDS)[number];
 /** The name R79 gives the owner's pick, once R-1 has played it. */
 export const STEP9_RULES = "pocket-1.s9";
-/** The owner's pick of Y1 or Y2 (R79); unset until the card is answered. */
-export const STEP9_NAMED_ARM: Step9ArmId | undefined = undefined;
+/** The owner's pick of Y1 or Y2 (R79): Y2, every spare blocker (M.27 R82). */
+export const STEP9_NAMED_ARM: Step9ArmId | undefined = "Y2";
 
 export const isStep9ArmId = (v: string): v is Step9ArmId => (STEP9_ARM_IDS as readonly string[]).includes(v);
 
