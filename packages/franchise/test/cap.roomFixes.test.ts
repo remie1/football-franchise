@@ -3,19 +3,20 @@
  *  1. room bids (`LeagueYearConfig.roomBids`): in free agency a team with spare room bids more for a man, and weighs a
  *     dollar of his pay less against his help, the more room it has (`ROOM_BIDS`);
  *  2. veterans' deal lengths (`veteranTerms`): a veteran's deal runs as long as real veterans' deals its size, counted
- *     without the rookie deals (`REAL_TERM_VETERAN`);
+ *     without the rookie deals (`REAL_TERM_VETERAN`), each deal's length drawn at the pay it is signed for from real
+ *     veteran deals that size signed by men his age (`termDrawn`);
  *  3. backups at the games they would start (`backupStarts`): value for money counts each backup seat at the share of
  *     games its man would start when the men ahead of him are hurt (`backupStartShare`), in place of a tenth;
  *  4. off (absent, or false), the calls are today's.
  */
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_LEAGUE_RULES, playerId,
+  DEFAULT_LEAGUE_RULES, createRng, playerId,
   type CalendarStamp, type FranchiseEvent, type PlayerContract, type PlayerState, type Position, type SeasonState, type Team,
 } from "@ff/contracts";
 import {
-  REAL_TERM_VETERAN, buildLeague, capForecast, leagueYearSteps, minimumSalary, termAt, veteranContract,
-  type LeaguePeople, type LeagueYearConfig,
+  REAL_TERM_MIX_VETERAN, REAL_TERM_VETERAN, buildLeague, capForecast, leagueYearSteps, legacyRuleAge, minimumSalary, termAt, termDrawn,
+  veteranContract, type LeaguePeople, type LeagueYearConfig,
 } from "../src/index.js";
 import { ROOM_BIDS } from "../src/cap/leagueYear.js";
 import { VALUE_FOR_MONEY, backupStartShare, depthValue, liftAt, pointPriceAt, valueForMoney } from "../src/cap/valueForMoney.js";
@@ -176,6 +177,30 @@ describe("the market with the room fixes", () => {
     expect(on?.years).toBe(1);
   });
 
+  it("draws a good receiver's length at the minimum he signs for, not at the price his grade fetches", () => {
+    // His ask came down to his minimum ("offers", rule 4): with veterans' lengths his deal runs as long as one drawn
+    // from real veteran deals at the minimum, on the stream of the league year, the team and the man.
+    const good = man("wideout", "WR", 80, 26, 4);
+    const fresh = world([thin], [good], 2027);
+    const carried: LeaguePeople = { ...fresh, freeAgentAsks: [{ player: good.bio.id, season: 2027, ask: 1 }] };
+    const offers: Partial<LeagueYearConfig> = { marketPrices: "offers" };
+    const u = createRng("room-fixes", `deal-length|2027|${String(thin.t.id)}|wideout`).next();
+    const cheap = signingOf(marketDay(carried, { ...offers, veteranTerms: true }), "wideout");
+    const floor = minimumSalary(2027, 4, cap);
+    // About his minimum each year (the minimum rises with his seasons).
+    expect(cheap!.value! / cheap!.years!).toBeLessThan(floor * 1.1);
+    expect(cheap?.years).toBe(termDrawn(legacyRuleAge(26, "WR"), floor / cap(2027), u));
+    expect(cheap?.years).toBe(1);
+    // At his grade's price the same draw reads a longer deal's lengths.
+    const full = signingOf(marketDay(fresh, { ...offers, veteranTerms: true }), "wideout")!;
+    const pay = full.value! / full.years!;
+    expect(pay).toBeGreaterThan(floor * 3);
+    expect(full.years).toBe(termDrawn(legacyRuleAge(26, "WR"), pay / cap(2027), u));
+    expect(full.years).toBe(2);
+    // Without veterans' lengths the cheap deal keeps the valuation's own length, read at his grade's price.
+    expect(signingOf(marketDay(carried, offers), "wideout")?.years).toBe(2);
+  });
+
   it("a team with much of the cap spare signs a star it passes over without room bids, and only with that room", () => {
     // Six good receivers: at full weight the star's price is more than his lift is worth to them (step 14, §3.1).
     const deep = { WR: wr([80, 79, 78, 77, 76, 75]) };
@@ -203,5 +228,42 @@ describe("the market with the room fixes", () => {
     const people = world([{ t: teams[0]!, change: { CB: [70, 68, 66, 52, 50].map((ovr) => ({ position: "CB" as const, ovr })) } }], [man("star", "CB", 66, 28, 6)], 2027);
     expect(signingOf(marketDay(people), "star")).toBeUndefined();
     expect(signingOf(marketDay(people, { backupStarts: true }), "star")?.team).toBe(teams[0]!.id);
+  });
+});
+
+describe("veterans' deal lengths drawn from the real mix", () => {
+  /** The share of draws on an even grid of `n` places that come out at each length, one to five years. */
+  const mixOf = (a: number, share: number, n = 20_000) => {
+    const out = [0, 0, 0, 0, 0];
+    for (let i = 0; i < n; i++) out[termDrawn(a, share, (i + 0.5) / n) - 1]! += 1 / n;
+    return out;
+  };
+  const sharesOf = (counts: readonly number[]) => counts.map((c) => c / counts.reduce((x, y) => x + y, 0));
+
+  it("draws each length as often as real veteran deals that size and age run it", () => {
+    const cases: [number, number, readonly number[]][] = [
+      [24, 0.003, REAL_TERM_MIX_VETERAN[0]!.rest], [33, 0.003, REAL_TERM_MIX_VETERAN[0]!.older],
+      [27, 0.015, REAL_TERM_MIX_VETERAN[2]!.rest], [29, 0.03, REAL_TERM_MIX_VETERAN[3]!.rest],
+      [32, 0.06, REAL_TERM_MIX_VETERAN[4]!.older], [26, 0.12, REAL_TERM_MIX_VETERAN[5]!.rest],
+    ];
+    for (const [a, share, counts] of cases) {
+      const got = mixOf(a, share);
+      sharesOf(counts).forEach((x, k) => expect(got[k]!).toBeCloseTo(x, 3));
+    }
+  });
+
+  it("runs most small deals one year at every age, and older men's bigger deals shorter", () => {
+    for (const a of [23, 27, 30, 34]) expect(mixOf(a, 0.004)[0]!).toBeGreaterThan(0.9);
+    const mean = (m: number[]) => m.reduce((sum, x, k) => sum + x * (k + 1), 0);
+    expect(mean(mixOf(27, 0.06))).toBeCloseTo(2.85, 2);
+    expect(mean(mixOf(32, 0.06))).toBeCloseTo(1.98, 2);
+    // His age for the rules decides the older men's lengths from 31.
+    expect(termDrawn(30, 0.03, 0.5)).toBe(2);
+    expect(termDrawn(31, 0.03, 0.5)).toBe(1);
+  });
+
+  it("reads deals past the top of the table at its top", () => {
+    expect(termDrawn(27, 0.5, 0.999)).toBe(5);
+    expect(termDrawn(27, 0.5, 0)).toBe(1);
   });
 });

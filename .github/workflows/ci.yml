@@ -16,17 +16,18 @@ on:
   pull_request:
   workflow_dispatch:
 
-# TWO JOBS, RUN SIDE BY SIDE (2026-10, CI speed). A single job took ~5 minutes, and ~80% of
-# the test time is @ff/calibration's known-truth ladders. `checks` runs everything except
-# calibration's tests; `calibration` runs calibration's whole suite split three ways by vitest's
-# --shard. Every test file still runs exactly once:
-#   - test:ci-rest excludes ONE named package, so a new package is included without an edit,
+# THE JOBS RUN SIDE BY SIDE (2026-10, CI speed). The packages with the most test time have jobs of
+# their own: `calibration` and `franchise`, each split three ways by vitest's --shard, and `engine`
+# in one piece. `checks` runs everything else. Every test file still runs exactly once:
+#   - test:ci-rest excludes those packages BY NAME, so a new package is included without an edit,
 #     and it runs the workspace-coverage assertion first, as `pnpm test` does.
-#   - vitest's shards partition calibration's files: shard i/3 takes its share, and the three
-#     shards together are the whole set. All three must pass (fail-fast off, so one red shard
-#     cannot hide another's result).
-# The floor is the slowest single file (the db-coverage ladder, ~2.5 min on its own), not the
-# sum, so more shards would not help. `pnpm test` and `pnpm verify` are unchanged.
+#   - vitest's shards partition a package's files: shard i/3 takes its share, and the three shards
+#     together are the whole set. All three must pass (fail-fast off, so one red shard cannot hide
+#     another's result).
+# ENGINE AND FRANCHISE LEFT `checks` ON 2026-12-26: they had grown to 23 of its 27 minutes, and a
+# job is cut off at 30, which turns a pull request red without a failed test.
+# The floor is the slowest single file, not the sum: more shards help only until a package's
+# longest file has a shard to itself. `pnpm test` and `pnpm verify` are unchanged.
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -72,7 +73,7 @@ jobs:
 
       # The four dormant packages carry --passWithNoTests so the recursive run reaches the
       # packages that do have tests. Engine deliberately does NOT (HANDOFF §1.2).
-      - name: Test (all packages but calibration)
+      - name: Test (all packages without a job of their own)
         run: pnpm test:ci-rest
 
       # BUILD RUNS HERE AND NOWHERE ELSE — owner ruling, July 2026, backlog entry 60.
@@ -100,13 +101,19 @@ jobs:
       - name: Contracts hook present
         run: test -x .githooks/commit-msg || { echo "::error::.githooks/commit-msg missing or not executable"; exit 1; }
 
-  calibration:
+  # One job for each line of the matrix: calibration (1) to (3), franchise (1) to (3), engine (1).
+  tests:
+    name: ${{ matrix.package }} (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        package: [calibration, franchise]
         shard: [1, 2, 3]
+        of: [3]
+        include:
+          - { package: engine, shard: 1, of: 1 }
 
     steps:
       - uses: actions/checkout@v4
@@ -123,5 +130,5 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Test (calibration, shard ${{ matrix.shard }} of 3)
-        run: pnpm test:ci-calibration --shard=${{ matrix.shard }}/3
+      - name: Test (${{ matrix.package }}, shard ${{ matrix.shard }} of ${{ matrix.of }})
+        run: pnpm test:ci-${{ matrix.package }} --shard=${{ matrix.shard }}/${{ matrix.of }}

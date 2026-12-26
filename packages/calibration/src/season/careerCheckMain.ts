@@ -12,7 +12,8 @@
  *   `[--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
  *   `[--gm-durability truth|record] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts]`
  *   (`--money-rules` is the whole set the AB9 tuning graded
- *   with the aging redesign, with cut-down day's own read and extension read since 2026-12-25)
+ *   with the aging redesign, with cut-down day's own read and extension read since 2026-12-25 and unspent
+ *   cap room's room bids and veteran terms since 2026-12-26)
  *
  * ADR-087 §9, row D5b: the 20-season check. Plays ONE seed of the stand-in league with growth and
  * injuries switched on (the cap check's walk, `careerCheckRun.ts`) and keeps its rows under
