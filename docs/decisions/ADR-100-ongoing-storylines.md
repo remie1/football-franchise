@@ -8,7 +8,8 @@
   for other teams) 3. A 4. C, let them happen even for our stand-in league copies of real players.
   I will adjust this down the road. Make a note of it. 5. A 6. B, Yes, make contracts edits S1, S2
   and S3."). Contracts edits S1, S2 and S3 approved by that typed yes and made (§7). Step 1 built
-  (§10). Step 2 built (§11). The stand-in league's real past built (§12), no contracts edit.
+  (§10). Step 2 built (§11). The stand-in league's real past built (§12), no contracts edit. Step 3
+  built, and step 7 with it (§13), no contracts edit beyond ADR-105's.
 - **Plan doc (plain words, the questions as put to the owner):**
   https://claude.ai/artifact/Rirw2ACVKjyGxUuFkSe6Da
 - **Origin:** the owner's note of 2026-12-18 03:13Z: *"There should be ongoing storylines with the
@@ -40,6 +41,7 @@
 | Our step-2 sample season: 14.7% of games within 8 points, 106 points a game | `season --seed story-2 --development --injuries --mood` (285 games) | COMPUTED |
 | The real league's 2006-2025 seasons: each team's record, points, division rank, playoff seed and playoff wins, and each champion | nflverse `schedules/games.parquet` and nfldata `standings.csv`, snapshot 2026-12-18, each checked against the other (§12) | COMPUTED (imported by `standin-seasons`) |
 | Twenty past seasons for the stand-in league | none | CHOSEN (§12) |
+| How step 3's storylines read in play: 488 headlines in three seasons, 108 of them of the 16 new kinds | the news desk over three seasons of the stand-in league's walk with every switch of ADR-105 on, seed `s22-news-b` (§13) | COMPUTED |
 | Storyline names, stage names, event and type names | none | CHOSEN, provenance NONE |
 
 ## Conjoined mechanisms
@@ -58,7 +60,8 @@ heat alone feeding the firing chances, and heat with the other threads' terms re
   "I will adjust this down the road". This sets aside Spec #7 §9's guardrail for now, by the
   owner's ruling. Narrative may not invent facts (Spec #7 §1), so an off-field story needs a fact:
   an off-field event that franchise rolls from real league rates, its own contracts edit and typed
-  yes. It is listed as step 7, unbuilt. Stand-ins keep their made-up names.
+  yes: ADR-105's step 10 (contracts B5). It is told since step 3 (`OFF_FIELD`, §13), and as vaguely as
+  the owner asked (ADR-102 Q4 b). Stand-ins keep their made-up names.
 
 ## 1. Need
 
@@ -164,11 +167,15 @@ five-win line was checked against the same seasons (4.3% each way). A revenge ga
 | `HIS_GUYS` | GM, players | the GM pays big for a free agent or trades up for a pick | that man's snaps, injuries, lines | extended, or cut as a miss | 3-4 |
 | `BREAKOUT_SEASON` | player | a young man's ratings and snaps jump | his lines | season end, an award, a new deal | 4 |
 
+Step 3 built `COMEBACK` as `COMEBACK_TRAIL`, and added nine more on facts this table did not have yet (§13): `CAMP_HOLDOUT`,
+`TRADE_DEMAND`, `REHAB_RIFT`, `RETIREMENT_WATCH`, `PLAYERS_VS_ASSISTANT`, `THE_BOSS` and `OFF_FIELD` on what the players, the
+coaches and the presidents do since ADR-105, and `DRAFT_FALL` and `SUCCESSOR` on the draft.
+
 ## 6. Words
 
 Every storyline headline is content in `headlines.json` under the template's name and its stage as
-the flavor (`COACH_HOT_SEAT.brink`). Teams only for now, staff by job (ADR-082 Q1, ADR-084 §16):
-players are named once step 3 lands.
+the flavor (`COACH_HOT_SEAT.brink`). Staff are named by job (ADR-082 Q1, ADR-084 §16), players by name
+since step 3 (§13).
 
 ## 7. Contracts edits (approved by the owner's typed yes 2026-12-18 03:21Z; made)
 
@@ -201,7 +208,7 @@ players are named once step 3 lands.
    and mood (ADR-096) threads agree.
 6. A 30-season check: storylines a team a year, how they end, their share of the headlines.
 7. Off-field stories (Q4 c): franchise rolls off-field events from real rates (its own contracts
-   edit, typed yes).
+   edit, typed yes). Built: ADR-105's step 10 rolls them, and step 3 tells them (§13).
 
 ## 9. Decision
 
@@ -366,3 +373,145 @@ Offered to the owner on 2026-12-18 at 14:03Z as the next storyline work, before 
 - **Tests:** `attributes/test/standinSeasons.test.ts` (7) and
   `calibration/test/standInPastSeasons.test.ts` (6). `attributes/test/standinInjuries.test.ts`
   counts the new entry point.
+
+## 13. Step 3 build record (2026-12-26)
+
+The players' storylines, on the facts the paper can see today: the transaction wire, the depth chart, the injury
+report, contracts, the schedule and, once they are public, the acts of ADR-105. No contracts edit. News only (Q5 a):
+nothing here changes a game, a deal or a roster.
+
+- **The paper's book of players** (`narrative/news/players.ts`). The desk is handed a card for each man
+  (`NewsInput.players`): his name, position, age, seasons, how he came into the league, his team, whether he starts,
+  what his deal pays as a share of the cap, and its last season where deals are played. From there it follows him on the
+  wire by itself (signings, releases, waivers, trades, the draft, retirements, injuries, the depth chart).
+  `NewsDesk.meet` hands it men who come later (a draft class). No rating is ever on a card (ADR-087 §7). Without cards
+  the desk writes no player news.
+  - Checked against three seasons of the walk (seed `s20-news-a`): on opening day and three weeks on, the only men it
+    takes for starters who are not on top of the chart are hurt ones whose place is being kept (one man apart); it
+    misses about 2 in 100 starters, who filled a place somebody left (the chart says nothing then).
+- **How well known a man is** (`FAME`, 0 to 100): his pay, a high pick while it is fresh, his seasons, and starting.
+  Never his position. On other teams a man must be well known (40) for his story to be told, on the user's team almost
+  any starter's is (15), which is how Q2's "less for other teams" reads here.
+- **Seven storylines** (`narrative/stories/players.ts`):
+
+| Storyline | Opens | Moves | Ends |
+|---|---|---|---|
+| `REVENGE_GAME` | quietly, when a starter cut or traded, or a fired head coach, has a new team | the week before the two teams meet | the game: won, lost or tied; forgotten after two seasons |
+| `COMEBACK_TRAIL` | a starter out six weeks or more, or for the season | back in his place | the season's end; his job lost to the man who covered; cut; never back |
+| `CONTRACT_YEAR` | opening week, a starter in his deal's last season | hurt for a month, lost for the season, benched | paid, tagged, gone to a new team, traded, cut |
+| `LAST_RIDE` | camp, a starter of 33 or more | hurt, lost for the season, benched | retired, cut, traded, a new team, or one more camp |
+| `POSITION_BATTLE` | camp, a job declared open | none | the job held, or taken |
+| `BUST_OR_STEAL` | a late pick or undrafted man who starts in his first three seasons; a top-15 pick who does not in his third | none | his place lost, a new deal; for a bust, starting at last, cut or traded |
+| `HIS_GUYS` | the GM pays a new man 5% of the cap a year or more, or trades up to draft him | hurt, benched | a hit (two seasons a starter, or extended), a miss, traded on |
+
+- **Four about players who act** (`narrative/stories/acts.ts`), for ADR-105's switches (all off by default, so none of
+  them runs in a plain season): `CAMP_HOLDOUT` (he stays away or will not practice; shopped; still out when the games
+  start; paid, traded, gave in with his fines counted, sat out the year), `TRADE_DEMAND` (he wants to play, to win, to
+  be paid, or just out; his team says no, or takes calls; traded, withdrawn, paid, released), `REHAB_RIFT` (his own way
+  with his team's blessing, or a rift; back, traded, released) and `RETIREMENT_WATCH` (heard thinking about it; retires,
+  comes back, or signs elsewhere; it takes over his last ride). The paper prints only what is out: a private trade
+  request or rehab, its answer and its end are never written of.
+- **Two about who runs a team** (`narrative/stories/staffActs.ts`), on ADR-105's steps 7 and 8. `PLAYERS_VS_ASSISTANT`:
+  a unit's leaders go to the head coach about their coordinator. Let go, that is the story; backed, it runs until the
+  coordinator goes after all or the season ends, and the games since say who was right ("The players had a point", with
+  the team's record since they asked). `THE_BOSS`: the president takes over a star's talks, signs a man over his GM's
+  head, stops a trade or picks the interim head coach, and later steps in again, loses the star or his GM anyway, sees
+  his signing start or sit, or keeps his interim on. Staff are named by job, as everywhere in the news. A man the
+  president signed is never "his GM's guy".
+- **One about trouble off the field** (`narrative/stories/offField.ts`, step 7 of §10, on ADR-105's step 10):
+  `OFF_FIELD`. Legal trouble and suspensions are told of men the readers know, with what his team did about it (stands
+  by him, lets him go, or suspends him itself). The grave ones are told whoever he is: no end named, over betting, or
+  not his first; so is any on the user's team. (Told of everyone, suspensions took a dozen headlines a season and most
+  of the summer's papers; now 5.) It ends when he is back, when another team signs or trades for him, or quietly after a
+  season with nothing more. When the fans of the team that takes him on mind, which the mood step says that week, the
+  headline is about them (the owner's idea, ADR-102 Q4 b). The words are as vague as the events: no line says what a man
+  did, and a test reads them all for it.
+- **Two about the draft** (`narrative/stories/draft.ts`), on the draft's buzz, the picks, the wire and the depth chart:
+  - `DRAFT_FALL`: a prospect the last buzz before the draft had in the first round goes 15 places or more after the last
+    one he was expected at. One a draft, the longest fall, and one more when the user's team ended another. The paper
+    says when there were questions about him as a man (the buzz's "CHARACTER", ADR-102 §7), and when the user's team had
+    its turn while he was falling and passed. He is news again when he starts. At the first game of his third season he
+    is judged: he proved them wrong, he is the one who got away (from the user's team), or they were right to pass; or
+    his team cuts him first.
+  - `SUCCESSOR`: a team drafts a man in the first round (the user's team, in the first two) at the position of a
+    well-known starter of 30 or older: the veteran and his heir. The heir steps in when the veteran is hurt, takes over
+    (the coach's choice, a camp battle, or kept in after an injury), or the veteran leaves him the job (cut, traded,
+    retired, his deal run out); or he holds him off for two seasons, or outlasts him. It ends quietly when both start. A
+    veteran who asks for a trade over his place while his heir waits is told so (`TRADE_DEMAND`'s "heirBehind", ADR-105
+    §9's successor moment).
+  - An heir who waits, or a man whose fall is still told, is never a bust or a steal as well. The paper's book of
+    players now learns a man's pick on draft day.
+  - Checked on two kept runs of three seasons (`s20-news-a` and `s22-news-b`): 3 to 6 falls of 15 places or more a draft
+    from the first round (the longest 59 to 168 places), one told; 2 to 4 heirs a draft, of whom, by the third season's
+    first weeks, some had the job, some were waiting and one was gone. "How did Hawkins last until No. 109?", "Is Fenton
+    the heir to Vance?", "Gilmore goes down, and Sutton gets his shot", "The fall goes on: the Sentinels cut Ellison".
+- **Names on the way:** §5's `COMEBACK` is `COMEBACK_TRAIL`, because the game stories already use `COMEBACK` for a team
+  that comes back in a game.
+- **Readings taken (CHOSEN, unruled):**
+  - Q3's cap of three (or two) live storylines counts step 1's four about the people in charge, as §11 reads it; a team
+    holds one player's storyline of each kind at a time, the best-known man's (three men may wait for a revenge game,
+    and each man who acts is his own story).
+  - Q3's "about 1 of the 4 weekly headlines" is read as a rule for weeks with games. In a week with none, up to two more
+    storylines may take the places the week's other news leaves empty, ahead of the leaks. Before, camp's papers had one
+    headline a week.
+  - At equal news a kind of storyline the paper told in its last two weeks waits behind the others, so a season does not
+    read as one hot seat after another.
+  - A line printed in the last six editions waits while its kind has another, in either tone, and when all of them were,
+    the one printed longest ago runs, so three springs of contract stories do not all read "Gone: ... walks". A line
+    about a team's record waits for its first game. This holds for every kind of story, so a plain season's paper also
+    words some headlines another way than before.
+  - The coaching and game news that repeated most (hires, leaks, hot seats, a deal that runs out, clinched places,
+    playoff wins, comebacks, streaks) has 56 more lines: over three seasons a paper prints 4 to 6 lines more than once,
+    where it printed 10 to 13. And no line tells two teams apart by a city they share ("New York upsets New York"): two
+    cities have two teams each, and the line that names the teams runs in its place.
+  - A man is in one headline a week, told from the user's team's side when it is one of his.
+  - An injury in the offseason is told only when it will cost the man games, and a man who heals in the spring is "back"
+    when the games are, at opening week.
+  - Step 1's `COACH_HOT_SEAT` opens and climbs only in the season, once games are played and on a team that wins fewer
+    than six in ten; with a winning record a coach is on the hot seat at the most, never "on the brink". It ends when
+    the coaching changes after the season are done: the first week in which nobody leaves or is hired. A coach who was
+    in real trouble "survived", told once; whispers just die down. Before, a season's paper had about 19 hot-seat
+    headlines, 8 to 13 of them "still standing" lines strung out over the summer; now it has 12, 3 of them survivors.
+  - An all-clear is printed only where the trouble was news: a hot seat, a front office split or a locker room that
+    never got past its first stage ends without a word (before, "Calm returns upstairs in Washington" when nobody had
+    read of a storm).
+  - The coaching beat (ADR-084) tells a change made during the season as one: no "Black Monday" in October, the man who
+    finishes the season as the interim he is, whose seat is not hot and who is not "in doubt" before a season of his
+    own, and an interim who is not kept as that. A leak that ran (who is sour on whom) does not run again for eight
+    weeks. A city takes a singular verb there too, as in the rest of the paper.
+  - Injuries are told in weeks, or "for the season" when they outlast it; never by body part.
+- **The season command** makes the cards on the season's first day (`calibration/season/newsCards.ts`, a new `onStart`
+  hook of the season runner) and keeps them in the `--out` file (`cards`), so `news --season` writes the same paper from
+  the file. It plays no contracts, so contract years, tags and big signings show only where deals are played (the cap
+  check's walk today, the game's league year later).
+- **A fix on the way:** a season loaded from a save made in the middle of it counted its storylines' weeks twice (the
+  kept storylines, and the same weeks read again from day one). The desk now takes only storylines opened before this
+  season from the save, and the rest open again as the season is read, equal to the straight run's.
+- **In the game's own paper (ADR-111).** The hometown's lead keeps its own lines, and the rest of its edition follows the
+  rules above. So once the lead has told a game the league's paper had a story on, the two papers may word the same stories
+  another way (`lead.test.ts` asks for the same stories from then on, and word for word before). The game host hands the
+  desk no cards yet, so its paper has no players' storylines until it does: it needs the cards (`NewsInput.players`, made as
+  `newsCards.ts` makes them), each draft class by `meet`, and the seasons those stories come from: deals, a draft and the
+  acts of ADR-105.
+- **Not told, and why:** a head coach's falling out with a coordinator (`STAFF_RIFT`) opened once in three seasons of
+  the walk, and the leaks already print it (`RIFT`, ADR-084); a man benched to protect the cap (`GUARANTEE_BENCHING`)
+  waits for dated guarantees (ADR-105 §12); bad blood between two players (`BAD_BLOOD`) waits for penalties in games
+  (ADR-093).
+- **Sample** (three seasons of the walk with every ADR-105 switch on, seed `s22-news-b`, no user's team; the trade requests
+  at the size of ADR-105 step 9's second part, which comes in its own pull request): 488 headlines, 108 of them of the 16
+  new kinds: all 20 of camp's, 20 of the preseason's 23, 19 of the regular season's 235 (28 to 30
+  with a user's team), 13 of free agency's 17 and 17 of the draft weeks' 20. Storylines opened a season: 30 steals and
+  busts, 24 waiting revenge games, 22 comebacks, 15 contract years, 11 camp battles, 10 last rides, 8 retirement
+  watches, 7 off the field, 6 GM's guys, 6 camp holdouts, 4 trade demands, 2 unit complaints, 2 of the president, 1
+  rehab rift, and a fall and two heirs a draft. Some headlines of the two runs: "Empty locker in Boston: Wyatt holds
+  out", "Boone waited, and Boone got paid", "Nash bet on himself, and his season is over", "Boston lands nose tackle
+  Troy Bragg, who wanted out of Detroit", "Fired, hired, and a winner over the Blizzard", "Avery Goodwin falls past
+  Minnesota and lands in Houston at No. 168", "Kansas City hands Adam Porter's job to Anthony Thornton", "The Racers
+  want Warren. Their fans do not", "Who runs the Krewe? The president, again".
+- **Tests:** narrative 276, ADR-111's 34 among them (`storylines.players.test.ts` 43, `storylines.acts.test.ts` 13,
+  `storylines.staffActs.test.ts` 11, `storylines.draft.test.ts` 17, `storylines.offField.test.ts` 13: each storyline
+  from its opening to each of its endings, the private acts never told, one a man, two coordinators of one team apart,
+  the same paper from a save; every one of the new kinds' lines written from the facts its story sends; and the paper's
+  rules above in `storylines.test.ts`, `staff.test.ts` and `words.test.ts`); calibration's `newsCards.test.ts` 4 (the
+  cards of a season, kept in its file, and no rating on them). Franchise's whole suite, calibration's tests that the
+  change reaches and every package's typecheck pass with it in.

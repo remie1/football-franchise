@@ -45,7 +45,7 @@
  */
 import {
   clampRating, DEFAULT_LEAGUE_RULES, teamId,
-  type CalendarStamp, type FranchiseEventEnvelope, type GameResult, type LeagueRules, type PlayerState, type SaveFile,
+  type CalendarStamp, type FranchiseEventEnvelope, type GameResult, type LeagueRules, type PlayerState, type RatedLeague, type SaveFile,
   type ScheduledGame, type SeasonRecord, type SeasonSchedule, type SeasonState, type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import type { GameSnapshot, GameSummary, Tunables } from "@ff/engine";
@@ -461,6 +461,11 @@ export interface RealSeasonInput {
   readonly teamStrengthSd?: number;
   /** Sees each event as the season plays (the season command's headlines, ADR-082 R2). Watches only. */
   readonly onEvent?: (envelope: FranchiseEventEnvelope, schedule: SeasonSchedule) => void;
+  /**
+   * Sees the squads as the season's first day finds them, before anything plays (ADR-100 step 3: the news desk's cards).
+   * A season carried on from a save sees them too, as they started, since its events come again from day one. Watches only.
+   */
+  readonly onStart?: (squads: Pick<RatedLeague, "teams" | "players">) => void;
   /** ADR-087: growth and aging, injuries, or both. Absent or both off, the season is today's. */
   readonly players?: PlayerSwitches;
   /**
@@ -567,6 +572,7 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   } else if (rosters === "standin") {
     ({ league, rated } = buildStandInLeague(base, input.standIn!, input.players));
   }
+  if (rated !== undefined) input.onStart?.(rated.league);
   const caller = input.callerVersion === undefined ? {} : { callerVersion: input.callerVersion };
   // ADR-089 step 0: the watcher and the pass-through, threaded as `caller` is; absent, nothing.
   const games = {
