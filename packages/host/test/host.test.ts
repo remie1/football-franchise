@@ -3,77 +3,48 @@
  * one run gives for the same seed (Iron Rule 4), and carries on from its own save.
  */
 import { describe, expect, it } from "vitest";
-import type { CalendarStamp, GameId, HostCommand, HostReply, HostView, NewFranchise, SaveFile, SeasonWeek, TeamId, WeekView } from "@ff/contracts";
-import { DEFAULT_CALLER_VERSION, officiatingFor, runRealSeason, seasonToPlay } from "@ff/calibration/host";
-import { buildLeague } from "@ff/franchise";
+import { DEFAULT_LEAGUE_RULES, type CalendarStamp, type GameId, type HostCommand, type SaveFile, type SeasonWeek, type TeamId, type WeekView } from "@ff/contracts";
+import { DEFAULT_CALLER_VERSION, officiatingFor, runRealSeason, seasonAging, seasonPlayers, seasonToPlay } from "@ff/calibration/host";
+import { buildLeague, buildStaff, makeSave } from "@ff/franchise";
 import { createHost, nextStop, startingDuties, type Host } from "../src/index.js";
-import { hubView, weekView } from "../src/views.js";
-
-const SEED = "host-s1";
-const team = buildLeague(SEED).teams[2]!.id;
-const franchise: NewFranchise = { seed: SEED, mode: "HEAD_COACH", team, coachName: "Pat Doe", seats: ["COACH", "GM"] };
-
-function ok(r: HostReply): Extract<HostReply, { kind: "OK" }> {
-  if (r.kind !== "OK") throw new Error(`expected OK, got ${JSON.stringify(r)}`);
-  return r;
-}
-function saveOf(h: Host): SaveFile {
-  const r = h.handle({ kind: "SAVE" });
-  if (r.kind !== "SAVED") throw new Error(JSON.stringify(r));
-  return JSON.parse(r.saveText) as SaveFile;
-}
-type Views = { [V in HostView as V["window"]]: V["view"] };
-/** What a window shows. */
-function look<W extends keyof Views>(h: Host, window: W, asked: { team?: TeamId; week?: SeasonWeek; game?: GameId } = {}): Views[W] {
-  const r = h.handle({ kind: "VIEW", window, ...asked } as HostCommand);
-  if (r.kind !== "VIEW" || r.view.window !== window) throw new Error(JSON.stringify(r));
-  return r.view.view as Views[W];
-}
-/** What these commands answer holds no player rating (ADR-098 §4). */
-function expectNoRatings(h: Host, asked: readonly HostCommand[]): void {
-  for (const command of asked) {
-    const r = h.handle(command);
-    expect(r.kind).toBe("VIEW");
-    expect(JSON.stringify(r)).not.toMatch(/"attributes"|"rating|"true[A-Z]/);
-  }
-}
-function play(weeks: number, h = createHost()): Host {
-  ok(h.handle({ kind: "NEW_FRANCHISE", franchise }));
-  for (let i = 0; i < weeks; i++) ok(h.handle({ kind: "ADVANCE" }));
-  return h;
-}
+import { depthChartView, rosterView } from "../src/team.js";
+import { hubView, scheduleView, weekView } from "../src/views.js";
+import { expectNoRatings, franchise, loadedWith, look, ok, play, saveOf, SEED, team, textOf } from "./play.js";
 
 describe("the game host plays a season (ADR-098 S1)", () => {
-  // Played once and shared: each week costs about two seconds.
+  // Played once and shared: a week costs about four seconds.
   const host = play(3);
   const save = saveOf(host);
 
-  it("week by week gives the same games as one run of the season command to the same day", () => {
+  it("week by week gives the same season as one run of the season command to the same day, its men's injuries and growth too", () => {
     const season = seasonToPlay({ rosters: "generated" });
+    const league = buildLeague(SEED);
+    const on = { development: true, injuries: true };
     const { run } = runRealSeason({
-      seed: SEED, season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: buildLeague(SEED),
+      seed: SEED, season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league,
       officiating: officiatingFor(undefined)!, stopAfter: { season, phase: "REGULAR_SEASON", week: 3, day: 7 },
+      players: seasonPlayers({ loaded: false, ...on, aging: seasonAging({}, { load: false, ...on }) })!,
+      coaching: { world: buildStaff(league, { firstSeason: season, lineups: true }).world }, userTeam: team,
     });
+    const texts = (list: readonly unknown[]): string[] => list.map((x) => JSON.stringify(x, (_k, v: unknown) => (v instanceof Set ? [...v] : v)));
     expect(save.calendar).toEqual(run.calendar);
     expect(save.world.season!.results).toEqual(JSON.parse(JSON.stringify(run.state.results)));
     expect(save.world.season!.results.length).toBeGreaterThan(40);
+    // Everything about the men but the numbers on their shirts, which the host hands out.
+    const { players, teams, coaching } = run.people!;
+    const theirs = texts(players);
+    const mine = texts(save.world.players.map(({ bio: { number: _, ...bio }, ...p }) => ({ bio, ...p })));
+    expect(save.world.players.filter((_, i) => mine[i] !== theirs[i]).map((p) => p.bio.id)).toEqual([]);
+    expect(mine).toHaveLength(theirs.length);
+    expect(save.world.players.filter((p) => p.condition.injury !== undefined).length).toBeGreaterThan(50);
+    expect(save.world.teams.map((t) => [t.roster, t.depthChart])).toEqual(JSON.parse(JSON.stringify(teams.map((t) => [t.roster, t.depthChart]))));
+    expect(texts(save.world.staff)).toEqual(texts(coaching!.world.staff));
   }, 120_000);
 
-  it("the same seed and the same commands give the same save, byte for byte", () => {
-    const again = play(3);
-    const a = host.handle({ kind: "SAVE" });
-    const b = again.handle({ kind: "SAVE" });
-    expect(b).toEqual(a);
-  }, 120_000);
-
-  it("a loaded save carries on with the same games as playing straight through", () => {
-    const early = play(1);
-    const text = (early.handle({ kind: "SAVE" }) as Extract<HostReply, { kind: "SAVED" }>).saveText;
-    const loaded = createHost();
-    ok(loaded.handle({ kind: "LOAD", saveText: text }));
-    ok(loaded.handle({ kind: "ADVANCE" }));
-    ok(loaded.handle({ kind: "ADVANCE" }));
-    expect(saveOf(loaded).world.season!.results).toEqual(save.world.season!.results);
+  it("the same seed and the same commands give the same save, byte for byte, saved and loaded on the way or not", () => {
+    const loaded = loadedWith(textOf(play(1)));
+    for (let i = 0; i < 2; i++) ok(loaded.handle({ kind: "ADVANCE" }));
+    expect(textOf(loaded) === textOf(host)).toBe(true);
   }, 120_000);
 
   it("on the first day the schedule, the squad and the depth chart are there, and nothing is played", () => {
@@ -141,17 +112,17 @@ describe("the game host plays a season (ADR-098 S1)", () => {
 
   it("shows any team's schedule, roster and depth chart as they show when it is yours (H6)", () => {
     const other = save.world.teams.find((t) => t.id !== team)!.id;
-    const theirs = createHost();
-    ok(theirs.handle({ kind: "LOAD", saveText: JSON.stringify({ ...save, campaign: { ...save.campaign!, team: other } }) }));
+    const theirs: SaveFile = { ...save, campaign: { ...save.campaign!, team: other } };
+    const shown = { SCHEDULE: scheduleView(theirs), ROSTER: rosterView(theirs) };
     for (const window of ["SCHEDULE", "ROSTER"] as const) {
       const seen = look(host, window, { team: other });
       expect(seen.team.team).toBe(other);
-      expect(seen).toEqual(look(theirs, window));
+      expect(seen).toEqual(shown[window]);
       expect(look(host, window, { team })).toEqual(look(host, window));
     }
     // Yours may be changed; nobody else's can be, whoever holds the duty.
     const chart = look(host, "DEPTH_CHART", { team: other });
-    expect(chart).toEqual({ ...look(theirs, "DEPTH_CHART"), editable: false });
+    expect(chart).toEqual({ ...depthChartView(theirs), editable: false });
     expect(look(host, "DEPTH_CHART").editable).toBe(true);
     const nobody = { kind: "ERROR", message: "There is no team T99 in this league." };
     for (const window of ["SCHEDULE", "ROSTER", "DEPTH_CHART"] as const) expect(host.handle({ kind: "VIEW", window, team: "T99" as TeamId })).toEqual(nobody);
@@ -188,8 +159,7 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     const bare = structuredClone(save);
     bare.world.season = null;
     delete bare.world.officiating;
-    const early = createHost();
-    ok(early.handle({ kind: "LOAD", saveText: JSON.stringify(bare) }));
+    const early = loadedWith(bare);
     expect(early.handle({ kind: "VIEW", window: "WEEK" })).toEqual({ kind: "ERROR", message: "No season is laid out yet." });
   });
 
@@ -209,31 +179,41 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     expect(look(host, "HUB").playoffs).toBeUndefined();
   });
 
-  /** The same franchise at the end of week 17: weeks 4 to 17 get made-up scores, so that no test has to play them, and no crews. */
+  /**
+   * The same league at the end of week 17: weeks 4 to 17 get made-up scores, so that no test has to play them, and no
+   * crews. It is a franchise begun before men grew and got hurt (ADR-109 D4), which goes on without.
+   */
   function beforeTheLastWeek(): Host {
-    const at = saveOf(host);
-    const known = at.world.season!;
+    const known = save.world.season!;
     const one = known.results[0]!;
     const madeUp = known.schedule.games.filter((g) => g.at.week > 3 && g.at.week < 18).map((g, i) => ({
       gameId: g.gameId, home: g.home, away: g.away, homeScore: 10 + ((i * 7) % 23), awayScore: 10 + ((i * 11) % 19), reason: "REGULATION" as const,
       seed: one.seed.replace(String(one.gameId), String(g.gameId)),
     }));
-    const { run } = runRealSeason({
+    const { league, rated, run } = runRealSeason({
       seed: SEED, season: known.season, callerVersion: DEFAULT_CALLER_VERSION, rosters: "generated", league: buildLeague(SEED),
       resumeFrom: { ...known, results: [...known.results, ...madeUp] }, stopAfter: { season: known.season, phase: "REGULAR_SEASON", week: 17, day: 7 },
     });
-    at.calendar = run.calendar;
-    at.world.season = run.state;
-    delete at.world.officiating;
-    const h = createHost();
-    ok(h.handle({ kind: "LOAD", saveText: JSON.stringify(at) }));
-    return h;
+    return loadedWith(makeSave({
+      league, calendar: run.calendar, season: run.state, createdBy: "an older game host", rules: DEFAULT_LEAGUE_RULES, playedWith: save.playedWith!,
+      players: rated!.league.players, staff: { world: buildStaff(league, { firstSeason: known.season }).world }, campaign: save.campaign!,
+    }));
+  }
+
+  /** And on the morning after its last week, which is played once. */
+  let set: string | undefined;
+  function afterTheLastWeek(): Host {
+    if (set === undefined) {
+      const h = beforeTheLastWeek();
+      ok(h.handle({ kind: "ADVANCE" }));
+      set = textOf(h);
+    }
+    return loadedWith(set);
   }
 
   it("after the last week every team knows whether it is in and whom it plays; a division winner without a game is a top seed", () => {
     const hubs = (of: SaveFile) => of.world.teams.map((t) => hubView({ ...of, campaign: { ...of.campaign!, team: t.id } }));
-    const h = beforeTheLastWeek();
-    ok(h.handle({ kind: "ADVANCE" }));
+    const h = afterTheLastWeek();
     const set = saveOf(h);
     expect(set.calendar).toMatchObject({ phase: "PLAYOFFS", week: 1, day: 1 });
     expect(set.world.season!.results).toHaveLength(272);
@@ -255,8 +235,7 @@ describe("the game host plays a season (ADR-098 S1)", () => {
   }, 60_000);
 
   it("follows the playoffs to the champion: the seeds, every round, who is off and who is out (H7, H8)", () => {
-    const h = beforeTheLastWeek();
-    ok(h.handle({ kind: "ADVANCE" }));
+    const h = afterTheLastWeek();
     const places = (): Record<string, number> => {
       const of = saveOf(h);
       const counts: Record<string, number> = {};
@@ -333,7 +312,7 @@ describe("the game host plays a season (ADR-098 S1)", () => {
     };
     ok(h.handle({ kind: "NEW_FRANCHISE", franchise }));
     const next = String(look(h, "HUB").nextGame!.game);
-    expect([why(), why(next), why("no such game")]).toEqual(["You have not played a game yet.", "That game has not been played yet.", "Only your own games are filmed."]);
+    expect([why(), why(next), why("no such game")]).toEqual(["You have not played a game yet.", "That game has not been played yet.", "There is film of your own games, and of the last one your next opponent played."]);
     ok(h.handle({ kind: "LOAD", saveText: JSON.stringify(save) }));
     expect([why(), why(next)]).toEqual(Array(2).fill("That game was played before you sat down today, and its film is not kept."));
   });
@@ -376,8 +355,7 @@ describe("the host's plain answers", () => {
 
   it("refuses a save with no coach in it, and a file that is not a save", () => {
     const h = createHost();
-    const text = (play(0).handle({ kind: "SAVE" }) as Extract<HostReply, { kind: "SAVED" }>).saveText;
-    const bare = JSON.parse(text) as SaveFile;
+    const bare = saveOf(play(0));
     delete bare.campaign;
     expect(h.handle({ kind: "LOAD", saveText: JSON.stringify(bare) }).kind).toBe("ERROR");
     expect(h.handle({ kind: "LOAD", saveText: "not json" }).kind).toBe("ERROR");

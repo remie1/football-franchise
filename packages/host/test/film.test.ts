@@ -3,10 +3,10 @@
  * agrees with the box score, and carries nothing from behind the game.
  */
 import { describe, expect, it } from "vitest";
-import type { GamePlay, GameView, LeagueGame, MatchEventEnvelope, PlayBeat, PlayerGameLine, PlayerId, PlayerState, TeamId } from "@ff/contracts";
+import type { GamePlay, GameView, LeagueGame, MatchEventEnvelope, PlayBeat, PlayerBio, PlayerGameLine, PlayerId, PlayerState, Team, TeamId } from "@ff/contracts";
 import { rulesTunables, runRealSeason, seasonRules, type RealSeasonInput } from "@ff/calibration/host";
 import { gameView, playsOf, windowWord } from "../src/film.js";
-import { menOf } from "../src/men.js";
+import { menOf, numbered } from "../src/men.js";
 
 interface Seen {
   id: string;
@@ -21,7 +21,7 @@ function week(seed: string, rules?: string): Seen[] {
   const onGame: RealSeasonInput["onGame"] = ({ events, statlines }, g, { away, home }) => {
     const label = (team: TeamId) => ({ team, name: String(team), city: String(team) });
     const game: LeagueGame = { game: g.gameId, kind: g.kind, at: g.at, away: label(g.away), home: label(g.home), neutral: g.neutralSite };
-    const men = [...menOf(away.team, away.players), ...menOf(home.team, home.players)];
+    const men = [away, home].flatMap(({ team, players }) => menOf(seed, team, Object.values(players).map((p) => p.bio)));
     seen.push({ id: `${seed} ${rules ?? "legacy"} ${String(g.gameId)}`, events, lines: statlines, view: gameView({ game, men, events, lines: statlines, yours: g.away }) });
   };
   runRealSeason({
@@ -232,14 +232,34 @@ describe("words and men", () => {
     }
   });
 
-  it("hands the numbers out by the squad, whatever order it comes in, and keeps a drawn man's own skin tone", () => {
-    const man = (id: string, position: string, skinTone?: number) =>
-      ({ bio: { id, displayName: id, position, heightIn: 72, weightLb: 210, ...(skinTone === undefined ? {} : { appearance: { skinTone } }) } }) as unknown as PlayerState;
-    const squad = Array.from({ length: 14 }, (_, i) => man(`wr${i}`, "WR", i === 3 ? 9 : undefined));
-    const record = (men: PlayerState[]): Record<string, PlayerState> => Object.fromEntries(men.map((m) => [String(m.bio.id), m]));
-    const once = menOf("T01" as TeamId, record(squad));
-    expect(menOf("T01" as TeamId, record([...squad].reverse()))).toEqual(once);
-    expect(once.find((m) => m.name === "wr3")!.skinTone).toBe(9);
-    expect(new Set(once.map((m) => m.number)).size).toBe(14);
+  const man = (id: string, position: string, more: Partial<PlayerBio> = {}): PlayerBio =>
+    ({ id, displayName: id, position, heightIn: 72, weightLb: 210, ...more }) as unknown as PlayerBio;
+  const T01 = "T01" as TeamId;
+
+  it("leaves a man the number and the skin tone he has, and gives every other one of his own", () => {
+    const squad = Array.from({ length: 14 }, (_, i) => man(`wr${i}`, "WR", { ...(i === 3 ? { number: 87 } : {}), ...(i === 4 ? { appearance: { skinTone: 9 } as PlayerBio["appearance"] & object } : {}) }));
+    const men = menOf("seed", T01, squad);
+    expect(menOf("seed", T01, squad)).toEqual(men);
+    expect(men.find((m) => m.name === "wr3")!.number).toBe(87);
+    expect(men.find((m) => m.name === "wr4")!.skinTone).toBe(9);
+    expect(new Set(men.map((m) => m.number)).size).toBe(14);
+    expect(menOf("another league", T01, squad).map((m) => m.number)).not.toEqual(men.map((m) => m.number));
+  });
+
+  it("numbers a league's teams for good (ADR-109 D6): a new man gets a free one, or his old one if nobody there wears it", () => {
+    const state = (bio: PlayerBio): PlayerState => ({ bio }) as PlayerState;
+    const team = (id: string, roster: string[]): Team => ({ id, roster }) as unknown as Team;
+    const men = [man("a", "QB"), man("b", "QB"), man("c", "WR"), man("free", "WR")].map(state);
+    const first = numbered("seed", [team("T01", ["a", "b"]), team("T02", ["c"])], men);
+    const [a, b, c, free] = first.map((p) => p.bio.number);
+    expect(new Set([a, b]).size).toBe(2);
+    expect(free).toBeUndefined();
+    // Nothing changes from one week to the next, and nobody is copied for nothing.
+    expect(numbered("seed", [team("T01", ["a", "b"]), team("T02", ["c"])], first).every((p, i) => p === first[i])).toBe(true);
+    // The free agent joins the first team. The receiver, who had the quarterback's number elsewhere, joins it too and takes another.
+    const moved = first.map((p) => (p.bio.displayName === "c" ? { ...p, bio: { ...p.bio, number: a! } } : p));
+    const after = numbered("seed", [team("T01", ["a", "b", "free", "c"]), team("T02", [])], moved).map((p) => p.bio.number);
+    expect(after.slice(0, 2)).toEqual([a, b]);
+    expect(new Set(after).size).toBe(4);
   });
 });
