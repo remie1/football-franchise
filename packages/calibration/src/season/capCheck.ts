@@ -225,6 +225,17 @@ export interface CapCheckInput {
    */
   readonly secondDeals?: boolean;
   /**
+   * ADR-085's unspent cap room's fixes (2026-12-26), each off unless true: `roomBids`, in free agency a team with
+   * spare room bids more for a man and weighs a dollar of his pay less (`LeagueYearConfig.roomBids`); `veteranTerms`,
+   * a veteran's deal runs as long as real veterans' deals its size, counted without the rookie deals
+   * (`LeagueYearConfig.veteranTerms`); `backupStarts`, value for money counts each backup seat at the share of games
+   * its man would start when the men ahead of him are hurt, in place of a tenth of a starter
+   * (`LeagueYearConfig.backupStarts`).
+   */
+  readonly roomBids?: boolean;
+  readonly veteranTerms?: boolean;
+  readonly backupStarts?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -871,6 +882,9 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.ownRead === true ? { ownRead: true } : {}),
         ...(input.extensionRead === true ? { extensionRead: true, ...(campRead ? { campRead } : {}) } : {}),
         ...(input.secondDeals === true ? { secondDeals: true } : {}),
+        ...(input.roomBids === true ? { roomBids: true } : {}),
+        ...(input.veteranTerms === true ? { veteranTerms: true } : {}),
+        ...(input.backupStarts === true ? { backupStarts: true } : {}),
       },
       draft: {
         rate, makeClass, cap,
