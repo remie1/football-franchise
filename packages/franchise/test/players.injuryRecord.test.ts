@@ -330,7 +330,7 @@ describe("the injury record in the season walk (keepInjuryRecord)", () => {
         day: day("REGULAR_SEASON", 2), season: SEASON, seed: "switch", rules: RULES, games: [],
         state: { season: SEASON, schedule: { season: SEASON, games: [], byes: [] }, results: [], standings: [] },
       };
-      return steps[0]!.run(people, ctx)!.people.playerMemory!.switches;
+      return steps.find((s) => s.id === "players:week")!.run(people, ctx)!.people.playerMemory!.switches;
     };
     expect(sw({ injuries: true, keepInjuryRecord: true })).toStrictEqual({ development: false, injuries: true, keepInjuryRecord: true });
     expect(sw({ injuries: true, keepInjuryRecord: false })).toStrictEqual({ development: false, injuries: true });

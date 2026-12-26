@@ -142,7 +142,7 @@ describe("the option (§12.14)", () => {
     day: { season: WORLD_SEASON, phase: "REGULAR_SEASON", week: 3, day: 7 }, season: WORLD_SEASON, seed: "fa-week", rules: RULES, games: [],
     state: { season: WORLD_SEASON, schedule: { season: WORLD_SEASON, games: [], byes: [] }, results: [], standings: [] },
   });
-  const switches = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config)[0]!.run(startingPeople(), ctx())!.people.playerMemory!.switches;
+  const switches = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).find((s) => s.id === "players:week")!.run(startingPeople(), ctx())!.people.playerMemory!.switches;
 
   it("needs retirement: choice", () => {
     expect(() => playerSteps({ injuries: true, freeAgentsRetire: true })).toThrow(RangeError);

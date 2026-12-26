@@ -248,7 +248,7 @@ describe("the switch", () => {
     day: { season: WORLD_SEASON, phase: "REGULAR_SEASON", week: 3, day: 7 }, season: WORLD_SEASON, seed: "snap-week", rules: DEFAULT_LEAGUE_RULES, games: [],
     state: { season: WORLD_SEASON, schedule: { season: WORLD_SEASON, games: [], byes: [] }, results: [], standings: [] },
   });
-  const run = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config)[0]!.run(startingPeople(), ctx())!.people.playerMemory!;
+  const run = (config: Parameters<typeof playerSteps>[0]) => playerSteps(config).find((s) => s.id === "players:week")!.run(startingPeople(), ctx())!.people.playerMemory!;
 
   it("is off by default: no plans, and the switches are as before", () => {
     const off = run({ injuries: true });
@@ -274,7 +274,7 @@ describe("the switch", () => {
     expect("snapPlanContact" in run({ injuries: true })).toBe(false);
     const on = run({ injuries: true, snapSharing: true });
     expect(on.snapPlanContact).toStrictEqual({ season: WORLD_SEASON, contact: {} });
-    const step = playerSteps({ injuries: true, snapSharing: true })[0]!;
+    const step = playerSteps({ injuries: true, snapSharing: true }).find((s) => s.id === "players:week")!;
     const stale: PlayerMemory = { ...emptyMemory(), snapPlanContact: { season: WORLD_SEASON - 1, contact: { X: 99 } } };
     const later = step.run({ ...startingPeople(), playerMemory: stale }, ctx())!.people.playerMemory!;
     expect(later.snapPlanContact).toStrictEqual({ season: WORLD_SEASON, contact: {} });
