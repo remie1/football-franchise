@@ -276,7 +276,7 @@ export interface GamePlay {
     distance?: number;
     score: GameScore;
   };
-  /** Both calls, in plain football words. A screen shows the other side's once the play is over. */
+  /** Both calls, in plain football words. A screen shows the other side's once the play is over. A kick has none. */
   calls?: {
     offense: { call: string; formation: string };
     defense: { call: string; front: string; personnel: string; tags: string[] };
@@ -291,9 +291,9 @@ export interface GamePlay {
   beats: PlayBeat[];
   end: {
     by: "TACKLE" | "SACK" | "INCOMPLETE" | "INTERCEPTION" | "TOUCHDOWN" | "SAFETY" | "GOOD" | "NO_GOOD" | "TOUCHBACK" | "DOWNED";
-    /** The yards gained, as the box score counts them. A kick has none. */
+    /** The yards gained on the field, never past a goal line, as the drive counts them. A kick has none. */
     yards?: number;
-    /** Where the ball is then, in yards to the same goal line as `start.yardsToGo`. Absent after points. */
+    /** Where the ball is then, in yards to the same goal line as `start.yardsToGo`. Absent after points and after any extra point. */
     yardsToGo?: number;
     clockSeconds: number;
     score: GameScore;
@@ -342,7 +342,7 @@ export type PlayBeat = { at?: number } & (
   | { kind: "WINDOW"; receiver: PlayerId; window: WindowWord }
   | { kind: "JAMMED"; receiver: PlayerId; by: PlayerId }
   | { kind: "POCKET"; now: PocketStatus }
-  /** A rusher nobody blocks any more: how he got loose and past whom, and when he is due at the quarterback. */
+  /** A rusher nobody blocks any more: how he got loose and past whom, and the second he will be at the quarterback if nothing changes (how close he is). */
   | { kind: "RUSHER"; rusher: PlayerId; past?: PlayerId; how: "BEAT_HIS_MAN" | "BEAT_THE_PICKUP" | "LOOPED_AROUND" | "UNBLOCKED"; now: "FREE" | "SLOWED" | "SHAKEN_OFF" | "THERE"; due: number }
   | { kind: "PASSER"; does: "STEPS_UP" | "SLIDES" | "SIDESTEPS" | "GIVES_GROUND" | "BREAKS_OUT" | "HEMMED_IN"; side?: RunSide }
   /** A rusher gets his hands on the quarterback and does not bring him down: as the ball goes, or shaken off. */
@@ -350,6 +350,7 @@ export type PlayBeat = { at?: number } & (
   | { kind: "SACK"; by?: PlayerId; yards: number }
   | { kind: "THROW"; to: PlayerId; touch: ThrowType; aim: "ON_THE_MONEY" | "CATCHABLE" | "OFF" }
   | { kind: "THROWN_AWAY"; why: ThrowawayCause }
+  /** On a touchdown `yards` may lie in the end zone. */
   | { kind: "CATCH"; by: PlayerId; yards: number; contested: boolean }
   | { kind: "DROP"; by: PlayerId }
   | { kind: "OUT_OF_REACH" }
@@ -364,9 +365,9 @@ export type PlayBeat = { at?: number } & (
   | { kind: "MISSED_TACKLE"; by: PlayerId; yards: number }
   /** Nobody left in front of him. */
   | { kind: "BREAKAWAY"; yards: number }
-  /** Down at `yards`, `hit` first where the tackler got hold of him. Without `by` the league does not say who. */
+  /** The tackler got hold of him at `hit`, and he was down at `yards`. Without `by` the league does not say who it was. */
   | { kind: "TACKLE"; by?: PlayerId; hit: number; yards: number }
-  /** `yards`: how far the ball went; absent into the end zone. */
+  /** `yards`: how far the ball went; on a field goal or an extra point the length of the try, made or not. Absent on a kickoff into the end zone. */
   | { kind: "KICK"; by: PlayerId; yards?: number }
   | { kind: "RETURN"; by: PlayerId; yards: number }
 );
@@ -421,7 +422,7 @@ export interface CallPrompt {
   /** The coordinator's call for the same question (ADR-098 §6.2), one click to take. */
   coordinatorCall: CallOption;
   options: CallOption[];
-  /** H9: the plays since the last prompt. While the game waits for a call, the host answers no VIEW. */
+  /** H9: the plays since the last prompt, or since the opening kickoff. While the game waits for a call, the host answers no VIEW. */
   played?: GamePlay[];
 }
 

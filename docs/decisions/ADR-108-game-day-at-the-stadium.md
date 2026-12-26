@@ -48,17 +48,23 @@ A play (`GamePlay`) has:
 - its kind: run, pass, punt, kickoff, field goal, extra point; and from scrimmage its number, from 1, the same as
   `CallPrompt.play` (a kick has none);
 - how it starts: quarter, clock, down, distance, the spot, who has the ball, the score;
-- both calls in plain football words: concept and formation, coverage and front. A screen shows the other side's
-  call only when the play is over;
+- both calls in plain football words: concept and formation; coverage, front, personnel and the call's tags. A
+  screen shows the other side's call only when the play is over;
 - where all 22 stand at the snap (`SnapPicture`, ADR-090) and what each was sent to do, as film shows it afterwards
   (`PlayJob`): a route, a block, a rush, a man or a zone to cover. The league names only the kicker and the
   returner on a kick;
-- on your own offense, whom the quarterback looks to first. The other side's order is never sent;
-- what happened, in order, each with its second after the snap (`PlayBeat`): a block held or lost, a rusher free,
-  the quarterback on the run, how open a receiver is in the engine's five words (no window, covered, tight window,
-  open, wide open), the throw, the catch, the drop, the ball knocked away or picked off, a missed tackle, the
-  tackle, the sack, the kick and its return, points;
-- how it ends: yards, where the ball is then, clock, score, and whether the ball was lost.
+- on your own offense, the order the quarterback reads his receivers in (part of your own call) and whom he looks
+  at when. The other side's order and looks are never sent;
+- what happened, in order (`PlayBeat`), with its second after the snap up to the throw, the sack or the run:
+  - before the ball is gone: a receiver held up at the line, how open he is in the engine's five words (no window,
+    covered, tight window, open, wide open), the pocket's state, a rusher loose (how, past whom, and how close he is,
+    in seconds), the quarterback's moves in the pocket and out of it, a hit on him, the sack;
+  - the throw: to whom, what kind of ball, and whether it was on the money, catchable or off; or thrown away, and why;
+  - what became of it: caught, dropped, out of reach, broken up, tipped, picked off;
+  - the runner: who has the ball and through which gap, every block and how it went, a defender outrun, a missed
+    tackle, nobody left in front of him, the tackle;
+  - the kick and its return;
+- how it ends: yards on the field, where the ball is then, clock, score, and whether the ball was lost.
 
 **H9b. The plays travel with a call prompt.** `CallPrompt` gets an optional `played`: the plays since the last
 prompt, in the same shape. While the game waits for your call (ADR-098 §6.2) the host cannot answer a `VIEW`, so
