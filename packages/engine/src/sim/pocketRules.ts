@@ -1523,6 +1523,29 @@ function checkJudgment(block: unknown): JudgmentTunables {
   return block as unknown as JudgmentTunables;
 }
 
+const SITUATION_FIXES_BLOCK = "the situation fixes' block (game.situationFixes)";
+
+/**
+ * ADR-089 step 8a: the situation fixes are a `pocket-1` rule, so the block is refused without the block clock
+ * (`legacy`, and kind T) or without the rules stamp, and so is a block that is not exactly its two booleans.
+ * A block with both off is a bundle: it fixes nothing, and still publishes the flag and fills the play state.
+ */
+function assertSituationFixes(tunables: Tunables): void {
+  const block: unknown = tunables.game.situationFixes;
+  if (block === undefined) return;
+  const label = "game.situationFixes";
+  if (!isObject(block)) throw new PocketRulesError(`${SITUATION_FIXES_BLOCK} must be an object, got ${String(block)}`);
+  closedKeys(block, ["twoMinuteOnHalves", "goalToGo"], label, "the situation fixes");
+  isBoolean(block.twoMinuteOnHalves, `${label}.twoMinuteOnHalves`);
+  isBoolean(block.goalToGo, `${label}.goalToGo`);
+  if (tunables.passRush.repClock === undefined) {
+    throw new PocketRulesError(`${SITUATION_FIXES_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
+  }
+  if (tunables.engineRules === undefined) {
+    throw new PocketRulesError(`${SITUATION_FIXES_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  }
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1671,6 +1694,7 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.sight === undefined &&
     tunables.pocket.feel === undefined &&
     tunables.pocket.judgment === undefined &&
+    tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
 }
@@ -1708,6 +1732,7 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.sight === undefined &&
     tunables.pocket.feel === undefined &&
     tunables.pocket.judgment === undefined &&
+    tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
 }
@@ -1728,6 +1753,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   assertNoDeletedBlockClock(tunables);
   if (playsLegacyRules(tunables)) return LEGACY;
   assertJudgmentBase(tunables);
+  assertSituationFixes(tunables);
   const stamp = tunables.engineRules;
   const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;

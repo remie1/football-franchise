@@ -321,6 +321,17 @@ export interface MatchGameState {
   readonly ballOn: number;
   readonly clockSeconds: number;
   /**
+   * ADR-089 §4.9, step 8a: the period, the two scores and the two-minute flag of this snap, from the game
+   * loop's own decision situation. Set by the loop before every snap, and only when the tunables carry
+   * `game.situationFixes`; never carried into the next play's state (`applyPlayOutcome`), since a turnover
+   * swaps the sides. Nothing reads the period or the scores at step 8a (step 8b's situation term will);
+   * the flag is read only to publish it on `PLAY_START.situation`.
+   */
+  readonly period?: number;
+  readonly offenseScore?: number;
+  readonly defenseScore?: number;
+  readonly twoMinute?: boolean;
+  /**
    * ADR-008 — resolved QB↔receiver rapport, keyed passer → receiver, 0-100 with
    * 50 neutral. Franchise-owned pair state, delivered as a snapshot; the engine
    * reads it and never writes it. Absent table, absent passer, or absent pair
@@ -554,6 +565,12 @@ export interface PassPlayStartPayload extends PlayStartSnap {
     readonly distance: number;
     readonly ballOn: number;
     readonly clockSeconds: number;
+    /**
+     * ADR-089 step 8a: the two-minute flag the play callers were given for this snap. Written only when
+     * the tunables carry `game.situationFixes` and the state carries the flag; the last key, and absent
+     * otherwise.
+     */
+    readonly twoMinute?: boolean;
   };
   /**
    * ADR-089 §9 — the rules this play ran under, and the digest of their overlay: a copy of the
@@ -627,6 +644,12 @@ export interface RunPlayStartPayload extends PlayStartSnap {
     readonly distance: number;
     readonly ballOn: number;
     readonly clockSeconds: number;
+    /**
+     * ADR-089 step 8a: the two-minute flag the play callers were given for this snap. Written only when
+     * the tunables carry `game.situationFixes` and the state carries the flag; the last key, and absent
+     * otherwise.
+     */
+    readonly twoMinute?: boolean;
   };
 }
 

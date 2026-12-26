@@ -1065,6 +1065,8 @@ export function simulatePassPlayWith(
       distance: state.distance,
       ballOn: state.ballOn,
       clockSeconds: state.clockSeconds,
+      // ADR-089 step 8a: published under the block, whichever leaves are on.
+      ...(tunables.game.situationFixes === undefined || state.twoMinute === undefined ? {} : { twoMinute: state.twoMinute }),
     },
     // ADR-089 §9: the rules and their overlay digest, a fresh copy of the stamp, the last key but
     // `scoring` and `snap`, and only under `pocket-1` (a legacy payload keeps today's keys in today's

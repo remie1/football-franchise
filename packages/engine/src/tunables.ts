@@ -4102,6 +4102,20 @@ export const JUDGMENT_THROWAWAY_TERMS: readonly { readonly attr: "decisionMaking
 ]);
 
 /**
+ * ADR-089 §4.9, step 8a, the two situation fixes (`game.situationFixes`; `pocket-1` only, absent from
+ * DEFAULT_TUNABLES until step 11). Each leaf is one fix, and both are stated. With the block present, whatever
+ * its leaves, the game loop puts the period, the scores and the two-minute flag on the play state and
+ * `PLAY_START.situation` publishes the flag. `sim/situation.ts` reads the leaves; `sim/pocketRules.ts` refuses
+ * the block anywhere else.
+ */
+export interface SituationFixTunables {
+  /** The two-minute flag (and the huddle burn) only in a period that ends a half: the second, the fourth and overtime. */
+  readonly twoMinuteOnHalves: boolean;
+  /** A new first down inside the 10 is the yards to the goal line. */
+  readonly goalToGo: boolean;
+}
+
+/**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
@@ -4134,6 +4148,8 @@ export type Tunables = typeof TUNABLES & {
     readonly judgment?: JudgmentTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
+  /** ADR-089 step 8a: the two situation fixes (absent from every earlier bundle). */
+  readonly game: { readonly situationFixes?: SituationFixTunables };
 };
 
 // --- the base a patch is a patch OF (ADR-016 item 2) -------------------------
