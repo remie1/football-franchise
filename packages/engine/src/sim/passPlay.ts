@@ -54,7 +54,7 @@ import { clamp, flatModifier, tierFor } from "../rolls.js";
 import { TUNABLES } from "../tunables.js";
 import { PLACES_PRESSURE_START, PLACES_PUSH_START } from "../tunables.js";
 import { rankWithGiveGround } from "./giveGround.js";
-import type { AlarmTableEntry, LateBlockTunables, ProtectionHelpTunables, StepUpSizingTunables, Tunables } from "../tunables.js";
+import type { AlarmTableEntry, LateBlockTunables, ProtectionHelpTunables, StepUpSizingTunables, Tunables, WindowTunables } from "../tunables.js";
 import type {
   ContestPosition,
   CoverageAssignment,
@@ -63,6 +63,7 @@ import type {
   FieldZone,
   MatchGameState,
   PassPlayStartPayload,
+  ThrowingWindowPayload,
   PlayCalls,
   RouteAssignment,
   RunGap,
@@ -214,7 +215,9 @@ import {
   maxReadsFor,
   readCapacityPerTick,
   resolveQbRead,
+  sticksDiscountFor,
   throwThresholdFor,
+  windowContestModifiers,
   timeBudgetSeconds,
 } from "../resolve/qbRead.js";
 import { resolveCoverageRead } from "../resolve/coverageRead.js";
@@ -516,7 +519,7 @@ interface ReceiverTrack {
   contestPosition: ContestPosition;
   lastPhase: RoutePhase | undefined;
   lastOpenness: number | undefined;
-  lastRead: { perceived: number; effective: number } | undefined;
+  lastRead: { perceived: number; effective: number; openBeforeSticks: number } | undefined;
   /** §8.1 — whether the progression itself ever got to him (vs. the outlet look). */
   reachedInProgression: boolean;
   /** §8.8 scramble drill: openness the receiver had when the QB left the pocket. */
@@ -889,6 +892,8 @@ export function simulatePassPlayWith(
   if (situation?.places.count === true) budgetSeconds += situationS;
   const maxReads = maxReadsFor(tunables, system);
   const throwThreshold = throwThresholdFor(tunables, system);
+  // ADR-089 M.25 R74: the yards this snap needs, the goal line's on goal-to-go.
+  const lineToGain = Math.min(state.distance, tunables.game.field.goalLine - state.ballOn);
   // ---- ADR-068 step 1 / ADR-070 §3: the coverage read ---------------------------------
   // The look LIES about a receiver when what it shows on him has a different typical
   // outcome from what is played on him: higher, he is a TRAP (he looks more open than he
@@ -1047,6 +1052,8 @@ export function simulatePassPlayWith(
         : { protectionAdjustment: { ...wantedProtection, made: adjusted !== undefined } }),
       // ADR-089 step 9, the last key: present exactly under the protection block.
       ...(help === undefined ? {} : { help }),
+      // ADR-089 M.25 R74, the last key: present exactly under the throwing-window block.
+      ...(tunables.pocket.window === undefined ? {} : { window: windowPayload(tunables.pocket.window, lineToGain) }),
     },
     defense: {
       team: state.defenseTeam,
@@ -2576,6 +2583,8 @@ export function simulatePassPlayWith(
         readOpenness(tunables, target, tick, scramble),
         qbReadRng.fork(`t${tick.toFixed(1)}:${labelPart}:${String(target.receiver.bio.id)}:read`),
         misread === undefined ? vision : [...vision, misread],
+        // ADR-089 M.25 R74, part 3 (`pocket.window.sticks`): 0 without the block.
+        sticksDiscountFor(tunables.pocket.window?.sticks, state.down, lineToGain, target.assignment.airYards),
       );
       log.qbRead(
         target.receiver.bio.id,
@@ -2585,7 +2594,7 @@ export function simulatePassPlayWith(
         read.varianceRoll,
         read.testsAttrs,
       );
-      target.lastRead = { perceived: read.perceivedOpenness, effective: read.effectiveOpenness };
+      target.lastRead = { perceived: read.perceivedOpenness, effective: read.effectiveOpenness, openBeforeSticks: read.openBeforeSticks };
       return read.effectiveOpenness;
     };
 
@@ -2823,7 +2832,9 @@ export function simulatePassPlayWith(
         tick,
         accuracyPenalty: throwPenalty,
         releaseSeconds: releaseAt,
-        effectiveOpenness: selection.selected.effectiveOpenness,
+        // §8.4's throw type is chosen by the window the ball must fit, not by what the catch is worth on
+        // the down: the value before the sticks' discount (equal to the candidate's own without it).
+        effectiveOpenness: track.lastRead?.openBeforeSticks ?? selection.selected.effectiveOpenness,
         chemistry: chemistryLevel(tunables, state.chemistry, state.quarterback, track.assignment.receiver),
         coverageRng,
         throwRng,
@@ -2882,8 +2893,10 @@ export function simulatePassPlayWith(
     if (mustDecide && scramble === undefined && !beforeFloor) {
       const outlet = checkdownTrack(tracks, readOrder);
       if (outlet !== undefined && !outlet.reachedInProgression) {
-        const effective = takeRead(outlet, "checkdown");
-        if (effective >= tunables.qb.checkdown.threshold) {
+        takeRead(outlet, "checkdown");
+        // ADR-089 M.25 R74: this bar asks whether the outlet is open enough to throw to at all, so it reads
+        // him before the sticks' discount; he then competes on the discounted value, as every man does.
+        if ((outlet.lastRead?.openBeforeSticks ?? 0) >= tunables.qb.checkdown.threshold) {
           outletId = outlet.receiver.bio.id;
           candidates = readCandidates();
         } else {
@@ -4113,6 +4126,14 @@ function resolveThrow(args: ThrowArgs): PlayOutcome {
     brokeOnBall = read.brokeOnBall;
   }
 
+  // ADR-089 M.25 R74, part 2 (`pocket.window.contest`): in a window actually tight where the ball arrives,
+  // the thrower's §8.4 term falls on the defender, in the lane and at a contested catch. No die.
+  const contestRule = tunables.pocket.window?.contest;
+  const throwerWindow =
+    contestRule?.windowTerm === true && actualOpenness < contestRule.tightLine
+      ? windowContestModifiers(tunables, qb)
+      : undefined;
+
   const accuracy = resolveAccuracy({
     tunables,
     qb,
@@ -4159,6 +4180,7 @@ function resolveThrow(args: ThrowArgs): PlayOutcome {
       // §10.3's angle is where he IS, not what was thrown (ADR-040).
       contestPosition: track.contestPosition,
       throwRng,
+      ...(throwerWindow === undefined ? {} : { throwerWindow }),
     });
     log.check(lane.check);
     // §12 — a deflection is a LIVE BALL, not an incompletion.
@@ -4184,6 +4206,7 @@ function resolveThrow(args: ThrowArgs): PlayOutcome {
     contestPosition: track.contestPosition,
     catchType,
     ...(brokeOnBall ? { defenderContestModifiers: [brokeOnBallContestModifier(tunables)] } : {}),
+    ...(throwerWindow === undefined ? {} : { throwerWindow: { thrower: qb.bio.id, modifiers: throwerWindow } }),
     catchRng,
   });
   // ADR-004: the CHECK carries the roll, the summary references it by rngLabel.
@@ -4628,6 +4651,16 @@ function nextReadable(
     }
   }
   return undefined;
+}
+
+/** ADR-089 M.25 R74: `PLAY_START.offense.window`, the block's switches as this play runs them. */
+function windowPayload(window: WindowTunables, lineToGain: number): ThrowingWindowPayload {
+  const { read, contest, sticks } = window;
+  return {
+    readTerm: read.windowTerm,
+    ...(contest.windowTerm ? { contestTightLine: contest.tightLine } : {}),
+    ...(sticks.on ? { sticks: { lineToGain, perYard: sticks.perYard, cap: sticks.cap } } : {}),
+  };
 }
 
 /**

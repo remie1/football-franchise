@@ -9,7 +9,10 @@ export type DecisionBandLabel = (Tunables["qb"]["decision"]["bands"])[number]["l
 
 export interface TargetCandidate {
   readonly receiver: PlayerId;
-  /** What the QB believes, after variance and window compensation. */
+  /**
+   * What the QB ranks him by: openness after variance, §8.4's window term (not under
+   * `pocket.window`'s part 1) and, under its part 3, the sticks' discount.
+   */
   readonly effectiveOpenness: number;
 }
 

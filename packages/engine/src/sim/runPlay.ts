@@ -77,8 +77,8 @@ export function simulateRunPlay(
 ): SimulationResult {
   // ADR-006 — internal coherence only, before a single die is thrown.
   assertCoherentRunCall(state, calls);
-  // ADR-089 steps 8a, 8b and 9: a run play reads no pocket rule, so it asks only to have those blocks refused.
-  if (tunables.game.situationFixes !== undefined || tunables.pocket.situation !== undefined || tunables.pocket.protection !== undefined) {
+  // ADR-089 steps 8a, 8b, 9 and M.25 R74: a run play reads no pocket rule, so it asks only to have those blocks refused.
+  if (tunables.game.situationFixes !== undefined || tunables.pocket.situation !== undefined || tunables.pocket.protection !== undefined || tunables.pocket.window !== undefined) {
     pocketRulesOf(tunables);
   }
 
