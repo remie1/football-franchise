@@ -24,7 +24,8 @@
  * With `holdouts` (ADR-105 §4, its build step 2) a second day step follows, camp's holdouts and hold-ins
  * (`stances.ts`), so it reads the week's moods; with `requests` trade requests (`requests.ts`, §5), and with `rehab`
  * the rehab plans of the men out four weeks or more (`rehab.ts`, §6), whose plans the weekly step reads. With
- * `retirement` the retirement watch comes first of these (`watch.ts`, §7).
+ * `retirement` the retirement watch comes first of these (`watch.ts`, §7). With `tolerances` the last step of all keeps
+ * what the GMs weigh the league's men by (`character.ts`, §8). `signings` (§8) adds no step: the league year reads it.
  *
  * Each man's move is his own: his sheet's needs (read with the switch on, `readSheet`), weighted by his
  * career stage (`stageWeight`), his volatility and his body control; his team's results, depth chart,
@@ -63,6 +64,7 @@ import { ACCEPTANCE, OFFSEASON_MOOD, REHAB, ROOM, TRADE_REQUEST, WEEKLY_MOOD } f
 import { acceptanceAfter, drawEdge, reachOf, readRoom, standingOf } from "./room.js";
 import { stageWeight } from "./stage.js";
 import { readBook } from "./book.js";
+import { characterStep } from "./character.js";
 import { campStanceOf, stanceStep } from "./stances.js";
 import { requestStep } from "./requests.js";
 import { isRift, rehabOf, rehabStep } from "./rehab.js";
@@ -110,6 +112,19 @@ export interface PersonalityStepsConfig {
    */
   readonly retirement?: boolean;
   /**
+   * ADR-105 §8 (its build step 6), the players' side: each man weighs an offer by his whole sheet, what the team itself is
+   * to him beside its terms (`offers.ts`), when his team re-signs or extends him and in free agency, where a team calls
+   * sooner a man it has ties to. `runSeason` hands it to the league year's steps, which it needs (`leagueYear`).
+   */
+  readonly signings?: boolean;
+  /**
+   * ADR-105 §8 (its build step 6), the GMs' side: each GM weighs every man of the league by the character tolerances he
+   * weighs the draft's prospects by (`character.ts`), in the league year's moves, cut-down day, the season's and trades.
+   * `seed` is the walk's own (as `LeagueYearConfig.medicalRead`'s), so a man's reputation lasts his career. `runSeason`
+   * hands it to their view ahead; it needs the league year (`leagueYear`).
+   */
+  readonly tolerances?: { readonly seed: string };
+  /**
    * With `retirement`: the cap by season a man's money ahead is weighed against, as the players' steps weigh it.
    * `runSeason` sets it from theirs.
    */
@@ -126,6 +141,7 @@ export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[]
     ...(config.holdouts === true ? [stanceStep({ market: config.market === true })] : []),
     ...(requests ? [requestStep()] : []),
     ...(config.rehab === true ? [rehabStep()] : []),
+    ...(config.tolerances ? [characterStep()] : []),
   ];
 }
 

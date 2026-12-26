@@ -178,6 +178,19 @@ export interface PlayerSwitches extends AgingSwitches {
    * Absent or false: none, as before.
    */
   readonly retirementWatch?: boolean;
+  /**
+   * ADR-105 step 6 (§8), with `personality`: each man weighs an offer by his whole sheet, what the team itself is to him
+   * beside its terms, and a team calls sooner a free agent it has ties to (franchise's `personality.signings`). Contract
+   * talks and free agency are the league year's, which only the cap check's walk plays (`runCapCheck`), so the season runner
+   * refuses it. Absent or false: none, as before.
+   */
+  readonly wholeSheet?: boolean;
+  /**
+   * ADR-105 step 6 (§8), with `personality`: each GM weighs every man of the league by the character tolerances he weighs
+   * the draft's prospects by (franchise's `personality.tolerances`), in the league year's moves and the trade market's,
+   * which only the cap check's walk plays (`runCapCheck`), so the season runner refuses it. Absent or false: none, as before.
+   */
+  readonly gmTolerances?: boolean;
 }
 
 /** The aging options of these switches, to hand on; empty at the defaults (so nothing new is passed). */
@@ -504,6 +517,8 @@ export function runRealSeason(input: RealSeasonInput): { league: League; rated?:
   if (input.players?.offseasonMood === true && input.players.personality !== true) throw new Error("runRealSeason: mood out of the season needs personality (--personality)");
   if (input.players?.holdouts === true) throw new Error("runRealSeason: camp stances (holdouts) need contracts and the league year, which the cap check's walk plays");
   if (input.players?.tradeRequests === true) throw new Error("runRealSeason: trade requests need the trade market, which the cap check's walk plays");
+  if (input.players?.wholeSheet === true) throw new Error("runRealSeason: signings by the whole sheet need contracts and the league year, which the cap check's walk plays");
+  if (input.players?.gmTolerances === true) throw new Error("runRealSeason: the GMs' tolerances outside the draft need contracts and the league year, which the cap check's walk plays");
   if (input.players?.rehabPlans === true && input.players.personality !== true) throw new Error("runRealSeason: rehab plans need personality (--personality)");
   if (input.players?.rehabPlans === true && input.players.injuries !== true) throw new Error("runRealSeason: rehab plans need the players' injuries (--injuries)");
   if (input.players?.retirementWatch === true && input.players.personality !== true) throw new Error("runRealSeason: the retirement watch needs personality (--personality)");

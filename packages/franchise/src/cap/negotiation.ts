@@ -5,6 +5,10 @@
  * want playing time, prime players money, veterans winning). Players' needs are still placeholders
  * (ADR-079 Q7), so every player starts from the same weights; real personalities make this richer.
  *
+ * ADR-105 §8 (its build step 6): with the whole sheet read (`OfferTerms.more`), he also weighs what the
+ * team itself is to him (`TeamNeed`: its stars, an old coach there, how it is run and the rest), each by
+ * his own weight on it, inside the same reach.
+ *
  * Constants are CHOSEN (provenance NONE).
  */
 import { compareStamps, createRng, type CalendarStamp, type PlayerContract, type PlayerState } from "@ff/contracts";
@@ -15,14 +19,20 @@ import { newPayOf } from "./value.js";
 export type NegotiationNeed = "money" | "winning" | "playingTime" | "loyalty" | "contractStructure";
 const NEEDS: readonly NegotiationNeed[] = ["money", "winning", "playingTime", "loyalty", "contractStructure"];
 
+/** ADR-105 §8: the needs an offer meets, or not, by the team it comes from (`personality/offers.ts`). */
+export type TeamNeed =
+  | "coStars" | "reunion" | "orgCompetence" | "positionalCompetition" | "championshipWindow" | "coachingStyle" | "lockerRoom" | "spite";
+export const TEAM_NEEDS: readonly TeamNeed[] = [
+  "coStars", "reunion", "orgCompetence", "positionalCompetition", "championshipWindow", "coachingStyle", "lockerRoom", "spite",
+];
+/** How a team meets each of them for one man, -1 (unmet) to 1 (met); an absent need weighs nothing. */
+export type TeamScores = Readonly<Partial<Record<TeamNeed, number>>>;
+
 /** The most an offer's non-money side can move its worth, up or down (0.25 = 25%). */
 export const NON_MONEY_REACH = 0.25;
 
-/**
- * A player's weights over what he wants, summing to 1. His own needs are read only with the personality
- * switch on (ADR-102 step 2, `readSheet`); off, every man has the same weights before his age's.
- */
-export function needWeights(p: PlayerState, personality = false): Record<NegotiationNeed, number> {
+/** His five weights before they are shared out over their sum: his sheet's (`needWeights`), by his career stage. */
+function rawWeights(p: PlayerState, personality: boolean): Record<NegotiationNeed, number> {
   const raw: Record<NegotiationNeed, number> = { money: 1, winning: 1, playingTime: 1, loyalty: 0.6, contractStructure: 0.6 };
   const needs = readSheet(p, personality).needs;
   for (const k of NEEDS) {
@@ -31,8 +41,34 @@ export function needWeights(p: PlayerState, personality = false): Record<Negotia
   }
   // ADR-102 §3: his career stage's weights, the shared curve (young men playing time, prime men money, veterans winning and loyalty).
   for (const k of NEEDS) raw[k] *= stageWeight(k, p.bio.age);
+  return raw;
+}
+
+/**
+ * A player's weights over what he wants, summing to 1. His own needs are read only with the personality
+ * switch on (ADR-102 step 2, `readSheet`); off, every man has the same weights before his age's.
+ */
+export function needWeights(p: PlayerState, personality = false): Record<NegotiationNeed, number> {
+  const raw = rawWeights(p, personality);
   const sum = NEEDS.reduce((s, k) => s + raw[k], 0);
   return Object.fromEntries(NEEDS.map((k) => [k, raw[k] / sum])) as Record<NegotiationNeed, number>;
+}
+
+/**
+ * ADR-105 §8: what the team itself adds to an offer's pull: each of its scores by his weight on that need (his
+ * sheet's, 1 when it has none, by his career stage), over the sum the five needs of every offer are shared by. So a
+ * need of weight 1 counts as one of them does, and his weight on money, his ask and the reach stay as they were.
+ */
+function teamPull(p: PlayerState, more: TeamScores, personality: boolean): number {
+  const raw = rawWeights(p, personality);
+  const sum = NEEDS.reduce((s, k) => s + raw[k], 0);
+  const needs = readSheet(p, personality).needs;
+  let pull = 0;
+  for (const k of TEAM_NEEDS) {
+    const score = more[k];
+    if (score !== undefined) pull += (needs[k] ?? 1) * stageWeight(k, p.bio.age) / sum * score;
+  }
+  return pull;
 }
 
 export interface OfferTerms {
@@ -45,15 +81,18 @@ export interface OfferTerms {
   starts: boolean;
   /** Is it his own team? */
   ownTeam: boolean;
+  /** ADR-105 §8: what the team itself is to him (`offerReader`'s scores); absent, only the terms above weigh, as before. */
+  more?: TeamScores;
 }
 
 /** An offer's worth to him, in units of his asking price (1 = exactly what he asked for). `personality` as in `needWeights`. */
 export function offerWorth(p: PlayerState, offer: OfferTerms, ask: number, personality = false): number {
   const w = needWeights(p, personality);
-  const tilt = w.winning * (offer.winShare - 0.5) * 2
+  const terms = w.winning * (offer.winShare - 0.5) * 2
     + w.playingTime * (offer.starts ? 1 : -0.5)
     + w.loyalty * (offer.ownTeam ? 1 : 0)
     + w.contractStructure * Math.max(-1, Math.min(1, (offer.guaranteed - 0.3) * 2));
+  const tilt = offer.more === undefined ? terms : terms + teamPull(p, offer.more, personality);
   // Money's own weight scales how much the rest can matter: a mercenary barely notices it.
   const reach = NON_MONEY_REACH * (1 - w.money);
   return (offer.apy / Math.max(1, ask)) * (1 + reach * Math.max(-1, Math.min(1, tilt / Math.max(1e-9, 1 - w.money))));

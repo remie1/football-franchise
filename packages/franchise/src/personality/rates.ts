@@ -464,3 +464,75 @@ export const RETIREMENT_WATCH = {
   /** Still playing after a moment has passed, he says he is back with this chance (after the first moment, after the second); by camp's first day everybody has. */
   back: [0.1, 0.55],
 } as const;
+
+/**
+ * ADR-105 §8 (build step 6): what a team offers a man beside its money, with `runSeason`'s `personality.signings`
+ * (`offers.ts`): each need's score, -1 (unmet) to 1 (met), which `offerWorth` weighs by his sheet inside its 25% reach.
+ * A score of 1 on a need of weight 1 is worth about 5% of an offer. `calls` is the team's half of it.
+ *
+ * COUNTED (ADR-105 §19, step 6: the 2,665 real deals of $2 million or more a year, in 2026 money, that free agents
+ * signed with a new team in 2013-26, Over The Cap's deals joined to nflverse's rosters and nfldata's games): a team
+ * whose head coach he had played under signed him 2.3 times as often as another team with as many signings that spring;
+ * each doubling of the men on its roster he had played with, 1.12 times; a division rival of the team that had cut
+ * him, 1.4 times, and of the team whose deal with him ran out, 1.16 times; a former club was no likelier than any other.
+ * The sizes of the reunion and of a rival's pull keep those four in proportion (their logarithms, a former head coach's
+ * as 1), and `calls` was fitted to them, his half and the team's together. Every other number is CHOSEN, the push away from
+ * the team that let him go (`spite.letGo`) among them.
+ */
+export const SIGNING = {
+  /**
+   * Co-star gravity: `each` for each man there in the best 5% of his own position on the league's rosters (at place
+   * `place` or above, 0 to 1), whatever the position; the other way around for a man who wants to be the centerpiece:
+   * his own production is a top need of his (`topNeed` or more on his sheet) and co-stars are not.
+   */
+  coStars: { place: 0.95, each: 0.15, topNeed: 1.5 },
+  /**
+   * How the team is run: `record` × (its mean win share over its last `seasons` finished seasons − 0.5) − `change` for
+   * each time it has changed its head coach or its GM since the first of them.
+   */
+  orgCompetence: { seasons: 3, record: 2, change: 0.15 },
+  /**
+   * Positional competition: his path to a job there, 1 for an open seat or a starter `points` or more below him today,
+   * -1 for one as far above him; a competitor (his football identity above `from`, all of it at `to`) wants the fight
+   * instead: best where he would have to win the job from his equal, nothing where it is his for the asking.
+   */
+  competition: { points: 8, from: 50, to: 100 },
+  /** Reunion: a head coach there who has coached him (as his head coach or his side's coordinator); his side's coordinator there who has; and the men on its roster he has played with, a doubling at a time. */
+  reunion: { headCoach: 1, coordinator: 0.5, perDoubling: 0.145 },
+  /** Spite: the team that let him go (released or traded him) itself, and a division rival of it; `ranOut`, a rival of the team whose deal with him ran out. */
+  spite: { letGo: -0.3, rival: 0.4, ranOut: 0.2 },
+  /**
+   * The team's half: a coach asks for the men he has had, players for their old teammates, and a rival knows a man from two
+   * games a year. When a team picks which free agent to call first, a man it has such a tie to counts as helping it this
+   * share more, by the tie's size (his `reunion` there and its rival's pull, together). Whom it calls first is all it
+   * moves: what the team thinks he is worth, and what it would pay, are as they were.
+   */
+  calls: 0.25,
+} as const;
+
+/**
+ * ADR-105 §8 (build step 6): how each GM knows the men of the league when he weighs their character by his tolerances,
+ * with `runSeason`'s `personality.tolerances` (`character.ts`). The kinds of trouble, the lines, the marks and a team's own
+ * scouts are the draft's (`CHARACTER`, `../draft/character.ts`). CHOSEN, every number.
+ */
+export const LEAGUE_CHARACTER = {
+  /**
+   * What the whole league has heard of him: one lasting measurement of his ratings, as blurry for a rookie as the draft's
+   * public read of a prospect (`CHARACTER.read.public`) and sharper with the years, its error over the square root of
+   * 1 + his seasons in the league / `seasons` (a man with 6 has half a rookie's).
+   */
+  reputation: { seasons: 2 },
+  /**
+   * What a public stance says of him to the teams that do not know him: one more measurement of one rating, `reads` with
+   * an error of `sd` (1 SD), for the league year he took it in and `stays` more. A hold-in says nothing (he is at work),
+   * nor does thinking about retiring.
+   */
+  stances: {
+    HOLDOUT: { rating: "volatility", reads: 70, sd: 14 },
+    TRADE_REQUEST: { rating: "volatility", reads: 80, sd: 10 },
+    OWN_REHAB: { rating: "bodyControl", reads: 90, sd: 10 },
+  },
+  stays: 1,
+  /** Grade points off a man of another team, or of none, who is off a GM's list, so nothing his team does wants him. */
+  off: 100,
+} as const;

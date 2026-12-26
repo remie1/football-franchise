@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -16,6 +16,13 @@
  * `--personality` and `--injuries`) has the men out four weeks or more choose whose rehab plan they follow: their
  * team's doctors', one shared with their own people, or their own way, which their head coach agrees to or fights, a
  * rift (ADR-105 step 4; off by default).
+ * `--whole-sheet` (with `--personality`) has every man weigh an offer by his whole sheet, in free agency and when his
+ * team re-signs or extends him: beside its money, what the team itself is to him (its stars, a coach he played under and
+ * old teammates, how it is run, his path to a job, its course, its coaches, its locker room, and the team that let him
+ * go), all inside the same quarter of an offer's worth; and a team calls sooner a free agent it has ties to (ADR-105
+ * step 6; off by default). `--gm-tolerances` (with `--personality`) has every GM weigh the league's men by his character
+ * tolerances, as he does the draft's prospects: past his line a man is marked down, far past it he is off his list, in
+ * free agency, re-signings, extensions, cuts, claims and trades (ADR-105 step 6; off by default).
  * `--market-prices offers` plays free agency under ADR-085 step 14's prices from the offers (the
  * default, `calendar`, is today's market). `--tape` has teams scout veterans by their tape (step 14,
  * `LeagueYearConfig.veteranTape`; off by default). `--street-market` and `--squad-veterans` play step 15's
@@ -84,6 +91,8 @@ function parse(argv: readonly string[]) {
   let holdouts = false;
   let tradeRequests = false;
   let rehabPlans = false;
+  let wholeSheet = false;
+  let gmTolerances = false;
   let marketPrices: "calendar" | "offers" | undefined;
   let veteranTape = false;
   let streetMarket = false;
@@ -125,6 +134,8 @@ function parse(argv: readonly string[]) {
     else if (arg === "--holdouts") holdouts = true;
     else if (arg === "--trade-requests") tradeRequests = true;
     else if (arg === "--rehab-plans") rehabPlans = true;
+    else if (arg === "--whole-sheet") wholeSheet = true;
+    else if (arg === "--gm-tolerances") gmTolerances = true;
     else if (arg === "--tape") veteranTape = true;
     else if (arg === "--street-market") streetMarket = true;
     else if (arg === "--squad-veterans") squadVeterans = true;
@@ -178,9 +189,12 @@ function parse(argv: readonly string[]) {
   if (tradeRequests && !trades) throw new SyntaxError("--trade-requests needs the trade market, which shops a man his team agrees to move: drop --no-trades");
   if (rehabPlans && !personality) throw new SyntaxError("--rehab-plans needs --personality (the plans read the players' moods and sheets)");
   if (rehabPlans && !injuries) throw new SyntaxError("--rehab-plans needs --injuries (with no injuries there is nothing to rehab)");
+  if (wholeSheet && !personality) throw new SyntaxError("--whole-sheet needs --personality (the offers read the players' sheets and the teams' locker rooms)");
+  if (gmTolerances && !personality) throw new SyntaxError("--gm-tolerances needs --personality (the GMs hold their tolerances with it, from the draft)");
   const players = development || injuries ? {
     development, injuries, ...(personality ? { personality: true } : {}), ...(holdouts ? { holdouts: true } : {}),
     ...(tradeRequests ? { tradeRequests: true } : {}), ...(rehabPlans ? { rehabPlans: true } : {}),
+    ...(wholeSheet ? { wholeSheet: true } : {}), ...(gmTolerances ? { gmTolerances: true } : {}),
   } : undefined;
   return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead };
 }
