@@ -19,10 +19,7 @@ import {
   type GameView,
   type HostChoice,
   type HostCommand,
-  type HostCommand109,
   type HostReply,
-  type HostView,
-  type HostView109,
   type NewFranchise,
   type PlayerState,
   type SaveFile,
@@ -260,10 +257,6 @@ export function createHost(): Host {
           case "ADVANCE": return advance();
           case "VIEW": {
             const { save } = need();
-            const asked = command as Extract<HostCommand109, { kind: "VIEW" }>;   // TRIAL (pending109.d.ts)
-            const show = (view: HostView109): HostReply => ({ kind: "VIEW", view: view as HostView });
-            if (asked.window === "STAFF") return show({ window: "STAFF", view: staffView(save, known(save, asked.team)) });
-            if (asked.window === "TEAM_LOG") return show({ window: "TEAM_LOG", view: teamLogView(save, known(save, asked.team)) });
             switch (command.window) {
               case "HUB": return { kind: "VIEW", view: { window: "HUB", view: hubView(save) } };
               case "SCHEDULE": return { kind: "VIEW", view: { window: "SCHEDULE", view: scheduleView(save, known(save, command.team)) } };
@@ -277,6 +270,8 @@ export function createHost(): Host {
               }
               case "PLAYOFFS": return { kind: "VIEW", view: { window: "PLAYOFFS", view: playoffsView(save) } };
               case "GAME": return film(command.game);
+              case "STAFF": return { kind: "VIEW", view: { window: "STAFF", view: staffView(save, known(save, command.team)) } };
+              case "TEAM_LOG": return { kind: "VIEW", view: { window: "TEAM_LOG", view: teamLogView(save, known(save, command.team)) } };
             }
             return error("There is no such window.");
           }

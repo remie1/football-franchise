@@ -1,7 +1,7 @@
 /** What the frame around the places and the places themselves tell each other. */
-import type { HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
+import type { HostWindow, HubView, ScheduleRow, TeamId, TeamLabel } from "@ff/contracts";
 import type { SpotId } from "../scenes/office.js";
-import type { HostWindow, ViewOf } from "./useView.js";
+import type { ViewOf } from "./useView.js";
 
 export type PlaceId = "office" | "building" | "league";
 export const PLACE_NAMES: readonly (readonly [PlaceId, string])[] = [["office", "Office"], ["building", "The Building"], ["league", "The League"]];

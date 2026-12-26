@@ -12,6 +12,8 @@ import type { DefensiveDisguiseTendency, StaffJob } from "./staff.js";
  * `durability`), the coordinators' read for the weekly depth chart (through their own blur), the
  * morale step (true `volatility`) and the retirement review's rating-fall term (true overall,
  * ADR-087 §12.4.3, NEW-1).
+ *
+ * ADR-110 H13: that same read by the coordinators reaches the screen for your own team, in words and in order only.
  */
 export interface TrueAttributes {
   readonly kind: "true";
@@ -128,6 +130,11 @@ export interface PlayerBio {
    * A drill he did not run is absent.
    */
   combine?: { forty?: number; cone?: number; vertical?: number; bench?: number };
+  /**
+   * ADR-109 H10: the number on his shirt, his for good: he takes it with him to another team, unless somebody there
+   * wears it. Absent until he is handed one.
+   */
+  number?: number;
 }
 
 /** ADR-087 P3: where an injury happened. */

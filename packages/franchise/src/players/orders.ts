@@ -11,7 +11,8 @@
  */
 import {
   positionOverall, stampToString,
-  type CalendarStamp, type FranchiseEvent, type PlayerId, type PlayerState, type Position, type SaveFile, type StaffId, type Team, type TeamId,
+  type CalendarStamp, type CoachWord, type FranchiseEvent, type ManInLine, type PlayerId, type PlayerState, type Position, type SaveFile, type StaffId,
+  type Team, type TeamId,
 } from "@ff/contracts";
 import { STARTERS } from "../draft/board.js";
 import type { DayStep } from "../season/people.js";
@@ -25,17 +26,6 @@ import type { PlayerMemory, TeamOrders } from "./types.js";
 
 export type { TeamOrders } from "./types.js";
 
-/** What a coordinator makes of a man at a position, in words (H13). */
-export interface CoachWord {
-  place: number;
-  gap?: "EVEN" | "WELL_BEHIND";
-  practice?: "BETTER" | "WORSE";
-  games?: "GOOD" | "POOR";
-}
-export interface ManInLine {
-  player: PlayerId;
-  says: CoachWord;
-}
 /** Who is in line at a position. */
 export interface PositionLine {
   position: Position;

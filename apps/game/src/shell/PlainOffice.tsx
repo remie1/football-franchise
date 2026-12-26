@@ -5,7 +5,7 @@
  * they open, so they always show the league as it stands.
  */
 import { useEffect, useRef, useState } from "react";
-import type { HostChoice, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
+import type { HostChoice, HostWindow, HubView, SeasonWeek, TeamLabel } from "@ff/contracts";
 import type { Inside } from "../scenes/building.js";
 import { Folder, RoomPage, useRoomViews } from "./Building.js";
 import { keepTheirs, useKeptFilms } from "./films.js";
@@ -17,7 +17,7 @@ import { Playoffs } from "./leagueWindows.js";
 import { ScoresPage } from "./ScoresPage.js";
 import { TeamMark } from "./TeamMark.js";
 import { lastGameDoor, type StadiumDoor } from "./useStadium.js";
-import { useView, type HostWindow, type Send } from "./useView.js";
+import { useView, type Send } from "./useView.js";
 import { DepthChart, Duties, Roster, Schedule, Standings, nextGameTitle, noGameWord } from "./windows.js";
 import { opponentWord, recordWord, resultWord, whenWord } from "./words.js";
 

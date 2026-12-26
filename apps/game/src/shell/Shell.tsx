@@ -5,7 +5,7 @@
  * pictures stay behind the screens while those change. Every number shown comes from the host.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { HostCommand109 as HostCommand, HostReply, HubView, TeamLabel } from "@ff/contracts";   // TRIAL (pending109.d.ts)
+import type { HostCommand, HostReply, HubView, TeamLabel } from "@ff/contracts";
 import { Backdrop } from "../scenes/Backdrop.js";
 import { FIRST_BYTES as BUILDING_BYTES } from "../scenes/building.js";
 import { BuildingStage } from "../scenes/BuildingStage.js";
