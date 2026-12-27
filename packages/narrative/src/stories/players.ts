@@ -17,7 +17,8 @@
  *    he is a hit, a miss, or the GM who bet on him is gone.
  *
  * How much (Q2, Q3): a team holds one of each at a time, as step 2's long storylines do, and only of men
- * the paper's readers know (`KNOWN`): a well-known man on any team, nearly any starter on the user's.
+ * the paper's readers know (`KNOWN`): a well-known man on any team, any starter on the user's. The user's team
+ * has every one of its long injuries told (a team has about eight a season), one a week as ever.
  * Where two men on a team have the same story, the better-known man's is told. A storyline's heat is how
  * well its man is known, so at equal news the week's one storyline headline goes to the biggest name.
  *
@@ -90,8 +91,10 @@ export interface Ledger {
   readonly games: readonly { readonly team: TeamId; readonly opponent: TeamId; readonly won: boolean; readonly lost: boolean }[];
   /** Next week's games. */
   readonly next: readonly { readonly home: TeamId; readonly away: TeamId }[];
-  /** Weeks until the regular season is over (from the offseason on, the coming one's). */
-  readonly weeksLeft: number;
+  /** Weeks until a team's season is over (from the offseason on, the coming one's): the regular season, and the playoffs for a team that may be in them. */
+  weeksLeft(team: TeamId): number;
+  /** Whether a team has games left this season: in the playoffs, only one still in them. */
+  playsOn(team: TeamId): boolean;
   /** And until its first game, in an offseason. */
   readonly weeksToOpening: number;
 }
@@ -103,7 +106,8 @@ interface Week {
   readonly charts: Extract<FranchiseEvent, { type: "DEPTH_CHART_CHANGED" }>["payload"][];
   readonly declared: { readonly team: TeamId; readonly had: Man; readonly wants: Man }[];
   readonly named: { readonly team: TeamId; readonly position: Position; readonly starter: PlayerId }[];
-  readonly hurt: { readonly man: Man; readonly team: TeamId; readonly weeks: number }[];
+  /** `starter`: false for a man who only stood in for one. */
+  readonly hurt: { readonly man: Man; readonly team: TeamId; readonly weeks: number; readonly starter: boolean }[];
   readonly tradedUpFor: { readonly man: Man; readonly team: TeamId }[];
   readonly coaches: { readonly staff: StaffId; readonly from: TeamId; readonly to: TeamId }[];
   /** Men the president signed over his GM's head (ADR-105 B4): not his GM's guys. */
@@ -178,7 +182,7 @@ export function createPlayerStories(book: PlayerBook, league: LeagueIndex): Play
         }
         case "INJURY_OCCURRED": {
           const man = book.man(e.payload.player);
-          if (man?.team !== undefined && man.starter) week.hurt.push({ man, team: man.team, weeks: e.payload.weeks });
+          if (man?.team !== undefined && (man.starter || man.standsIn === true)) week.hurt.push({ man, team: man.team, weeks: e.payload.weeks, starter: man.starter });
           return;
         }
         case "DEPTH_CHART_CHANGED":
@@ -210,7 +214,8 @@ export function createPlayerStories(book: PlayerBook, league: LeagueIndex): Play
       const season = seasonAhead(l.at);
       const fame = (m: Man) => book.fame(m, season);
       const line = (...of: TeamId[]) => (of.some((t) => l.isFocus(t)) ? KNOWN.focus : KNOWN.other);
-      const isKnown = (m: Man, team: TeamId) => fame(m) >= line(team);
+      /** Every starter of the user's team is: their city knows them all. */
+      const isKnown = (m: Man, team: TeamId) => fame(m) >= line(team) || (m.starter && l.isFocus(team));
       const who = (m: Man): Facts => playerFacts(book, m, season);
       const other = (m: Man): Facts => ({ other: m.card.name, otherLast: lastNameOf(m.card.name) });
       const elsewhere = (team: TeamId): Facts => ({ newTeam: league.team(team).nickname, newCity: league.team(team).city });
@@ -291,21 +296,22 @@ export function createPlayerStories(book: PlayerBook, league: LeagueIndex): Play
         if (g !== undefined && !heldBy("HIS_GUYS", team)) tell("HIS_GUYS", team, man, "tradedUp", { staff: [g] });
       }
 
-      // --- injuries: the worst time for some, and a long road back for a starter out six weeks or more
-      for (const { man, team, weeks } of w.hurt) {
-        if (weeks <= l.weeksToOpening) continue; // healed by opening day: it costs him no game
+      // --- injuries: the worst time for some, and a long road back for a starter out six weeks or more; on the user's
+      // team for the man who stands in for one too
+      for (const { man, team, weeks, starter } of w.hurt) {
+        if (weeks <= l.weeksToOpening || !(starter || l.isFocus(team))) continue; // healed by opening day: it costs him no game
         const f = { ...who(man), count: weeks, countWord: numberWord(weeks) };
         let told = false;
         if (weeks >= BAD_TIME_WEEKS) {
           for (const template of ["LAST_RIDE", "CONTRACT_YEAR", "HIS_GUYS"] as const) {
             const s = of(template, man);
             if (s === undefined || s.stage === "hurt" || s.stage === "hurtSeason" || told) continue;
-            l.move(s, weeks > l.weeksLeft ? "hurtSeason" : "hurt", true, f);
+            l.move(s, weeks > l.weeksLeft(team) ? "hurtSeason" : "hurt", true, f);
             told = true;
           }
         }
-        if (weeks >= COMEBACK_WEEKS && man.team === team && isKnown(man, team) && !heldBy("COMEBACK_TRAIL", team)) {
-          tell("COMEBACK_TRAIL", team, man, weeks > l.weeksLeft ? "lostSeason" : "out", { headline: !told, facts: f });
+        if (weeks >= COMEBACK_WEEKS && man.team === team && of("COMEBACK_TRAIL", man) === undefined && (l.isFocus(team) || (isKnown(man, team) && !heldBy("COMEBACK_TRAIL", team)))) {
+          tell("COMEBACK_TRAIL", team, man, weeks > l.weeksLeft(team) ? "lostSeason" : "out", { headline: !told, facts: f });
         }
       }
 
@@ -313,7 +319,7 @@ export function createPlayerStories(book: PlayerBook, league: LeagueIndex): Play
       for (const c of w.charts) {
         const up = c.up === undefined ? undefined : book.man(c.up);
         const down = c.down === undefined ? undefined : book.man(c.down);
-        if (c.situation === "STARTER_RETURNS" && up !== undefined && !l.at.phase.startsWith("OFF_")) { // healed in the spring, he is back when the games are: opening week tells it
+        if (c.situation === "STARTER_RETURNS" && up !== undefined && l.playsOn(c.team)) { // healed when his team has no more games, he is back when it has: opening week tells it
           const s = of("COMEBACK_TRAIL", up);
           if (s !== undefined && s.stage !== "back") l.move(s, "back", true, who(up));
         }

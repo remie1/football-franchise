@@ -7,7 +7,7 @@
  * story where deals do run out.
  */
 import type { PlayerBio, PlayerContract, PlayerId, PlayerState, Position, Team, TeamId } from "@ff/contracts";
-import { apyOfDeal } from "./careerCheck.js";
+import { apyOfDeal } from "./dealPay.js";
 import { fieldedStarters } from "./playerChecks.js";
 
 /** The shape the news desk reads (`createNewsDesk`'s `players`). */

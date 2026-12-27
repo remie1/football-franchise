@@ -2130,6 +2130,16 @@
         "Crushing blow: the {team} lose {lastName} for the year"
       ]
     },
+    "COMEBACK_TRAIL.several": {
+      "straight": [
+        "{teamCity} loses {names} to injuries",
+        "Injuries cost {teamCity} {countWord} starters: {names}"
+      ],
+      "punchy": [
+        "A costly week for the {team}: {names} are out",
+        "The {team} lose {names} in one week"
+      ]
+    },
     "COMEBACK_TRAIL.back": {
       "straight": [
         "{player} is back in the lineup for {teamCity}",

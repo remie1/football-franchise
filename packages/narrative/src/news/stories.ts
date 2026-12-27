@@ -148,7 +148,7 @@ export const STORY_FACTS: Readonly<Record<string, readonly string[]>> = {
   LOCAL_FIELD: ["team", "teamCity", "record", "conference", "seed"],
   // ADR-100 step 3: the players' storylines. A flavor whose story has no such fact may not use it (tested by telling each one).
   REVENGE_GAME: [...PLAYER, "opponent", "opponentCity", "opponentRecord"],
-  COMEBACK_TRAIL: [...PLAYER, ...RIVAL, "count", "countWord"],
+  COMEBACK_TRAIL: [...PLAYER, ...RIVAL, "count", "countWord", "names"],
   CONTRACT_YEAR: [...PLAYER, ...RIVAL, ...MOVED, "count", "countWord"],
   LAST_RIDE: [...PLAYER, ...RIVAL, ...MOVED, "count", "countWord"],
   POSITION_BATTLE: [...PLAYER, ...RIVAL],

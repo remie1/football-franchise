@@ -40,6 +40,11 @@ export function numberWord(n: number): string {
   return WORDS[n] ?? String(n);
 }
 
+/** ["Mann", "Ingram", "Bell"] → "Mann, Ingram and Bell". */
+export function listed(words: readonly string[]): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)!}`;
+}
+
 /** Dollars as a headline says them: 1240000 → "$1.2 million", 450000 → "$450,000". */
 export function moneyWord(dollars: number): string {
   if (dollars >= 1_000_000) return `$${(Math.round(dollars / 100_000) / 10).toString()} million`;
