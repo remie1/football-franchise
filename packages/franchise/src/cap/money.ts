@@ -9,6 +9,7 @@ import type {
   CalendarStamp, CalendarPhase, ContractYear, PlayerContract, DeadMoneyCharge, DeadMoneyReason,
   TeamId, FranchiseEvent,
 } from "@ff/contracts";
+import { dealsOf, dealsOfTeam } from "./book.js";
 import { MAX_PRORATION_YEARS, TOP_51 } from "./rules.js";
 
 /** Offseason phases that belong to the next season's league year. */
@@ -159,9 +160,9 @@ export function releasePlayer(c: PlayerContract, at: CalendarStamp, opts: Releas
 export function releaseRest(book: PlayerContract[], i: number, at: CalendarStamp): DeadMoneyCharge[] {
   const released = book[i]!;
   const charges: DeadMoneyCharge[] = [];
-  for (let j = 0; j < book.length; j++) {
+  for (const j of dealsOf(book, released.player)) {
     const c = book[j]!;
-    if (j === i || c.ended || String(c.player) !== String(released.player) || c.team !== released.team) continue;
+    if (j === i || c.ended || c.team !== released.team) continue;
     const r = releasePlayer(c, at);
     book[j] = r.contract;
     charges.push(...r.charges);
@@ -279,7 +280,8 @@ export function teamCapTotal(
   team: TeamId, season: number, contracts: readonly PlayerContract[], charges: readonly DeadMoneyCharge[],
   opts: { top51?: boolean; at?: CalendarStamp } = {},
 ): CapTotal {
-  let numbers = contracts.filter((c) => c.team === team && liveIn(c, season))
+  const own = dealsOfTeam(contracts, team).map((i) => contracts[i]!);
+  let numbers = own.filter((c) => liveIn(c, season))
     .map((c) => capNumber(c.years.find((y) => y.season === season)!))
     .sort((a, b) => b - a);
   if (opts.top51) numbers = numbers.slice(0, TOP_51);
@@ -288,8 +290,8 @@ export function teamCapTotal(
   const dead = mine.reduce((s, d) => s + d.amount, 0);
   let held = 0;
   if (opts.at && !isAfterJune1(opts.at) && transactionYear(opts.at) === season) {
-    for (const c of contracts) {
-      if (c.team !== team || !designatedIn(c, season)) continue;
+    for (const c of own) {
+      if (!designatedIn(c, season)) continue;
       const y = c.years.find((x) => x.season === season);
       if (!y) continue;
       const charged = mine.filter((d) => d.player === c.player).reduce((s, d) => s + d.amount, 0);

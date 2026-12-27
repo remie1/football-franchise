@@ -5,6 +5,7 @@
  * (`cap/signings.ts`); this file only decides who signs what, when.
  */
 import type { CalendarStamp, DeadMoneyCharge, FranchiseEvent, LeagueRules, PlayerContract, PlayerId, PlayerState, TeamId } from "@ff/contracts";
+import { dealsOf } from "../cap/book.js";
 import { isAfterJune1, releasePlayer, releaseRest, transactionYear, withCapHits } from "../cap/money.js";
 import { minimumContract, rookieContract, seasonDealYears, signPracticeSquad } from "../cap/signings.js";
 
@@ -63,19 +64,20 @@ export function liveContract(book: readonly PlayerContract[], player: PlayerId, 
 }
 
 function liveIndex(book: readonly PlayerContract[], player: PlayerId, at?: CalendarStamp, team?: TeamId): number {
-  const open = (c: PlayerContract) => String(c.player) === String(player) && !c.ended && (team === undefined || c.team === team);
+  const his = dealsOf(book, player);
+  const open = (i: number) => !book[i]!.ended && (team === undefined || book[i]!.team === team);
   if (at) {
     const year = transactionYear(at);
-    const i = book.findIndex((c) => open(c) && c.years.some((y) => y.season === year));
-    if (i >= 0) return i;
+    const i = his.find((j) => open(j) && book[j]!.years.some((y) => y.season === year));
+    if (i !== undefined) return i;
   }
-  return book.findIndex(open);
+  return his.find(open) ?? -1;
 }
 
 /** End a player's live practice-squad deal (it simply stops: no bonus, no charge). */
 export function endSquadDeal(book: PlayerContract[], player: PlayerId, at: CalendarStamp): void {
-  const i = book.findIndex((c) => String(c.player) === String(player) && !c.ended && c.kind === "PRACTICE_SQUAD");
-  if (i >= 0) book[i] = { ...book[i]!, ended: { at, reason: "EXPIRED" } };
+  const i = dealsOf(book, player).find((j) => !book[j]!.ended && book[j]!.kind === "PRACTICE_SQUAD");
+  if (i !== undefined) book[i] = { ...book[i]!, ended: { at, reason: "EXPIRED" } };
 }
 
 /**
@@ -117,9 +119,9 @@ export function retire(
   book[i] = r.contract;
   charges.push(...r.charges);
   events.push(...r.events);
-  for (let j = 0; j < book.length; j++) {
+  for (const j of dealsOf(book, player)) {
     const c = book[j]!;
-    if (j === i || c.ended || String(c.player) !== String(player) || c.team !== team) continue;
+    if (j === i || c.ended || c.team !== team) continue;
     const later = releasePlayer(c, at, { reason: "RETIRED" });
     book[j] = later.contract;
     charges.push(...later.charges);

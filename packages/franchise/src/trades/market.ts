@@ -28,6 +28,7 @@ import {
   type TradeDirection, type TradeId, type TradePiece, type TradeReason, type TradeTalkEndReason,
 } from "@ff/contracts";
 import { gmEvaluation, gmOf, type AheadView } from "../cap/ahead.js";
+import { dealsOf } from "../cap/book.js";
 import { teamGrade, adjustedCap, type CapForSeason } from "../cap/leagueYear.js";
 import { capNumber, guaranteedOf, proration, teamCapTotal, transactionYear } from "../cap/money.js";
 import { marketCurves, valuePlayer, type PriceList } from "../cap/value.js";
@@ -321,7 +322,7 @@ function seasonsInJob(gm: StaffState | undefined, season: number): number | unde
 
 /** The first season a man played for this team under his current run there (his earliest deal with it). */
 function arrivedIn(p: PlayerState, team: TeamId, contracts: readonly PlayerContract[]): number | undefined {
-  const mine = contracts.filter((c) => String(c.player) === String(p.bio.id) && c.team === team);
+  const mine = dealsOf(contracts, p.bio.id).map((i) => contracts[i]!).filter((c) => c.team === team);
   if (mine.length === 0) return undefined;
   return Math.min(...mine.map((c) => Math.min(...c.years.map((y) => y.season))));
 }

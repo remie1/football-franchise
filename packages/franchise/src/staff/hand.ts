@@ -22,6 +22,7 @@
  * Pure: every draw is forked from the season's seed by what it is for and whose it is. Sizes: `PRESIDENT_HAND`.
  */
 import { createRng, type PlayerContract, type PlayerId, type PlayerState, type StaffState, type Team, type TeamId } from "@ff/contracts";
+import { dealsOf } from "../cap/book.js";
 import type { PersonalityMemory } from "../personality/memory.js";
 import { rating, seatScore } from "./ratings.js";
 import { STAFF_TUNING, STYLE_MATCH } from "./tables.js";
@@ -169,7 +170,8 @@ export type PlayedFor = (player: PlayerId, team: TeamId) => boolean;
 
 /** `PlayedFor`, read off the contracts book (a walk with none: nobody did). */
 export function playedForReader(contracts: readonly PlayerContract[] | undefined): PlayedFor {
-  return (player, team) => (contracts ?? []).some((c) => c.player === player && c.team === team && c.kind !== "PRACTICE_SQUAD");
+  return (player, team) => contracts !== undefined
+    && dealsOf(contracts, player).some((i) => contracts[i]!.team === team && contracts[i]!.kind !== "PRACTICE_SQUAD");
 }
 
 /** How much the president likes a man for the chair (`PRESIDENT_HAND.interim.like`), in points of the head coach's score. */

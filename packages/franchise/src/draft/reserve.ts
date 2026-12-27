@@ -71,6 +71,7 @@ import {
   CLAIM_MARGIN, NEWER_PLAYER_SEASONS, STREET_MARGIN, cutSaving, leanFor, minimumCost, pointPrices, seasonsIn,
   type CoachLean, type PointPrices,
 } from "./cutdown.js";
+import { rewriteBook } from "../cap/book.js";
 import { claimedDeal, creditedSeasons, endSquadDeal, release, signStreetVeteran, type CapForSeason } from "./money.js";
 import type { PriceList } from "../cap/value.js";
 
@@ -503,8 +504,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       for (const t of next.teams) teams.set(String(t.id), t);
       free.clear();
       for (const id of next.freeAgents) free.add(String(id));
-      contracts.length = 0;
-      contracts.push(...(next.contracts ?? []));
+      rewriteBook(contracts, next.contracts ?? []);
       let over = false;
       for (const team of order) {
         let t = teams.get(String(team))!;

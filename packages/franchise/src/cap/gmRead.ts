@@ -27,6 +27,7 @@ import {
 import {
   capNumber, designatedIn, guaranteedOf, isAfterJune1, isTop51Window, liveIn, releasePlayer, releaseRest, restructure, teamCapTotal, transactionYear,
 } from "./money.js";
+import { dealsOf } from "./book.js";
 import { MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, TOP_51 } from "./rules.js";
 import { minimumSalary } from "./signings.js";
 import { seasonsIn } from "../draft/cutdown.js";
@@ -214,8 +215,8 @@ const realYearIn = (c: PlayerContract, season: number) => c.years.some((y) => y.
 
 /** The team's deal with the man that counts this league year (the first live one; a camp extension's new deal starts later). */
 function dealIndex(contracts: readonly PlayerContract[], team: TeamId, player: PlayerId, year: number): number {
-  const i = contracts.findIndex((c) => c.team === team && String(c.player) === String(player) && liveIn(c, year));
-  if (i < 0) throw new Error(`no live ${year} deal of ${player} with ${team}`);
+  const i = dealsOf(contracts, player).find((j) => contracts[j]!.team === team && liveIn(contracts[j]!, year));
+  if (i === undefined) throw new Error(`no live ${year} deal of ${player} with ${team}`);
   return i;
 }
 

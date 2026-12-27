@@ -69,6 +69,7 @@ import {
   type CalendarStamp, type DeadMoneyCharge, type FranchiseEvent, type GameParticipation, type InjuryBand, type LeagueRules,
   type PlayerContract, type PlayerId, type PlayerState, type Position, type Team, type TeamId,
 } from "@ff/contracts";
+import { dealsOf } from "../cap/book.js";
 import { earnedBonuses, leagueYear, transactionYear } from "../cap/money.js";
 import { seasonsIn } from "../draft/cutdown.js";
 import { retire, type CapForSeason } from "../draft/money.js";
@@ -445,8 +446,9 @@ function longInjuryIn(history: readonly PastInjury[] | undefined, current: Playe
 export function cashOwed(contracts: readonly PlayerContract[] | undefined, player: PlayerId, team: TeamId, at: CalendarStamp): number {
   const year = transactionYear(at);
   let owed = 0;
-  for (const c of contracts ?? []) {
-    if (c.ended || String(c.player) !== String(player) || String(c.team) !== String(team)) continue;
+  for (const i of contracts === undefined ? [] : dealsOf(contracts, player)) {
+    const c = contracts![i]!;
+    if (c.ended || String(c.team) !== String(team)) continue;
     for (const y of c.years) {
       if (y.season < year || y.voidYear) continue;
       owed += y.baseSalary + (y.rosterBonus ?? 0) + (y.workoutBonus ?? 0) + (y.perGameRosterBonus ?? 0);
@@ -462,8 +464,8 @@ export function cashOwed(contracts: readonly PlayerContract[] | undefined, playe
  * in his deal's last year at IMMEDIATE (before the league year turns, when the deal runs out).
  */
 export function hasDealAhead(contracts: readonly PlayerContract[] | undefined, player: PlayerId, season: number): boolean {
-  return (contracts ?? []).some((c) => c.ended === undefined && String(c.player) === String(player)
-    && c.years.some((y) => !y.voidYear && y.season > season));
+  return contracts !== undefined && dealsOf(contracts, player).some((i) => contracts[i]!.ended === undefined
+    && contracts[i]!.years.some((y) => !y.voidYear && y.season > season));
 }
 
 /** One man's inputs at a moment, every one from his own record (§12.4.3; with `freeAgents`, §12.14's too). */
@@ -538,8 +540,9 @@ export interface OwnRetirementResult {
  * `LET_GO_STOP.minCapShare` of the cap (of the league year it was signed in) or more.
  */
 function letGoToday(contracts: readonly PlayerContract[] | undefined, id: string, at: CalendarStamp, cap: CapForSeason): boolean {
-  return (contracts ?? []).some((c) => {
-    if (String(c.player) !== id || c.kind === "PRACTICE_SQUAD" || c.ended === undefined) return false;
+  return contracts !== undefined && dealsOf(contracts, id).some((i) => {
+    const c = contracts[i]!;
+    if (c.kind === "PRACTICE_SQUAD" || c.ended === undefined) return false;
     if (!(c.ended.reason === "EXPIRED" || c.ended.reason === "VOIDED") || c.ended.at.season !== at.season || c.ended.at.phase !== "OFF_RESET_FA") return false;
     const real = c.years.filter((y) => !y.voidYear);
     const apy = real.reduce((t, y) => t + y.capHit, 0) / Math.max(1, real.length);
