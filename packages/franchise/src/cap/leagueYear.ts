@@ -426,7 +426,9 @@ export interface LeagueYearConfig {
    * it restructures toward it once its 53 is set; in the season's moves it signs nobody it has no room for, making room
    * by restructuring when a place on its 53 is open, and leaves the place open when it cannot (`cap/seasonRoom.ts`,
    * `draft/reserve.ts`); a team that had to sign a man to field a side makes the room the same day; and what a team is
-   * still over by comes off its next cap. Without it the fund stays in 2026's dollars, the season's signings never read
+   * still over by comes off its next cap. Around cut-down day it claims and signs only within its room, fills its bench
+   * with rookies when it has none left, and always has the men a club must dress (`LEAST_DRESSED`); a retirement before
+   * June 1 is filed after it (`ReleaseOptions.filedAfterJune1`). Without it the fund stays in 2026's dollars, the season's signings never read
    * the cap, and the year's turn forgives what a team is over. Needs the season's own moves (`DraftStepsConfig.injuredReserve`).
    */
   seasonRoom?: boolean;

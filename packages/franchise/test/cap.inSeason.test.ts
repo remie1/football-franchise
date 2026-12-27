@@ -689,8 +689,9 @@ describe("a season's walk under weekly pay and the season's room", () => {
         years: 3, bonusShare: 0.2, guaranteedYears: 1, minimum: (k) => minimumSalary(WORLD_SEASON + k, cs + k, leagueCap),
       });
     }));
-    // Enough men on the street for a season of hurt starters: the test league's own runs dry by the opener.
-    const street = POSITIONS.flatMap((pos) => Array.from({ length: 12 }, (_, i) => player(`street-${pos}-${i}`, pos, 45 + i, 23 + i)));
+    // Enough men on the street for a season of hurt starters: the test league's own runs dry by the opener, and 12 a
+    // position on the last day.
+    const street = POSITIONS.flatMap((pos) => Array.from({ length: 16 }, (_, i) => player(`street-${pos}-${i}`, pos, 45 + i % 12, 23 + i % 12)));
     return {
       ...base, players: [...base.players, ...street], freeAgents: [...base.freeAgents, ...street.map((p) => p.bio.id)], contracts, deadMoney: [],
       // Each team starts with $2M of room, less than the season's signings cost.
@@ -732,7 +733,8 @@ describe("a season's walk under weekly pay and the season's room", () => {
     expect(teamsOver(on.people!)).toBe(0);
     const off = walk();
     expect(teamsOver(off.people!)).toBeGreaterThan(16);
-    // It still signs as many men through the season, and every 53 is full.
+    // It still signs as many men through the season, and, with men left on the street, every 53 is full.
+    expect(on.people!.freeAgents.length).toBeGreaterThan(20);
     const signed = (r: typeof on) => r.events.filter((e) => e.event.type === "CONTRACT_SIGNED" && compareStamps(e.at, { ...lastDay, week: 1, day: 1 }) > 0).length;
     expect(signed(on)).toBeGreaterThan(0.9 * signed(off));
     expect(on.people!.teams.filter((t) => t.roster.length < 53)).toEqual([]);

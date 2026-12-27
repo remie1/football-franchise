@@ -96,8 +96,9 @@
  * in it the checks he has earned, or his whole season when he is a vested veteran who was there when it opened
  * (`LeagueYearConfig.weeklyPay`); `--season-room` (with `--injured-reserve`) keeps every team under its cap through the
  * season: its fund for the season's moves grows with the cap, it restructures before it signs a man it has no room for,
- * or leaves the place open, and what it is over by comes off its next cap (`LeagueYearConfig.seasonRoom`). Both off by
- * default (money in the season, ADR-085 step 15 part 3, 2026-12-26).
+ * or leaves the place open, and what it is over by comes off its next cap; around cut-down day it claims men within its
+ * room and fills its bench with rookies when it has none, and a retirement before June 1 splits its bonus over two years
+ * (`LeagueYearConfig.seasonRoom`). Both off by default (money in the season, ADR-085 step 15 part 3, 2026-12-26).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
