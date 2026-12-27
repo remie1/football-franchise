@@ -907,8 +907,13 @@ export type MatchEvent =
          * either of which is sufficient:
          *   1. §11.1 is a statement about GEOMETRY AT THE CATCH POINT. Whether a defender is
          *      inside a yard is a fact about the DEFENDER — not about what the passer believed,
-         *      nor what his arm talent can compensate for. Perception and arm talent belong to
-         *      the READ, and are already published there as QB_READ.actual/perceived/effective.
+         *      nor what his arm talent can compensate for. Perception belongs to the READ,
+         *      published there as QB_READ.actual/perceived/effective, and so does arm talent,
+         *      except under rules that carry the throwing window (ADR-089 M.25 R74; named by
+         *      `PLAY_START`): there his accuracy, arm strength and touch leave the read and, in
+         *      a window this number puts under the rules' tight-window line, enter the
+         *      `passing_lane` and `contested_catch` CHECKs as modifiers. They change neither
+         *      this number nor `catchType`.
          *   2. Publishing effective openness would satisfy this sentence and DESTROY the field's
          *      only purpose: a reach counted against it would be a count against a threshold
          *      nothing compares to.

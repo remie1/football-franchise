@@ -26,9 +26,15 @@
  *   stunt call (`stunt_communication`) the exchange partner, who rolls the same awareness. Other
  *   actors of a many-actor check are not credited (the event names one roll's player only), and
  *   modifiers carry no player of their own. Without `uses`, no report carries the count.
+ * - The throwing window (ADR-089 M.29, `pocket.window` part 2). In a tight window the thrower's `accuracy`,
+ *   `armStrength` and `touch` fall on the defender's roll in `passing_lane` and `contested_catch`. They are
+ *   his ratings, so the defender is not credited with them, and a contested catch naming the passer as a
+ *   third actor is still the receiver's and the defender's contest. The passer is credited nothing for them.
+ *   Without the block no such roll carries them.
  */
 import type { AttrId, GameParticipation, MatchEvent, MatchEventEnvelope, PlayerId, RollDetail, TeamId } from "@ff/contracts";
 import type { GameSnapshot } from "@ff/engine";
+import { registryAttr } from "../pocket/freeRun.js";
 
 type Side = "offense" | "defense" | "special";
 
@@ -46,6 +52,11 @@ function named(card: unknown, known: ReadonlyMap<string, TeamId>, out: Set<strin
 
 /** The ratings one side of a contest used: its roll's modifiers that name a rating, each once. */
 const attrsOf = (roll: RollDetail): AttrId[] => [...new Set(roll.modifiers.flatMap((m) => (m.attr === undefined ? [] : [m.attr])))];
+
+/** The thrower's ratings the throwing window puts on a defender's roll (ADR-089 M.29 R85). */
+const THROWER_WINDOW_ATTRS: ReadonlySet<AttrId> = new Set(["accuracy", "armStrength", "touch"].map(registryAttr));
+/** The ratings the defender himself used: on a lane or contested-catch roll, without the thrower's. */
+const defenderAttrsOf = (roll: RollDetail): AttrId[] => attrsOf(roll).filter((a) => !THROWER_WINDOW_ATTRS.has(a));
 
 export function participationFrom(events: readonly MatchEventEnvelope[], snapshot: GameSnapshot, opts: { readonly uses?: boolean } = {}): GameParticipation[] {
   const teams = [snapshot.home, snapshot.away];
@@ -110,13 +121,14 @@ export function participationFrom(events: readonly MatchEventEnvelope[], snapsho
       case "CHECK": {
         const c = e.payload;
         if (counting && c.rollRef === undefined && c.roll !== undefined && c.actors.length > 0) {
-          use(c.actors[0], attrsOf(c.roll));
-          if (c.opposedRoll !== undefined) use(c.actors[1], attrsOf(c.opposedRoll));
+          use(c.actors[0], c.checkKind === "passing_lane" ? defenderAttrsOf(c.roll) : attrsOf(c.roll));
+          if (c.opposedRoll !== undefined) use(c.actors[1], c.checkKind === "contested_catch" ? defenderAttrsOf(c.opposedRoll) : attrsOf(c.opposedRoll));
           else if (c.checkKind === "stunt_communication") use(c.actors[1], attrsOf(c.roll));
         }
-        if (c.opposedRoll === undefined || c.actors.length !== 2 || c.rollRef !== undefined || c.margin === 0) break;
+        const contestedByThree = c.checkKind === "contested_catch" && c.actors.length === 3;
+        if (c.opposedRoll === undefined || (c.actors.length !== 2 && !contestedByThree) || c.rollRef !== undefined || c.margin === 0) break;
         credit(c.actors[0]!, attrsOf(c.roll), c.margin > 0);
-        credit(c.actors[1]!, attrsOf(c.opposedRoll), c.margin < 0);
+        credit(c.actors[1]!, c.checkKind === "contested_catch" ? defenderAttrsOf(c.opposedRoll) : attrsOf(c.opposedRoll), c.margin < 0);
         break;
       }
       default:

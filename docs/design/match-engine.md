@@ -1623,6 +1623,14 @@ Example:
     Effective: 40 (still a tight window)
 ```
 
+> **Note (ADR-089 M.25 R74 and M.29; only under the optional `pocket.window` block, off by default; no
+> named build carries it yet):** with part 1 on (`read.windowTerm: false`) the read adds no window
+> modifier: Effective Openness is the perceived openness, and the read tests only Awareness. With part 2
+> on (`contest.windowTerm`), when the actual openness the ball arrives into is below `contest.tightLine`
+> (50), the modifier above, each rating's share rounded on its own, is taken off the defender's roll in
+> the passing lane (§10.3) and in the contested catch (§11.3). Published openness and catch type do not
+> change, and no die is added. Without the block nothing in this section changes.
+
 ### 8.5 Target Selection
 
 ```
@@ -1647,6 +1655,13 @@ After processing all reads:
    - Aggressive: Higher upside targets
    - Conservative: Checkdowns, safe throws
 ```
+
+> **Note (ADR-089 M.25 R74 and M.29; the same block's part 3, `sticks`):** on third and fourth down a
+> receiver whose route's air yards fall short of the line to gain (the smaller of the distance and the
+> yards to the goal line) has min(`cap` 20, round(`perYard` 2 × yards short)) taken off his Effective
+> Openness at the read, which publishes that value. Target ranking, the throw bar, the desperation bar
+> and the clean-pocket pool read it; the checkdown's bar and the choice of throw type (§8.4) read the
+> openness before the discount. Without the block nothing in this section changes.
 
 ### 8.6 Unseen Defender Check
 
@@ -2612,6 +2627,11 @@ D-LINE TIP SPECIAL CASE (see the amendment note after this block):
 > *Lesson worth keeping: when one quantity feeds two terms that the design treats as independent,
 > the bug is not in either term's value.*
 
+> **Note (ADR-089 M.29; only under `pocket.window`'s part 2):** in a window whose actual openness is
+> below `contest.tightLine` (50), the defender's roll also takes -(QB Accuracy - 70)/2, -(QB Arm
+> Strength - 70)/4 and -(QB Touch - 70)/4, each rounded on its own, and the check then lists those three
+> ratings among the attributes it tests.
+
 ### 10.4 Accuracy Resolution
 
 ```
@@ -2746,6 +2766,11 @@ Outcomes:
   Defender wins by 10-19: Clean PBU
   Defender wins by 20+: INTERCEPTION potential
 ```
+
+> **Note (ADR-089 M.29; only under `pocket.window`'s part 2):** in a window whose actual openness is
+> below `contest.tightLine` (50), the defender's roll also takes the thrower's window modifier with its
+> sign reversed (as in §10.3), and the check names the quarterback as its third actor, after the
+> receiver and the defender. A contested catch forced at 50 openness or more takes no term.
 
 ---
 
@@ -3588,6 +3613,10 @@ ENVIRONMENTAL FACTORS APPLIED:
 
 =======================================================================
 ```
+
+> **Note (ADR-089 M.29; only under `pocket.window`):** a read's Effective line names the parts apart,
+> for example "short of the sticks -14"; with the term off the read (part 1), no line mentions a window
+> adjustment.
 
 ### 17.2 Summary Statistics
 

@@ -404,6 +404,20 @@ const STEP9: readonly BandClause[] = [
   clause("s9.drop", "9", `pressure (${SIM_ONLY}) under a deeper drop`, "threat_creation_rate", "reported", 1112, "Reported, direction only: a deeper drop raises pressure.", { direction: "UP" }),
 ];
 
+/**
+ * The throwing-window step's six graded checks (ADR-089 M.29 R88; AM-31), with their miss lines. They were filed after step 0,
+ * so they are NOT in `CLAUSES` or the step-0 filing (whose digest stays): AM-31 files them, and the step's grade reads the
+ * numbers here. All are graded on Z4; `lo` passes at or above, `hi` at or below.
+ */
+export const WINDOW_CLAUSES: readonly BandClause[] = Object.freeze([
+  clause("s9w.p2sThirds", "window", "P2S of the weakest third of starters by the throwing term less the strongest", "row:window_starter_thirds", "graded", 5362, "A miss above +6 points (today +20.54, real +2.3 by completion over expected).", { hi: 6 }),
+  clause("s9w.p2sByTerm", "window", "the correlation of the throwing term with P2S across starters", "row:window_starter_correlations", "graded", 5362, "A miss below -0.35 (today -0.91, real -0.03).", { lo: -0.35 }),
+  clause("s9w.intByAccuracy", "window", "the correlation of accuracy with interceptions per aimed throw across starters", "row:window_starter_correlations", "graded", 5362, "A miss above 0 (today +0.39, real -0.44).", { hi: 0 }),
+  clause("s9w.intThirds", "window", "interceptions per 100 aimed throws, the strongest third less the weakest", "row:window_starter_thirds", "graded", 5362, "A miss above +0.5 (today +2.48, real -0.5).", { hi: 0.5 }),
+  clause("s9w.thirdDown", "window", "third-down P2S less early-down P2S, 7 to 10 to go, goal-to-go left out", "by_down_fixed_calls", "graded", 5362, "A miss below +1.5 points (today +0.82, real +6.9).", { lo: 1.5 }),
+  clause("s9w.intLevel", "window", "the league's interceptions per 100 aimed throws, Z4 less Z0", "row:window_int_level", "graded", 5362, "A miss if it rises more than 0.3 above Z0's (today 7.37, real about 2.5).", { hi: 0.3 }),
+]);
+
 const STEP10: readonly BandClause[] = [
   // ADR-089:1122-1126, the five fitted dials, declared (nothing else is fitted)
   clause("s10.dial.blockClock", "10", "the block clock's shape and scale", "hit_rate_by_release_bin", "structural", 1122, "Fitted to the shape of the hit-by-release curve (each curve divided by its own mean; aimed throws; raw seconds; D21's reading), fallback the pressured-by-release curve (D1), at 5b and re-run once at 10; blind to every sack row, the hit level, and the pressure rows unless the fallback is used (selectionRule)."),

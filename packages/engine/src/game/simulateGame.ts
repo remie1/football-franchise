@@ -188,6 +188,8 @@ export function simulateGame(
   if (tunables.pocket.situation !== undefined) pocketRulesOf(tunables);
   // ADR-089 step 9: and the protection block.
   if (tunables.pocket.protection !== undefined) pocketRulesOf(tunables);
+  // ADR-089 M.25 R74: and the throwing-window block.
+  if (tunables.pocket.window !== undefined) pocketRulesOf(tunables);
   // ADR-089 step 8a: so is the situation fixes' block, which the loop reads before any play does.
   const situationFixes = tunables.game.situationFixes !== undefined;
   if (situationFixes) pocketRulesOf(tunables);

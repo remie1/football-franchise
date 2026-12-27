@@ -4162,6 +4162,28 @@ export interface ProtectionHelpTunables {
 }
 
 /**
+ * ADR-089 M.25 R74, the throwing-window step (`pocket.window`; `pocket-1` only, absent from
+ * DEFAULT_TUNABLES and every named build). §8.4's window term is what `qb.accuracy`, `qb.armStrength` and
+ * `qb.touch` are worth (`qb.window`); the block says where it is read, and whether a short throw on a late
+ * down is read as less open. Three parts, each switched on its own leaf; no die. Every leaf is stated;
+ * `sim/pocketRules.ts` refuses the block anywhere else.
+ */
+export interface WindowTunables {
+  /** `windowTerm: false` is part 1: the read adds no §8.4 term, and sees a window as it is. */
+  readonly read: { readonly windowTerm: boolean };
+  /**
+   * Part 2. `windowTerm: true` takes the term off the defender's roll in the passing lane and in the
+   * contested catch, when the ACTUAL openness the ball arrives into is under `tightLine`.
+   */
+  readonly contest: { readonly windowTerm: boolean; readonly tightLine: number };
+  /**
+   * Part 3. On third and fourth down a receiver whose route's air yards fall short of the line to gain is
+   * read as less open, by `perYard` points a yard short, rounded, at most `cap`.
+   */
+  readonly sticks: { readonly on: boolean; readonly perYard: number; readonly cap: number };
+}
+
+/**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
@@ -4196,6 +4218,8 @@ export type Tunables = typeof TUNABLES & {
     readonly situation?: SituationTunables;
     /** ADR-089 step 9: the protection block (absent from every named bundle). */
     readonly protection?: ProtectionTunables;
+    /** ADR-089 M.25 R74: the throwing-window block (absent from every named bundle). */
+    readonly window?: WindowTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
   /** ADR-089 step 8a: the two situation fixes (absent from every earlier bundle). */

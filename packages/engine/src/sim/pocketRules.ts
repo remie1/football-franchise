@@ -1631,6 +1631,48 @@ function assertProtection(tunables: Tunables): void {
   }
 }
 
+const WINDOW_BLOCK = "the throwing-window block (pocket.window)";
+
+/**
+ * ADR-089 M.25 R74: the throwing-window block is a `pocket-1` rule, so it is refused without the block clock
+ * (`legacy`, and kind T) or without the rules stamp, and so is a block with any leaf missing, unknown or of
+ * the wrong value.
+ */
+function assertWindow(tunables: Tunables): void {
+  const block: unknown = tunables.pocket.window;
+  if (block === undefined) return;
+  const label = "pocket.window";
+  if (!isObject(block)) throw new PocketRulesError(`${WINDOW_BLOCK} must be an object { read, contest, sticks }, got ${String(block)}`);
+  closedKeys(block, ["read", "contest", "sticks"], label, "the throwing-window block");
+  const part = (name: string, keys: readonly string[]): Readonly<Record<string, unknown>> => {
+    const value: unknown = block[name];
+    if (!isObject(value)) throw new PocketRulesError(`${label}.${name} must be an object { ${keys.join(", ")} }, got ${String(value)}`);
+    closedKeys(value, keys, `${label}.${name}`, `the throwing-window block's ${name}`);
+    return value;
+  };
+  const read = part("read", ["windowTerm"]);
+  isBoolean(read.windowTerm, `${label}.read.windowTerm`);
+  const contest = part("contest", ["windowTerm", "tightLine"]);
+  isBoolean(contest.windowTerm, `${label}.contest.windowTerm`);
+  finite(contest.tightLine, `${label}.contest.tightLine`);
+  const sticks = part("sticks", ["on", "perYard", "cap"]);
+  isBoolean(sticks.on, `${label}.sticks.on`);
+  finite(sticks.perYard, `${label}.sticks.perYard`);
+  if ((sticks.perYard as number) < 0) {
+    throw new PocketRulesError(`${label}.sticks.perYard must be 0 or more (the discount never adds), got ${String(sticks.perYard)}`);
+  }
+  finite(sticks.cap, `${label}.sticks.cap`);
+  if (!Number.isInteger(sticks.cap) || (sticks.cap as number) < 0) {
+    throw new PocketRulesError(`${label}.sticks.cap must be a whole number of 0 or more, got ${String(sticks.cap)}`);
+  }
+  if (tunables.passRush.repClock === undefined) {
+    throw new PocketRulesError(`${WINDOW_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
+  }
+  if (tunables.engineRules === undefined) {
+    throw new PocketRulesError(`${WINDOW_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  }
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1781,6 +1823,7 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.judgment === undefined &&
     tunables.pocket.situation === undefined &&
     tunables.pocket.protection === undefined &&
+    tunables.pocket.window === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1821,6 +1864,7 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.judgment === undefined &&
     tunables.pocket.situation === undefined &&
     tunables.pocket.protection === undefined &&
+    tunables.pocket.window === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1845,6 +1889,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   assertSituationFixes(tunables);
   assertSituationTerm(tunables);
   assertProtection(tunables);
+  assertWindow(tunables);
   const stamp = tunables.engineRules;
   const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;

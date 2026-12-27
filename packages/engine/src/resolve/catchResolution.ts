@@ -1,8 +1,9 @@
 /** §11 — catch type, catch roll, contested catch. */
-import type { PlayerState, Rng, RollDetail, RollModifier } from "@ff/contracts";
+import type { PlayerState, Rng, RollDetail, RollModifier, PlayerId } from "@ff/contracts";
 import { ATTR, TRAIT, attrName, resolveAttr } from "../attrs.js";
 import type { CheckEmission } from "../events.js";
 import { actorAttrModifier, bandFor, compact, flatModifier, rollD100, tierFor, traitModifier } from "../rolls.js";
+import { TIGHT_WINDOW_ATTRS } from "./qbRead.js";
 import type { Tunables } from "../tunables.js";
 import type { ContestPosition } from "../types.js";
 import type { AccuracyBand } from "./throwExecution.js";
@@ -42,6 +43,12 @@ export interface CatchArgs {
   readonly catchType: CatchType;
   /** §9.4 "+20 to contest/interception" for a zone defender who broke on the ball. */
   readonly defenderContestModifiers?: readonly RollModifier[];
+  /**
+   * `pocket.window`'s part 2: present when the ball arrives into a tight window. On a CONTESTED catch the
+   * thrower's §8.4 term falls on the defender's roll and the CHECK names him as `actors[2]`, after the
+   * receiver and the defender. A routine catch reads nothing of it.
+   */
+  readonly throwerWindow?: { readonly thrower: PlayerId; readonly modifiers: readonly RollModifier[] };
   readonly catchRng: Rng;
 }
 
@@ -112,6 +119,7 @@ function resolveContestedCatch(args: CatchArgs, defender: PlayerState): CatchOut
     flatModifier(`Ball placement: ${accuracy.label}`, accuracy.defenderContestMod),
     traitModifier("Trait: Ball Hawk", defender.attributes.traits, TRAIT.ballHawk, tunables.traitBonuses.ballHawk),
     ...(args.defenderContestModifiers ?? []),
+    ...(args.throwerWindow?.modifiers ?? []),
   ]);
 
   const roll = rollD100(catchRng.fork(`${receiver.bio.id}:contested`), receiverMods);
@@ -129,7 +137,7 @@ function resolveContestedCatch(args: CatchArgs, defender: PlayerState): CatchOut
     opposedRoll,
     check: {
       checkKind: "contested_catch",
-      actors: [receiver.bio.id, defender.bio.id],
+      actors: [receiver.bio.id, defender.bio.id, ...(args.throwerWindow === undefined ? [] : [args.throwerWindow.thrower])],
       roll,
       opposedRoll,
       tier: tierFor(tunables, margin),
@@ -138,6 +146,7 @@ function resolveContestedCatch(args: CatchArgs, defender: PlayerState): CatchOut
       testsAttrs: [
         ...t.receiverTerms.map((term) => resolveAttr(term.attr)),
         ...t.defenderTerms.map((term) => resolveAttr(term.attr)),
+        ...(args.throwerWindow === undefined ? [] : TIGHT_WINDOW_ATTRS),
       ],
     },
   };

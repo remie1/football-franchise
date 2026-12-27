@@ -868,9 +868,39 @@ function renderRoutes(events: readonly MatchEventEnvelope[], name: NameLookup): 
   return out;
 }
 
+/**
+ * What stands between the perceived and the effective openness of a read, in words. Without the
+ * throwing-window block that is §8.4's window term alone. Under it (ADR-089 M.25 R74) `PLAY_START` states
+ * which parts ran: the sticks' discount is worked out from the route's air yards and named apart from the
+ * window term, and with the term off the read no line speaks of a window adjustment.
+ */
+function sayAdjustment(
+  view: PlayStartView | undefined,
+  read: { readonly target: PlayerId; readonly perceivedOpenness: number; readonly effectiveOpenness: number },
+): string {
+  const block = view?.window;
+  const moved = read.effectiveOpenness - read.perceivedOpenness;
+  if (block === undefined) return moved === 0 ? " (no tight-window adjustment)" : ` (window modifier ${signed(moved)})`;
+  const sticks = block.sticks;
+  const airYards = view?.airYards.get(String(read.target));
+  const down = view?.down ?? 0;
+  const short = sticks === undefined || airYards === undefined || (down !== 3 && down !== 4) ? 0 : sticks.lineToGain - airYards;
+  const discount = sticks === undefined || short <= 0 ? 0 : Math.min(sticks.cap, Math.round(sticks.perYard * short));
+  // At the floor of the openness scale the two cannot be told apart, so only the discount is named.
+  const window = block.readTerm && read.effectiveOpenness > 0 ? moved + discount : 0;
+  const parts = [
+    ...(window === 0 ? [] : [`window modifier ${signed(window)}`]),
+    ...(discount === 0 ? [] : [`short of the sticks ${signed(-discount)}`]),
+  ];
+  if (parts.length > 0) return ` (${parts.join("; ")})`;
+  return block.readTerm ? " (no tight-window adjustment)" : "";
+}
+
 function renderQbDecisionMaking(events: readonly MatchEventEnvelope[], name: NameLookup): string[] {
   const out: string[] = [];
   const effects = decisionEffects(events);
+  const start = firstOfType(events, "PLAY_START");
+  const view = start === undefined ? undefined : readPlayStart(start.payload);
   for (const [i, { event }] of events.entries()) {
     if (event.type === "CHECK" && event.payload.checkKind === "anticipation") {
       // §8.1 anticipation — throwing to a window that does not exist yet.
@@ -890,11 +920,7 @@ function renderQbDecisionMaking(events: readonly MatchEventEnvelope[], name: Nam
       out.push(`  │    Actual openness: ${p.actualOpenness}`);
       out.push(`  │    Awareness variance: ${formatRoll(p.varianceRoll)}`);
       out.push(`  │    Perceived openness: ${p.perceivedOpenness}`);
-      const window = p.effectiveOpenness - p.perceivedOpenness;
-      out.push(
-        `  │    Effective openness: ${p.effectiveOpenness}` +
-          (window === 0 ? " (no tight-window adjustment)" : ` (window modifier ${signed(window)})`),
-      );
+      out.push(`  │    Effective openness: ${p.effectiveOpenness}${sayAdjustment(view, p)}`);
       out.push("  │");
     } else if (event.type === "CHECK" && event.payload.checkKind === "qb_decision") {
       const p = event.payload;
@@ -1272,6 +1298,15 @@ interface PlayStartView {
   readonly protectionAdjustment:
     | { readonly slideSide: string | undefined; readonly keptIn: readonly string[]; readonly made: boolean }
     | undefined;
+  /** The routes he ran, by receiver: each route's air yards. */
+  readonly airYards: ReadonlyMap<string, number>;
+  /** ADR-089 M.25 R74: present iff the stream states the throwing-window block. */
+  readonly window:
+    | {
+        readonly readTerm: boolean;
+        readonly sticks: { readonly lineToGain: number; readonly perYard: number; readonly cap: number } | undefined;
+      }
+    | undefined;
   /** ADR-089 step 9: empty on a stream without the protection block. */
   readonly help: readonly { readonly helper: string; readonly rusher: string }[];
 }
@@ -1374,6 +1409,8 @@ function readPlayStart(payload: unknown): PlayStartView | undefined {
     pressurePicture: asPicture(offense["pressurePicture"]),
     protectionAdjustment: asAdjustment(offense["protectionAdjustment"]),
     help: asHelp(offense["help"]),
+    airYards: asAirYards(offense["routes"]),
+    window: asWindow(offense["window"]),
   };
 }
 
@@ -1415,6 +1452,29 @@ function asAdjustment(value: unknown): PlayStartView["protectionAdjustment"] {
     slideSide: asOptionalString(record["slideSide"]),
     keptIn: asStringArray(record["keptIn"]),
     made: record["made"] === true,
+  };
+}
+
+function asAirYards(value: unknown): PlayStartView["airYards"] {
+  const routes = Array.isArray(value) ? value : [];
+  return new Map(
+    routes.flatMap((entry) => {
+      const route = asRecord(entry);
+      return route === undefined ? [] : [[asString(route["receiver"], "?"), asNumber(route["airYards"], 0)] as const];
+    }),
+  );
+}
+
+function asWindow(value: unknown): PlayStartView["window"] {
+  const record = asRecord(value);
+  if (record === undefined) return undefined;
+  const sticks = asRecord(record["sticks"]);
+  return {
+    readTerm: record["readTerm"] === true,
+    sticks:
+      sticks === undefined
+        ? undefined
+        : { lineToGain: asNumber(sticks["lineToGain"], 0), perYard: asNumber(sticks["perYard"], 0), cap: asNumber(sticks["cap"], 0) },
   };
 }
 
