@@ -53,9 +53,11 @@
  * signings count their whole minimum and in-season cuts their whole season; with weekly pay
  * (`weeklyPay`, part 3) a signing counts the checks left and a cut the checks earned. Nothing here reads the cap;
  * with the season's room (`seasonRoom`, part 3) a team signs nobody it has no room for (`cap/seasonRoom.ts`): for an
- * open place it first restructures, then takes the best man it can pay, and with none leaves the place open; it swaps
- * for a veteran or claims a man only within the room it has; and a team over its cap once the side checks are done
- * restructures, then lets go its weakest spare men whose cut saves it money, keeping its side.
+ * open place it first restructures, then takes the best man it can pay, then reworks whatever pay it has left for the
+ * man who costs the least, and with none leaves the place open, unless it has fewer fit men than a club must dress for
+ * a game (`LEAST_DRESSED`): that man it signs over its cap, and its next cap pays. It swaps for a veteran or claims a man
+ * only within the room it has; and a team over its cap once the side checks are done restructures, then lets go its
+ * weakest spare men whose cut saves it money, keeping its side and the men it must dress.
  */
 import {
   compareStamps, DEFAULT_LEAGUE_RULES,
@@ -71,6 +73,7 @@ import { servingMen } from "../personality/offField.js";
 import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
 import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
 import { capCount, payLeft } from "../cap/money.js";
+import { LEAST_DRESSED } from "../cap/rules.js";
 import { seasonRooms } from "../cap/seasonRoom.js";
 import { minimumSalary } from "../cap/signings.js";
 import { WANTED, type Rate } from "./board.js";
@@ -292,6 +295,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   };
 
   const rosterOf = (t: Team) => t.roster.map((id) => byId.get(String(id))!).filter((p) => p !== undefined);
+  const fitMen = (t: Team) => rosterOf(t).filter(isAvailable).length;
   const fieldable = (t: Team) => {
     if (!input.unfilled) return true;
     const available = new Set(t.roster.map(String).filter((id) => { const p = byId.get(id); return p !== undefined && isAvailable(p); }));
@@ -439,10 +443,20 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
         [...list].sort(([a], [b]) => s.signing(b) - s.signing(a) || byIdAsc(a, b))[0];
       let pick = choose(there) ?? choose(pool);
       if (pick && rooms && !rooms.fits(t.id, costOf(...pick))) {
-        // No room for him, even restructuring: the best man the team can pay, and with none the place stays open.
-        const left = rooms.left(t.id);
-        const paid = (list: readonly (readonly [PlayerState, boolean])[]) => list.filter((x) => costOf(...x) <= left);
-        pick = choose(paid(there)) ?? choose(paid(pool));
+        // No room for him, even restructuring: the best man the team can pay.
+        const paid = () => {
+          const left = rooms.left(t.id);
+          const can = (list: readonly (readonly [PlayerState, boolean])[]) => list.filter((x) => costOf(...x) <= left);
+          return choose(can(there)) ?? choose(can(pool));
+        };
+        pick = paid();
+        if (!pick) {
+          // Nobody: whatever pay it can still rework, for the man who costs the least. With nothing left the place stays
+          // open, unless the team could not dress the men a club must: then he signs over its cap, which its next cap pays.
+          const least = Math.min(...pool.map((x) => costOf(...x)));
+          if (rooms.fits(t.id, least, true)) pick = paid();
+          else if (fitMen(t) < LEAST_DRESSED) pick = choose(pool.filter((x) => costOf(...x) === least));
+        }
       }
       if (!pick) { want.set(String(team), []); continue; }
       t = sign(t, pick[0], pick[1]);
@@ -561,7 +575,8 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   }
 
   // Part 3, the season's room: a team over its cap now (a man it had to sign to field a side) makes the room today. It
-  // restructures, then lets go its weakest spare men whose cut saves it money this season, while its side holds.
+  // restructures, then lets go its weakest spare men whose cut saves it money this season, while its side holds and it
+  // has the men it must dress.
   if (rooms) {
     let made = false;
     for (const team of order) {
@@ -572,7 +587,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       while (!rooms.fits(t.id, 0, true)) {
         const saves = (p: PlayerState) => cutSavesThisSeason(contracts, p, t.id, at, checks) > 0;
         const out = weakestSpare(t, new Set([...cameBack, ...rosterOf(t).filter((p) => !saves(p)).map((p) => String(p.bio.id))]));
-        if (out === undefined) break;
+        if (out === undefined || fitMen(t) <= LEAST_DRESSED) break;
         t = letGo(t, out);
       }
       teams.set(String(t.id), t);

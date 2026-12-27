@@ -5,7 +5,9 @@
  *     called up or claimed in the season counts the checks left; one let go in it leaves the checks he has earned, or
  *     his whole season when he is a vested veteran who was there when it opened;
  *  2. the season's room (`seasonRoom`): the fund for in-season moves grows with the cap; the season's moves stay under
- *     each team's cap, a team making room by restructuring; what a team is over by comes off its next cap;
+ *     each team's cap, a team making room by restructuring, void years already on a deal used again; a team with nothing
+ *     left still has the 44 fit men a club must dress; a retirement before June 1 is filed after it, his bonus split over
+ *     two years; what a team is over by comes off its next cap;
  *  3. off (absent, or false), the calls are today's.
  */
 import { describe, expect, it } from "vitest";
@@ -22,8 +24,8 @@ import {
 import { addedInSeason, capCount, forTheWeeksLeft, payLeft, releaseRest } from "../src/cap/money.js";
 import { apyOf } from "../src/cap/value.js";
 import { teamCapPlan } from "../src/cap/leaning.js";
-import { BASE_CAP } from "../src/cap/rules.js";
-import { seasonRooms, type Book } from "../src/cap/seasonRoom.js";
+import { BASE_CAP, LEAST_DRESSED } from "../src/cap/rules.js";
+import { restructureFor, seasonRooms, type Book, type SeasonReach } from "../src/cap/seasonRoom.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
 import { cutSaving, cutSavesThisSeason, type PointPrices } from "../src/draft/cutdown.js";
 import { claimedDeal, endSquadDeal } from "../src/draft/money.js";
@@ -234,9 +236,11 @@ interface Setup {
   readonly left: number;
   /** Pay for its star quarterback this season and next (the deal a restructure turns into bonus); absent, he is on the minimum. */
   readonly star?: readonly [number, number];
+  /** Men of t0's on one-year deals at this pay, a little above their minimum. */
+  readonly small?: readonly [readonly string[], number];
 }
 /** Two teams of the 53's shape, everyone on a one-year minimum, and t0 with exactly `left` under its cap. */
-function short({ edit = (m) => m, street = [], left, star }: Setup): LeaguePeople {
+function short({ edit = (m) => m, street = [], left, star, small }: Setup): LeaguePeople {
   const players: PlayerState[] = [];
   const contracts: PlayerContract[] = [];
   const teams = [t0, t1].map((t) => {
@@ -245,7 +249,8 @@ function short({ edit = (m) => m, street = [], left, star }: Setup): LeaguePeopl
     const men = t.id === T ? edit(shaped) : shaped;
     players.push(...men);
     contracts.push(...men.map((p) => (star && String(p.bio.id) === `${String(T)}-QB0`
-      ? dealFrom(SIGNED, [year(SEASON, star[0]), year(SEASON + 1, star[1])], String(p.bio.id)) : minimumDeal(p, t.id))));
+      ? dealFrom(SIGNED, [year(SEASON, star[0]), year(SEASON + 1, star[1])], String(p.bio.id))
+      : small?.[0].includes(String(p.bio.id)) ? dealFrom(SIGNED, [year(SEASON, small[1])], String(p.bio.id)) : minimumDeal(p, t.id))));
     const depthChart: Team["depthChart"] = {};
     for (const p of men) (depthChart[p.bio.position] ??= []).push(p.bio.id);
     return { ...t, roster: men.map((p) => p.bio.id), depthChart };
@@ -318,10 +323,50 @@ describe("the season's moves with the season's room (seasonRoom)", () => {
     const fund = teamCapPlan(T, undefined, cap(SEASON)).cushion * 9 / 18;
     expect(room(on.people)).toBeGreaterThanOrEqual(fund);
     expect(room(on.people)).toBeLessThan(fund + 2000);
-    // Only what is left of his salary can be turned into bonus: with one check left, less than the man costs is there.
-    const late = moves(short({ edit: listed, street: street(), left: 0, star: [18e6, 18e6] }), week(17), BOTH);
-    expect(late.events.filter((e) => e.type === "CONTRACT_RESTRUCTURED")).toEqual([]);
-    expect(kinds(late.events)).toEqual([`RESERVE_PLACED:${WR0}`]);
+    // Only what is left of his salary can be turned into bonus, but the deal is worth reworking all season: with one check
+    // left it still pays for a man, where a deal with little above the minimum does not.
+    const oneCheck = (base: number) => moves(short({ edit: listed, street: street(), left: 0, star: [base, base] }), week(17), BOTH);
+    const late = oneCheck(18e6);
+    expect(kinds(late.events)).toEqual([`RESERVE_PLACED:${WR0}`, `CONTRACT_RESTRUCTURED:${String(T)}-QB0`, "CONTRACT_SIGNED:fa-old"]);
+    const reworked = late.people.contracts!.find((c) => String(c.player) === `${String(T)}-QB0`)!;
+    expect(18e6 - reworked.years[0]!.baseSalary).toBeLessThanOrEqual((18e6 - minimumSalary(SEASON, 5, cap)) / 18);
+  });
+
+  it("after the last check there is no pay left to turn into bonus, and a man costs nothing", () => {
+    const on = moves(short({ edit: listed, street: street(), left: -1, star: [18e6, 18e6] }), week(18), BOTH);
+    expect(on.events.filter((e) => e.type === "CONTRACT_RESTRUCTURED")).toEqual([]);
+    expect(room(on.people)).toBe(-1);
+  });
+
+  it("with nobody it can pay, a team reworks its small deals too, for the man who costs the least", () => {
+    // Two men $700,000 above their minimum: not worth reworking for a better man, but together they open the seat.
+    const small = minimumSalary(SEASON, 5, cap) + 7e5;
+    const two = ["QB0", "CB0"].map((x) => `${String(T)}-${x}`);
+    const people = short({ edit: listed, street: street(), left: 0, small: [two, small] });
+    const on = moves(people, week(4), BOTH);
+    expect(kinds(on.events).slice(0, 1)).toEqual([`RESERVE_PLACED:${WR0}`]);
+    expect(kinds(on.events).slice(1, 3).sort()).toEqual(two.map((id) => `CONTRACT_RESTRUCTURED:${id}`).sort());
+    expect(kinds(on.events).slice(3)).toEqual(["CONTRACT_SIGNED:fa-young"]);
+    expect(room(on.people)).toBeGreaterThanOrEqual(0);
+    // Void years are added, whatever its plan says of them, and only pay still to come moves.
+    for (const id of two) {
+      const deal = on.people.contracts!.find((c) => String(c.player) === id)!;
+      expect(deal.years.filter((y) => y.voidYear)).toHaveLength(4);
+      expect(small - deal.years[0]!.baseSalary).toBeLessThanOrEqual(7e5 * 14 / 18);
+    }
+  });
+
+  it("a team with nothing left leaves places open, but never has fewer fit men than a club must dress", () => {
+    const hurt = (n: number) => (men: PlayerState[]) => men.map((p, i) => (i % 5 === 2 && Math.floor(i / 5) < n ? person(String(p.bio.id), p.bio.position, rate(p), 5, T, 10) : p));
+    const enough = moves(short({ edit: hurt(9), street: street(), left: 0 }), week(4), BOTH);
+    expect(enough.events.map((e) => e.type)).toEqual(Array.from({ length: 9 }, () => "RESERVE_PLACED"));
+    expect(rosterOf(enough.people)).toHaveLength(LEAST_DRESSED);
+    // One more hurt: the best of the men who cost the least signs, over the cap, and nobody goes to pay for him.
+    const more = moves(short({ edit: hurt(10), street: street(), left: 0 }), week(4), BOTH);
+    expect(kinds(more.events).slice(10)).toEqual(["CONTRACT_SIGNED:fa-young"]);
+    expect(rosterOf(more.people)).toHaveLength(LEAST_DRESSED);
+    expect(room(more.people)).toBe(-partPay(1, 4));
+    expect(moves(more.people, week(5), BOTH).events).toEqual([]);
   });
 
   it("swaps for a better man on the street only within the room it has", () => {
@@ -378,6 +423,47 @@ describe("the season's moves with the season's room (seasonRoom)", () => {
     expect(cuts.people.freeAgents.length).toBe(cuts.events.length);
     // Without the switch nothing reads the cap.
     expect(moves(young, week(9)).events).toEqual([]);
+  });
+});
+
+describe("the deals a team reworks in the season (restructureFor's reach)", () => {
+  const VOIDS = [1, 2, 3, 4].map((k) => year(SEASON + k, 0, 1e6, { voidYear: true }));
+  const rework = (deal: PlayerContract, seasons: number, wanted: number, reach?: SeasonReach, voidYears = false) => {
+    const book: Book = { contracts: [deal], dead: [], events: [] };
+    const start = capNumber(deal.years[0]!);
+    const short = () => wanted - (start - capNumber(book.contracts[0]!.years[0]!));
+    restructureFor(T, SEASON, short, book, new Map([["x", person("x", "QB", 80, seasons, T)]]), cap, voidYears, undefined, 1, reach);
+    return { deal: book.contracts[0]!, done: book.events.length === 1, still: short() };
+  };
+
+  it("spreads a bonus over the void years a deal has already, which a spring restructure does not", () => {
+    const last = dealFrom(SIGNED, [year(SEASON, 20e6, 1e6), ...VOIDS]);
+    expect(rework(last, 8, 4e6, undefined, true).done).toBe(false);
+    const on = rework(last, 8, 4e6, "WORTH_IT");
+    expect(on.still).toBeLessThanOrEqual(0);
+    // $5M of salary becomes five shares of $1M.
+    expect(on.deal.years.map((y) => [y.baseSalary, y.signingBonusProration])).toEqual([[15e6, 2e6], ...VOIDS.map(() => [0, 2e6])]);
+  });
+
+  it("leaves a rookie deal alone until his third season is over", () => {
+    const rookie = dealFrom(SIGNED, [year(SEASON, 10e6), year(SEASON + 1, 10e6)], "x", "ROOKIE");
+    expect(rework(rookie, 2, 2e6, "WORTH_IT").done).toBe(false);
+    expect(rework(rookie, 2, 2e6, "LAST_RESORT", true).done).toBe(false);
+    expect(rework(rookie, 3, 2e6, "WORTH_IT").done).toBe(true);
+    expect(rework({ ...rookie, kind: "VETERAN" }, 2, 2e6, "WORTH_IT").done).toBe(true);
+  });
+
+  it("judges a deal by the pay it has to give, not by how little the team is short of", () => {
+    const deal = dealFrom(SIGNED, [year(SEASON, 10e6), year(SEASON + 1, 10e6)]);
+    // $200,000 short: today's rule passes, for want of $1M to move; in the season the team moves the $1M.
+    expect(rework(deal, 8, 2e5).done).toBe(false);
+    const on = rework(deal, 8, 2e5, "WORTH_IT");
+    expect(on.done).toBe(true);
+    expect(10e6 - on.deal.years[0]!.baseSalary).toBe(1e6);
+    // $600,000 above his minimum is worth it only to a team with nothing else.
+    const small = dealFrom(SIGNED, [year(SEASON, minimumSalary(SEASON, 8, cap) + 6e5), year(SEASON + 1, 5e6)]);
+    expect(rework(small, 8, 2e5, "WORTH_IT").done).toBe(false);
+    expect(rework(small, 8, 2e5, "LAST_RESORT").done).toBe(true);
   });
 });
 

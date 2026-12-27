@@ -34,9 +34,10 @@ import { DRAFT_DAYS, headCoachEvaluation } from "../draft/steps.js";
 import { campViews, type CampRead } from "../draft/campRead.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadCharacter, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
+import { isAvailable } from "../players/injuries.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, isTop51Window, liveIn, payLeft, prorate, proration, releasePlayer, releaseRest, teamCapTotal, withCapHits } from "./money.js";
-import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, MAX_VOID_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, TOP_51, type TenderLevel } from "./rules.js";
-import { adjustedCap, restructureFor, type Book } from "./seasonRoom.js";
+import { BASE_CAP, CASH_FLOOR, LEAST_DRESSED, MAX_PRORATION_YEARS, MAX_VOID_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, TOP_51, type TenderLevel } from "./rules.js";
+import { adjustedCap, restructureFor, seasonRooms, type Book } from "./seasonRoom.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
 import { minimumContract, minimumSalary, seasonDealYears, tagContract, tagPrice, tenderPrice } from "./signings.js";
 import {
@@ -1532,9 +1533,10 @@ function getUnderCap(
       }
     }
   }
-  // Restructures toward the room wanted.
+  // Restructures toward the room wanted. With every deal counted and the season's room on, any deal worth it.
   const target = newYear?.restructureTo ?? want;
-  restructureFor(t.id, year, () => target - room(), book, byId, config.cap, newYear?.plan.voidYears !== false);
+  const reach = config.seasonRoom === true && !top51 ? "WORTH_IT" : undefined;
+  restructureFor(t.id, year, () => target - room(), book, byId, config.cap, newYear?.plan.voidYears !== false, undefined, 1, reach);
   // Then cuts, only as far as the cap itself (with room to field a full roster, habit A): any deal on the
   // books may go, but never a position's last men.
   let over = -room();
@@ -1552,7 +1554,7 @@ function getUnderCap(
     release(cut.i, cut.p, cut.r);
     over = -room();
   }
-  if (fundPlan) restructureFor(t.id, year, () => fundPlan.cushion - room(), book, byId, config.cap, fundPlan.voidYears);
+  if (fundPlan) restructureFor(t.id, year, () => fundPlan.cushion - room(), book, byId, config.cap, fundPlan.voidYears, undefined, 1, reach);
   return withDepth({ ...t, roster, ...(t.practiceSquad ? { practiceSquad: squad } : {}), ...(t.reserve ? { reserve } : {}) }, byId, config.rate);
 }
 
@@ -1581,7 +1583,8 @@ function mostSpare(
  * A compliance check after the draft (still the top-51 count) and the day after cut-down day (every
  * deal counts from the regular season on). After cut-down, a team left short of its 53 fills up with
  * the best free agents on minimum deals, through next season for a man in his first seasons
- * (`seasonDealYears`, ADR-085).
+ * (`seasonDealYears`, ADR-085). With the season's room, a team with no room for them reworks whatever pay it
+ * can, and signs the men a club must dress for a game (`LEAST_DRESSED`) even so: its next cap pays.
  */
 function complianceCheck(
   people: LeaguePeople, ctx: DayStepContext, config: YearConfig, skillOf: (t: TeamId, p: LeaguePeople) => number,
@@ -1593,6 +1596,7 @@ function complianceCheck(
   const freeAgents = [...people.freeAgents];
   let teams = people.teams.map((t) => getUnderCap(t, year, ctx, book, byId, freeAgents, config, skillOf(t.id, people), top51, people));
   if (fillTo !== undefined) {
+    const rooms = config.seasonRoom === true ? seasonRooms({ at: ctx.day, season: year, weeks: ctx.rules.weeksPerSeason, cap: config.cap, book, people, byId }) : undefined;
     const taken = new Set<string>();
     // Step 14's small walk-away: a man whose least is above his minimum turns these minimum deals down.
     const willing = takesMinimum(config.lowestPrice, people.contracts);
@@ -1633,10 +1637,19 @@ function complianceCheck(
         }
       }
       while (roster.length < fillTo) {
-        const room = adjustedCap(t.id, year, people, config.cap) - teamCapTotal(t.id, year, book.contracts, book.dead).total;
+        const roomLeft = () => adjustedCap(t.id, year, people, config.cap) - teamCapTotal(t.id, year, book.contracts, book.dead).total;
         const here = playersOf({ ...t, roster }, byId);
-        const pick = pool.filter((p) => !taken.has(String(p.bio.id)) && minimumSalary(year, seasonsIn(p, year), config.cap) <= room)
+        const minimumOf = (p: PlayerState) => minimumSalary(year, seasonsIn(p, year), config.cap);
+        const open = pool.filter((p) => !taken.has(String(p.bio.id)));
+        const best = (most: number) => open.filter((p) => minimumOf(p) <= most)
           .sort((a, b) => (judge(b) + 10 * needAt(b.bio.position, here, judge)) - (judge(a) + 10 * needAt(a.bio.position, here, judge)))[0];
+        let pick = best(roomLeft());
+        if (!pick && rooms && open.length > 0) {
+          const least = Math.min(...open.map(minimumOf));
+          rooms.changed(t.id);
+          if (rooms.fits(t.id, least, true)) pick = best(roomLeft());
+          else if (here.filter(isAvailable).length < LEAST_DRESSED) pick = best(least);
+        }
         if (!pick) break;
         const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
         book.contracts.push(c);

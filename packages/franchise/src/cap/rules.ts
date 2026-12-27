@@ -26,6 +26,9 @@ export const POST_JUNE_1_DESIGNATIONS = 2;
 /** From the new league year to the first game, only the 51 biggest cap numbers count. REPORTED. */
 export const TOP_51 = 51;
 
+/** The least men a club may have in uniform for a game; the most is 48. REPORTED (CBA Art. 25). */
+export const LEAST_DRESSED = 44;
+
 /** A credited season needs this many games on full pay status. REPORTED (CBA Art. 8). */
 export const CREDITED_SEASON_GAMES = 3;
 

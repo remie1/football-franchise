@@ -393,7 +393,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const playersCapped = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
   const playersRead = playersCapped && medicalRead && !playersCapped.medicalRead ? { ...playersCapped, medicalRead } : playersCapped;
   const playersPriced = playersRead && lowestPrice && !playersRead.lowestPrice ? { ...playersRead, lowestPrice } : playersRead;
-  const playersBase = playersPriced && { ...playersPriced, ...weeklyPay };
+  const playersBase = playersPriced && { ...playersPriced, ...weeklyPay, ...seasonRoom };
   // ADR-085 step 15 part 2: with injured reserve, the week's moves run in the players' week, judged by
   // the view the cut-down judges by (the draft's own, made here so both read the one view).
   const reserve = draftBase?.injuredReserve === true;

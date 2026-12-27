@@ -5,7 +5,7 @@
  * (`cap/signings.ts`); this file only decides who signs what, when.
  */
 import type { CalendarStamp, DeadMoneyCharge, FranchiseEvent, LeagueRules, PlayerContract, PlayerId, PlayerState, TeamId } from "@ff/contracts";
-import { forTheWeeksLeft, isAfterJune1, releasePlayer, releaseRest, transactionYear, withCapHits, type WeeklyPay } from "../cap/money.js";
+import { forTheWeeksLeft, isAfterJune1, releasePlayer, releaseRest, transactionYear, withCapHits, type ReleaseOptions, type WeeklyPay } from "../cap/money.js";
 import { minimumContract, rookieContract, seasonDealYears, signPracticeSquad } from "../cap/signings.js";
 
 /** The cap in a season. Default: flat at the rules' cap (pass ADR-085's forecast to grow it). */
@@ -120,23 +120,25 @@ export function release(book: PlayerContract[], dead: DeadMoneyCharge[], player:
  * retired man keeps no open deal on the book. Only the money: it sends no `PLAYER_RELEASED`
  * (`releasePlayer` sends none for a retirement), and taking him off the team and sending
  * `PLAYER_RETIRED` are `retirement.ts`'s. A player with no deal on the book costs nothing. Returns the
- * charges booked and the events (none today).
+ * charges booked and the events (none today). `filedAfterJune1`: a man who retires before June 1 has his
+ * bonus split at it all the same (`ReleaseOptions.filedAfterJune1`, ADR-085 step 15 part 3).
  */
 export function retire(
-  book: PlayerContract[], dead: DeadMoneyCharge[], player: PlayerId, team: TeamId, at: CalendarStamp,
+  book: PlayerContract[], dead: DeadMoneyCharge[], player: PlayerId, team: TeamId, at: CalendarStamp, filedAfterJune1 = false,
 ): { charges: DeadMoneyCharge[]; events: FranchiseEvent[] } {
   const charges: DeadMoneyCharge[] = [];
   const events: FranchiseEvent[] = [];
   const i = liveIndex(book, player, at);
   if (i < 0) return { charges, events };
-  const r = releasePlayer(book[i]!, at, { reason: "RETIRED" });
+  const how: ReleaseOptions = { reason: "RETIRED", ...(filedAfterJune1 ? { filedAfterJune1 } : {}) };
+  const r = releasePlayer(book[i]!, at, how);
   book[i] = r.contract;
   charges.push(...r.charges);
   events.push(...r.events);
   for (let j = 0; j < book.length; j++) {
     const c = book[j]!;
     if (j === i || c.ended || String(c.player) !== String(player) || c.team !== team) continue;
-    const later = releasePlayer(c, at, { reason: "RETIRED" });
+    const later = releasePlayer(c, at, how);
     book[j] = later.contract;
     charges.push(...later.charges);
     events.push(...later.events);

@@ -135,6 +135,11 @@ export interface ReleaseOptions {
    * season. Absent = his whole season (weekly pay off). Outside the season it changes nothing.
    */
   weekly?: WeeklyPay;
+  /**
+   * A retirement before June 1 (ADR-085 step 15 part 3): his team files the paperwork after it, as real teams do when
+   * he has bonus still to count, so this year keeps its own share and the rest lands next year. Absent = the date alone.
+   */
+  filedAfterJune1?: boolean;
 }
 
 /** Weekly pay for one man let go in the season. */
@@ -187,7 +192,7 @@ export interface ReleaseResult {
 export function releasePlayer(c: PlayerContract, at: CalendarStamp, opts: ReleaseOptions = {}): ReleaseResult {
   if (c.ended) throw new Error(`contract for ${c.player} already ended`);
   const reason = opts.reason ?? "RELEASED";
-  if (reason === "RETIRED") return retiredFrom(c, at);
+  if (reason === "RETIRED") return retiredFrom(c, at, opts.filedAfterJune1);
   const year = transactionYear(at);
   const postJune1 = isAfterJune1(at) || !!opts.designatedPostJune1;
   const thisYear = c.years.find((y) => y.season === year);
@@ -265,17 +270,19 @@ const WORKOUT_EARNED: ReadonlySet<CalendarPhase> = new Set(["OFF_SUMMER", "TRAIN
  * proration and every later year's (void years' too) become dead money, with this year's bonuses
  * already earned (`earnedBonuses`), all in this league year before June 1, and this year's part now
  * with the rest next year from June 1 on. No salary, no guarantee and no unearned bonus is charged:
- * he forfeits them.
+ * he forfeits them. `filedLater` (`ReleaseOptions.filedAfterJune1`) splits it before June 1 too. Simplification: a
+ * real team also carries his deal, cut to the minimum, until June 2.
  */
-function retiredFrom(c: PlayerContract, at: CalendarStamp): ReleaseResult {
+function retiredFrom(c: PlayerContract, at: CalendarStamp, filedLater = false): ReleaseResult {
   const year = transactionYear(at);
   const postJune1 = isAfterJune1(at);
+  const split = postJune1 || filedLater;
   const thisYear = c.years.find((y) => y.season === year);
   const now = thisYear ? proration(thisYear) + earnedBonuses(thisYear, at) : 0;
   const later = c.years.filter((y) => y.season > year).reduce((s, y) => s + proration(y), 0);
   const charges = [
-    { season: year, amount: postJune1 ? now : now + later },
-    { season: year + 1, amount: postJune1 ? later : 0 },
+    { season: year, amount: split ? now : now + later },
+    { season: year + 1, amount: split ? later : 0 },
   ].filter((x) => x.amount > 0).map((x) => ({ team: c.team, player: c.player, reason: "RETIRED" as const, ...x }));
   const contract: PlayerContract = { ...c, ended: { at, reason: "RETIRED", ...(postJune1 ? { postJune1: true } : {}) } };
   return { contract, charges, events: [] };

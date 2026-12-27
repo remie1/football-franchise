@@ -215,6 +215,11 @@ export interface PlayerStepsConfig extends AgingOptions {
    * season counts the paychecks left, one let go in it the checks he has earned. Absent = whole seasons.
    */
   readonly weeklyPay?: boolean;
+  /**
+   * ADR-085 step 15 part 3 (`LeagueYearConfig.seasonRoom`; `runSeason` hands the league year's on): a man who retires
+   * before June 1 has his paperwork filed after it, his bonus split over two years. Absent = the date alone.
+   */
+  readonly seasonRoom?: boolean;
 }
 
 /** What a resolver hands back beside a result for these steps: the who-played report (P4). */
@@ -799,7 +804,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       const r = ownRetirements({
         people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
         ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}), ...(dealRates ? { dealRates: true } : {}),
-        ...(push ? { push } : {}),
+        ...(push ? { push } : {}), ...(config.seasonRoom === true ? { filedAfterJune1: true } : {}),
       });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },
