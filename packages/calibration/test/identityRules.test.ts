@@ -186,10 +186,10 @@ describe("the batch: the rules reach the engine through the tunables (ADR-089 st
   };
 
   it("refuses a name this build does not have before a game is played", async () => {
-    for (const name of ["pocket-1", "pocket-1.s9", "default", ""]) {
+    for (const name of ["pocket-1", "pocket-1.s10", "default", ""]) {
       await expect(runBatch({ ...config, engineRules: name, executor: neverRuns })).rejects.toThrow(EngineRulesError);
     }
-    await expect(runBatch({ ...config, engineRules: "pocket-1.s9", executor: neverRuns })).rejects.toThrow(/^runBatch: engine rules "pocket-1.s9" are not in this build/);
+    await expect(runBatch({ ...config, engineRules: "pocket-1.s10", executor: neverRuns })).rejects.toThrow(/^runBatch: engine rules "pocket-1.s10" are not in this build/);
     // The stub does run when the name is legacy or pocket-1.s5b, so the refusals above are the rules
     // check, not the stub.
     await expect(runBatch({ ...config, engineRules: "legacy", executor: neverRuns })).rejects.toThrow("a game was played");
@@ -281,8 +281,8 @@ describe("every calibration game checks its stamp (review NPC-1)", () => {
     expect(() => game(stale)).toThrow(/^runOneGame: the tunables are stamped pocket-1\.s5b at overlay fnv1a:3ccab513, but they digest to fnv1a:[0-9a-f]{8}: a dial changed after stamping$/);
     const blockOnly: Tunables = { ...DEFAULT_TUNABLES, passRush: { ...DEFAULT_TUNABLES.passRush, ...S1_L_OVERLAY } };
     expect(() => game(blockOnly)).toThrow("runOneGame: the run names engine rules legacy, but the tunables carry passRush.repClock, passRush.approach with no rules stamp");
-    const unknown: Tunables = { ...bundle, engineRules: { name: "pocket-1.s9", overlayDigest: POCKET_1_S5B_DIGEST! } };
-    expect(() => game(unknown)).toThrow(/^runOneGame: engine rules "pocket-1\.s9" are not in this build/);
+    const unknown: Tunables = { ...bundle, engineRules: { name: "pocket-1.s10", overlayDigest: POCKET_1_S5B_DIGEST! } };
+    expect(() => game(unknown)).toThrow(/^runOneGame: engine rules "pocket-1\.s10" are not in this build/);
   });
 
   it("runOneGame plays the bundle as stamped, an arm bundle, legacy and legacy plus patches", () => {

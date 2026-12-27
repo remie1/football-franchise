@@ -140,6 +140,11 @@ export interface PassRushTickArgs {
    * (`passRush.repClock`, `pocket-1` only) reads it; under `legacy` nothing reads it.
    */
   readonly tick: number;
+  /**
+   * ADR-089 step 9 (`pocket.protection.help`; `sim/help.ts`): present for a rusher a spare blocker
+   * helps. It divides a positive margin on the gradual clock; the dice do not change.
+   */
+  readonly helpDivisor?: number;
 }
 
 export interface PassRushTickOutcome {
@@ -177,7 +182,10 @@ export function resolvePassRushTick(args: PassRushTickArgs): PassRushTickOutcome
   // at R. The same dice and labels as legacy; only the margin read from them changes. This exact
   // form (not `min(1, t/R) * x`) keeps R 5, t 3.5, x 45 at 32 (N3). Legacy reads nothing new.
   const R = t.repClock?.fullExpressionSeconds;
-  const margin = R === undefined ? repMargin + jitter : Math.round((Math.min(args.tick, R) * (repMargin + jitter)) / R) + 0;
+  // ADR-089 step 9: help divides only what the rusher has gained (x above 0); a blocker's win is left as it is.
+  const x = repMargin + jitter;
+  const divisor = x > 0 ? (args.helpDivisor ?? 1) : 1;
+  const margin = R === undefined ? x : Math.round((Math.min(args.tick, R) * x) / (divisor * R)) + 0;
   const band = bandFor(t.bands, margin);
   const progress = t.pressureProgressByBand[band.label];
 

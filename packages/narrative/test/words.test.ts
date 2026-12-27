@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@ff/contracts";
 import { STORY_FACTS } from "../src/news/stories.js";
-import { WORDING, fill, linesFor, numberWord, ordinalWord, placeholders, writeHeadline, type Wording } from "../src/news/words.js";
+import { SAID_LATELY, WORDING, fill, linesFor, numberWord, ordinalWord, placeholders, writeHeadline, type Wording } from "../src/news/words.js";
 
 describe("the wording file", () => {
   it("writes straight and punchy lines for every story kind", () => {
@@ -41,6 +41,15 @@ describe("the wording file", () => {
     }
   });
 
+  it("gives every story that names two teams by city a line that doesn't, for two teams of one city", () => {
+    const CITIES = ["teamCity", "newCity", "formerCity", "opponentCity", "winnerCity", "loserCity", "homeCity", "awayCity"];
+    const two = (line: string) => new Set(placeholders(line).filter((p) => CITIES.includes(p))).size > 1;
+    for (const [key, { straight, punchy }] of Object.entries(WORDING.stories)) {
+      const lines = [...straight, ...punchy];
+      if (lines.some(two)) expect(lines.some((l) => !two(l)), key).toBe(true);
+    }
+  });
+
   it("mixes the tones (owner's Q6)", () => {
     expect(WORDING.punchyShare).toBeGreaterThan(0);
     expect(WORDING.punchyShare).toBeLessThan(1);
@@ -72,8 +81,44 @@ describe("filling a line", () => {
     const rng = createRng("s", "words");
     const two = [writeHeadline("X", { t: 1 }, rng, used, undefined, wording), writeHeadline("X", { t: 2 }, rng, used, undefined, wording)];
     expect(two.map((h) => h[0]).sort()).toEqual(["a", "b"]);
-    // Both straight lines used: a third may repeat one rather than fail.
-    expect(["a 3", "b 3"]).toContain(writeHeadline("X", { t: 3 }, rng, used, undefined, wording));
+    // Both straight lines used: a third takes the other tone's, and only a fourth repeats one rather than fail.
+    expect(writeHeadline("X", { t: 3 }, rng, used, undefined, wording)).toBe("c 3");
+    expect(["a 4", "b 4"]).toContain(writeHeadline("X", { t: 4 }, rng, used, undefined, wording));
+  });
+
+  it("lets a line printed lately wait for the kind's others, the other tone's too, and runs the oldest when all were", () => {
+    const wording: Wording = { punchyShare: 0, stories: { X: { straight: ["a {t}", "b {t}"], punchy: ["c {t}"] } } };
+    const rng = createRng("s", "lately");
+    /** How many editions ago each line was printed, by its first letter. */
+    const write = (ago: Record<string, number> = {}) => writeHeadline("X", { t: 1 }, rng, new Set(), undefined, wording, (line) => ago[line[0]!] ?? Number.POSITIVE_INFINITY)[0]!;
+    for (let i = 0; i < 20; i++) {
+      expect(["a", "b"]).toContain(write());
+      expect(write({ a: 1 })).toBe("b");
+      expect(write({ a: SAID_LATELY, b: 1 })).toBe("c");
+      expect(write({ a: SAID_LATELY + 1, b: 1 })).toBe("a"); // printed long enough ago
+      expect(write({ a: 2, b: 1, c: 5 })).toBe("c");
+      expect(write({ a: 4, b: 2, c: 3 })).toBe("a");
+    }
+  });
+
+  it("says nothing of a team's record before its first game while the kind has another line", () => {
+    const wording: Wording = { punchyShare: 0.5, stories: { X: { straight: ["at {record}"], punchy: ["no record", "still at {record}"] }, Y: { straight: ["at {record}"], punchy: [] } } };
+    const rng = createRng("s", "record");
+    const write = (kind: string, record: string) => writeHeadline(kind, { record }, rng, new Set(), undefined, wording);
+    for (let i = 0; i < 20; i++) expect(write("X", "0-0")).toBe("no record");
+    expect(new Set(Array.from({ length: 40 }, () => write("X", "0-1")))).toEqual(new Set(["at 0-1", "no record", "still at 0-1"]));
+    expect(write("Y", "0-0")).toBe("at 0-0"); // nothing else to say
+  });
+
+  it("never tells two teams apart by a city they share (New York, Los Angeles) while the kind has another line", () => {
+    const wording: Wording = { punchyShare: 0.5, stories: {
+      X: { straight: ["{winnerCity} upsets {loserCity}"], punchy: ["{winner} beat {loser}", "{winnerCity}, {winnerCity}!"] }, Y: { straight: ["{teamCity} loses him to {newCity}"], punchy: [] },
+    } };
+    const rng = createRng("s", "city");
+    const game = (winnerCity: string) => writeHeadline("X", { winnerCity, loserCity: "New York", winner: "Empire", loser: "Corsairs" }, rng, new Set(), undefined, wording);
+    expect(new Set(Array.from({ length: 40 }, () => game("New York")))).toEqual(new Set(["Empire beat Corsairs", "New York, New York!"]));
+    expect(new Set(Array.from({ length: 60 }, () => game("Miami")))).toEqual(new Set(["Miami upsets New York", "Empire beat Corsairs", "Miami, Miami!"]));
+    expect(writeHeadline("Y", { teamCity: "New York", newCity: "New York" }, rng, new Set(), undefined, wording)).toBe("New York loses him to New York"); // nothing else to say
   });
 
   it("writes punchy at punchyShare 1 and straight at 0", () => {

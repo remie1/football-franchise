@@ -1597,6 +1597,40 @@ function assertSituationTerm(tunables: Tunables): void {
   }
 }
 
+const PROTECTION_BLOCK = "the protection block (pocket.protection)";
+const HELP_SCOPES = ["MAX_PROTECT", "EVERY_SPARE"] as const;
+
+/**
+ * ADR-089 step 9: the protection block is a `pocket-1` rule read on the gradual clock, so the block is
+ * refused without the block clock (`legacy`, and kind T) or without the rules stamp, and so is a block with
+ * any leaf missing, unknown or of the wrong value.
+ */
+function assertProtection(tunables: Tunables): void {
+  const block: unknown = tunables.pocket.protection;
+  if (block === undefined) return;
+  const label = "pocket.protection";
+  if (!isObject(block)) throw new PocketRulesError(`${PROTECTION_BLOCK} must be an object { help }, got ${String(block)}`);
+  closedKeys(block, ["help"], label, "the protection block");
+  const help: unknown = block.help;
+  if (!isObject(help)) throw new PocketRulesError(`${label}.help must be an object { scope, maxProtectMinBlockers, divisor }, got ${String(help)}`);
+  closedKeys(help, ["scope", "maxProtectMinBlockers", "divisor"], `${label}.help`, "the protection block's help");
+  oneOf(help.scope, HELP_SCOPES, `the help's scope (${label}.help.scope)`);
+  positive(help.maxProtectMinBlockers, `${label}.help.maxProtectMinBlockers`);
+  if (!Number.isInteger(help.maxProtectMinBlockers)) {
+    throw new PocketRulesError(`${label}.help.maxProtectMinBlockers must be a whole number above 0, got ${String(help.maxProtectMinBlockers)}`);
+  }
+  finite(help.divisor, `${label}.help.divisor`);
+  if ((help.divisor as number) < 1) {
+    throw new PocketRulesError(`${label}.help.divisor must be 1 or more (help never adds to a rusher), got ${String(help.divisor)}`);
+  }
+  if (tunables.passRush.repClock === undefined) {
+    throw new PocketRulesError(`${PROTECTION_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
+  }
+  if (tunables.engineRules === undefined) {
+    throw new PocketRulesError(`${PROTECTION_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  }
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1746,6 +1780,7 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.feel === undefined &&
     tunables.pocket.judgment === undefined &&
     tunables.pocket.situation === undefined &&
+    tunables.pocket.protection === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1785,6 +1820,7 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.feel === undefined &&
     tunables.pocket.judgment === undefined &&
     tunables.pocket.situation === undefined &&
+    tunables.pocket.protection === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1808,6 +1844,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   assertJudgmentBase(tunables);
   assertSituationFixes(tunables);
   assertSituationTerm(tunables);
+  assertProtection(tunables);
   const stamp = tunables.engineRules;
   const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;

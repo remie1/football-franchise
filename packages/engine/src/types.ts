@@ -468,6 +468,13 @@ export interface PassPlayStartPayload extends PlayStartSnap {
      * nothing to decide.
      */
     readonly protectionAdjustment?: ProtectionAdjustment;
+    /**
+     * ADR-089 step 9: the spare blockers' help, one entry a helped rusher, in the card's rush order.
+     * PRESENT IFF THE RULES CARRY THE PROTECTION BLOCK (`pocket.protection`); empty when the block is
+     * there and nobody helps. A helped rusher's positive `pass_rush_tick` margins are divided (the
+     * rules `PLAY_START` names state by how much); a margin of 0 or less is not.
+     */
+    readonly help?: readonly { readonly helper: PlayerId; readonly rusher: PlayerId }[];
   };
   readonly defense: {
     readonly team: TeamId;

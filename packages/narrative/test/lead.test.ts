@@ -507,9 +507,10 @@ describe("the desk with a hometown", () => {
 describe("a whole season", () => {
   const seeds = ["lead-a", "lead-b", "lead-c"];
   const payloads = (e: Edition | undefined) => (e?.stories ?? []).map((s) => s.event.payload);
+  const untitled = (e: Edition | undefined) => payloads(e).map(({ headline: _, ...story }) => story);
 
   it("is the same without a hometown, and elsewhere in the weeks its game had no story of its own", () => {
-    let compared = 0;
+    let compared = 0, stories = 0;
     for (const seed of seeds) {
       const events = seasonEvents(sched, seed);
       const plain = writeNews(input(sched), events);
@@ -517,6 +518,9 @@ describe("a whole season", () => {
       expect(plain.every((e) => e.lead === undefined)).toBe(true);
 
       let before = EMPTY;
+      // Word for word until the lead first tells a game the league's paper has a story on. From then on the two have
+      // printed other lines, and a paper does not print a line again so soon (ADR-100 step 3): the stories stay the same.
+      let parted = false;
       for (let week = 1; week <= 18; week++) {
         const results = events.flatMap((e) => (e.at.week === week && e.event.type === "GAME_COMPLETED" ? [e.event.payload.result] : []));
         const after = applyResults(before, results);
@@ -526,12 +530,18 @@ describe("a whole season", () => {
         before = after;
         const printed = local.find((e) => e.label === `Week ${week}`);
         expect(printed?.lead?.story.event.payload.games).toEqual([mine.gameId]);
+        parted ||= told;
         if (told) continue;
-        expect(payloads(printed), `${seed} week ${week}`).toEqual(payloads(plain.find((e) => e.label === `Week ${week}`)));
+        const theirs = plain.find((e) => e.label === `Week ${week}`);
+        expect(untitled(printed), `${seed} week ${week}`).toEqual(untitled(theirs));
+        stories++;
+        if (parted) continue;
+        expect(payloads(printed), `${seed} week ${week}`).toEqual(payloads(theirs));
         compared++;
       }
     }
     expect(compared).toBeGreaterThan(0);
+    expect(stories).toBeGreaterThan(compared);
   });
 
   it("is the same twice, word for word", () => {

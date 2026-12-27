@@ -28,10 +28,10 @@ import { seasonRules } from "../src/season/stamp.js";
 const WORDS = new RegExp(`runs shape S \\(the sudden block clock\\), which was deleted under ADR-089 M\\.12 and replays at commit ${LAST_COMMIT_WITH_SHAPE_S}\\. Nothing has played`);
 
 describe("the builds on the sudden clock, by name", () => {
-  it("are pocket-1.s1 to s4, s5a, s6 and s7; this build has legacy, pocket-1.s5b, s6l, s7l, s7j, s8a and s8b", () => {
+  it("are pocket-1.s1 to s4, s5a, s6 and s7; this build has legacy, pocket-1.s5b, s6l, s7l, s7j, s8a, s8b and s9", () => {
     expect(LAST_COMMIT_WITH_SHAPE_S).toBe("29f847ef");
     expect([...SHAPE_S_RULES]).toEqual(["pocket-1.s1", "pocket-1.s2", "pocket-1.s3", "pocket-1.s4", "pocket-1.s5a", "pocket-1.s6", "pocket-1.s7"]);
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a", "pocket-1.s8b"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a", "pocket-1.s8b", "pocket-1.s9"]);
   });
 
   it("keep their recorded overlay digests", () => {

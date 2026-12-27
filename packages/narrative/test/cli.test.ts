@@ -6,10 +6,11 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { FranchiseEventEnvelope, PlayerId } from "@ff/contracts";
 import { parseNewsArgs, runNews, type SavedSeason } from "../src/cli/newsCli.js";
 import { writeNews } from "../src/news/desk.js";
 import { NEWS_FILE_FORMAT, newsFile, type NewsFile } from "../src/news/file.js";
-import { input, LEAGUE, NAMES, schedule, seasonEvents, STRUCTURE } from "./fixtures.js";
+import { day, input, LEAGUE, NAMES, schedule, seasonEvents, STRUCTURE } from "./fixtures.js";
 
 const sched = schedule(18);
 const events = seasonEvents(sched, "cli-test");
@@ -84,6 +85,16 @@ describe("runNews", () => {
     expect(runNews({ season: seasonFile(dir), out }, viewer, () => {})).toBe(out);
     expect(existsSync(out)).toBe(true);
     expect(existsSync(viewer)).toBe(false);
+  });
+
+  it("tells the players' stories when the season was saved with their cards (ADR-100 step 3)", () => {
+    const dir = fresh();
+    const hall = { id: "p1" as PlayerId, name: "Dale Hall", position: "QB" as const, age: 36, seasons: 13, draft: "UDFA" as const, team: NAMES[0]!.id, starter: true, pay: 0.12 };
+    const camp: FranchiseEventEnvelope = { seq: -1, at: day(1, 1, "TRAINING_CAMP"), event: { type: "CALENDAR_PHASE_ENTERED", payload: { phase: "TRAINING_CAMP" } } };
+    const news = (body: SavedSeason) => (JSON.parse(readFileSync(runNews({ season: seasonFile(dir, body) }, join(dir, "viewer"), () => {}), "utf8")) as NewsFile).editions
+      .flatMap((e) => e.stories).filter((x) => x.event.payload.subjects.length > 0).map((x) => [x.event.payload.kind, x.event.payload.subjects]);
+    expect(news({ ...saved, events: [camp, ...events], cards: [hall] })).toEqual([["LAST_RIDE", ["p1"]]]);
+    expect(news({ ...saved, events: [camp, ...events] })).toEqual([]);
   });
 
   it("says in plain words when the season was saved without its events", () => {

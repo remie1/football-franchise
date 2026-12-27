@@ -91,12 +91,12 @@ const RECORDED_POCKET_1_S2_DIGEST = "fnv1a:03754f60";
 const RECORDED_POCKET_1_S3_DIGEST = "fnv1a:c4462712";
 
 describe("the rules this build has (ADR-089 §9)", () => {
-  it("is legacy, pocket-1.s5b, s6l, s7l, s7j, s8a and s8b, and legacy is the default", () => {
+  it("is legacy, pocket-1.s5b, s6l, s7l, s7j, s8a, s8b and s9, and legacy is the default", () => {
     expect(LEGACY_RULES).toBe("legacy");
     expect(POCKET_1_S1_RULES).toBe("pocket-1.s1");
     expect(POCKET_1_S2_RULES).toBe("pocket-1.s2");
     expect(POCKET_1_S3_RULES).toBe("pocket-1.s3");
-    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a", "pocket-1.s8b"]);
+    expect([...ENGINE_RULES]).toEqual(["legacy", "pocket-1.s5b", "pocket-1.s6l", "pocket-1.s7l", "pocket-1.s7j", "pocket-1.s8a", "pocket-1.s8b", "pocket-1.s9"]);
     expect(DEFAULT_ENGINE_RULES).toBe("legacy");
     expect(isEngineRules("legacy")).toBe(true);
     expect(isEngineRules("pocket-1")).toBe(false);
@@ -116,11 +116,11 @@ describe("the rules this build has (ADR-089 §9)", () => {
     expect(engineRulesNamed(undefined, "here")).toBe("legacy");
     expect(engineRulesNamed("legacy", "here")).toBe("legacy");
     expect(engineRulesNamed("pocket-1.s5b", "here")).toBe("pocket-1.s5b");
-    for (const bad of ["pocket-1", "pocket-1.s9", "pocket-1.s5", "default", "", "Legacy", `pocket-1.s1@${POCKET_1_S1_DIGEST}`, `pocket-1.s2@${POCKET_1_S2_DIGEST}`, `pocket-1.s3@${POCKET_1_S3_DIGEST}`]) {
+    for (const bad of ["pocket-1", "pocket-1.s10", "pocket-1.s5", "default", "", "Legacy", `pocket-1.s1@${POCKET_1_S1_DIGEST}`, `pocket-1.s2@${POCKET_1_S2_DIGEST}`, `pocket-1.s3@${POCKET_1_S3_DIGEST}`]) {
       expect(() => engineRulesNamed(bad, "here")).toThrow(EngineRulesError);
     }
-    expect(() => engineRulesNamed("pocket-1.s9", "runBatch")).toThrow(
-      'runBatch: engine rules "pocket-1.s9" are not in this build, which has legacy, pocket-1.s5b, pocket-1.s6l, pocket-1.s7l, pocket-1.s7j, pocket-1.s8a, pocket-1.s8b (ADR-089 §9)',
+    expect(() => engineRulesNamed("pocket-1.s10", "runBatch")).toThrow(
+      'runBatch: engine rules "pocket-1.s10" are not in this build, which has legacy, pocket-1.s5b, pocket-1.s6l, pocket-1.s7l, pocket-1.s7j, pocket-1.s8a, pocket-1.s8b, pocket-1.s9 (ADR-089 §9)',
     );
   });
 
@@ -204,7 +204,7 @@ describe("the rules a save was played with (P1; K18 (a), plan §16.4)", () => {
   });
 
   it("refuses a malformed value", () => {
-    for (const bad of ["pocket-1.s5b@xyz", "@fnv1a:1a2b3c4d", "", "pocket-1.s5b@fnv1a:1A2B3C4D", "pocket-1.s5b@fnv1a:1a2b3c4", "Pocket-1.s5b@fnv1a:1a2b3c4d", "pocket-1.s5b@@fnv1a:1a2b3c4d", "pocket-1.s9", "legacy@xyz"]) {
+    for (const bad of ["pocket-1.s5b@xyz", "@fnv1a:1a2b3c4d", "", "pocket-1.s5b@fnv1a:1A2B3C4D", "pocket-1.s5b@fnv1a:1a2b3c4", "Pocket-1.s5b@fnv1a:1a2b3c4d", "pocket-1.s5b@@fnv1a:1a2b3c4d", "pocket-1.s10", "legacy@xyz"]) {
       expect(() => rulesOfSave({ engineRules: bad }), bad).toThrow(EngineRulesError);
       expect(() => rulesOfSave({ engineRules: bad }), bad).toThrow(/^This save's engine rules ".*" are malformed; a legacy save carries none, and any other is stamped <name>@fnv1a:<8 hex digits>$/);
     }
@@ -216,8 +216,8 @@ describe("the rules a save was played with (P1; K18 (a), plan §16.4)", () => {
   });
 
   it("refuses rules this version does not have, as the season command refuses a caller", () => {
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s9@fnv1a:1a2b3c4d" })).toThrow(EngineRulesError);
-    expect(() => rulesOfSave({ engineRules: "pocket-1.s9@fnv1a:1a2b3c4d" })).toThrow("This save was played with engine rules pocket-1.s9, which this version does not have");
+    expect(() => rulesOfSave({ engineRules: "pocket-1.s10@fnv1a:1a2b3c4d" })).toThrow(EngineRulesError);
+    expect(() => rulesOfSave({ engineRules: "pocket-1.s10@fnv1a:1a2b3c4d" })).toThrow("This save was played with engine rules pocket-1.s10, which this version does not have");
   });
 
   it("refuses a known name at an overlay digest that is not this build's", () => {

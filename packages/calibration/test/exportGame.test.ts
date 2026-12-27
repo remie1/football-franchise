@@ -109,7 +109,7 @@ describe("exportGame", () => {
     // this list at step 1, into the case below.)
     // A build on the sudden clock is refused with the commit that replays it (ADR-089 M.12).
     expect(() => parseExportArgs(["--seed", "a", "--engine-rules", "pocket-1.s7"])).toThrow(/runs shape S .* replays at commit 29f847ef/);
-    for (const bad of ["pocket-1", "default", "pocket-1.s9", ""]) {
+    for (const bad of ["pocket-1", "default", "pocket-1.s10", ""]) {
       expect(() => exportGame({ seed: SEED, engineRules: bad }), bad).toThrow(/^exportGame: engine rules ".*" are not in this build/);
     }
   });
@@ -183,9 +183,9 @@ describe("export-game command", () => {
       expect(() => parseExportArgs(["--seed", "a", "--engine-rules", gone]), gone).toThrow(/runs shape S .* replays at commit 29f847ef/);
       expect(() => runExport({ seed: "a", engineRules: gone as never, outDir: dir }), gone).toThrow(/runs shape S .* replays at commit 29f847ef/);
     }
-    for (const bad of ["pocket-1", "default", "pocket-1.s5b@fnv1a:69a7cc48", "pocket-1.s2@fnv1a:03754f60", `pocket-1.s3@${POCKET_1_S3_DIGEST}`, "pocket-1.s5", "pocket-1.s5c", "pocket-1.s9", "B3", "C1", "D3", "H0", "heels"]) {
+    for (const bad of ["pocket-1", "default", "pocket-1.s5b@fnv1a:69a7cc48", "pocket-1.s2@fnv1a:03754f60", `pocket-1.s3@${POCKET_1_S3_DIGEST}`, "pocket-1.s5", "pocket-1.s5c", "pocket-1.s10", "B3", "C1", "D3", "H0", "heels"]) {
       expect(() => parseExportArgs(["--seed", "a", "--engine-rules", bad]), bad).toThrow(
-        /^--engine-rules must be one of legacy, pocket-1\.s5b, pocket-1\.s6l, pocket-1\.s7l, pocket-1\.s7j, pocket-1\.s8a, pocket-1\.s8b$/,
+        /^--engine-rules must be one of legacy, pocket-1\.s5b, pocket-1\.s6l, pocket-1\.s7l, pocket-1\.s7j, pocket-1\.s8a, pocket-1\.s8b, pocket-1\.s9$/,
       );
     }
     expect(() => parseExportArgs(["--seed", "a", "--engine-rules"])).toThrow(/requires a value/);

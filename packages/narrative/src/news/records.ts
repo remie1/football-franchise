@@ -25,6 +25,8 @@ export interface TeamRecord {
 }
 
 export type Records = ReadonlyMap<string, TeamRecord>;
+/** Wins, losses and ties alone, whatever run of games they are of. */
+export type Results = Pick<TeamRecord, "wins" | "losses" | "ties">;
 
 const EMPTY: TeamRecord = {
   wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0,
@@ -39,13 +41,13 @@ export function recordOf(records: Records, team: TeamId): TeamRecord {
   return records.get(String(team)) ?? EMPTY;
 }
 
-export const played = (r: TeamRecord): number => r.wins + r.losses + r.ties;
+export const played = (r: Results): number => r.wins + r.losses + r.ties;
 
 /** Win share, a tie counting half a win; 0 before the first game. */
-export const winShare = (r: TeamRecord): number => (played(r) === 0 ? 0 : (r.wins + r.ties / 2) / played(r));
+export const winShare = (r: Results): number => (played(r) === 0 ? 0 : (r.wins + r.ties / 2) / played(r));
 
 /** "9-3", or "9-3-1" with a tie. */
-export const recordText = (r: TeamRecord): string => `${r.wins}-${r.losses}${r.ties > 0 ? `-${r.ties}` : ""}`;
+export const recordText = (r: Results): string => `${r.wins}-${r.losses}${r.ties > 0 ? `-${r.ties}` : ""}`;
 
 function after(r: TeamRecord, scored: number, allowed: number): TeamRecord {
   const result = scored > allowed ? "W" : scored < allowed ? "L" : "T";

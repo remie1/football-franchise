@@ -58,6 +58,8 @@ export function wordOfScore(score: number): RelationshipWord {
 
 /** Q4 (b): leaks a calendar week, by the holder's word. About once in two years strained, once a year broken. */
 export const LEAK_CHANCE: Readonly<Partial<Record<RelationshipWord, number>>> = { strained: 0.5 / 52, broken: 1 / 52 };
+/** The same view leaking again within this many weeks is no news (ADR-100 step 3, CHOSEN). */
+export const LEAK_AGAIN = 8;
 
 /**
  * ADR-094 step 5: the chance an argument over the course gets out the week the split starts (a new
@@ -104,10 +106,11 @@ function splitStarts(now: Course, before: Course | undefined): boolean {
   return Math.sign(gap(now)) !== Math.sign(gap(before)) || Math.abs(gap(now)) > Math.abs(gap(before));
 }
 const sour = (w: RelationshipWord) => w === "strained" || w === "broken";
+const IN_SEASON = (at: CalendarStamp) => at.phase === "REGULAR_SEASON" || at.phase === "PLAYOFFS";
 const partyKey = (p: RelationshipParty) => ("user" in p ? `user:${String(p.user)}` : String(p.staff));
 
 export interface StaffBeat {
-  /** `at` is the event's day; only the trade deadline reads it. */
+  /** `at` is the event's day: the trade deadline reads it, and what a coach's change is called in season. */
   take(event: FranchiseEvent, at: CalendarStamp): void;
   /** Close the week: the stories that always run, the ones ranked with the week's news, and the ones that fill what room is left. */
   close(rng: Rng, records: Records): { always: Candidate[]; ranked: Candidate[]; fill: Candidate[] };
@@ -142,8 +145,10 @@ export function createStaffBeat(
   const feel = new Map<string, { from: StaffId; of: RelationshipParty; word: RelationshipWord }>();
   for (const v of views) feel.set(`${String(v.from)}>${partyKey(v.of)}`, { from: v.from, of: v.of, word: "word" in v ? v.word : wordOfScore(v.score) });
 
-  let departed: { team: TeamId; reason: StaffDepartureReason; seasons: number }[] = [];
-  let hired: { team: TeamId; from?: { team: TeamId; role: StaffRole } }[] = [];
+  let departed: { team: TeamId; reason: StaffDepartureReason; seasons: number; inSeason: boolean; interim: boolean }[] = [];
+  let hired: { team: TeamId; inSeason: boolean; from?: { team: TeamId; role: StaffRole } }[] = [];
+  /** The head coaches named during a season: each finishes it as the interim (ADR-094 Q13), and leaves as one if he is not kept. */
+  const interims = new Set<string>();
   let coordinatorChanges = new Set<string>();
   let rifts: { team: TeamId; from: StaffId; of: RelationshipParty }[] = [];
   /** Each team's last argument over the course, and the ones this week that start a split. */
@@ -155,6 +160,9 @@ export function createStaffBeat(
   /** Each team's last course (ADR-081 G3), to tell a turn from a course kept. */
   const direction = new Map<string, TeamDirection>();
   let deadline: { season: number; week: number } | null = null;
+  /** The weeks closed so far, and the one each view last leaked in. */
+  let weeks = 0;
+  const leakedIn = new Map<string, number>();
 
   const teamOfParty = (p: RelationshipParty) => ("user" in p ? p.user : seat.get(String(p.staff))?.team);
   const roleOfParty = (p: RelationshipParty) => ("user" in p ? "HEAD_COACH" : seat.get(String(p.staff))?.role);
@@ -185,7 +193,12 @@ export function createStaffBeat(
         if (s === undefined) return;
         seat.delete(String(e.payload.staff));
         for (const [k, v] of feel) if (k.startsWith(`${String(e.payload.staff)}>`) || ("staff" in v.of && v.of.staff === e.payload.staff)) feel.delete(k);
-        if (s.role === "HEAD_COACH") departed.push({ team: s.team, reason: e.payload.reason, seasons: tenure(e.payload.staff, s.team, at) });
+        if (s.role === "HEAD_COACH") {
+          departed.push({
+            team: s.team, reason: e.payload.reason, seasons: tenure(e.payload.staff, s.team, at),
+            inSeason: IN_SEASON(at), interim: interims.delete(String(e.payload.staff)),
+          });
+        }
         else if (COORDINATORS.has(s.role)) coordinatorChanges.add(`${String(s.team)}/${s.role}`);
       } else if (e.type === "STAFF_HIRED") {
         if (!SEATS.has(e.payload.role)) return;
@@ -193,7 +206,8 @@ export function createStaffBeat(
         seat.set(String(e.payload.staff), { team: e.payload.team, role: e.payload.role });
         last.set(String(e.payload.staff), { team: e.payload.team, role: e.payload.role });
         if (e.payload.role === "HEAD_COACH") {
-          hired.push({ team: e.payload.team, ...(before ? { from: before } : {}) });
+          if (IN_SEASON(at)) interims.add(String(e.payload.staff));
+          hired.push({ team: e.payload.team, inSeason: IN_SEASON(at), ...(before ? { from: before } : {}) });
           since.set(String(e.payload.staff), firstSeasonOf(at));
         }
         else if (COORDINATORS.has(e.payload.role)) coordinatorChanges.add(`${String(e.payload.team)}/${e.payload.role}`);
@@ -229,20 +243,24 @@ export function createStaffBeat(
     },
 
     close(rng, records) {
+      weeks++;
       const always: Candidate[] = [];
       for (const d of departed) {
         // ADR-100 step 2: a long tenure's end is the end of an era, in place of the plain departure.
         const era = d.seasons >= ERA_SEASONS;
+        const goes = d.inSeason && !era ? "firedInSeason" : d.interim ? "interimOut" : d.reason === "CONTRACT_EXPIRED" ? "expired" : "fired";
         always.push({
           kind: era ? "END_OF_AN_ERA" : "COACH_DEPARTS", importance: 4, teams: [d.team], games: [], always: true,
-          flavor: d.reason === "RETIRED" ? "retired" : d.reason === "HIRED_AWAY" ? "hiredAway" : d.reason === "CONTRACT_EXPIRED" ? "expired" : "fired",
+          flavor: d.reason === "RETIRED" ? "retired" : d.reason === "HIRED_AWAY" ? "hiredAway" : goes,
           facts: { ...teamFacts(d.team, records), ...(era ? { count: d.seasons } : {}) },
         });
       }
       for (const h of hired) {
         const from = h.from;
         // Promoted from his own staff, hired from another team's staff, a former head coach, or from outside the league.
-        const flavor = from === undefined ? "outside" : from.role === "HEAD_COACH" ? "retread" : from.team === h.team ? "promoted" : "poached";
+        // During the season it is always one of the team's own assistants, for the rest of it; the paper knows only the coordinators by job.
+        const flavor = h.inSeason ? (from === undefined ? "interimStaff" : "interim")
+          : from === undefined ? "outside" : from.role === "HEAD_COACH" ? "retread" : from.team === h.team ? "promoted" : "poached";
         const facts: Record<string, string> = { ...teamFacts(h.team, records), formerJob: from ? JOB[from.role]! : "", formerTeam: "", formerCity: "" };
         if (from && from.team !== h.team) {
           const t = league.team(from.team);
@@ -319,9 +337,10 @@ export function createStaffBeat(
         const roll = rng.fork(key).next();
         const team = seat.get(String(v.from))?.team;
         if (team === undefined || teamOfParty(v.of) !== team || leaked.has(String(team))) continue;
-        if (roll >= (LEAK_CHANCE[v.word] ?? 0)) continue;
+        if (roll >= (LEAK_CHANCE[v.word] ?? 0) || weeks - (leakedIn.get(key) ?? -LEAK_AGAIN) < LEAK_AGAIN) continue;
         const c = between("LEAK", team, v.from, v.of, records);
         if (c) {
+          leakedIn.set(key, weeks);
           fill.push(c);
           leaked.add(String(team));
         }

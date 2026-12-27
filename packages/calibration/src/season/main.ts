@@ -146,7 +146,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compareStamps, DEFAULT_LEAGUE_RULES, isTruthLayerEvent, stampToString, type CalendarStamp, type StaffState } from "@ff/contracts";
-import { buildLeague, buildStaff, makeSave, readSave } from "@ff/franchise";
+import { buildLeague, buildStaff, capForecast, makeSave, readSave } from "@ff/franchise";
 import { createNewsDesk, formatEdition } from "@ff/narrative";
 import { CALLER_VERSIONS, DEFAULT_CALLER_VERSION, type CallerVersion } from "../caller/anticipate.js";
 import { agingOf, officiatingFor, runRealSeason, seasonToPlay, standInOfficialsLine, type SeasonRosters } from "./realSeason.js";
@@ -156,6 +156,7 @@ import { checkStamp, engineRulesDigestOf, LEGACY_RULES, rulesTunables } from "..
 import { savePlayedWith, seasonOutStamp, seasonRules } from "./stamp.js";
 import { seasonHistory } from "./history.js";
 import { readPastSeasons } from "./pastSeasons.js";
+import { newsCards, type NewsCard } from "./newsCards.js";
 
 function parse(argv: readonly string[]) {
   let seed: string | undefined;
@@ -389,6 +390,8 @@ if (past?.path !== undefined && past.seasons.length > 0) {
   console.log(`Past seasons: ${past.seasons.length}, ${past.seasons[0]!.season}-${past.seasons.at(-1)!.season}, the real league's (ADR-100 §12)`);
 }
 const kept = loaded?.save.history?.seasons ?? past?.seasons ?? [];
+// ADR-100 step 3: a card for each man, for the players' storylines: who he is, whether he starts and, in the stand-in league, what his deal pays.
+let cards: NewsCard[] | undefined;
 let desk: Desk | undefined;
 const printNews = (editions: ReturnType<Desk["take"]>) => {
   for (const e of editions) {
@@ -422,14 +425,18 @@ const { league, rated, run } = runRealSeason({
   ...(engineRules === LEGACY_RULES ? {} : { game: { tunables: gameTunables } }),
   // ADR-100 S2: a save made after this season's champion was decided sends its kept record again.
   ...(kept.length > 0 ? { recorded: kept } : {}),
+  onStart: (squads) => {
+    cards = newsCards(squads, standIn?.contracts === undefined ? undefined : { contracts: standIn.contracts, cap: capForecast(seed)(season) });
+  },
   onEvent: (envelope, schedule) => {
     if (isTruthLayerEvent(envelope.event)) return; // true ratings never reach the news (ADR-087 §7)
-    // ADR-100 S1: the storylines a loaded save kept carry on.
-    const storylines = loaded?.save.world.narrativeState?.storylines;
+    // ADR-100 S1: the storylines a loaded save kept carry on. This season's own open again as its events come from day one.
+    const storylines = loaded?.save.world.narrativeState?.storylines.filter((s) => s.opened.season < season);
     desk ??= createNewsDesk({
       seed, structure: base.structure, teams: base.teams, schedule, ...(coaching ? { staff: coaching.seats, views: coaching.views } : {}), ...(storylines ? { storylines } : {}),
       // ADR-100 S2: the league's past seasons, for droughts, dynasties and what each team was expected to win.
       ...(kept.length > 0 ? { seasons: kept } : {}),
+      ...(cards === undefined ? {} : { players: cards }),
     });
     printNews(desk.take(envelope));
   },
@@ -485,6 +492,6 @@ if (args.out) {
   const playedBy = seasonOutStamp(callerVersion, engineRules, engineRulesDigestOf(engineRules));
   // ADR-087 §12.1: the aging options it played under, only when not the default (a default run's file is as before).
   const aging = agingName === undefined ? {} : { aging: agingOf(players) };
-  writeFileSync(path, JSON.stringify({ seed, ...playedBy, ...aging, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}) }, listTraits, 2));
+  writeFileSync(path, JSON.stringify({ seed, ...playedBy, ...aging, league, season: run.state, events, ...squads, ...(coaching ? { coaching } : {}), ...(cards ? { cards } : {}) }, listTraits, 2));
   console.log(`Saved ${path}`);
 }
