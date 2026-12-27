@@ -23,16 +23,32 @@ import { buildWindowArm, type WindowArm, type WindowArmOptions } from "./windowA
 const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export const TIMING_ARM_IDS = Object.freeze(["X0", "X1", "X2", "X3"] as const);
-export type TimingArmId = (typeof TIMING_ARM_IDS)[number];
+/** The second pass's arms (M.37 R113): X0 and X1 as in the first, the narrowed hurry alone (X4) and with part 1 (X5). */
+export const TIMING_PASS2_ARM_IDS = Object.freeze(["X0", "X1", "X4", "X5"] as const);
+export type TimingArmId = (typeof TIMING_ARM_IDS)[number] | (typeof TIMING_PASS2_ARM_IDS)[number];
 /** The name R102 gives X3. */
 export const TIMING_RULES = "pocket-1.s9t";
 /** The owner's choice (M.33 R96): both parts. */
 export const TIMING_NAMED_ARM: TimingArmId = "X3";
+/** The second pass's name for X5 (M.37 R113), in `ENGINE_RULES` once R-1 has played it. */
+export const TIMING_PASS2_RULES = "pocket-1.s9h";
+/** The second pass's graded arm (M.37 R114). */
+export const TIMING_PASS2_NAMED_ARM: TimingArmId = "X5";
 
-export const isTimingArmId = (v: string): v is TimingArmId => (TIMING_ARM_IDS as readonly string[]).includes(v);
+const EVERY_ARM: readonly string[] = [...TIMING_ARM_IDS, ...TIMING_PASS2_ARM_IDS];
+export const isTimingArmId = (v: string): v is TimingArmId => EVERY_ARM.includes(v);
 
 /** Whether this build names `pocket-1.s9t` (`ENGINE_RULES`). */
 export const timingNamed = (): boolean => (ENGINE_RULES as readonly string[]).includes(TIMING_RULES);
+/** Whether this build names the second pass's `pocket-1.s9h`. */
+export const timingPass2Named = (): boolean => (ENGINE_RULES as readonly string[]).includes(TIMING_PASS2_RULES);
+
+/** The name this build gives an arm, if it gives one: X3 `pocket-1.s9t`, X5 `pocket-1.s9h`. */
+export function timingNameOf(id: TimingArmId): StampedRules | undefined {
+  if (id === TIMING_NAMED_ARM) return timingNamed() ? TIMING_RULES : undefined;
+  if (id === TIMING_PASS2_NAMED_ARM) return timingPass2Named() ? (TIMING_PASS2_RULES as StampedRules) : undefined;
+  return undefined;
+}
 
 /** R98's values, MEASURED from R97's: the look, the real spread of the read gap and the starters' `decisionMaking` spread. */
 export const TIMING_LOOK_SECONDS = 0.6;
@@ -44,11 +60,13 @@ export type DepthClass = (typeof DEPTH_CLASSES)[number];
 export type ReadySeconds = Readonly<Record<DepthClass, number>>;
 
 /** Each arm's switches; X0 carries no block. */
-export const TIMING_PARTS: Readonly<Record<TimingArmId, { readonly pace: boolean; readonly hurry: boolean } | undefined>> = Object.freeze({
+export const TIMING_PARTS: Readonly<Record<TimingArmId, { readonly pace: boolean; readonly hurry: boolean; readonly closing?: "FREE" } | undefined>> = Object.freeze({
   X0: undefined,
   X1: { pace: true, hurry: false },
   X2: { pace: false, hurry: true },
   X3: { pace: true, hurry: true },
+  X4: { pace: false, hurry: true, closing: "FREE" },
+  X5: { pace: true, hurry: true, closing: "FREE" },
 });
 
 /** An arm's block at `readySeconds`; `undefined` for X0. */
@@ -63,7 +81,7 @@ export function timingBlockOf(id: TimingArmId, readySeconds: ReadySeconds): Timi
       spreadSeconds: TIMING_SPREAD_SECONDS,
       ratingSd: TIMING_RATING_SD,
     }),
-    hurry: Object.freeze({ on: parts.hurry }),
+    hurry: Object.freeze({ on: parts.hurry, ...(parts.closing === undefined ? {} : { closing: parts.closing }) }),
   });
 }
 
@@ -72,6 +90,9 @@ export function timingBlockOf(id: TimingArmId, readySeconds: ReadySeconds): Timi
 export const TIMING_ENTRY = "AM-32";
 /** The timing step's view of the amendments file: every entry filed by step 10, cut after AM-32. */
 export const TIMING_AMENDMENTS_PIN = "fnv1a:b3e49079";
+/** The second pass's filing and its view of the amendments file, cut after it (M.37; the fit's record stays AM-32's). */
+export const TIMING_PASS2_ENTRY = "AM-33";
+export const TIMING_PASS2_AMENDMENTS_PIN = "fnv1a:d0024087";
 export const TIMING_FIT_FILE = "reports/adr-089-timing.fit.json";
 export const TIMING_FIT_FORMAT = "adr-089-timing-fit/v1";
 export const TIMING_NO_FIT_REFUSAL = `pocket --timing: refused before anything plays: every arm but X0 reads the fitted route times, and ${TIMING_FIT_FILE} is not there. Run --timing --fit and commit its record. Nothing has played`;
@@ -139,7 +160,7 @@ export interface TimingArmOptions extends Pick<WindowArmOptions, "feel" | "outs"
 }
 
 export function buildTimingArm(id: TimingArmId, o: TimingArmOptions = {}): TimingArm {
-  if (!isTimingArmId(id)) throw new RangeError(`the timing arms: ${String(id)} is not an arm (${TIMING_ARM_IDS.join(", ")})`);
+  if (!isTimingArmId(id)) throw new RangeError(`the timing arms: ${String(id)} is not an arm (${[...new Set(EVERY_ARM)].join(", ")})`);
   const base = buildWindowArm("Z4", {
     ...(o.feel === undefined ? {} : { feel: o.feel }),
     ...(o.outs === undefined ? {} : { outs: o.outs }),
@@ -151,11 +172,12 @@ export function buildTimingArm(id: TimingArmId, o: TimingArmOptions = {}): Timin
     const ready = o.readySeconds ?? readTimingFit(o.fitPath)?.kept.readySeconds;
     if (ready === undefined) throw new Error(TIMING_NO_FIT_REFUSAL);
     const block = timingBlockOf(id, ready)!;
-    if (id === TIMING_NAMED_ARM && o.harness !== true && timingNamed()) {
-      rules = TIMING_RULES;
+    const name = o.harness === true ? undefined : timingNameOf(id);
+    if (name !== undefined) {
+      rules = name;
       tunables = rulesTunables(rules);
       if (stableDigest(tunables.pocket.timing) !== stableDigest(block)) {
-        throw new Error(`the timing arms: ${TIMING_RULES}'s block ${JSON.stringify(tunables.pocket.timing)} is not ${id}'s ${JSON.stringify(block)}`);
+        throw new Error(`the timing arms: ${name}'s block ${JSON.stringify(tunables.pocket.timing)} is not ${id}'s ${JSON.stringify(block)}`);
       }
     } else {
       rules = POCKET_1_S7_RULES;

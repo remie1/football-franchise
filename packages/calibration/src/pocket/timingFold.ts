@@ -50,6 +50,8 @@ export const TIMING_CELL_KEYS = Object.freeze([
   // Aimed throws, pressured and clean.
   "aimed", "aimedPressured", "completionsPressured", "completionsClean", "interceptionsPressured", "interceptionsClean",
   "checkdowns", "checkdownRelease",
+  // Dropbacks that end in a hurried throw, and in the hurried pick's throwaway (M.37 R114, shown in the second pass).
+  "hurried", "hurriedAway",
 ] as const);
 export type TimingCellKey = (typeof TIMING_CELL_KEYS)[number];
 export type TimingCell = Record<TimingCellKey, number>;
@@ -112,10 +114,41 @@ export function timingKeyOk(payload: unknown, tunables: Tunables): boolean {
   if (stated === undefined) return false;
   const t = recOf(stated);
   if (t["pace"] !== block.pace.on || t["hurry"] !== block.hurry.on) return false;
+  // ADR-089 M.37: `hurryClosing` is stated exactly as the block's `hurry.closing` is, and absent with it.
+  if (t["hurryClosing"] !== block.hurry.closing) return false;
   const paceKeys = ["countEndSeconds", "lookSeconds", "readySeconds"];
   if (!block.pace.on) return paceKeys.every((k) => t[k] === undefined);
   const ready = recOf(t["readySeconds"]);
   return typeof t["countEndSeconds"] === "number" && typeof t["lookSeconds"] === "number" && DEPTH_CLASSES.every((c) => ready[c] === block.pace.readySeconds[c]);
+}
+
+/**
+ * How a play's ball left in a hurry (M.37 R114, AM-33's reader; CHOSEN), if it did: on a play whose `PLAY_START` states
+ * `hurry`, "THROW" for a THROW whose selection roll is on the `.../t<tick>:hurry:decision` fork (its label `.../t<tick>:hurry:decision/quality`; M.36 R107's 25.5 per 100), "THROWAWAY" for a THROWAWAY named by the hurried pick's
+ * `pocket_movement` CHECK, which is a `:movement` pick on a tick published CLEAN or PRESSURE (nobody forced him there).
+ */
+export function hurriedBall(events: readonly MatchEventEnvelope[]): "THROW" | "THROWAWAY" | undefined {
+  let hurry = false;
+  let status: string | undefined;
+  let hurriedRoll = false;
+  const hurriedPicks = new Set<string>();
+  for (const { event } of events) {
+    const type: string = event.type;
+    const payload = recOf((event as { readonly payload?: unknown }).payload);
+    if (type === "PLAY_START") hurry = recOf(recOf(payload["offense"])["timing"])["hurry"] === true;
+    else if (type === "TICK") hurriedRoll = false;
+    else if (type === "POCKET_STATUS") status = String(payload["status"]);
+    else if (type === "CHECK") {
+      const label = String(recOf(payload["roll"])["rngLabel"] ?? "");
+      if (label.includes(":hurry:decision")) hurriedRoll = true;
+      else if (label.endsWith(":movement") && (status === "CLEAN" || status === "PRESSURE")) hurriedPicks.add(label);
+    } else if (type === "THROW") {
+      if (hurry && hurriedRoll) return "THROW";
+    } else if (type === "THROWAWAY") {
+      if (hurry && hurriedPicks.has(String(payload["rollRef"] ?? ""))) return "THROWAWAY";
+    }
+  }
+  return undefined;
 }
 
 /** One game into the fold. `positionOf` reads the game snapshot's listed positions. */
@@ -160,6 +193,7 @@ export function foldTimingGame(fold: TimingFold, events: readonly MatchEventEnve
     const aimed = d.throwTick !== undefined && d.throwawayTick === undefined && d.throwTarget !== undefined;
     const attemptAt = d.throwTick !== undefined ? (release ?? d.throwTick) : d.throwawayTick;
     const counts = judgmentDropbackOf(slice.events, d, false).counts;
+    const hurried = hurriedBall(slice.events);
 
     const id = d.start.quarterback;
     const passer = (fold.passers[id] ??= {
@@ -176,6 +210,8 @@ export function foldTimingGame(fold: TimingFold, events: readonly MatchEventEnve
       c.pressured += counts.pressured;
       c.pressuredSacks += counts.pressuredSacks;
       c.sacks += counts.sacks;
+      c.hurried += hurried === "THROW" ? 1 : 0;
+      c.hurriedAway += hurried === "THROWAWAY" ? 1 : 0;
       if (attemptAt !== undefined) {
         c.attempts += 1;
         c.release += attemptAt;

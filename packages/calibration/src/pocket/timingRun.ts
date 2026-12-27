@@ -7,6 +7,9 @@
  * Every play is from a clean tree, once the fit is recorded, and cached by source fingerprint in `data-cache/pocket-timing/`.
  * R-1 plays the golden 50 a league under X0 to X3 with no cache and holds X0 to `pocket-1.s9w`'s recorded pins; once
  * `pocket-1.s9t` is named it also holds the named build to the harness's own X3.
+ *
+ * The second pass (`--pass 2`, M.37; AM-33) plays X0, X1, X4 and X5 the same way, cached in `data-cache/pocket-timing-pass2/`,
+ * and names X5 `pocket-1.s9h`.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +27,7 @@ import { POCKET_1_S9W_PINS } from "./namedPins.js";
 import type { S1PinLeague } from "./s1Pins.js";
 import { thirdsOf } from "./s6Checks.js";
 import { step7ThirdsOf } from "./s7Checks.js";
-import { rulesTunables, type StampedRules } from "./rules.js";
+import { rulesTunables } from "./rules.js";
 import { step3StampOf } from "./step3.js";
 import { FULL_CORPUS, jsonText, STEP1_CALLER, stampProblems, writeAtomic, type Step1Corpus, type Step1Env } from "./step1.js";
 import { preflightStep5b } from "./step5b.js";
@@ -36,7 +39,7 @@ import { emptyStep8aFold, foldStep8aGame, type Step8aFold } from "./step8aFold.j
 import { emptyStep8bFold, foldStep8bGame, type Step8bFold } from "./step8bFold.js";
 import { emptyStep9Fold, foldStep9Game, type Step9Fold } from "./step9Fold.js";
 import {
-  buildTimingArm, TIMING_AMENDMENTS_PIN, TIMING_ARM_IDS, TIMING_ENTRY, TIMING_NAMED_ARM, TIMING_NO_FIT_REFUSAL, TIMING_RULES, timingNamed,
+  buildTimingArm, TIMING_AMENDMENTS_PIN, TIMING_ARM_IDS, TIMING_ENTRY, TIMING_NAMED_ARM, TIMING_NO_FIT_REFUSAL, TIMING_PASS2_NAMED_ARM, timingNamed, timingNameOf,
   type TimingArm, type TimingArmId, type TimingFitRecord,
 } from "./timingArms.js";
 import { emptyTimingFold, foldTimingGame, type TimingFold } from "./timingFold.js";
@@ -48,6 +51,9 @@ export const TIMING_RECORDS = Object.freeze(["reports/adr-089-timing.md", "repor
 export const TIMING_ARM_FORMAT = "adr-089-timing-arm/v1";
 export const TIMING_DIGESTS_FORMAT = "adr-089-timing-digests/v1";
 export const TIMING_CACHE_DIR = "data-cache/pocket-timing";
+/** The second pass's records and cache (M.37 R113, R114). */
+export const TIMING_PASS2_RECORDS = Object.freeze(["reports/adr-089-timing-pass2.md", "reports/adr-089-timing-pass2.json"] as const);
+export const TIMING_PASS2_CACHE_DIR = "data-cache/pocket-timing-pass2";
 export const TIMING_CLOCK_LABEL = "shape L at R = 6 with the distance build (T6)";
 
 export const TIMING_DIRTY_REFUSAL = "pocket --timing: refused before anything plays: this tree is dirty, and a play is a commit's: commit first. Nothing has played";
@@ -57,12 +63,17 @@ export interface TimingPreflight {
   readonly amendments: string;
 }
 
-export function preflightTiming(filedPath: string = join(PKG_ROOT, FILED_PATH), amendmentsPath: string = join(PKG_ROOT, AMENDMENTS_PATH)): TimingPreflight {
+export function preflightTiming(
+  filedPath: string = join(PKG_ROOT, FILED_PATH),
+  amendmentsPath: string = join(PKG_ROOT, AMENDMENTS_PATH),
+  entry: string = TIMING_ENTRY,
+  pin: string = TIMING_AMENDMENTS_PIN,
+): TimingPreflight {
   const pre = preflightStep5b(filedPath, amendmentsPath);
-  const view = amendmentsThrough(amendmentsAtStep(loadAmendments(amendmentsPath, openFiling(filedPath)), "10"), TIMING_ENTRY);
+  const view = amendmentsThrough(amendmentsAtStep(loadAmendments(amendmentsPath, openFiling(filedPath)), "10"), entry);
   const amendments = amendmentsDigest(view);
-  if (amendments !== TIMING_AMENDMENTS_PIN) {
-    throw new Error(`pocket --timing: refused before anything plays: the amendments file, cut after ${TIMING_ENTRY}, digests to ${amendments}, not the pin ${TIMING_AMENDMENTS_PIN}: an amendment is append-only. Nothing has played`);
+  if (amendments !== pin) {
+    throw new Error(`pocket --timing: refused before anything plays: the amendments file, cut after ${entry}, digests to ${amendments}, not the pin ${pin}: an amendment is append-only. Nothing has played`);
   }
   return { pre, amendments };
 }
@@ -100,17 +111,18 @@ export interface TimingTarget {
 export const timingTargetName = (t: TimingTarget): string => `${t.id}.set${String(t.seedSet)}`;
 export const timingFileOf = (dir: string, t: TimingTarget): string => join(dir, `${timingTargetName(t)}.json`);
 
-export function planTiming(opts: { readonly arms?: readonly string[]; readonly shard?: { readonly index: number; readonly count: number }; readonly seedSet?: SeedSet } = {}): { readonly targets: readonly TimingTarget[]; readonly mine: readonly TimingTarget[] } {
+export function planTiming(opts: { readonly arms?: readonly string[]; readonly shard?: { readonly index: number; readonly count: number }; readonly seedSet?: SeedSet; readonly universe?: readonly TimingArmId[] } = {}): { readonly targets: readonly TimingTarget[]; readonly mine: readonly TimingTarget[] } {
   const shard = opts.shard ?? { index: 1, count: 1 };
   if (!Number.isInteger(shard.count) || shard.count < 1 || !Number.isInteger(shard.index) || shard.index < 1 || shard.index > shard.count) {
     throw new RangeError(`--shard takes i/n with 1 <= i <= n (got ${String(shard.index)}/${String(shard.count)})`);
   }
-  const ids = opts.arms ?? TIMING_ARM_IDS;
+  const universe = opts.universe ?? TIMING_ARM_IDS;
+  const ids: readonly string[] = opts.arms ?? universe;
   if (new Set(ids).size !== ids.length) throw new RangeError(`--arms names an arm twice: ${ids.join(",")}`);
-  const foreign = ids.filter((id) => !(TIMING_ARM_IDS as readonly string[]).includes(id));
-  if (foreign.length > 0) throw new RangeError(`--arms: ${foreign.join(", ")} is not an arm (${TIMING_ARM_IDS.join(", ")})`);
+  const foreign = ids.filter((id) => !(universe as readonly string[]).includes(id));
+  if (foreign.length > 0) throw new RangeError(`--arms: ${foreign.join(", ")} is not an arm (${universe.join(", ")})`);
   const sets: readonly SeedSet[] = opts.seedSet === undefined ? SEED_SETS : [opts.seedSet];
-  const targets = TIMING_ARM_IDS.filter((id) => ids.includes(id)).flatMap((id) => sets.map((seedSet) => ({ id, seedSet })));
+  const targets = universe.filter((id) => ids.includes(id)).flatMap((id) => sets.map((seedSet) => ({ id, seedSet })));
   return { targets, mine: targets.filter((_, i) => i % shard.count === shard.index - 1) };
 }
 
@@ -183,6 +195,8 @@ export interface TimingRunOptions extends TimingPlayOptions {
   readonly arms?: readonly string[];
   readonly shard?: { readonly index: number; readonly count: number };
   readonly seedSet?: SeedSet;
+  /** The pass's arms (default the first pass's). */
+  readonly universe?: readonly TimingArmId[];
   /** Tests only. */
   readonly play?: (arm: TimingArm, seedSet: SeedSet) => TimingRecord;
 }
@@ -194,8 +208,8 @@ export function runTiming(opts: TimingRunOptions): { readonly played: readonly s
   if (opts.fit === undefined) throw new Error(TIMING_NO_FIT_REFUSAL);
   const plan = planTiming(opts);
   const armOf = timingArmsAt(opts.preflight, opts.fit);
-  // X3 is built first, so a build whose dials moved since the fit plays nothing.
-  armOf(TIMING_NAMED_ARM);
+  // The pass's named arm is built first, so a build whose dials moved since the fit plays nothing.
+  armOf((opts.universe ?? TIMING_ARM_IDS).includes(TIMING_PASS2_NAMED_ARM) ? TIMING_PASS2_NAMED_ARM : TIMING_NAMED_ARM);
   const dir = timingCacheDir(opts.cacheParent, opts.env);
   const log = opts.log ?? ((): void => undefined);
   log(`pocket timing: fingerprint ${opts.env.fingerprint}; amendments ${opts.preflight.amendments}; arms cached in ${dir}`);
@@ -243,7 +257,9 @@ export interface TimingDigestsOptions {
   readonly first?: number;
   /** Tests only: the pins X0 is held to. */
   readonly x0Pins?: Readonly<Record<GoldenLeague, S1PinLeague>>;
-  /** Tests only: the arm named (default `TIMING_NAMED_ARM`, with `pocket-1.s9t` named). */
+  /** The pass's arms (default the first pass's). */
+  readonly universe?: readonly TimingArmId[];
+  /** Tests only: the arm named (default the pass's, X3 with `pocket-1.s9t` named or X5 with `pocket-1.s9h`). */
   readonly named?: { readonly arm: TimingArmId; readonly tunables: TimingArm["tunables"] };
 }
 
@@ -252,12 +268,15 @@ export function runTimingDigests(opts: TimingDigestsOptions): TimingDigests {
   if (opts.fit === undefined) throw new Error(TIMING_NO_FIT_REFUSAL);
   const fit = opts.fit;
   const armOf = timingArmsAt(opts.preflight, fit);
-  const named = opts.named ?? (timingNamed() ? { arm: TIMING_NAMED_ARM, tunables: rulesTunables(TIMING_RULES as StampedRules) } : undefined);
+  const universe = opts.universe ?? TIMING_ARM_IDS;
+  const namedArm = universe.includes(TIMING_PASS2_NAMED_ARM) ? TIMING_PASS2_NAMED_ARM : TIMING_NAMED_ARM;
+  const name = timingNameOf(namedArm);
+  const named = opts.named ?? (name === undefined ? undefined : { arm: namedArm, tunables: rulesTunables(name) });
   const arms: Record<string, TimingDigests["arms"][string]> = {};
   const check: Record<string, { games: number; differing: number }> = {};
   const full = opts.first === undefined;
   const pins = opts.x0Pins ?? POCKET_1_S9W_PINS.leagues;
-  for (const id of TIMING_ARM_IDS) {
+  for (const id of universe) {
     const own = named?.arm === id
       ? { rules: String(named.tunables.engineRules?.name), tunables: named.tunables, overlayDigest: String(named.tunables.engineRules?.overlayDigest), tunablesDigest: stableDigest(named.tunables) }
       : armOf(id);
@@ -271,7 +290,7 @@ export function runTimingDigests(opts: TimingDigestsOptions): TimingDigests {
       if (harness !== undefined) {
         const theirs = namedLeagueRun(league, harness.tunables, opts.first).nameless;
         const differing = run.nameless.filter((d, i) => d !== theirs[i]).length + Math.abs(theirs.length - run.nameless.length);
-        if (differing > 0) throw new Error(`pocket --timing --digests: ${TIMING_RULES} does not play the harness's ${id} (${league}: ${String(differing)} game(s) differ with the rules name set aside). Nothing was written`);
+        if (differing > 0) throw new Error(`pocket --timing --digests: ${own.rules} does not play the harness's ${id} (${league}: ${String(differing)} game(s) differ with the rules name set aside). Nothing was written`);
         check[league] = { games: run.nameless.length, differing };
       }
       opts.log?.(`pocket timing digests: ${id} ${league}: ${String(run.pins.games)} games`);

@@ -3702,6 +3702,204 @@
         ],
         "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9t and unrecorded POCKET_1_S9T_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
       }
+    },
+    {
+      "id": "AM-33",
+      "name": "the passer's timing step, second pass: the narrowed hurry, its arms, grade and what is shown",
+      "filedBeforeStep": "10",
+      "steps": [
+        "10"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "acc.under2",
+        "acc.over35",
+        "s9.blitz.pressure",
+        "s9.blitz.p2s"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1141,
+        1142
+      ],
+      "cites": [
+        1112
+      ],
+      "record": "ADR-089 M.37",
+      "reason": "The first pass was graded at 59800c25 (M.36: seven misses of eight on X3) and its trace found the hurry's closing test reading the felt clocks of men still in their blocks, which come within 1.0 s on about 90 of 100 dropbacks without a blitzer. The narrowed hurry is built switched off (981687e0, pocket.timing.hurry.closing FREE). This entry is filed before any arm of the second pass plays. It files readings R109 to R115 (M.37) word for word, the four arms, the second name, the grading and what is shown. It was asked by the project's coordinator, not the owner (R109); the card was withdrawn unanswered and the owner may redirect. It moves no filed band, re-grades nothing, leaves the first pass's records final, supersedes no clause and carries no guard rule. No value is fitted: the route times are R100's, never fitted again.",
+      "ownersWord": null,
+      "rule": {
+        "readings": {
+          "R109": "M.37: R109 (the go-ahead; RECORDED). On 2026-12-27 at 18:40:08Z the project's coordinator (a Claude session working for the owner, not the owner) asked that the option recommended on M.36's card go ahead: narrow the hurried throw and grade the timing step again on the same eight checks, everything switched off. The card (\"Narrow the hurried throw and grade the timing step again?\") was withdrawn unanswered, and the owner was told in the thread and may redirect. A merge or a contracts edit still waits for the owner.",
+          "R110": "M.37: R110 (the reaction trigger, not built; MEASURED, scratch readers on X1, the generated league's seed set 1). M.36's card worded the narrowing as a hurry when the passer reacts to a rusher (his alarm, must act or contact). Under X1 only 18.6 of 100 dropbacks without a blitzer reach such a site at all: an alarm first on 7.4, 6.0 of them at 0.5 s, before every drop floor (1.0 s at the earliest, `pocket.cleanPocket.dropFloor`), where no throw is decided; must act first on 10.9, mostly from 2.0 to 3.0 s; contact first on 0.3. At must act today's desperation throw (`qb.desperationThreshold`, 25) comes before the hurry block, so the hurry's pool at 30 adds nothing there, and at contact today's contest decides. That reading would leave X1's play nearly as it is (sacks 9.03 per 100 dropbacks without a blitzer; hits and sacks 74% of the pressured), so it was not built.",
+          "R111": "M.37: R111 (the trigger chosen; CHOSEN from MEASURED lines on X1). From 1.5 s until the ball is out, on 100 dropbacks without a blitzer: a felt man still in his block (`feltNow`, timed from his pile's pace) comes within 1.0 s on 89.5, including 72.9 of the 81.3 that end with no hit and no sack, so it tells almost nothing; a published rush threat (a rusher who has beaten his block, come unblocked or, under the push, is driving his blocker back into the passer, contracts P28c) comes within 1.0 s on 32.8, and 9.58 of the 9.64 hit dropbacks and 5.64 of the 9.03 sacks are behind it, 7.90 and 4.88 of them with at least 0.5 s to spare. So the hurry's closing test reads only the threats he has registered (`pocket.timing.hurry.closing` FREE). A man still in his block no longer sets it off by the 1.0 s line, and still forces must act at its own 0.5 s line and raises alarms as today. Everything else in the hurry is as R99 built it: the alarm due, the floor and nobody arrived, the outlet look, anyone read at 30 thrown to now with the PRESSURE row on a CLEAN tick, today's alarm and must-act picks, and the hurried pick from must act's table on a tick neither would have come, its setter the threat that set the hurry, HOLD kept. No value is fitted. The route times stay as R100 fitted them, never fitted again.",
+          "R112": "M.37: R112 (the switch, the stream and contracts). `pocket.timing.hurry.closing` is optional, its one value FREE, refused with `hurry.on` false or with an unknown value. Absent, the hurry is exactly R99's, so `pocket-1.s9t` (`fnv1a:ca5468c5`), its pins and every pinned game are unmoved (the engine's check: a hash over its pass fixtures, `pace` and `hurry` each on and off, unchanged by the source change). `PLAY_START.offense.timing.hurryClosing` FREE stands right after `hurry`, present exactly with the leaf. Engine suite 3,351 passed and 2 skipped, typecheck clean (`981687e0`). contracts-guardian (2026-12-27): no contracts edit; `PLAY_START`'s payload is untyped there, the three `pace` notes of P34 are untouched, and the `:movement` note stays true (it never said a man in his block sets off the hurry).",
+          "R113": "M.37: R113 (the second pass's arms and name; CHOSEN). Four arms, both leagues, both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint: X0 (`pocket-1.s9w`); X1 (part 1 alone, as in the first pass); X4 (the narrowed hurry alone); X5 (part 1 and the narrowed hurry, graded). X0 must replay the window step's Z4 and X1 the first pass's X1 exactly (their rows equal those in `reports/adr-089-window.json` and `reports/adr-089-timing.json`), or the grade writes nothing. X5 is named once R-1 has played the golden 50 a league under X0, X1, X4 and X5 in two processes with byte-identical output; the run of record plays after the name.",
+          "R114": "M.37: R114 (how it is graded; CHOSEN). As R103 on X5: the same eight checks with the same bands and misses, the generated league's seed set 1 deciding (D6), set 2 beside under AM-11's verdict words, and the flat league beside with AM-12's D6 notes against X0 where it has the row. The same shown rows, with the hurried throws per 100 dropbacks without a blitzer added beside the plan's real about 13.6 (shown, never graded). The first pass's records stay final; the second pass writes its own, `reports/adr-089-timing-pass2.md` and `.json`, final once written. The miss rule covers none of the checks; misses go to the owner by name.",
+          "R115": "M.37: R115 (expected; GUESS, before any play). Against X1: hurried throws about 8 to 14 per 100 dropbacks without a blitzer; hits on throws down from about 9 toward 7; sacks from 9.0 toward 7 to 8, a likely miss above 7.5; pressure without a blitzer about 21 to 27, since a hurried throw with no hit is no reaction on the new count (AM-18), so a hit turned into a hurried throw lowers it while the hurried picks add reactions; hits and sacks about 50 to 65% of the pressured; the timing checks near X1's (under 2.0 s about 29 to 32%; 3.5 s or later about 7 to 9%, a likely miss for R104's reason; the first read within 0.15 s); the blitz pressure gap about 18 to 23, a likely miss as on X1; the blitz P2S gap near X1's. A guess, labeled; it moves no band."
+        },
+        "build": {
+          "base": "pocket-1.s9w",
+          "name": "pocket-1.s9h, once R-1 has played",
+          "namedArm": "X5",
+          "fit": "none: the first pass's fit record, reports/adr-089-timing.fit.json"
+        },
+        "arms": [
+          {
+            "id": "X0",
+            "what": "pocket-1.s9w as named",
+            "timing": null
+          },
+          {
+            "id": "X1",
+            "what": "part 1 alone, as in the first pass",
+            "timing": {
+              "pace": {
+                "on": true,
+                "readySeconds": "the fit's kept times, as recorded for the first pass",
+                "lookSeconds": 0.6,
+                "spreadSeconds": 0.1,
+                "ratingSd": 10.9
+              },
+              "hurry": {
+                "on": false
+              }
+            }
+          },
+          {
+            "id": "X4",
+            "what": "the narrowed hurry alone",
+            "timing": {
+              "pace": {
+                "on": false,
+                "readySeconds": "the fit's kept times, as recorded for the first pass",
+                "lookSeconds": 0.6,
+                "spreadSeconds": 0.1,
+                "ratingSd": 10.9
+              },
+              "hurry": {
+                "on": true,
+                "closing": "FREE"
+              }
+            }
+          },
+          {
+            "id": "X5",
+            "what": "part 1 and the narrowed hurry, graded",
+            "timing": {
+              "pace": {
+                "on": true,
+                "readySeconds": "the fit's kept times, as recorded for the first pass",
+                "lookSeconds": 0.6,
+                "spreadSeconds": 0.1,
+                "ratingSd": 10.9
+              },
+              "hurry": {
+                "on": true,
+                "closing": "FREE"
+              }
+            }
+          }
+        ],
+        "play": "X0, X1, X4 and X5 on both leagues (the flat league's 496 games and the generated league's 272) and both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint in data-cache/pocket-timing-pass2/. X4 is stamped pocket-1.s7 at its own overlay digest, as X5 is until it is pocket-1.s9h.",
+        "r1": "The golden 50 games a league under X0, X1, X4 and X5 with no cache, in two processes, byte-identical; X0 also equal to POCKET_1_S9W_PINS; once named, the name against the harness's X5 with the rules name set aside. POCKET_1_S9H_PINS are recorded on the named arm from it, after the name and before the grade.",
+        "grading": {
+          "clauses": [
+            {
+              "id": "s9t.under2",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "the share of attempts released under 2.0 s, 18 to 34%"
+            },
+            {
+              "id": "s9t.over35",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "the share of attempts released at 3.5 s or later, 10 to 22%"
+            },
+            {
+              "id": "s9t.firstRead",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "the first-read time to throw at each of the bins 0-5, 5-10, 10-15, 15-20 and 20 or more, every bin within 0.15 s of R97's"
+            },
+            {
+              "id": "s9t.noBlitzPressure",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "pressured per 100 dropbacks without a blitzer, 23 to 30"
+            },
+            {
+              "id": "s9.blitz.pressure",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "pressure with a blitzer less without, 8 to 16 points"
+            },
+            {
+              "id": "s9.blitz.p2s",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "P2S with a blitzer less without, -3 to +3 points"
+            },
+            {
+              "id": "s9t.hitOrSack",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "hits on throws and sacks without a blitzer over the pressured without one, 40 to 58%"
+            },
+            {
+              "id": "s9t.noBlitzSacks",
+              "arms": [
+                "X5"
+              ],
+              "kind": "graded",
+              "statistic": "sacks per 100 dropbacks without a blitzer, 5.0 to 7.5"
+            }
+          ],
+          "gradedLeague": "gen",
+          "gradedSet": 1,
+          "besideSet": 2,
+          "verdicts": "AM-11's words: PASS or FAIL on the generated league's seed set 1, PASS (split) or FAIL (split) when seed set 2 reads the other way. The flat league is printed beside for every check.",
+          "d6": "AM-12's D6 note: flat's X5 less X0 moving against gen's on seed set 1 is recorded beside the clause and sent to the owner (s9t.firstRead bin by bin); the verdict stands.",
+          "miss": "A graded miss goes to the owner by name; the miss rule covers none of this pass's rows. Step 10's own grade of acc.under2 and acc.over35 stays as filed.",
+          "replay": "X0 plays pocket-1.s9w, so the window step's rows on X0's games must give Z4's in reports/adr-089-window.json; X1 plays as in the first pass, so its shown rows and judgment rows must equal X1's in reports/adr-089-timing.json, each league and seed set; a difference is a fault (R11) and the grade refuses."
+        },
+        "readers": {
+          "as": "AM-32's readers, unchanged.",
+          "timing": "R112: under the leaf PLAY_START.offense.timing states hurryClosing FREE right after hurry, and states it only there; anything else is a stream fault.",
+          "hurried": "CHOSEN, shown only, both per 100 dropbacks without a blitzer, on a play whose PLAY_START states hurry. A hurried throw, shown beside the plan's real about 13.6: a THROW after a selection roll on the :hurry:decision fork on its tick (the reading that gives M.36 R107's 25.5 on X3). Shown apart: a THROWAWAY named by the hurried pick's pocket_movement CHECK, a :movement pick on a tick published CLEAN or PRESSURE."
+        },
+        "shown": [
+          "the mean time to throw; the read gap at each bin; the first-read and second-read times",
+          "the checkdown share of aimed throws and its mean time (real 15.3%, 2.86 s)",
+          "the lap row (real: ball out 45%; of the rest, stay 42, step up 29, give ground 22, slide 7)",
+          "sacks per 100 dropbacks with a blitzer (real 8.30)",
+          "completions and interceptions per 100 aimed throws, pressured against clean (real 54.7 against 71.1, and 3.56 against 2.01)",
+          "P2S against the real 22.0, never graded as a level (R49); points and plays a game",
+          "the starters' spread of first-read time and read gap against R97's 0.09 and 0.10 s",
+          "each arm's league rows against X0",
+          "hurried throws per 100 dropbacks without a blitzer (the plan's real about 13.6), and the hurried pick's throwaways per 100 apart"
+        ],
+        "records": [
+          "reports/adr-089-timing-pass2.md",
+          "reports/adr-089-timing-pass2.json"
+        ],
+        "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9h and unrecorded POCKET_1_S9H_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
+      }
     }
   ]
 }

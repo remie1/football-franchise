@@ -18,7 +18,7 @@ import { diffSE, isFail, verdictWord, type Step6Verdict } from "./s6Grade.js";
 import { sanitize } from "./step0.js";
 import { REAL_P2S } from "./step9Grade.js";
 import { sumGroup } from "./step9Rows.js";
-import { TIMING_ARM_IDS, TIMING_NAMED_ARM, type TimingArmId, type TimingFitRecord } from "./timingArms.js";
+import { TIMING_ARM_IDS, TIMING_NAMED_ARM, TIMING_PASS2_ARM_IDS, TIMING_PASS2_NAMED_ARM, type TimingArmId, type TimingFitRecord } from "./timingArms.js";
 import { AIR_BINS, emptyTimingCell, R97_FIRST, R97_SECOND, TIMING_CELL_KEYS, TIMING_GROUPS, type Moments, type TimingCell, type TimingFold, type TimingGame, type TimingGroup, type TimingPasser } from "./timingFold.js";
 import type { TimingRecord } from "./timingRun.js";
 import { windowFaultsOf, windowShown, type TermDials, type WindowShown } from "./windowGrade.js";
@@ -45,6 +45,8 @@ export const TIMING_REAL = Object.freeze({
   interceptionsClean: 2.01,
   firstSpread: 0.09,
   gapSpread: 0.1,
+  /** The plan's real hurried throws per 100 dropbacks without a blitzer, about (M.37 R114, shown in the second pass). */
+  hurriedPer100: 13.6,
 });
 
 export const recordKeyT = (id: string, s: SeedSet): string => `${id}.set${String(s)}`;
@@ -184,7 +186,7 @@ const filedText = (id: TimingCheckId): string => {
 
 const binsText = (t: TimingSums): string => t.first.map((x, i) => `${AIR_BINS[i]!.label} ${num(x.n === 0 ? null : x.sum / x.n, 3)} (real ${String(R97_FIRST[i])})`).join(", ");
 
-export function gradedRowsT(records: TimingRecords): TimingGradedRows {
+export function gradedRowsT(records: TimingRecords, gradedArm: TimingArmId = TIMING_GRADED_ARM): TimingGradedRows {
   const clauses: TimingGradedClause[] = [];
   const misses: string[] = [];
   const d6: string[] = [];
@@ -196,7 +198,7 @@ export function gradedRowsT(records: TimingRecords): TimingGradedRows {
     const got = new Map<string, TimingEstimate>();
     for (const s of SEED_SETS) {
       for (const l of LEAGUES) {
-        for (const arm of [TIMING_GRADED_ARM, "X0"] as const) {
+        for (const arm of [gradedArm, "X0"] as const) {
           const games = recordOf(records, arm, s).timing[l].games;
           const e = timingEstimate(games, id, `${id}/${arm}/${l}/set${String(s)}`);
           got.set(`${arm}/${l}/${String(s)}`, e);
@@ -205,22 +207,22 @@ export function gradedRowsT(records: TimingRecords): TimingGradedRows {
       }
     }
     const passes = (s: SeedSet): boolean | undefined => {
-      const v = got.get(`${TIMING_GRADED_ARM}/gen/${String(s)}`)!.value;
+      const v = got.get(`${gradedArm}/gen/${String(s)}`)!.value;
       return v === null ? undefined : passesTimingCheck(id, v);
     };
     const p1 = passes(1);
     const verdict: TimingVerdict = p1 === undefined ? "NOT SCORABLE" : verdictWord(p1, passes(2));
-    // AM-12's D6 note: X3 less X0, flat against gen, seed set 1; `s9t.firstRead` bin by bin.
+    // AM-12's D6 note: the graded arm less X0, flat against gen, seed set 1; `s9t.firstRead` bin by bin.
     const moves = (l: GoldenLeague): readonly (number | null)[] => {
-      if (id !== "s9t.firstRead") return [gap(got.get(`${TIMING_GRADED_ARM}/${l}/1`)!.value, got.get(`X0/${l}/1`)!.value)];
-      const a = timingSums(recordOf(records, TIMING_GRADED_ARM, 1).timing[l].games).first;
+      if (id !== "s9t.firstRead") return [gap(got.get(`${gradedArm}/${l}/1`)!.value, got.get(`X0/${l}/1`)!.value)];
+      const a = timingSums(recordOf(records, gradedArm, 1).timing[l].games).first;
       const b = timingSums(recordOf(records, "X0", 1).timing[l].games).first;
       return a.map((x, i) => (x.n === 0 || b[i]!.n === 0 ? null : x.sum / x.n - b[i]!.sum / b[i]!.n));
     };
     const flat = moves("flat");
     const gen = moves("gen");
     const text = (m: readonly (number | null)[]): string => m.map((v) => num(v, dp)).join(" / ");
-    values.push(`${TIMING_GRADED_ARM} less X0, seed set 1: flat ${text(flat)}, gen ${text(gen)}`);
+    values.push(`${gradedArm} less X0, seed set 1: flat ${text(flat)}, gen ${text(gen)}`);
     const against = flat.map((f, i) => {
       const g = gen[i]!;
       return f !== null && g !== null && f !== 0 && g !== 0 && Math.sign(f) !== Math.sign(g) ? i : -1;
@@ -230,9 +232,9 @@ export function gradedRowsT(records: TimingRecords): TimingGradedRows {
       d6.push(`${id}: flat moves ${text(flat)} against gen's ${text(gen)}${where}, each against X0 (D6; sent to the owner, the verdict stands)`);
       values.push("D6 note: flat moves against gen (sent to the owner; gen's verdict stands)");
     }
-    const graded = num(got.get(`${TIMING_GRADED_ARM}/gen/1`)!.value, dp);
+    const graded = num(got.get(`${gradedArm}/gen/1`)!.value, dp);
     if (verdict !== "NOT SCORABLE" && isFail(verdict)) misses.push(`${id}: gen set 1 ${graded} against ${filedText(id)}${verdict === "FAIL (split)" ? " (set 2 passes)" : ""}`);
-    if (verdict === "PASS (split)") splits.push(`${id}: gen set 2 reads the other way (${num(got.get(`${TIMING_GRADED_ARM}/gen/2`)!.value, dp)})`);
+    if (verdict === "PASS (split)") splits.push(`${id}: gen set 2 reads the other way (${num(got.get(`${gradedArm}/gen/2`)!.value, dp)})`);
     clauses.push({ id, kind: "graded", filed: `${filedText(id)}. ${clause.text}`, values, verdict });
   }
   return { clauses, misses, d6, splits };
@@ -454,29 +456,47 @@ export interface TimingGradeInput {
 const LEAGUE_METRICS = ["pressuredShare", "p2s", "sacksPer100", "hitsPer100", "throwawaysPer100"] as const;
 
 /** The grade, pure. Throws, writing nothing, on a missing arm-set, a stream fault or a replay difference. */
-export function gradeTiming(x: TimingGradeInput): TimingGrade {
-  const missing = TIMING_ARM_IDS.flatMap((id) => SEED_SETS.map((s) => recordKeyT(id, s))).filter((k) => !x.records.has(k));
+/** An arm-set's shown rows and judgment metrics, as the measures file holds them. */
+export function timingArmShown(r: TimingRecord, term: TermDials): TimingArmShown {
+  return {
+    league: { flat: timingShown(r, "flat", term), gen: timingShown(r, "gen", term) },
+    metrics: { flat: judgmentMetrics(r.judgment.flat), gen: judgmentMetrics(r.judgment.gen) },
+  };
+}
+
+/** Throws, writing nothing, on a missing arm-set or a stream fault. */
+function requireWhole(records: TimingRecords, ids: readonly TimingArmId[]): void {
+  const missing = ids.flatMap((id) => SEED_SETS.map((s) => recordKeyT(id, s))).filter((k) => !records.has(k));
   if (missing.length > 0) throw new Error(`pocket --timing --grade: refused: not played yet: ${missing.join(", ")}. Nothing was written`);
-  const faults = TIMING_ARM_IDS.flatMap((id) => SEED_SETS.flatMap((s) => timingFaultsOf(recordKeyT(id, s), x.records.get(recordKeyT(id, s))!)));
+  const faults = ids.flatMap((id) => SEED_SETS.flatMap((s) => timingFaultsOf(recordKeyT(id, s), records.get(recordKeyT(id, s))!)));
   if (faults.length > 0) throw new Error(`pocket --timing --grade: refused: ${String(faults.length)} stream fault(s), the first: ${faults.slice(0, 5).join("; ")}. Nothing was written`);
+}
+
+export function gradeTiming(x: TimingGradeInput): TimingGrade {
+  requireWhole(x.records, TIMING_ARM_IDS);
   const replay = replayProblemsT(x.records, x.window, x.term);
   if (replay.length > 0) throw new Error(`pocket --timing --grade: refused: the replay check fails (R102; R11 applies): ${replay.join("; ")}. Nothing was written`);
   const graded = gradedRowsT(x.records);
+  const arms = armsShown(x.records, x.term, TIMING_ARM_IDS);
+  const differences = differencesOf(arms, TIMING_ARM_IDS);
+  return {
+    format: TIMING_MEASURES_FORMAT, amendments: x.amendments, fingerprint: x.fingerprint, commit: x.commit, fit: x.fit.kept,
+    clauses: graded.clauses, misses: graded.misses, d6: graded.d6, splits: graded.splits, arms, differences,
+  };
+}
+
+function armsShown(records: TimingRecords, term: TermDials, ids: readonly TimingArmId[]): Record<string, TimingArmShown> {
   const arms: Record<string, TimingArmShown> = {};
-  for (const id of TIMING_ARM_IDS) {
-    for (const s of SEED_SETS) {
-      const r = x.records.get(recordKeyT(id, s))!;
-      arms[recordKeyT(id, s)] = {
-        league: { flat: timingShown(r, "flat", x.term), gen: timingShown(r, "gen", x.term) },
-        metrics: { flat: judgmentMetrics(r.judgment.flat), gen: judgmentMetrics(r.judgment.gen) },
-      };
-    }
-  }
+  for (const id of ids) for (const s of SEED_SETS) arms[recordKeyT(id, s)] = timingArmShown(records.get(recordKeyT(id, s))!, term);
+  return arms;
+}
+
+function differencesOf(arms: Readonly<Record<string, TimingArmShown>>, ids: readonly TimingArmId[]): DifferenceT[] {
   const differences: DifferenceT[] = [];
   const push = (arm: TimingArmId, league: GoldenLeague, seedSet: SeedSet, metric: string, a: number | null, b: number | null, se: number | null): void =>
     void differences.push({ arm, league, seedSet, metric, difference: gap(a, b), se });
   const SHOWN_NUMBERS = ["meanSeconds", "under2", "over35", "checkdownShare", "checkdownSeconds", "blitzSacksPer100", "completionsPressured", "completionsClean", "interceptionsPressured", "interceptionsClean", "p2s", "pointsPerGame", "playsPerGame"] as const;
-  for (const id of TIMING_ARM_IDS) {
+  for (const id of ids) {
     if (id === "X0") continue;
     for (const s of SEED_SETS) {
       for (const l of LEAGUES) {
@@ -488,17 +508,98 @@ export function gradeTiming(x: TimingGradeInput): TimingGrade {
       }
     }
   }
+  return differences;
+}
+
+// --- the second pass (M.37; AM-33) ---------------------------------------------------------------------------------------
+
+export const TIMING_PASS2_MEASURES_FORMAT = "adr-089-timing-pass2-measures/v1";
+
+export type TimingPass2ArmShown = TimingArmShown & {
+  /** Dropbacks without a blitzer that end in a hurried throw, per 100 (shown, never graded). */
+  readonly hurried: Record<GoldenLeague, number | null>;
+  /** The same ending in the hurried pick's throwaway. */
+  readonly hurriedAway: Record<GoldenLeague, number | null>;
+};
+
+export interface TimingPass2Grade extends Omit<TimingGrade, "format" | "arms"> {
+  readonly format: typeof TIMING_PASS2_MEASURES_FORMAT;
+  readonly arms: Readonly<Record<string, TimingPass2ArmShown>>;
+}
+
+export interface TimingPass2GradeInput extends TimingGradeInput {
+  /** `reports/adr-089-timing.json`'s arms: X1 replays the first pass's X1. */
+  readonly firstPass: Readonly<Record<string, unknown>>;
+}
+
+/** X1 plays as in the first pass: its rows must equal the first pass's, each seed set (R113). */
+export function replayProblemsX1(records: TimingRecords, firstPass: Readonly<Record<string, unknown>>, term: TermDials): readonly string[] {
+  const out: string[] = [];
+  for (const s of SEED_SETS) {
+    const theirs = firstPass[recordKeyT("X1", s)] as { readonly league?: Record<GoldenLeague, unknown>; readonly metrics?: Record<GoldenLeague, unknown> } | undefined;
+    const r = records.get(recordKeyT("X1", s));
+    if (theirs === undefined || r === undefined) {
+      out.push(`set ${String(s)}: ${theirs === undefined ? "the first pass's records hold no X1" : "X1 is not played"}`);
+      continue;
+    }
+    const mine = timingArmShown(r, term);
+    for (const l of LEAGUES) {
+      if (canonicalise(sanitize(mine.league[l])) !== canonicalise(theirs.league?.[l])) out.push(`set ${String(s)} ${l}: X1's shown rows differ from the first pass's`);
+      if (canonicalise(sanitize(mine.metrics[l])) !== canonicalise(theirs.metrics?.[l])) out.push(`set ${String(s)} ${l}: X1's judgment rows differ from the first pass's`);
+    }
+  }
+  return out;
+}
+
+export const hurriedPer100 = (r: TimingRecord, l: GoldenLeague, key: "hurried" | "hurriedAway" = "hurried"): number | null => {
+  const none = timingSums(r.timing[l].games).groups.NO_BLITZ;
+  return rate(none[key], none.dropbacks);
+};
+
+/** The second pass's grade, pure: X5 on the same eight checks; X0 replays Z4 and X1 the first pass's X1. */
+export function gradeTimingPass2(x: TimingPass2GradeInput): TimingPass2Grade {
+  requireWhole(x.records, TIMING_PASS2_ARM_IDS);
+  const replay = [...replayProblemsT(x.records, x.window, x.term), ...replayProblemsX1(x.records, x.firstPass, x.term)];
+  if (replay.length > 0) throw new Error(`pocket --timing --pass 2 --grade: refused: the replay check fails (R113; R11 applies): ${replay.join("; ")}. Nothing was written`);
+  const graded = gradedRowsT(x.records, TIMING_PASS2_NAMED_ARM);
+  const shown = armsShown(x.records, x.term, TIMING_PASS2_ARM_IDS);
+  const arms: Record<string, TimingPass2ArmShown> = {};
+  for (const id of TIMING_PASS2_ARM_IDS) {
+    for (const s of SEED_SETS) {
+      const key = recordKeyT(id, s);
+      const r = x.records.get(key)!;
+      arms[key] = {
+        ...shown[key]!,
+        hurried: { flat: hurriedPer100(r, "flat"), gen: hurriedPer100(r, "gen") },
+        hurriedAway: { flat: hurriedPer100(r, "flat", "hurriedAway"), gen: hurriedPer100(r, "gen", "hurriedAway") },
+      };
+    }
+  }
+  const differences = differencesOf(arms, TIMING_PASS2_ARM_IDS);
+  for (const id of TIMING_PASS2_ARM_IDS) {
+    if (id === "X0") continue;
+    for (const s of SEED_SETS) {
+      for (const l of LEAGUES) {
+        for (const [metric, key] of [["hurriedPer100", "hurried"], ["hurriedAwayPer100", "hurriedAway"]] as const) {
+          differences.push({ arm: id, league: l, seedSet: s, metric, difference: gap(arms[recordKeyT(id, s)]![key][l], arms[recordKeyT("X0", s)]![key][l]), se: null });
+        }
+      }
+    }
+  }
   return {
-    format: TIMING_MEASURES_FORMAT, amendments: x.amendments, fingerprint: x.fingerprint, commit: x.commit, fit: x.fit.kept,
+    format: TIMING_PASS2_MEASURES_FORMAT, amendments: x.amendments, fingerprint: x.fingerprint, commit: x.commit, fit: x.fit.kept,
     clauses: graded.clauses, misses: graded.misses, d6: graded.d6, splits: graded.splits, arms, differences,
   };
 }
 
 // --- the report -----------------------------------------------------------------------------------------------------------
 
-export function renderTimingReport(g: TimingGrade): string {
-  const out: string[] = ["# ADR-089 the passer's timing step", ""];
-  out.push(`Amendments ${g.amendments} (AM-32); source fingerprint ${g.fingerprint}; commit ${g.commit}. Arms X0 (pocket-1.s9w), X1 (part 1), X2 (part 2), X3 (both, graded). Route times (the fit's play ${String(g.fit.k)}): ${Object.entries(g.fit.readySeconds).map(([c, v]) => `${c} ${String(v)}`).join(", ")} s. Seeds: the golden seed sets 1 and 2 of both leagues.`);
+export function renderTimingReport(g: TimingGrade | TimingPass2Grade): string {
+  const second = g.format === TIMING_PASS2_MEASURES_FORMAT;
+  const ids: readonly TimingArmId[] = second ? TIMING_PASS2_ARM_IDS : TIMING_ARM_IDS;
+  const out: string[] = [second ? "# ADR-089 the passer's timing step, second pass: the narrowed hurry" : "# ADR-089 the passer's timing step", ""];
+  const arms = second ? "X0 (pocket-1.s9w), X1 (part 1), X4 (the narrowed hurry), X5 (part 1 and the narrowed hurry, graded)" : "X0 (pocket-1.s9w), X1 (part 1), X2 (part 2), X3 (both, graded)";
+  out.push(`Amendments ${g.amendments} (${second ? "AM-33" : "AM-32"}); source fingerprint ${g.fingerprint}; commit ${g.commit}. Arms ${arms}. Route times (the fit's play ${String(g.fit.k)}): ${Object.entries(g.fit.readySeconds).map(([c, v]) => `${c} ${String(v)}`).join(", ")} s. Seeds: the golden seed sets 1 and 2 of both leagues.`);
   out.push("", "## Clauses", "");
   for (const c of g.clauses) {
     out.push(`- **${c.id}** (${c.kind}). Filed: ${c.filed} **${c.verdict}**`);
@@ -508,12 +609,12 @@ export function renderTimingReport(g: TimingGrade): string {
   if (g.d6.length > 0) out.push("", "D6 notes:", ...g.d6.map((m) => `- ${m}`));
   if (g.splits.length > 0) out.push("", "Splits:", ...g.splits.map((m) => `- ${m}`));
   out.push("", "## Shown (never graded)", "", `Pressure is the new count. The real figures (R97, R103) are beside their rows; P2S is beside the real ${String(REAL_P2S)}, never graded as a level (R49). The starters' spreads are the standard deviation across each team's passer with the most dropbacks, each throw against its air-yard bin's mean, sampling noise taken out by moments.`);
-  const cols = `| measure | ${TIMING_ARM_IDS.join(" | ")} |`;
-  const rule = `|---|${TIMING_ARM_IDS.map(() => "---:").join("|")}|`;
+  const cols = `| measure | ${ids.join(" | ")} |`;
+  const rule = `|---|${ids.map(() => "---:").join("|")}|`;
   for (const s of SEED_SETS) {
     for (const l of LEAGUES) {
       const at = (id: TimingArmId): TimingShown => g.arms[recordKeyT(id, s)]!.league[l];
-      const row = (label: string, f: (a: TimingShown) => string): void => void out.push(`| ${label} | ${TIMING_ARM_IDS.map((id) => f(at(id))).join(" | ")} |`);
+      const row = (label: string, f: (a: TimingShown) => string): void => void out.push(`| ${label} | ${ids.map((id) => f(at(id))).join(" | ")} |`);
       const r = TIMING_REAL;
       out.push("", `### ${l}, seed set ${String(s)}`, "", cols, rule);
       row("mean time to throw, s", (a) => num(a.meanSeconds, 3));
@@ -538,6 +639,12 @@ export function renderTimingReport(g: TimingGrade): string {
       row(`interceptions per 100 aimed, pressured (real ${String(r.interceptionsPressured)})`, (a) => num(a.interceptionsPressured));
       row(`interceptions per 100 aimed, clean (real ${String(r.interceptionsClean)})`, (a) => num(a.interceptionsClean));
       row(`P2S % (real ${String(REAL_P2S)}, never graded)`, (a) => num(a.p2s));
+      if (second) {
+        const hurried = ids.map((id) => num((g.arms[recordKeyT(id, s)] as TimingPass2ArmShown).hurried[l]));
+        out.push(`| hurried throws per 100 dropbacks without a blitzer (real about ${String(r.hurriedPer100)}) | ${hurried.join(" | ")} |`);
+        const away = ids.map((id) => num((g.arms[recordKeyT(id, s)] as TimingPass2ArmShown).hurriedAway[l]));
+        out.push(`| hurried picks that throw it away, per 100 dropbacks without a blitzer | ${away.join(" | ")} |`);
+      }
       row("points a game", (a) => num(a.pointsPerGame));
       row("plays a game", (a) => num(a.playsPerGame));
       row("pressured %", (a) => num(a.window.all.pressuredShare.value));
@@ -551,6 +658,6 @@ export function renderTimingReport(g: TimingGrade): string {
       }
     }
   }
-  out.push("", "Each of X1 to X3 against X0 on every league and seed set is in the measures file (`differences`).", "");
+  out.push("", `Each of ${ids.slice(1).join(", ")} against X0 on every league and seed set is in the measures file (\`differences\`).`, "");
   return out.join("\n");
 }

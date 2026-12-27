@@ -5,6 +5,10 @@
  *   pocket -- --timing [--shard i/4] [--arms X0,X3] [--seed-set 1|2]
  *   pocket -- --timing --digests --out <file.json>
  *   pocket -- --timing --grade
+ *   pocket -- --timing --pass 2 [...the same, without --fit]
+ *
+ * `--pass 2` is the narrowed hurry's second pass (M.37; AM-33): X0, X1, X4 and X5, its own cache and records, the fit's
+ * route times unchanged.
  *
  * The order: the fit (commit its record); R-1 at the commit that names `pocket-1.s9t` (P34 having landed); its pins are
  * recorded, then the plays and the grade run (commit its records). `--cache <dir>` moves the cache (default
@@ -20,16 +24,19 @@ import { jsonText, step1Env, writeAtomic, type Step1Env } from "./step1.js";
 import { closedStep5bWrites } from "./step5b.js";
 import { STEP9_RECORDS } from "./step9Run.js";
 import { WINDOW_RECORDS } from "./windowRun.js";
-import { buildTimingArm, readTimingFit, TIMING_ARM_IDS, TIMING_FIT_FILE, TIMING_NO_FIT_REFUSAL, TIMING_RULES, timingNamed, type ReadySeconds, type TimingFitRecord } from "./timingArms.js";
+import {
+  buildTimingArm, readTimingFit, TIMING_ARM_IDS, TIMING_FIT_FILE, TIMING_NO_FIT_REFUSAL, TIMING_PASS2_AMENDMENTS_PIN, TIMING_PASS2_ARM_IDS, TIMING_PASS2_ENTRY,
+  TIMING_PASS2_RULES, TIMING_RULES, timingNamed, timingPass2Named, type ReadySeconds, type TimingFitRecord,
+} from "./timingArms.js";
 import { runTimingFit, timingFitExistsRefusal, TIMING_FIT_DIRTY_REFUSAL } from "./timingFit.js";
-import { gradeTiming, recordKeyT, renderTimingReport, type WindowArmsJson } from "./timingGrade.js";
+import { gradeTiming, gradeTimingPass2, recordKeyT, renderTimingReport, type WindowArmsJson } from "./timingGrade.js";
 import {
   cachedTimingProblems, preflightTiming, runTiming, runTimingDigests, timingArmsAt, timingCacheDir, timingFileOf, TIMING_CACHE_DIR, TIMING_DIRTY_REFUSAL,
-  TIMING_PKG_ROOT, TIMING_RECORDS, type TimingRecord,
+  TIMING_PASS2_CACHE_DIR, TIMING_PASS2_RECORDS, TIMING_PKG_ROOT, TIMING_RECORDS, type TimingRecord,
 } from "./timingRun.js";
 import type { TermDials } from "./windowGrade.js";
 
-export const TIMING_USAGE = "pocket -- --timing (--fit | [--shard i/n] [--arms X0,..] [--seed-set 1|2] | --digests --out <file.json> | --grade) [--cache <dir>]";
+export const TIMING_USAGE = "pocket -- --timing [--pass 2] (--fit | [--shard i/n] [--arms X0,..] [--seed-set 1|2] | --digests --out <file.json> | --grade) [--cache <dir>]";
 export const WINDOW_RECORD_JSON = "reports/adr-089-window.json";
 
 export interface TimingArgs {
@@ -39,11 +46,12 @@ export interface TimingArgs {
   readonly seedSet?: SeedSet;
   readonly out?: string;
   readonly cache?: string;
+  readonly pass: 1 | 2;
 }
 
 export function parseTimingArgs(argv: readonly string[], cwd: string = process.cwd()): TimingArgs {
   const flags: Record<string, string | true> = {};
-  const takesValue = new Set(["--shard", "--arms", "--seed-set", "--out", "--cache"]);
+  const takesValue = new Set(["--shard", "--arms", "--seed-set", "--out", "--cache", "--pass"]);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
     if (arg === "--") continue;
@@ -62,6 +70,9 @@ export function parseTimingArgs(argv: readonly string[], cwd: string = process.c
   if (modes.length > 1) throw new SyntaxError(`${modes.join(" and ")} are different runs (${TIMING_USAGE})`);
   const mode: TimingArgs["mode"] = flags["--fit"] !== undefined ? "fit" : flags["--digests"] !== undefined ? "digests" : flags["--grade"] !== undefined ? "grade" : "play";
   if (mode !== "play" && ["--shard", "--arms", "--seed-set"].some((f) => flags[f] !== undefined)) throw new SyntaxError(`--shard, --arms and --seed-set belong to the plays (${TIMING_USAGE})`);
+  if (flags["--pass"] !== undefined && flags["--pass"] !== "2") throw new SyntaxError("--pass takes 2 (the first pass is the default)");
+  const pass: 1 | 2 = flags["--pass"] === "2" ? 2 : 1;
+  if (pass === 2 && mode === "fit") throw new SyntaxError(`the second pass fits nothing: it plays the recorded route times (M.37 R111) (${TIMING_USAGE})`);
   if ((mode === "digests") !== (flags["--out"] !== undefined)) throw new SyntaxError(`--out goes with --digests, and --digests needs it (${TIMING_USAGE})`);
   let shard: TimingArgs["shard"];
   if (typeof flags["--shard"] === "string") {
@@ -76,6 +87,7 @@ export function parseTimingArgs(argv: readonly string[], cwd: string = process.c
   }
   return {
     mode,
+    pass,
     ...(typeof flags["--arms"] === "string" ? { arms: flags["--arms"].split(",") } : {}),
     ...(shard === undefined ? {} : { shard }),
     ...(seedSet === undefined ? {} : { seedSet }),
@@ -86,8 +98,11 @@ export function parseTimingArgs(argv: readonly string[], cwd: string = process.c
 
 /** `POCKET_1_S9T_PINS`, once recorded in `namedPins.ts`. */
 export const timingPins = (): unknown => (namedPins as unknown as Readonly<Record<string, unknown>>)["POCKET_1_S9T_PINS"];
+/** The second pass's `POCKET_1_S9H_PINS`, once recorded. */
+export const timingPass2Pins = (): unknown => (namedPins as unknown as Readonly<Record<string, unknown>>)["POCKET_1_S9H_PINS"];
 
 export const TIMING_NO_PINS_REFUSAL = `pocket --timing --grade: refused: the grade waits for ${TIMING_RULES} to be named (contracts edit P34, the fit and R-1) and its pins recorded (POCKET_1_S9T_PINS). Nothing was written`;
+export const TIMING_PASS2_NO_PINS_REFUSAL = `pocket --timing --pass 2 --grade: refused: the grade waits for ${TIMING_PASS2_RULES} to be named (after R-1) and its pins recorded (POCKET_1_S9H_PINS). Nothing was written`;
 
 export function timingRecordsExistRefusal(paths: readonly string[]): string {
   return `pocket --timing --grade: refused: ${paths.join(" and ")} ${paths.length === 1 ? "exists" : "exist"}; the timing step's records are final once written. Nothing was written`;
@@ -105,23 +120,27 @@ export interface TimingCommandOptions {
 
 export function timingCommand(argv: readonly string[], log: (line: string) => void, o: TimingCommandOptions = {}): void {
   const args = parseTimingArgs(argv);
+  const second = args.pass === 2;
+  const lane = second ? "pocket --timing --pass 2" : "pocket --timing";
+  const universe = second ? TIMING_PASS2_ARM_IDS : TIMING_ARM_IDS;
   const pkgRoot = o.pkgRoot ?? TIMING_PKG_ROOT;
   const filedPath = join(TIMING_PKG_ROOT, FILED_PATH);
-  const records = TIMING_RECORDS.map((r) => join(pkgRoot, r));
+  const records = (second ? TIMING_PASS2_RECORDS : TIMING_RECORDS).map((r) => join(pkgRoot, r));
   const fitPath = join(pkgRoot, TIMING_FIT_FILE);
   const env = o.env ?? step1Env(resolve(TIMING_PKG_ROOT, "..", ".."), filedPath);
   if (env.dirty) throw new Error(args.mode === "fit" ? TIMING_FIT_DIRTY_REFUSAL : TIMING_DIRTY_REFUSAL);
   if (args.mode === "grade") {
     const there = records.filter((p) => existsSync(p));
     if (there.length > 0) throw new Error(timingRecordsExistRefusal(there));
-    const named = "named" in o ? o.named === true : timingNamed();
-    if (!named || ("pins" in o ? o.pins : timingPins()) === undefined) throw new Error(TIMING_NO_PINS_REFUSAL);
+    const named = "named" in o ? o.named === true : second ? timingPass2Named() : timingNamed();
+    if (!named || ("pins" in o ? o.pins : second ? timingPass2Pins() : timingPins()) === undefined) throw new Error(second ? TIMING_PASS2_NO_PINS_REFUSAL : TIMING_NO_PINS_REFUSAL);
   }
   if (args.mode === "fit" && existsSync(fitPath)) throw new Error(timingFitExistsRefusal(fitPath));
   const fit = args.mode === "fit" ? undefined : (o.fit ?? readTimingFit(fitPath));
   if (args.mode !== "fit" && fit === undefined) throw new Error(TIMING_NO_FIT_REFUSAL);
-  const preflight = preflightTiming(filedPath, join(TIMING_PKG_ROOT, AMENDMENTS_PATH));
-  const cacheParent = args.cache ?? join(pkgRoot, TIMING_CACHE_DIR);
+  const amendmentsPath = join(TIMING_PKG_ROOT, AMENDMENTS_PATH);
+  const preflight = second ? preflightTiming(filedPath, amendmentsPath, TIMING_PASS2_ENTRY, TIMING_PASS2_AMENDMENTS_PIN) : preflightTiming(filedPath, amendmentsPath);
+  const cacheParent = args.cache ?? join(pkgRoot, second ? TIMING_PASS2_CACHE_DIR : TIMING_CACHE_DIR);
   if (args.mode === "fit") {
     const armAt = (readySeconds: ReadySeconds) => buildTimingArm("X3", { feel: preflight.pre.feel, outs: preflight.pre.step6Answers, readySeconds, harness: true });
     const start = buildTimingArm("X0", { feel: preflight.pre.feel, outs: preflight.pre.step6Answers }).tunables.route.readySeconds;
@@ -131,7 +150,7 @@ export function timingCommand(argv: readonly string[], log: (line: string) => vo
   }
   if (args.mode === "play") {
     const r = runTiming({
-      env, preflight, cacheParent, log, fit: fit!,
+      env, preflight, cacheParent, log, fit: fit!, universe,
       ...(args.arms === undefined ? {} : { arms: args.arms }),
       ...(args.shard === undefined ? {} : { shard: args.shard }),
       ...(args.seedSet === undefined ? {} : { seedSet: args.seedSet }),
@@ -142,11 +161,11 @@ export function timingCommand(argv: readonly string[], log: (line: string) => vo
   if (args.mode === "digests") {
     const out = args.out!;
     const closed = closedStep5bWrites({ out }, process.cwd());
-    const committed = [...records, fitPath, ...STEP9_RECORDS.map((r) => join(pkgRoot, r)), ...WINDOW_RECORDS.map((r) => join(pkgRoot, r))];
+    const committed = [fitPath, ...[...TIMING_RECORDS, ...TIMING_PASS2_RECORDS, ...STEP9_RECORDS, ...WINDOW_RECORDS].map((r) => join(pkgRoot, r))];
     if (closed.length > 0 || committed.includes(out)) {
-      throw new Error("pocket --timing --digests: --out would write over a committed record, which is never edited. Write elsewhere");
+      throw new Error(`${lane} --digests: --out would write over a committed record, which is never edited. Write elsewhere`);
     }
-    const result = runTimingDigests({ env, preflight, fit: fit!, log });
+    const result = runTimingDigests({ env, preflight, fit: fit!, log, universe });
     writeAtomic(out, jsonText(result));
     log(`pocket timing digests: wrote ${out} (run it in two processes; the outputs must be byte-identical)`);
     return;
@@ -154,21 +173,24 @@ export function timingCommand(argv: readonly string[], log: (line: string) => vo
   const armOf = timingArmsAt(preflight, fit!);
   const dir = timingCacheDir(cacheParent, env);
   const got = new Map<string, TimingRecord>();
-  for (const id of TIMING_ARM_IDS) {
+  for (const id of universe) {
     const arm = armOf(id);
     for (const seedSet of SEED_SETS) {
       const path = timingFileOf(dir, { id, seedSet });
       if (!existsSync(path)) continue;
       const record = JSON.parse(readFileSync(path, "utf8")) as TimingRecord;
       const problems = cachedTimingProblems(record, arm, seedSet, env, preflight.amendments);
-      if (problems.length > 0) throw new Error(`pocket --timing --grade: the cached ${recordKeyT(id, seedSet)} is not this build's arm: ${problems.join("; ")}. Delete it`);
+      if (problems.length > 0) throw new Error(`${lane} --grade: the cached ${recordKeyT(id, seedSet)} is not this build's arm: ${problems.join("; ")}. Delete it`);
       got.set(recordKeyT(id, seedSet), record);
     }
   }
   const window = JSON.parse(readFileSync(join(TIMING_PKG_ROOT, WINDOW_RECORD_JSON), "utf8")) as { readonly arms: WindowArmsJson };
   const w = armOf("X0").tunables.qb.window;
   const term: TermDials = { baseline: w.baseline, accuracyDivisor: w.accuracyDivisor, armStrengthDivisor: w.armStrengthDivisor, touchDivisor: w.touchDivisor };
-  const grade = gradeTiming({ records: got, term, window: window.arms, fit: fit!, amendments: preflight.amendments, fingerprint: env.fingerprint, commit: env.commit });
+  const input = { records: got, term, window: window.arms, fit: fit!, amendments: preflight.amendments, fingerprint: env.fingerprint, commit: env.commit };
+  const grade = second
+    ? gradeTimingPass2({ ...input, firstPass: (JSON.parse(readFileSync(join(TIMING_PKG_ROOT, TIMING_RECORDS[1]), "utf8")) as { readonly arms: Readonly<Record<string, unknown>> }).arms })
+    : gradeTiming(input);
   writeAtomic(records[0]!, renderTimingReport(grade));
   writeAtomic(records[1]!, jsonText(grade));
   log(`pocket timing: ${String(grade.misses.length)} miss(es), ${String(grade.d6.length)} D6 note(s), ${String(grade.splits.length)} split(s); wrote ${records.join(" and ")}. Commit them`);

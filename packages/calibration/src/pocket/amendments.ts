@@ -148,8 +148,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * AM-32 (the passer's timing step: ADR-089 M.34, R97 to R104), filed before the step's fit or any of its arms, moved the whole
  * file and the views from 10 on from `fnv1a:d97a768e` to `fnv1a:b3e49079` (AM-1 to AM-32). Like the window step it has no id
  * of its own, so it is filed before step 10; the window step's view, cut after AM-31, stays `fnv1a:d97a768e`.
+ * AM-33 (the timing step's second pass, the narrowed hurry: ADR-089 M.37, R109 to R115), filed before any arm of that pass,
+ * moved the whole file and the views from 10 on from `fnv1a:b3e49079` to `fnv1a:d0024087` (AM-1 to AM-33); the first pass's
+ * view, cut after AM-32, stays `fnv1a:b3e49079`, so its fit record and records stand.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:b3e49079";
+export const AMENDMENTS_DIGEST = "fnv1a:d0024087";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before

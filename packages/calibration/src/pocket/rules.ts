@@ -2602,7 +2602,12 @@ function assertTimingDials(tunables: Tunables, where: string): void {
   const whole = exact(block, ["pace", "hurry"], label);
   const pace = exact(whole["pace"], ["on", "readySeconds", "lookSeconds", "spreadSeconds", "ratingSd"], `${label}.pace`);
   const ready = exact(pace["readySeconds"], ["QUICK", "SHORT", "INTERMEDIATE", "DEEP"], `${label}.pace.readySeconds`);
-  const hurry = exact(whole["hurry"], ["on"], `${label}.hurry`);
+  // ADR-089 M.37: `closing` is optional, its one value FREE, and only with `on`; `on` is stated as before.
+  const hurryBlock = whole["hurry"];
+  const stated = isObject(hurryBlock) && "closing" in hurryBlock;
+  const hurry = exact(hurryBlock, stated ? ["on", "closing"] : ["on"], `${label}.hurry`);
+  if (stated && hurry["closing"] !== "FREE") fail(`${label}.hurry.closing must be FREE, got ${JSON.stringify(hurry["closing"])}`);
+  if (stated && hurry["on"] !== true) fail(`${label}.hurry.closing without ${label}.hurry.on: there is no hurry for it to narrow`);
   for (const [name, v] of [["pace.on", pace["on"]], ["hurry.on", hurry["on"]]] as const) {
     if (typeof v !== "boolean") fail(`${label}.${name} must be a boolean, got ${String(v)}`);
   }
