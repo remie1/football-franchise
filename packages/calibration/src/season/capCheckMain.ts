@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--unit-complaints] [--presidents-hand] [--off-field] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts] [--weekly-pay] [--season-room]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--unit-complaints] [--presidents-hand] [--off-field] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts] [--weekly-pay] [--season-room] [--roster-swaps]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -99,6 +99,9 @@
  * or leaves the place open, and what it is over by comes off its next cap; around cut-down day it claims men within its
  * room and fills its bench with rookies when it has none, and a retirement before June 1 splits its bonus over two years
  * (`LeagueYearConfig.seasonRoom`). Both off by default (money in the season, ADR-085 step 15 part 3, 2026-12-26).
+ * `--roster-swaps` lets a team with no place left on its roster in free agency still sign a man who would make its 53 by
+ * a clear margin, letting go the man whose going costs it least (`LeagueYearConfig.rosterSwaps`; ADR-085, "Roster places
+ * in free agency", 2026-12-27; off by default).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -150,6 +153,7 @@ function parse(argv: readonly string[]) {
   let backupStarts = false;
   let weeklyPay = false;
   let seasonRoom = false;
+  let rosterSwaps = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -215,6 +219,7 @@ function parse(argv: readonly string[]) {
     else if (arg === "--backup-starts") backupStarts = true;
     else if (arg === "--weekly-pay") weeklyPay = true;
     else if (arg === "--season-room") seasonRoom = true;
+    else if (arg === "--roster-swaps") rosterSwaps = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
@@ -245,7 +250,7 @@ function parse(argv: readonly string[]) {
     ...(unitComplaints ? { unitComplaints: true } : {}),
     ...(presidentsHand ? { presidentsHand: true } : {}), ...(offField ? { offField: true } : {}),
   } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead, secondDeals, roomBids, veteranTerms, backupStarts, weeklyPay, seasonRoom };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead, secondDeals, roomBids, veteranTerms, backupStarts, weeklyPay, seasonRoom, rosterSwaps };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -308,6 +313,7 @@ const market = {
   ...(args.roomBids ? { roomBids: true } : {}), ...(args.veteranTerms ? { veteranTerms: true } : {}),
   ...(args.backupStarts ? { backupStarts: true } : {}),
   ...(args.weeklyPay ? { weeklyPay: true } : {}), ...(args.seasonRoom ? { seasonRoom: true } : {}),
+  ...(args.rosterSwaps ? { rosterSwaps: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

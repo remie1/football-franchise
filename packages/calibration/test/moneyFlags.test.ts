@@ -31,13 +31,13 @@ describe("the money and market flags", () => {
     expect(money("--market-prices", "offers", "--tape", "--street-market", "--squad-veterans", "--ahead-seasons", "--ahead-rookie-deals",
       "--injured-reserve", "--asks-from-bidders", "--medical-read", "--medical-read-contract", "--lowest-price", "--camp-read",
       "--futures-at-season-end", "--trades", "--classes-ahead", "--seat-future", "view", "--seat-cost", "--market-pick-seats", "--gm-durability", "truth",
-      "--resign-bid", "--own-read", "--extension-read", "--second-deals", "--room-bids", "--veteran-terms", "--backup-starts", "--weekly-pay", "--season-room"))
+      "--resign-bid", "--own-read", "--extension-read", "--second-deals", "--room-bids", "--veteran-terms", "--backup-starts", "--weekly-pay", "--season-room", "--roster-swaps"))
       .toStrictEqual({
         marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, aheadSeasons: true, aheadRookieDeals: true,
         injuredReserve: true, asksFromBidders: true, medicalRead: true, medicalReadUnderContract: true, lowestPrice: true, campRead: true,
         futuresAtSeasonEnd: true, trades: true, classesAhead: true, seatCost: true, marketPickSeats: true, seatFuture: "view", durability: "truth",
         resignBid: true, ownRead: true, extensionRead: true, secondDeals: true, roomBids: true, veteranTerms: true, backupStarts: true,
-        weeklyPay: true, seasonRoom: true,
+        weeklyPay: true, seasonRoom: true, rosterSwaps: true,
       });
     expect(readMoneyFlag("--aging", () => "ability", {})).toBe(false);
   });
@@ -136,6 +136,9 @@ describe("the money and market flags", () => {
     expect(moneyLabel(money("--weekly-pay"))).toBe("weeklypay");
     expect(moneyLabel(money("--injured-reserve", "--season-room"))).toBe("ir-seasonroom");
     expect(moneyLabel(money("--money-rules", "--season-room", "--weekly-pay", "--trades", "--classes-ahead"))).toBe("money-trades-classesahead-weeklypay-seasonroom");
+    // Roster places in free agency (2026-12-27), built switched off: alone, and beside the AB9 set as its grade plays it.
+    expect(moneyLabel(money("--roster-swaps"))).toBe("rosterswaps");
+    expect(moneyLabel(money("--money-rules", "--roster-swaps", "--trades", "--classes-ahead"))).toBe("money-trades-classesahead-rosterswaps");
     // The set as s14 played it, before the two reads joined, and as it stood from 2026-12-25, before the room fixes joined: no
     // longer the AB9 set, so their records read back under their own names.
     const { ownRead: _o, extensionRead: _e, roomBids: _r, veteranTerms: _v, ...s14 } = MONEY_RULES;
@@ -156,7 +159,7 @@ describe("the money and market flags", () => {
       { secondDeals: true }, { ...MONEY_RULES, secondDeals: true },
       { roomBids: true }, { veteranTerms: true }, { backupStarts: true }, { roomBids: true, veteranTerms: true, backupStarts: true },
       { ...MONEY_RULES, backupStarts: true }, { ...MONEY_RULES, secondDeals: true, backupStarts: true }, s14, withReads,
-      { weeklyPay: true }, { ...MONEY_RULES, weeklyPay: true }, { ...MONEY_RULES, seasonRoom: true }, { ...MONEY_RULES, weeklyPay: true, seasonRoom: true },
+      { rosterSwaps: true }, { ...MONEY_RULES, rosterSwaps: true }, { weeklyPay: true }, { ...MONEY_RULES, weeklyPay: true }, { ...MONEY_RULES, seasonRoom: true }, { ...MONEY_RULES, weeklyPay: true, seasonRoom: true },
     ];
     const labels = sets.map((m) => moneyLabel(m) ?? "(none)");
     expect(new Set(labels).size).toBe(sets.length);

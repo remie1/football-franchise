@@ -20,7 +20,8 @@
  *    `--second-deals` (`secondDeals`, own young stars' second deals, 2026-12-25), `--room-bids` (`roomBids`),
  *    `--veteran-terms` (`veteranTerms`) and `--backup-starts` (`backupStarts`, unspent cap room's fixes, 2026-12-26),
  *    `--weekly-pay` (`weeklyPay`) and `--season-room` (`seasonRoom`; it needs `--injured-reserve`), money in the
- *    season (ADR-085 step 15 part 3, 2026-12-26);
+ *    season (ADR-085 step 15 part 3, 2026-12-26), and `--roster-swaps` (`rosterSwaps`, roster places in free agency,
+ *    2026-12-27);
  *  - `--seat-future wide|view` (`seatFuture`) and `--gm-durability truth|record` (`durability`);
  *  - `--no-trades` and `--no-classes-ahead` (`trades` and `classesAhead` false): the commands play the
  *    trade market and the early classes by default (`withTradesOn`; ADR-095 §10 step 7), and these turn
@@ -58,7 +59,7 @@ export type MoneySwitches = Pick<CapCheckInput,
   | "marketPrices" | "veteranTape" | "streetMarket" | "squadVeterans" | "aheadSeasons" | "aheadRookieDeals" | "injuredReserve"
   | "asksFromBidders" | "medicalRead" | "medicalReadUnderContract" | "lowestPrice" | "campRead" | "futuresAtSeasonEnd" | "trades"
   | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability" | "stylesFlipped" | "resignBid" | "ownRead"
-  | "extensionRead" | "secondDeals" | "roomBids" | "veteranTerms" | "backupStarts" | "weeklyPay" | "seasonRoom">;
+  | "extensionRead" | "secondDeals" | "roomBids" | "veteranTerms" | "backupStarts" | "weeklyPay" | "seasonRoom" | "rosterSwaps">;
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -90,6 +91,7 @@ const SWITCHES = [
   ["--backup-starts", "backupStarts", "backupstarts"],
   ["--weekly-pay", "weeklyPay", "weeklypay"],
   ["--season-room", "seasonRoom", "seasonroom"],
+  ["--roster-swaps", "rosterSwaps", "rosterswaps"],
 ] as const satisfies readonly (readonly [string, keyof MoneySwitches, string])[];
 
 type SwitchField = (typeof SWITCHES)[number][1];

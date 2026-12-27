@@ -412,6 +412,17 @@ export interface LeagueYearConfig {
    */
   backupStarts?: boolean;
   /**
+   * `rosterSwaps`: in free agency a team with no place left on its roster may still sign a man who would make its 53 by a
+   * clear margin (`MARKET.upgradeMargin`), letting another go to make the place, as real teams do. The man who goes costs
+   * it the least: the least dead money (and, with the seat's future, the least of his coming years), then the one furthest
+   * under the last man who would make the 53 at his own position. Never a man who would make it, one it signed that day,
+   * or one who would leave more dead money than a swap may (`MARKET.swapDeadMost`). Without it a team stops shopping once
+   * its places are full, 65 men before the draft (25 of the 90 are kept for the rookies), practice-squad men on futures
+   * deals among them, so the teams with the most room ran out of places in the market's first days and carried the room.
+   * Built switched off (default absent or false).
+   */
+  rosterSwaps?: boolean;
+  /**
    * Money in the season (ADR-085 step 15 part 3), each built switched off (default absent or false). `weeklyPay`: a
    * base salary is paid in the season's weekly checks, as real ones are. A man signed in the season (off the street or
    * a squad, or on waivers) counts the checks left, and one let go in it the checks he has earned, or his whole season
@@ -1852,8 +1863,8 @@ function freeAgency(
     const order = shuffled(teams.map((t) => t.id), ctx.seed, `fa/${String(ctx.day.phase)}/${ctx.day.week}/${ctx.day.day}/${round}`);
     for (const teamId of order) {
       const t = teams.find((x) => x.id === teamId)!;
-      const seats = limit - t.roster.length - (beforeDraft ? MARKET.draftSeats + MARKET.undraftedSeats : 0);
-      if (seats <= 0) continue;
+      const full = limit - t.roster.length - (beforeDraft ? MARKET.draftSeats + MARKET.undraftedSeats : 0) <= 0;
+      if (full && config.rosterSwaps !== true) continue;
       const room = roomFor(t.id, season, book, config.cap, reserve(t.id), adjustedCap(t.id, season, people, config.cap) - config.cap(season), plan(t.id).lookAhead, ctx.day);
       if (room <= 0) continue;
       // `roomBids`: what a dollar of a man's pay weighs against a dollar of his help, less the more room is spare.
@@ -1898,6 +1909,9 @@ function freeAgency(
         cutCost.set(i, v);
         return v;
       })();
+      // `rosterSwaps`: with every place taken, the man who would go for a better one; with nobody to let go, the team is done.
+      const place = full ? lastMan(t.id, menAt, liveAt, (i) => costOfCut(i).dead) : undefined;
+      if (full && !place) continue;
       const totals = new Map<number, number>();
       const cutFor = (pos: Position, g: number, short: number) => {
         let pick: { i: number; p: PlayerState; saving: number } | undefined;
@@ -1921,8 +1935,9 @@ function freeAgency(
         const need = needs.get(pos)!;
         const g = grade(p);
         // Step 11: a man who would make the 53 by a clear margin is worth a call, not only a starter.
+        // With no place left (`rosterSwaps`), only such a man is worth letting another go.
         const upgrade = here.filter((x) => x > g - MARKET.upgradeMargin).length < WANTED[pos];
-        if (!upgrade && need < 0.2) continue;
+        if (!upgrade && (full || need < 0.2)) continue;
         const cs = seasonsIn(p, season);
         const floor = minimumSalary(season, cs, config.cap);
         const v = valuePlayer(p, g, curves, floor, config.cap(season), config.ahead.value(t.id, p), termsOf(config));
@@ -1963,6 +1978,8 @@ function freeAgency(
         // their coming years; his own later years count for him) and its cost (`seat.cost`: against what
         // the man he puts off saves).
         const dealYears = Math.max(1, contract.years.filter((y) => !y.voidYear).length);
+        // `rosterSwaps`: what letting a man go for the place costs, unless a swap for room already makes one.
+        if (place && !cut) seat += place.cost / dealYears;
         let own = 0;
         if (seatOn.future) {
           if (out && outAt !== undefined) seat += displacedFuture(t.id, out.r, outAt) / dealYears;
@@ -2000,7 +2017,7 @@ function freeAgency(
       const his = boss && hisOffer(t.id, boss, best?.p, room, grade, gradesHere);
       if (his) {
         const id = String(his.contract.player);
-        offers.set(id, [...(offers.get(id) ?? []), his]);
+        offers.set(id, [...(offers.get(id) ?? []), { ...his, ...(place ? { place } : {}) }]);
         continue;
       }
       if (!best) continue;
@@ -2008,7 +2025,7 @@ function freeAgency(
       const terms = { winShare: winShareOf(t.id, ctx.state), starts: best.starts, ownTeam, ...teamSide(config, t.id, best.p, ownTeam) };
       const worth = offerWorth(best.p, { ...terms, apy: apyOf(best.contract), guaranteed: guaranteedShare(best.contract) }, asks.get(String(best.p.bio.id))!, config.personality);
       const list = offers.get(String(best.p.bio.id)) ?? [];
-      list.push({ team: t.id, contract: best.contract, worth, terms, limit: best.limit, room, ...(best.cut ? { cut: best.cut } : {}) });
+      list.push({ team: t.id, contract: best.contract, worth, terms, limit: best.limit, room, ...(best.cut ? { cut: best.cut } : place ? { place } : {}) });
       offers.set(String(best.p.bio.id), list);
     }
     // "offers", rule 4: no drop inside the day; what the teams that could not fit him would pay is kept for tonight.
@@ -2032,13 +2049,14 @@ function freeAgency(
       const top = offersPrice ? winningBid(byId.get(id)!, list, asks.get(id)!) ?? asMade : asMade;
       for (const o of list) if (o.team !== top.team || top.worth < 1) turnedDown.add(`${String(o.team)}|${id}`);
       if (top.worth < 1) continue;
-      if (top.cut) {
-        const r = releasePlayer(book.contracts[top.cut.i]!, ctx.day);
-        book.contracts[top.cut.i] = r.contract;
-        book.dead.push(...r.charges, ...releaseRest(book.contracts, top.cut.i, ctx.day));
+      const goes = top.cut ?? top.place;
+      if (goes) {
+        const r = releasePlayer(book.contracts[goes.i]!, ctx.day);
+        book.contracts[goes.i] = r.contract;
+        book.dead.push(...r.charges, ...releaseRest(book.contracts, goes.i, ctx.day));
         book.events.push(...r.events);
-        released.push(top.cut.p.bio.id);
-        const gone = String(top.cut.p.bio.id);
+        released.push(goes.p.bio.id);
+        const gone = String(goes.p.bio.id);
         teams = teams.map((t) => (t.id === top.team ? { ...t, roster: t.roster.filter((x) => String(x) !== gone) } : t));
       }
       sign(top.contract, id);
@@ -2077,6 +2095,30 @@ function freeAgency(
     },
     events: book.events,
   };
+
+  /**
+   * `rosterSwaps`: the man a team with no place left would let go for a better one: whose going costs it least (his dead
+   * money, and with the seat's future his coming years), then who is furthest under the last man who would make the 53 at
+   * his own position. Nobody who would make it, who signed today or who would leave more dead money than a swap may.
+   */
+  function lastMan(
+    team: TeamId, menAt: ReadonlyMap<Position, readonly { r: PlayerState; g: number }[]>, liveAt: ReadonlyMap<string, number>, deadOf: (i: number) => number,
+  ): { i: number; p: PlayerState; cost: number } | undefined {
+    let last: { i: number; p: PlayerState; cost: number; under: number } | undefined;
+    for (const [pos, men] of menAt) {
+      const lastIn = [...men].sort((a, b) => b.g - a.g)[WANTED[pos] - 1]?.g ?? -Infinity;
+      for (const { r, g } of men) {
+        const i = liveAt.get(String(r.bio.id));
+        if (i === undefined || g >= lastIn || signed.has(String(r.bio.id))) continue;
+        const dead = deadOf(i);
+        if (dead > MARKET.swapDeadMost * config.cap(season)) continue;
+        const cost = dead + (seatOn.future ? displacedFuture(team, r, i) : 0);
+        const under = lastIn - g;
+        if (!last || cost < last.cost || (cost === last.cost && under > last.under)) last = { i, p: r, cost, under };
+      }
+    }
+    return last && { i: last.i, p: last.p, cost: last.cost };
+  }
 
   /** A free agent signs: his deal goes on the book, his move is kept for the comp picks, and he joins the roster. */
   function sign(contract: PlayerContract, id: string): void {
@@ -2155,6 +2197,8 @@ interface MarketOffer {
   room: number;
   /** The teammate a swap lets go to make room. */
   cut?: { i: number; p: PlayerState };
+  /** The teammate let go to make a place on a full roster (`rosterSwaps`). */
+  place?: { i: number; p: PlayerState };
   /** ADR-105 §10.2: the president's own offer, over his GM's head. */
   his?: true;
 }

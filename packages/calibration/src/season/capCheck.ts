@@ -240,6 +240,11 @@ export interface CapCheckInput {
   readonly veteranTerms?: boolean;
   readonly backupStarts?: boolean;
   /**
+   * ADR-085, "Roster places in free agency" (2026-12-27), off unless true: in free agency a team with no place left on its
+   * roster may still sign a man who would make its 53 by a clear margin, letting its last man go (`LeagueYearConfig.rosterSwaps`).
+   */
+  readonly rosterSwaps?: boolean;
+  /**
    * ADR-085 step 15 part 3 (2026-12-26), money in the season, each off unless true: `weeklyPay`, a man signed in the
    * season counts the paychecks left and one let go in it the checks he has earned (`LeagueYearConfig.weeklyPay`);
    * `seasonRoom`, the season's moves stay under each team's cap, its fund for them growing with the cap, and what it is
@@ -902,6 +907,7 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.roomBids === true ? { roomBids: true } : {}),
         ...(input.veteranTerms === true ? { veteranTerms: true } : {}),
         ...(input.backupStarts === true ? { backupStarts: true } : {}),
+        ...(input.rosterSwaps === true ? { rosterSwaps: true } : {}),
         ...(input.weeklyPay === true ? { weeklyPay: true } : {}),
         ...(input.seasonRoom === true ? { seasonRoom: true } : {}),
       },
