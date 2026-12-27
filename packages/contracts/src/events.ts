@@ -473,7 +473,9 @@ export type RushApproach = "FREE" | "ARC" | "THROUGH" | "PUSH" | "BLOCKED";
 /**
  * ADR-089 P7: how a rusher's contact with the quarterback ended (ADR-089 §4.5).
  *  - ARRIVAL: he arrived on the tick the ball went: a throw on his arrival tick (§4.5 item 1, from
- *    `pocket-1.s4`), or a throwaway with a hand on him (from ADR-089 step 7).
+ *    `pocket-1.s4`), or a throwaway with a hand on him (from ADR-089 step 7). ADR-089 P34: where
+ *    `PLAY_START.offense.timing.pace` is true and a throw was decided before its tick, ARRIVAL means
+ *    he had reached the quarterback at or before the decision's time.
  *  - THROWING: he reached the quarterback inside the throwing motion, and the ball still went.
  *  - SHED: the quarterback won the `arrival_contest` (QB_SHEDS), a caught escape's included (from
  *    ADR-089 step 6).
@@ -723,7 +725,9 @@ export type MatchEvent =
    * At most one ARRIVAL and one THROWING a throw, both before its THROW; a SHED or a SACK right
    * after the `arrival_contest` CHECK it names, so the cause precedes the effect. A sack with no
    * `arrival_contest` (rules without the contact block) carries no `QB_HIT`. `tick` is the tick it is
-   * written on: a THROWING hit's is the decision tick, and its contact comes after it.
+   * written on: a THROWING hit's is the decision tick, and its contact comes after it (ADR-089 P34:
+   * where `PLAY_START.offense.timing.pace` is true and the throw was decided before its tick, its
+   * contact comes after the decision's time and may be at or before the tick).
    */
   | ({ type: "QB_HIT"; payload: {
         qb: PlayerId;
@@ -852,7 +856,9 @@ export type MatchEvent =
         rollRef?: string;
         /**
          * ADR-089 P8: seconds from the snap that the ball left his hand, in whole milliseconds: his
-         * decision's tick plus his throwing motion (ADR-089 §4.4.6, §4.5),
+         * decision's tick plus his throwing motion (ADR-089 §4.4.6, §4.5; ADR-089 P34: where
+         * `PLAY_START.offense.timing.pace` is true, his decision's time plus the motion: that time is
+         * the THROW's tick or, for a throw a look caused, may fall before it by less than one tick step),
          * `rho = rho0 - (release - 70) / rho_d`, with the dials of the rules `PLAY_START` names. On
          * every aimed THROW from the pocket of a play whose rules carry the throwing motion
          * (`pocket-1` from `pocket-1.s4`); absent on a throw after an escape (no motion on the run,
@@ -1469,7 +1475,10 @@ export type FranchiseEvent =
  * follows, on `.../movement/t<tick>:scramble`). It is drawn even when only one of the two is
  * offered, and the band then decides nothing. So a `pocket_movement` CHECK does not by itself
  * mean duress: the label tells the clean pick (`:clean`) from the forced one (`:movement`), and
- * the two never share a tick. The clean pick has no throwaway, so a `CLOCK_EXPIRED` THROWAWAY
+ * the two never share a tick. ADR-089 P34: where `PLAY_START.offense.timing.hurry` is true,
+ * `:movement` is also the pick of a quarterback who feels a closing rusher, has nobody to hurry
+ * the ball to and has no alarm due, though nothing forces him; and an alarm due on a tick he
+ * throws in a hurry draws no `:alarm`. The clean pick has no throwaway, so a `CLOCK_EXPIRED` THROWAWAY
  * still has no roll behind it. At most one `:clean` a tick; it is drawn nowhere else.
  * `t<tick>:deadline` (the deadline pick) and `t<tick>:drill:<receiverId>` are reserved for
  * ADR-089 step 6 and drawn nowhere before it.
