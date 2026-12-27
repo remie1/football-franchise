@@ -5,8 +5,8 @@
  *   pocket -- --window --digests --out <file.json>
  *   pocket -- --window --grade
  *
- * The plays and R-1 run before the build is named; then, once P33 has landed, `pocket-1.s9w` is named, its pins recorded
- * and the grade run (commit its records). `--cache <dir>` moves the cache (default `data-cache/pocket-window`).
+ * R-1 runs at the commit that names `pocket-1.s9w` (P33 having landed); its pins are recorded, then the plays and the
+ * grade run (commit its records). `--cache <dir>` moves the cache (default `data-cache/pocket-window`).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";

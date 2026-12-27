@@ -12,13 +12,13 @@ import type { MatchEventEnvelope } from "@ff/contracts";
 import { stableDigest } from "../src/harness/digest.js";
 import { CLAUSES, WINDOW_CLAUSES } from "../src/pocket/bands.js";
 import { judgmentMetrics } from "../src/pocket/judgmentGrade.js";
-import { POCKET_1_S9_PINS } from "../src/pocket/namedPins.js";
+import { POCKET_1_S9_PINS, POCKET_1_S9W_PINS } from "../src/pocket/namedPins.js";
 import { checkStamp, ENGINE_RULES, overlayDigestOf, rulesTunables, windowBundle, type WindowBlock } from "../src/pocket/rules.js";
 import { sanitize } from "../src/pocket/step0.js";
 import { leagueShown9 } from "../src/pocket/step9Grade.js";
 import { buildStep9Arm } from "../src/pocket/step9Arms.js";
 import { buildWindowArm, WINDOW_ARM_IDS, WINDOW_BLOCKS, WINDOW_NAMED_ARM, windowNamed, type WindowArmId } from "../src/pocket/windowArms.js";
-import { parseWindowArgs, windowCommand, windowRecordsExistRefusal, WINDOW_NO_PINS_REFUSAL } from "../src/pocket/windowCommand.js";
+import { parseWindowArgs, windowCommand, windowPins, windowRecordsExistRefusal, WINDOW_NO_PINS_REFUSAL } from "../src/pocket/windowCommand.js";
 import { emptyWindowCell, windowKeyOk, type WindowCell, type WindowFold } from "../src/pocket/windowFold.js";
 import {
   gradedRowsW, gradeWindow, passesCheck, pearson, recordKeyW, renderWindowReport, replayProblemsW, sdOf, startersOf, starterStats, termOf,
@@ -270,6 +270,10 @@ describe("the plan, the command line and the runs", () => {
   });
 
   it("refuses a dirty tree, existing records, and a grade before pocket-1.s9w is named and pinned", () => {
+    expect(windowPins()).toBe(POCKET_1_S9W_PINS);
+    expect([POCKET_1_S9W_PINS.stamp.harnessArm, POCKET_1_S9W_PINS.stamp.tunablesDigest, POCKET_1_S9W_PINS.stamp.overlayDigest]).toEqual(
+      [WINDOW_NAMED_ARM, stableDigest(rulesTunables("pocket-1.s9w")), rulesTunables("pocket-1.s9w").engineRules!.overlayDigest],
+    );
     expect(() => windowCommand(["--window"], () => {}, { env: DIRTY })).toThrow(WINDOW_DIRTY_REFUSAL);
     const root = join(tmp, "pkg");
     expect(() => windowCommand(["--window", "--grade"], () => {}, { env: ENV, pkgRoot: root, named: false })).toThrow(WINDOW_NO_PINS_REFUSAL);
