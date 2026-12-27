@@ -1,6 +1,6 @@
 /** One of the men on the field while his play is being staged: where he is now, and what he is doing. */
 import type { GameMan, PlayerId, PlayJob, Position } from "@ff/contracts";
-import { HZ, Track, type Act, type Arms, type Frame } from "./body.js";
+import { HZ, Track, type Act, type Arms, type Frame, type Hold } from "./body.js";
 import { buildOf, isLineman, legsOf } from "./builds.js";
 import { clamp, ownNumber, wrap } from "./math.js";
 import type { Legs, Spot } from "./path.js";
@@ -40,6 +40,12 @@ export abstract class Mover implements Frame {
   arms: Arms | null = null;
   armsOn = 0;
   hop = 0;
+  /** The man he has his hands on, what of him, and how much of his arms goes into it. */
+  on: Mover | null = null;
+  hold: Hold | null = null;
+  holdOn = 0;
+  /** His number in the play's row of men. */
+  nth = -1;
   /** He is where the film has him this moment: whoever stands there makes room. */
   placed = false;
   /** He goes straight through whoever is in his way. */
@@ -110,12 +116,17 @@ export abstract class Mover implements Frame {
     this.act = act;
     this.k = k;
   }
+  /** Has his hands on another man: `much` of his arms goes into it (0 to 1). */
+  grips(man: Mover, hold: Hold, much = 1): void {
+    [this.on, this.hold, this.holdOn] = [man, hold, much];
+  }
   /** A new moment: his eyes, arms and feet are his own again until somebody says otherwise. */
   begin(): void {
     this.eyes = Number.NaN;
     this.arms = null;
     this.armsOn = 0;
     this.hop = 0;
+    [this.on, this.hold, this.holdOn] = [null, null, 0];
     this.placed = false;
     this.shoves = false;
   }
@@ -129,6 +140,9 @@ export abstract class Mover implements Frame {
     track.arms[i] = this.arms;
     track.armsOn[i] = this.armsOn;
     track.hop[i] = this.hop;
+    track.on[i] = this.on?.nth ?? -1;
+    track.hold[i] = this.hold;
+    track.holdOn[i] = this.holdOn;
   }
 }
 

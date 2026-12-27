@@ -22,23 +22,25 @@ export type Act =
   | "ready"
   /** Going backward or sideways with his eyes on the ball. */
   | "back"
+  /** On his way into another man, bent over; `k` as for "engage". */
   | "charge"
   /** A pass blocker waiting for his man. */
   | "set"
-  /** Hands on another man, legs driving. */
+  /** Hands on another man, legs driving; `k` is how far he bends into him, 0 upright to 1 as low as he goes. */
   | "engage"
   /** The passer with the ball; `k` goes 0 to 4 through a throw: drawn back, let go, followed through, upright. */
   | "pass"
   /** Holds the ball out to a runner; `k` is how far. */
   | "hand"
+  /** Into a tackle: `k` 0 in his run, 1 as he leaves the ground. */
   | "lunge"
-  /** Down on his front, as a tackler; `k` is how far he has fallen. */
+  /** Down on his front, as a tackler: `k` 0 as he leaves the ground, 1 down, 2 at rest. */
   | "fall"
-  /** Down with the ball. */
+  /** Down on his front with the ball: `k` 0 in his run, 1 down, 2 at rest. */
   | "tumble"
-  /** Down on his back. */
+  /** Down on his back: `k` 0 on his feet, 1 down, 2 at rest. */
   | "floored"
-  /** Up again; `k` from the grass to his feet. The two are for a man on his front and on his back. */
+  /** Up again; `k` 0 at rest on the grass, 1 on his feet. The two are for a man on his front and on his back. */
   | "rise"
   | "sit up"
   | "cheer"
@@ -52,6 +54,8 @@ export type Act =
 
 /** What his arms do on top of that. */
 export type Arms = "reach" | "stretch" | "tuck" | "swat" | "up";
+/** What of another man he has his hands on: his chest, as blockers do it, or his hips with both arms round them, as a tackler does. */
+export type Hold = "chest" | "hips";
 
 /** What the body needs to know of a man. */
 export interface Frame {
@@ -79,8 +83,14 @@ export class Track {
   readonly armsOn: Float32Array;
   /** Yards off the grass, on a jump. */
   readonly hop: Float32Array;
+  /** The man he has his hands on, by his number in the play's row of men (-1: nobody); what of him; and how much of his arms goes into it. */
+  readonly on: Int16Array;
+  readonly hold: (Hold | null)[] = [];
+  readonly holdOn: Float32Array;
 
   constructor(readonly length: number) {
+    this.on = new Int16Array(length).fill(-1);
+    this.holdOn = new Float32Array(length);
     [this.u, this.r, this.turn, this.k, this.eyes, this.armsOn, this.hop] = Array.from({ length: 7 }, () => new Float32Array(length)) as [
       Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
   }

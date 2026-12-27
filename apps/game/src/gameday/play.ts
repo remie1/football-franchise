@@ -67,7 +67,11 @@ export abstract class Play {
   /** Where the ball is, in order. */
   readonly flights: Flight[] = [];
 
-  constructor(readonly film: GamePlay, readonly men: readonly Man[], protected readonly learned: Learned) {}
+  constructor(readonly film: GamePlay, readonly men: readonly Man[], protected readonly learned: Learned) {
+    men.forEach((man, i) => {
+      man.nth = i;
+    });
+  }
 
   /** The middle of the ring a team comes to the line from. */
   protected gathers(side: SideOfBall): Spot {
