@@ -63,7 +63,8 @@ import { fromOfApproach } from "./approach.js";
 import { GUARD_CLASSES } from "./bands.js";
 import type { ThrowClass } from "./constructs.js";
 import { centerOfPlayStart, clockKeyOf, clockOriginOf, onClockUnder, touchOfCheck, type ClockKey, type Touch } from "./freeRunKey.js";
-import { readsStep4Facts, rulesOnPlayStart } from "./rules.js";
+import { ATTR_SCALE } from "@ff/contracts";
+import { MOTION_RELEASE_PIVOT, readsStep4Facts, rulesOnPlayStart } from "./rules.js";
 import { readS6Play, type S6Play } from "./s6Stream.js";
 import { rusherOfLabel } from "./s7Stream.js";
 import { attemptWeightedSlope, BIN_MIDPOINTS } from "./selection.js";
@@ -154,6 +155,11 @@ export interface S4Play {
   readonly hits: readonly QbHitAt[];
   /** `THROW.releaseSeconds` (P8), when the THROW carries it. */
   readonly releaseSeconds: number | undefined;
+  /**
+   * ADR-089 M.34 (P34): present, true, when `PLAY_START.offense.timing.pace` is true: a throw may then have been decided
+   * before its tick, by less than one tick step (absent on every other play, so earlier folds read as before).
+   */
+  readonly paced?: true;
   /** The legacy stand-in: a threat published ARRIVED before the release (`collect.ts`'s `rushThreatSeen`). */
   readonly standInHit: boolean;
   /** ADR-089 step 6: the play's step-6 facts (`readS6Play`), on a play that reads them only. */
@@ -236,6 +242,7 @@ export function readS4Play(slice: PlaySlice, key: ClockKey): S4Play | undefined 
   let tick = 0;
   let released = false;
   let standInHit = false;
+  let paced = false;
   let releaseSeconds: number | undefined;
   const latest = new Map<string, ThreatState>();
   const first = new Map<string, { readonly origin: string; readonly rollRef: string }>();
@@ -250,6 +257,7 @@ export function readS4Play(slice: PlaySlice, key: ClockKey): S4Play | undefined 
     switch (type) {
       case "PLAY_START":
         rulesName = rulesOnPlayStart(payload)?.name;
+        paced = obj(obj(payload?.["offense"])?.["timing"])?.["pace"] === true;
         center = centerOfPlayStart(payload);
         break;
       case "TICK":
@@ -358,7 +366,7 @@ export function readS4Play(slice: PlaySlice, key: ClockKey): S4Play | undefined 
     }
     return { ...c, cls, hit };
   });
-  return { playId: slice.playId, rulesName, s4: isS4Rules(rulesName), dropback, contests, hits, releaseSeconds, standInHit };
+  return { playId: slice.playId, rulesName, s4: isS4Rules(rulesName), dropback, contests, hits, releaseSeconds, standInHit, ...(paced ? { paced: true as const } : {}) };
 }
 
 /** Every PASS play of a game with its step-4 facts, in order. */
@@ -550,6 +558,23 @@ function standsArrived(d: Dropback): boolean {
   return [...latest.values()].includes("ARRIVED");
 }
 
+/** The motion's shortest and longest `rho` over the rating scale (`throwExec.motion`), seconds. */
+function rhoBoundsOf(tunables: Tunables): readonly [number, number] {
+  const motion = tunables.throwExec.motion;
+  if (motion === undefined) throw new Error("the s4 fold: a paced play on a tree without the throwing motion (throwExec.motion)");
+  return [rho(ATTR_SCALE.max, motion), rho(ATTR_SCALE.min, motion)];
+}
+const rho = (release: number, m: { readonly rho0: number; readonly rhoD: number }): number => m.rho0 - (release - MOTION_RELEASE_PIVOT) / m.rhoD;
+
+/**
+ * P34's reading of a paced throw's release: it lies in (tick - one step + rho, tick + rho], the passer's `rho` unread here,
+ * so its bounds over the rating scale stand for it.
+ */
+export function releaseInPacedWindow(release: number, tick: number, tunables: Tunables): boolean {
+  const [shortest, longest] = rhoBoundsOf(tunables);
+  return release > tick - tunables.clock.tickStepSeconds + shortest - 1e-9 && release <= tick + longest + 1e-9;
+}
+
 /** One play into the fold (`tunables` is the arm's own: the class of a throw reads its bar). */
 export function foldS4Play(fold: S4Fold, play: S4Play, tunables: Tunables): void {
   fold.plays += 1;
@@ -642,9 +667,13 @@ export function foldS4Play(fold: S4Fold, play: S4Play, tunables: Tunables): void
   // Step 6 (2.8): a catch he sheds is a contact with no ARRIVED threat; the stand-in reads the catch, as
   // collect's contact flags do (a caught escape roll, which comes before any release), counted apart.
   const shedCatch = play.s6 !== undefined && play.s6.escapes.some((e) => e.outcome === "CAUGHT_SHED");
-  const standIn = sack || (attempt && (play.standInHit || shedCatch));
-  if (fold.s6 !== undefined && !sack && attempt && shedCatch && !play.standInHit) fold.s6.standInByCatch += 1;
   const arrivalOrShed = sack || (attempt && (phases.has("ARRIVAL") || phases.has("SHED")));
+  // P34: on a paced play whose throw may have been decided before its tick (its release short of the tick plus the longest
+  // `rho`), a man published ARRIVED on that tick may have reached him after the decision: he is a THROWING hit or none, so
+  // the stand-in reads ARRIVAL or SHED or a sack alone there.
+  const early = play.paced === true && aimed && play.releaseSeconds !== undefined && play.releaseSeconds < d.throwTick! + rhoBoundsOf(tunables)[1] - 1e-9;
+  const standIn = sack || (attempt && ((play.standInHit && (!early || arrivalOrShed)) || shedCatch));
+  if (fold.s6 !== undefined && !sack && attempt && shedCatch && !play.standInHit) fold.s6.standInByCatch += 1;
   if (standIn) fold.standIn += 1;
   if (arrivalOrShed) fold.arrivalShedOrSack += 1;
   if (!sack && attempt && hit && !phases.has("ARRIVAL") && !phases.has("SHED")) fold.throwingOnly += 1;
@@ -657,7 +686,11 @@ export function foldS4Play(fold: S4Fold, play: S4Play, tunables: Tunables): void
   if (aimed) {
     const release = play.releaseSeconds ?? d.throwTick!;
     const bin = fold.curve[releaseBinOf(release)]!;
-    if (play.releaseSeconds !== undefined && releaseBinOf(play.releaseSeconds) !== releaseBinOf(d.throwTick!)) fold.rawBinMoved += 1;
+    // AM-7 item 3: a release leaves the decision tick's bin (under `pace`, P34: it leaves the window the decision allows).
+    if (play.releaseSeconds !== undefined) {
+      const moved = play.paced === true ? !releaseInPacedWindow(play.releaseSeconds, d.throwTick!, tunables) : releaseBinOf(play.releaseSeconds) !== releaseBinOf(d.throwTick!);
+      if (moved) fold.rawBinMoved += 1;
+    }
     bin.attempts += 1;
     bin.aimed += 1;
     if (hit) bin.hit += 1;

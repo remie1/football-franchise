@@ -3489,6 +3489,219 @@
         ],
         "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9w and unrecorded POCKET_1_S9W_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
       }
+    },
+    {
+      "id": "AM-32",
+      "name": "the passer's timing step: its arms, the route fit, the constructs, the eight graded checks, the grade and what is shown",
+      "filedBeforeStep": "10",
+      "steps": [
+        "10"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "acc.under2",
+        "acc.over35",
+        "s9.blitz.pressure",
+        "s9.blitz.p2s"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1141,
+        1142
+      ],
+      "cites": [
+        1112
+      ],
+      "record": "ADR-089 M.34",
+      "reason": "The owner approved the plan's page for the passer's timing step on 2026-12-27 (M.33 R96): routes and reads at real times, then the hurried throw, built in a step of its own on pocket-1.s9w before step 10. Its engine part is built switched off (65ac6f7f, pocket.timing). This entry is filed before the route fit or any arm of the step is played. It files readings R97 to R104 (M.34) word for word, the four arms, the fit, the grading, how the checks read the stream (CHOSEN, under readers) and what is shown. The step has no id of its own among ADR-089's steps, so this entry is filed before step 10, the next step that has one (CHOSEN, as AM-31 was); step 9's view, cut after AM-30, and the window step's, cut after AM-31, do not move. X3 is named pocket-1.s9t only once contracts edit P34 has landed, the fit is recorded and R-1 has played; no name is in the build when the arms are filed. It moves no filed band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-27T12:22:35Z",
+        "words": "Accept both and build"
+      },
+      "rule": {
+        "readings": {
+          "R97": "M.34: R97 (the real numbers the build takes; MEASURED). nflverse 2023-24 regular season, dropback attempts with participation `timeToThrow`, play-by-play air yards and FTN `readThrown` (35,836 attempts), play action folded in. First-read time to throw at 0-5, 5-10, 10-15, 15-20 and 20 or more air yards: 2.055, 2.057, 2.479, 2.732 and 2.877 s; second read 2.721, 2.747, 3.072, 3.265 and 3.268 s; the gap 0.666, 0.689, 0.593, 0.533 and 0.391 s, 0.597 s weighted by second-read throws. Across starting passers (at least 80 first-read and 25 second-read throws, 45 passers; at least 150 and 40, 34 passers), each throw measured against its bin's mean and sampling noise removed by moments and by split halves: the first-read time's spread (standard deviation) 0.086 to 0.094 s, the read gap's 0.09 to 0.13 s, about 0.10, the two unrelated (noise-corrected correlation -0.18 to +0.01); the checkdown share per passer (at least 200 charted throws, 53 passers) 15.5%, its true spread 2.2 points. Counted as distributions; no passer is named. Ours, `pocket-1.s9w`, the generated league's gen season seed set 1, a scratch reader (the first read is the throw to the read order's first man, not after an escape and not a checkdown): first read 1.61, 1.77, 2.43, 2.46 and 2.79 s; second read 2.09, 2.04, 2.49, 2.66 and 3.32 s; the 32 starters' `decisionMaking` mean 70.5, spread 10.9 (54 to 94); across them the first-read time's true spread 0.03 s and the read gap's 0.01 s. Without a blitzer, per 100 dropbacks (the same seasons, participation `wasPressure`, FTN `nBlitzers` 0, 29,523 dropbacks): pressured 26.71, hits on attempts 7.08, sacks 6.00, so hits and sacks are 49.0% of the pressured; with a blitzer pressured 39.06 (+12.35) and P2S 21.26 against 22.47.",
+          "R98": "M.34: R98 (part 1, `pace`; CHOSEN, shown). Routes come ready at the block's times by depth class, a screen at the doc's, the jam delay as today; each route's openness decay starts as much later as its ready time moved (coverage closes a set time after the break, so the fit translates each route's openness curve; no value). The look clock, in the pocket: the play's first look costs nothing (he is on it through the drop, so it ends when the route is ready, or on the tick he anticipates it); each later look takes `lookSeconds` over his reading system's reads a tick (§8.1's ratio kept: CONCEPT 0.3 s, HALF_FIELD 0.6 s, FULL_FIELD 1.2 s at 0.6; today's pressure delta and floor act on the rate), less `spreadSeconds / ratingSd` seconds a point of `decisionMaking` above `qb.extraReads.baseline` (70), never below 0. Under the block this replaces §8.2's extra reads, which would count the rating twice. A look is accrued a fraction a tick, one at a time, none banked; the normal bar is tested after each look, so two can end in one tick; the decision is the look's end, never before the drop floor, and the ball leaves at that time plus rho, inside the tick, and who has reached him is read at that time (ARRIVAL at or before it, THROWING inside the motion); a throw the tick caused keeps the tick, and the accuracy row stays the tick's status. Anticipation counts half-ticks ahead upward, so a lead off the grid costs the half-tick it starts. His count is today's plus what the step made longer: his first read's route's move and (`maxReads` - 1) x (`lookSeconds` - 0.5) / reads a tick (HALF_FIELD +0.2 s, FULL_FIELD +0.6, CONCEPT +0.05 at 0.6), so in football terms it runs from when his first read is due; step 5a's system deltas are not refitted, and a CONCEPT count can still end before an INTERMEDIATE or DEEP first read is ready, by the margin `pocket-1.s9w` already has, the drop floor holding it. The checkdown when the count runs short: after a look with no throw, at or past the floor, if his next read could not end before his count, he looks at his outlet at no look cost (once a play) and throws it if it reads at least 30 (`qb.checkdown.threshold`, before the sticks' discount), by today's selection die. The scramble drill keeps today's read accumulator. Values: `lookSeconds` 0.6 (R97's 0.597); `spreadSeconds` 0.10 and `ratingSd` 10.9 (R97), so the part of the read gap that comes from `decisionMaking` spreads across the generated league's starters as the real gap spreads across real starters, the whole real spread credited to the one rating, its upper bound (0.0092 s a point); `readySeconds` fitted once (R100).",
+          "R99": "M.34: R99 (part 2, `hurry`; CHOSEN, shown). He feels a closing rusher when an alarm is due on the tick, or a man he has registered or felt, free or in his block, is within `arrival.pressureWithinSeconds` (1.0 s), by his guess where he has one. On such a tick, in the pocket, at or past the drop floor and with nobody arrived, after today's throw checks: he looks at his outlet unless that look was taken, and anyone he has read at the clean expiry's bar (30) gets the ball now, by today's selection die on its own fork, the alarms due folded into the throw; a throw on a CLEAN tick takes the PRESSURE accuracy row, since he is hurrying (rare: a man within 1.0 s mostly publishes PRESSURE). With nobody there, an alarm due picks as today and a forced tick as today; on a tick neither would have come, he picks from must act's table with the felt man as its setter, so a slide, giving ground or a sidestep can open against him. Every pick keeps today's responses and appeals, HOLD among them; must act keeps its 25; a man already arrived gets the contact contest, as today. No new cost and no fitted value. M.33's phrase \"holds only with neither\" overstated the plan's page, whose words are that he throws now, throws it away, moves, \"or stays\"; the build keeps HOLD a ranked response, as the real lap row (42% of the passers who do not get the ball out stay) asks.",
+          "R100": "M.34: R100 (the route fit; CHOSEN, fitted once). Calibration fits `pace.readySeconds` once, on the generated league's seed set 1 with both parts on: for each depth class, the target is the mean, over our first-read throws to routes of that class (screens and air yards below 0 left out), of R97's real first-read time of the throw's air-yard bin; from the doc's times, each play moves each class by its target less ours, at most 4 plays, ours the release time (rho inside); the play with the least summed squared miss over the four classes is kept. Recorded once (`reports/adr-089-timing.fit.json`), committed before any arm plays and never fitted again; part 1 alone plays the same times. Four classes cover five bins: INTERMEDIATE serves both 10-15 and 15-20 in part, so one of those bins may sit near its line.",
+          "R101": "M.34: R101 (the switch, the stream and contracts). `pocket.timing` { `pace` { `on`, `readySeconds` { QUICK, SHORT, INTERMEDIATE, DEEP }, `lookSeconds`, `spreadSeconds`, `ratingSd` }, `hurry` { `on` } }, every leaf stated, unknown keys refused, refused under `legacy` and without the block clock, the rules stamp or `pocket.cleanPocket` (`pace` also without the throwing motion), non-positive ready times, `lookSeconds` or `ratingSd` and a negative `spreadSeconds` refused (`sim/pocketRules.ts`). Absent, or both parts off: no new call, label or die. `PLAY_START.offense.timing`, the last key and present exactly with the block: the parts as the play ran them and, under `pace`, the count set at the snap, a clean look's seconds for him and the ready times (an engine-owned payload, as `window` is). New forks: `t<T>:hurry:decision`, the hurry's outlet look `t<T>:hurry:checkdown:<id>:read` and `t<T>:checkdown-short:<id>:read`; the hurried pick draws today's `t<T>:movement`, the short checkdown's throw today's `t<T>:decision`. Engine suite 3,342 passed (50 new, `test/pocketTiming.test.ts`), typecheck clean; `DEFAULT_TUNABLES` and every pinned game unchanged. contracts-guardian (2026-12-27): no new event, field, value or `QB_DECISION` choice; P34 is needed, comment-only, four notes of `contracts/src/events.ts` (`THROW.releaseSeconds`, `QbHitPhase` ARRIVAL and `QB_HIT`'s THROWING note for `pace`; the `:movement` label's note for `hurry`), asked of the owner by a typed yes at 13:16Z. P34 lands before the fit or any arm plays, since the plays' cache is stamped with contracts. Calibration's proofs that restate a release as its tick plus rho (`s4.rawBins`, V1-42's construct) read P34's meaning on an arm with `pace`.",
+          "R102": "M.34: R102 (the arms and the name; CHOSEN). Four arms, both leagues, both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint: X0, `pocket-1.s9w`; X1, part 1 alone; X2, part 2 alone; X3, both, the owner's choice. X3 is named `pocket-1.s9t` once P34 has landed, the fit is recorded and R-1 has played the golden 50 a league under X0 to X3 in two processes with byte-identical output; the run of record plays after the name. X0 must replay the window step's Z4 exactly (its rows equal Z4's in `reports/adr-089-window.json`), or the grade writes nothing.",
+          "R103": "M.34: R103 (how it is graded; CHOSEN, the plan's page). On X3, the generated league's seed set 1 deciding (D6), set 2 beside under AM-11's verdict words, the flat league beside with AM-12's D6 notes against X0 where it has the row. Graded, each with its miss as filed: `s9t.under2`, the share of attempts released under 2.0 s, a miss outside 18 to 34% (step 10's `acc.under2`, its construct, real 26.1%); `s9t.over35`, the share released at 3.5 s or later, a miss outside 10 to 22% (step 10's `acc.over35`, real 16.1%); `s9t.firstRead`, the first-read time at each of the five bins 0-5, 5-10, 10-15, 15-20 and 20 or more, a miss at any bin more than 0.15 s from R97's; `s9t.noBlitzPressure`, pressured per 100 dropbacks without a blitzer (the distance count, R49), a miss outside 23 to 30 (real 26.7); step 9's `s9.blitz.pressure`, a miss outside 8 to 16 points, and `s9.blitz.p2s`, a miss outside -3 to +3, read again on X3 as filed; `s9t.hitOrSack`, hits on throws and sacks per 100 dropbacks without a blitzer over the pressured per 100, a miss outside 40 to 58% (real 49.0%); `s9t.noBlitzSacks`, sacks per 100 dropbacks without a blitzer, a miss outside 5.0 to 7.5 (real 6.0). Step 10's own grade of `acc.under2` and `acc.over35` stays as filed. The miss rule covers none of them; misses go to the owner by name. Shown, never graded: the mean time to throw; the read gap at each bin; the checkdown share and its time (real 15.3%, 2.86 s); the lap row (a blocked rusher in his lap: the ball out, real 45%, and the moves of the rest); sacks with a blitzer (real 8.30 per 100 dropbacks); completions and interceptions per 100 aimed throws, pressured against clean (real 54.7 against 71.1, and 3.56 against 2.01); P2S against the real 22.0, never graded as a level (R49); points and plays a game; the starters' spread of first-read time and read gap against R97's; each arm's league rows against X0.",
+          "R104": "M.34: R104 (expected; GUESS, from reading the code, before any play). The engine's estimate: under 2.0 s about 29 to 36% (near the top line); at 3.5 s or later about 6 to 9%, a likely miss, because real scramble-drill throws (6.9% of attempts, at 4.79 s on average) supply about 6 of the real 16.1 points and ours (3.1%, 2.52 s) about none, so the pocket must supply about 10 points alone, and the scramble drill is the owner's own later design; the first read met by the fit, 10 to 20 yards the likeliest bin near its line; pressure without a blitzer about 23 to 26; the blitz pressure gap about 15 to 21, the other high risk; hits and sacks about 55 to 65% of the pressured; sacks without a blitzer about 6 to 8.5. A guess, labeled; it moves no band."
+        },
+        "build": {
+          "base": "pocket-1.s9w",
+          "name": "pocket-1.s9t, once P34 has landed, the fit is recorded and R-1 has played",
+          "namedArm": "X3"
+        },
+        "arms": [
+          {
+            "id": "X0",
+            "what": "pocket-1.s9w as named",
+            "timing": null
+          },
+          {
+            "id": "X1",
+            "what": "part 1 alone: routes and reads at real times",
+            "timing": {
+              "pace": {
+                "on": true,
+                "readySeconds": "the fit's kept times",
+                "lookSeconds": 0.6,
+                "spreadSeconds": 0.1,
+                "ratingSd": 10.9
+              },
+              "hurry": {
+                "on": false
+              }
+            }
+          },
+          {
+            "id": "X2",
+            "what": "part 2 alone: the hurried throw",
+            "timing": {
+              "pace": {
+                "on": false,
+                "readySeconds": "the fit's kept times",
+                "lookSeconds": 0.6,
+                "spreadSeconds": 0.1,
+                "ratingSd": 10.9
+              },
+              "hurry": {
+                "on": true
+              }
+            }
+          },
+          {
+            "id": "X3",
+            "what": "both, the owner's choice",
+            "timing": {
+              "pace": {
+                "on": true,
+                "readySeconds": "the fit's kept times",
+                "lookSeconds": 0.6,
+                "spreadSeconds": 0.1,
+                "ratingSd": 10.9
+              },
+              "hurry": {
+                "on": true
+              }
+            }
+          }
+        ],
+        "fit": {
+          "command": "pocket -- --timing --fit",
+          "at": "X3 on the generated league's seed set 1",
+          "start": "the doc's route.readySeconds",
+          "target": "per depth class, the mean over our first-read throws to routes of the class (screens and air yards below 0 left out) of R97's real first-read time of each throw's air-yard bin",
+          "update": "each play moves each class by its target less ours (ours the mean release time of those throws), to the millisecond; at most 4 plays, fewer when no time would move",
+          "keep": "the play with the least summed squared miss over the four classes, a tie to the earlier (CHOSEN)",
+          "record": "reports/adr-089-timing.fit.json, written once from a clean tree and committed before any arm plays; never fitted again"
+        },
+        "play": "Every arm on both leagues (the flat league's 496 games and the generated league's 272) and both seed sets, caller v7, at one commit, from a clean tree, once the fit is recorded, cached by source fingerprint in data-cache/pocket-timing/. X1 to X3 are stamped pocket-1.s7 at their own overlay digests until X3 is pocket-1.s9t.",
+        "r1": "The golden 50 games a league under X0 to X3 with no cache, in two processes, byte-identical; X0 also equal to POCKET_1_S9W_PINS; once named, the name against the harness's X3 with the rules name set aside. POCKET_1_S9T_PINS are recorded on the named arm from it, after the name and before the grade.",
+        "grading": {
+          "clauses": [
+            {
+              "id": "s9t.under2",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "the share of attempts released under 2.0 s, 18 to 34%"
+            },
+            {
+              "id": "s9t.over35",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "the share of attempts released at 3.5 s or later, 10 to 22%"
+            },
+            {
+              "id": "s9t.firstRead",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "the first-read time to throw at each of the bins 0-5, 5-10, 10-15, 15-20 and 20 or more, every bin within 0.15 s of R97's"
+            },
+            {
+              "id": "s9t.noBlitzPressure",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "pressured per 100 dropbacks without a blitzer, 23 to 30"
+            },
+            {
+              "id": "s9.blitz.pressure",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "pressure with a blitzer less without, 8 to 16 points"
+            },
+            {
+              "id": "s9.blitz.p2s",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "P2S with a blitzer less without, -3 to +3 points"
+            },
+            {
+              "id": "s9t.hitOrSack",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "hits on throws and sacks without a blitzer over the pressured without one, 40 to 58%"
+            },
+            {
+              "id": "s9t.noBlitzSacks",
+              "arms": [
+                "X3"
+              ],
+              "kind": "graded",
+              "statistic": "sacks per 100 dropbacks without a blitzer, 5.0 to 7.5"
+            }
+          ],
+          "gradedLeague": "gen",
+          "gradedSet": 1,
+          "besideSet": 2,
+          "verdicts": "AM-11's words: PASS or FAIL on the generated league's seed set 1, PASS (split) or FAIL (split) when seed set 2 reads the other way. The flat league is printed beside for every check.",
+          "d6": "AM-12's D6 note: flat's X3 less X0 moving against gen's on seed set 1 is recorded beside the clause and sent to the owner (s9t.firstRead bin by bin); the verdict stands.",
+          "miss": "A graded miss goes to the owner by name; the miss rule covers none of this step's rows. Step 10's own grade of acc.under2 and acc.over35 stays as filed.",
+          "replay": "X0 plays pocket-1.s9w, so the window step's own rows on X0's games must give Z4's in reports/adr-089-window.json, each league and seed set; a difference is a fault (R11) and the grade refuses."
+        },
+        "readers": {
+          "firstRead": "R103: a THROW to the first man of PLAY_START.offense.readOrder, not after an escape (no QB_PURSUIT before it) and not a QB_DECISION CHECKDOWN. A second read is a THROW to a later man of the read order, the same exclusions.",
+          "airYards": "CHOSEN: the thrown man's PLAY_START.offense.routes[].airYards, as cleanPick.ts reads a screen; bins 0-5, 5-10, 10-15, 15-20 and 20 or more, a route below 0 in none.",
+          "release": "THROW.releaseSeconds where present, else the throw's tick (a throw on the run); a THROWAWAY's tick. Attempts are aimed throws and throwaways, step 10's acc.under2 and acc.over35 construct; under 2.0 s strictly, 3.5 s or later inclusive.",
+          "blitzer": "step 9's: a rusher who is not a defensive lineman by listed position; pressure is the distance count (R49); P2S is sacks on pressured dropbacks over pressured dropbacks.",
+          "hitOrSack": "R103: a hit on a throw is a QB_HIT ARRIVAL or THROWING on a play whose ball was thrown (aimed or thrown away), once a play, counted whether or not the dropback was pressured; with the sacks, over the pressured, all on dropbacks without a blitzer.",
+          "lap": "shown only: the distance readers' lap row (distanceReaders.ts): BALL_OUT, STAY, STEP_UP, GIVE_GROUND, SLIDE.",
+          "starter": "shown only: each team's passer with the most dropbacks. CHOSEN: each throw against its air-yard bin's mean in that arm and league; a passer's read gap is his second-read mean residual less his first-read's; the spread is the standard deviation across starters with sampling noise taken out by moments; a starter needs 2 throws of each read.",
+          "timing": "R101: PLAY_START.offense.timing is present on every dropback of an arm with a part on, stating its parts and, under pace, the block's ready times, and absent otherwise; anything else is a stream fault. The timing fold's dropbacks, pressure, sacks, attempts and release sums must equal step 9's by blitz group.",
+          "paced": "R101 and P34: on an arm with pace, the s4 fold's proofs read a release as after the tick less one step plus rho and at or before the tick plus rho (s4.rawBins), and C-1 (V1-42's construct) does not count a man published ARRIVED on the tick of a throw that may have been decided before it unless a QB_HIT ARRIVAL or SHED or a sack does. The clean-pocket proofs that restate the quarterback's count at the snap (s5 and s7, S-33.20's spent-case expiry among them) add pace's move of it: the first read's route time (on a screen there is none) plus each later read's look less one tick, over his reads per tick, rounded to the millisecond, as the engine moves PLAY_START.offense.timing.countEndSeconds."
+        },
+        "shown": [
+          "the mean time to throw; the read gap at each bin; the first-read and second-read times",
+          "the checkdown share of aimed throws and its mean time (real 15.3%, 2.86 s)",
+          "the lap row (real: ball out 45%; of the rest, stay 42, step up 29, give ground 22, slide 7)",
+          "sacks per 100 dropbacks with a blitzer (real 8.30)",
+          "completions and interceptions per 100 aimed throws, pressured against clean (real 54.7 against 71.1, and 3.56 against 2.01)",
+          "P2S against the real 22.0, never graded as a level (R49); points and plays a game",
+          "the starters' spread of first-read time and read gap against R97's 0.09 and 0.10 s",
+          "each arm's league rows against X0"
+        ],
+        "records": [
+          "reports/adr-089-timing.md",
+          "reports/adr-089-timing.json"
+        ],
+        "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9t and unrecorded POCKET_1_S9T_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
+      }
     }
   ]
 }

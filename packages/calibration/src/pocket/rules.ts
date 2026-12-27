@@ -522,6 +522,17 @@ export interface PocketWindowOverlay {
 /** What `pocket.window` may carry. */
 export type WindowBlock = NonNullable<Tunables["pocket"]["window"]>;
 
+/**
+ * ADR-089 M.34's block (the passer's timing step), typed from the engine's own `Tunables`: `pocket.timing`. It is built
+ * on `pocket-1.s9w`'s tree, so only step 7's harness tag `pocket-1.s7` carries it until its name (`pocket-1.s9t`, R102)
+ * is given.
+ */
+export interface PocketTimingOverlay {
+  readonly pocket?: Pick<Tunables["pocket"], "timing">;
+}
+/** What `pocket.timing` may carry. */
+export type TimingBlock = NonNullable<Tunables["pocket"]["timing"]>;
+
 /** What `pocket.protection` may carry. */
 export type ProtectionBlock = NonNullable<Tunables["pocket"]["protection"]>;
 /** Its `help`: the scope, the fewest men in protection `MAX_PROTECT` reads, and the divisor of a helped rusher's gain. */
@@ -533,7 +544,7 @@ export type SituationTermBlock = NonNullable<Tunables["pocket"]["situation"]>;
 /** What `game.situationFixes` may carry. */
 export type SituationFixesBlock = NonNullable<Tunables["game"]["situationFixes"]>;
 
-export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay & PocketJudgmentOverlay & PocketStep8aOverlay & PocketStep8bOverlay & PocketStep9Overlay & PocketWindowOverlay;
+export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay & PocketJudgmentOverlay & PocketStep8aOverlay & PocketStep8bOverlay & PocketStep9Overlay & PocketWindowOverlay & PocketTimingOverlay;
 
 /** The keys an overlay may carry, in `withOverlay`'s order (the check below keeps it whole). */
 const OVERLAY_KEYS = Object.freeze(["repClock", "approach", "blitzPickup", "pocket", "throwExec", "game"] as const satisfies readonly (keyof PocketOverlay)[]);
@@ -554,7 +565,9 @@ const OVERLAY_SITUATION_KEY = "situation" as const satisfies keyof NonNullable<P
 const OVERLAY_PROTECTION_KEY = "protection" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
 /** The throwing-window block (M.29), apart the same way. */
 const OVERLAY_WINDOW_KEY = "window" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
-const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY | typeof OVERLAY_JUDGMENT_KEY | typeof OVERLAY_SITUATION_KEY | typeof OVERLAY_PROTECTION_KEY | typeof OVERLAY_WINDOW_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
+/** The timing step's block (M.34), apart the same way. */
+const OVERLAY_TIMING_KEY = "timing" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
+const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY | typeof OVERLAY_JUDGMENT_KEY | typeof OVERLAY_SITUATION_KEY | typeof OVERLAY_PROTECTION_KEY | typeof OVERLAY_WINDOW_KEY | typeof OVERLAY_TIMING_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
 void _everyPocketKeyListed;
 /** The step-8a key under the overlay's `game`. */
 const OVERLAY_GAME_KEYS = Object.freeze(["situationFixes"] as const satisfies readonly (keyof NonNullable<PocketStep8aOverlay["game"]>)[]);
@@ -568,6 +581,8 @@ const SITUATION_TERM_KEY = "pocket.situation";
 const PROTECTION_KEY = "pocket.protection";
 /** The throwing-window block by path, listed apart the same way. */
 const WINDOW_KEY = "pocket.window";
+/** The timing step's block by path, listed apart the same way. */
+const TIMING_KEY = "pocket.timing";
 /** The step-4 key under the overlay's `throwExec`. */
 const OVERLAY_THROW_EXEC_KEYS = Object.freeze(["motion"] as const satisfies readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[]);
 const _everyThrowExecKeyListed: readonly (typeof OVERLAY_THROW_EXEC_KEYS)[number][] = [] as readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[];
@@ -664,7 +679,7 @@ const CONTACT_TILTS = [
 const _everyTiltListed: readonly (typeof CONTACT_TILTS)[number][0][] = [] as readonly (keyof ContactTilts)[];
 void _everyTiltListed;
 /** The release rating the motion pivots on (rho = rho0 at release 70; the engine's `MOTION_RELEASE_PIVOT`). */
-const MOTION_RELEASE_PIVOT = 70;
+export const MOTION_RELEASE_PIVOT = 70;
 
 /** AM-2's held groups, in its order (`blitzPickup.freeRun.hold.spot`). */
 const HELD_GROUPS = ["downLineman", "linebacker", "defensiveBack"] as const satisfies readonly (keyof NonNullable<NonNullable<PocketFreeRun["hold"]>["spot"]>)[];
@@ -2295,6 +2310,7 @@ function blocksOf(tunables: Tunables): string[] {
     ...(tunables.pocket.situation === undefined ? [] : [SITUATION_TERM_KEY]),
     ...(tunables.pocket.protection === undefined ? [] : [PROTECTION_KEY]),
     ...(tunables.pocket.window === undefined ? [] : [WINDOW_KEY]),
+    ...(tunables.pocket.timing === undefined ? [] : [TIMING_KEY]),
   ];
 }
 
@@ -2321,7 +2337,8 @@ export function isTodaysLinePlusContact(tunables: Tunables): boolean {
     tunables.pocket.feel === undefined &&
     tunables.pocket.situation === undefined &&
     tunables.pocket.protection === undefined &&
-    tunables.pocket.window === undefined
+    tunables.pocket.window === undefined &&
+    tunables.pocket.timing === undefined
   );
 }
 
@@ -2413,6 +2430,9 @@ function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string,
     if (tunables.pocket.window !== undefined) {
       throw new EngineRulesError(`${where}: the throwing-window block (pocket.window) without a block clock (passRush.repClock): never under legacy or on kind T (ADR-089 M.29 R85)`);
     }
+    if (tunables.pocket.timing !== undefined) {
+      throw new EngineRulesError(`${where}: the timing block (pocket.timing) without a block clock (passRush.repClock): never under legacy or on kind T (ADR-089 M.34 R101)`);
+    }
     if (tunables.pocket.places !== undefined) {
       throw new EngineRulesError(`${where}: ${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
     }
@@ -2489,6 +2509,7 @@ function assertDials(tunables: Tunables, where: string): void {
   assertSituationTermDials(tunables, where);
   assertProtectionDials(tunables, where);
   assertWindowDials(tunables, where);
+  assertTimingDials(tunables, where);
 }
 
 /** The help's two scopes (R77). */
@@ -2550,6 +2571,40 @@ function assertWindowDials(tunables: Tunables, where: string): void {
   if (!finiteNumber(perYard) || perYard < 0) fail(`${label}.sticks.perYard must be 0 or more, got ${String(perYard)}`);
   const cap = sticks["cap"];
   if (!finiteNumber(cap) || !Number.isInteger(cap) || cap < 0) fail(`${label}.sticks.cap must be a whole number of 0 or more, got ${String(cap)}`);
+}
+
+/**
+ * The timing block, restated as the engine checks it (`assertTiming`, off the barrel): `pace` and `hurry` with every leaf
+ * stated and no other key; the switches booleans; the ready times, `lookSeconds` and `ratingSd` positive and
+ * `spreadSeconds` 0 or more; the clean-pocket block beside it, and the motion under `pace`.
+ */
+function assertTimingDials(tunables: Tunables, where: string): void {
+  const block: unknown = tunables.pocket.timing;
+  if (block === undefined) return;
+  const label = "pocket.timing";
+  const fail = (message: string): never => {
+    throw new EngineRulesError(`${where}: ${message}`);
+  };
+  const exact = (value: unknown, keys: readonly string[], name: string): Readonly<Record<string, unknown>> => {
+    if (!isObject(value) || Object.keys(value).some((k) => !keys.includes(k)) || keys.some((k) => !(k in value))) {
+      fail(`${name} must be an object of exactly ${keys.join(", ")}, got ${JSON.stringify(value)}`);
+    }
+    return value as Readonly<Record<string, unknown>>;
+  };
+  const whole = exact(block, ["pace", "hurry"], label);
+  const pace = exact(whole["pace"], ["on", "readySeconds", "lookSeconds", "spreadSeconds", "ratingSd"], `${label}.pace`);
+  const ready = exact(pace["readySeconds"], ["QUICK", "SHORT", "INTERMEDIATE", "DEEP"], `${label}.pace.readySeconds`);
+  const hurry = exact(whole["hurry"], ["on"], `${label}.hurry`);
+  for (const [name, v] of [["pace.on", pace["on"]], ["hurry.on", hurry["on"]]] as const) {
+    if (typeof v !== "boolean") fail(`${label}.${name} must be a boolean, got ${String(v)}`);
+  }
+  for (const [name, v] of [...Object.entries(ready).map(([k, x]) => [`pace.readySeconds.${k}`, x] as const), ["pace.lookSeconds", pace["lookSeconds"]] as const, ["pace.ratingSd", pace["ratingSd"]] as const]) {
+    if (!finiteNumber(v) || v <= 0) fail(`${label}.${name} must be above 0, got ${String(v)}`);
+  }
+  const spread = pace["spreadSeconds"];
+  if (!finiteNumber(spread) || spread < 0) fail(`${label}.pace.spreadSeconds must be 0 or more, got ${String(spread)}`);
+  if (tunables.pocket.cleanPocket === undefined) fail("the timing block (pocket.timing) without the clean-pocket block (pocket.cleanPocket)");
+  if (pace["on"] === true && tunables.throwExec.motion === undefined) fail(`${label}.pace without the throwing motion (throwExec.motion)`);
 }
 
 /**
@@ -3507,6 +3562,9 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
   if (tunables.pocket.window !== undefined && rules !== POCKET_1_S7_RULES && rules !== POCKET_1_S9W_RULES) {
     throw new EngineRulesError(`${where}: ${rules} carries no throwing-window block (pocket.window); it is built on pocket-1.s9's tree and stamped ${POCKET_1_S7_RULES} in the harness and ${POCKET_1_S9W_RULES} by name (ADR-089 M.29 R87)`);
   }
+  if (tunables.pocket.timing !== undefined && rules !== POCKET_1_S7_RULES) {
+    throw new EngineRulesError(`${where}: ${rules} carries no timing block (pocket.timing); it is built on ${POCKET_1_S9W_RULES}'s tree and stamped ${POCKET_1_S7_RULES} in the harness (ADR-089 M.34 R102)`);
+  }
   if (tunables.pocket.judgment !== undefined && !step7Name) {
     throw new EngineRulesError(`${where}: ${rules} carries no judgment block (pocket.judgment); the quarterback's judgment is built on ${POCKET_1_S7L_RULES}'s tree (ADR-089 M.17)`);
   }
@@ -3629,12 +3687,13 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
   const { blitzPickup: pickupBlocks, pocket: pocketBlocks, throwExec: throwExecBlocks, game: gameBlocks, ...clockBlocks } = blocks;
   if (pickupBlocks !== undefined) assertOverlayKeys(pickupBlocks, OVERLAY_PICKUP_KEYS, "blitzPickup", where);
   if (pocketBlocks !== undefined) {
-    const { [OVERLAY_DISTANCE_KEY]: _places, [OVERLAY_JUDGMENT_KEY]: _judgment, [OVERLAY_SITUATION_KEY]: _situation, [OVERLAY_PROTECTION_KEY]: _protection, [OVERLAY_WINDOW_KEY]: _window, ...stepBlocks } = pocketBlocks;
+    const { [OVERLAY_DISTANCE_KEY]: _places, [OVERLAY_JUDGMENT_KEY]: _judgment, [OVERLAY_SITUATION_KEY]: _situation, [OVERLAY_PROTECTION_KEY]: _protection, [OVERLAY_WINDOW_KEY]: _window, [OVERLAY_TIMING_KEY]: _timing, ...stepBlocks } = pocketBlocks;
     void _places;
     void _judgment;
     void _situation;
     void _protection;
     void _window;
+    void _timing;
     assertOverlayKeys(stepBlocks, OVERLAY_POCKET_KEYS, "pocket", where);
   }
   if (throwExecBlocks !== undefined) assertOverlayKeys(throwExecBlocks, OVERLAY_THROW_EXEC_KEYS, "throwExec", where);
@@ -4145,6 +4204,23 @@ export function windowBundle(window: WindowBlock): Tunables {
     throw new EngineRulesError(`the throwing-window arms are built on ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES), which are not recorded`);
   }
   return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, windowOverlay(window), POCKET_1_S2_FORCING);
+}
+
+/** `pocket-1.s9w`'s overlay with `pocket.timing` on it (ADR-089 M.34). */
+export function timingOverlay(timing: TimingBlock): PocketOverlay {
+  const base = windowOverlay(POCKET_1_S9W_WINDOW);
+  return { ...base, pocket: { ...base.pocket, timing } };
+}
+
+/**
+ * The timing step's harness arms (M.34 R102): `pocket-1.s9w`'s build with the timing block, stamped `pocket-1.s7` (the
+ * harness's tag, as the window step's arms were). No command line names it.
+ */
+export function timingBundle(timing: TimingBlock): Tunables {
+  if (POCKET_1_S5A_LEAVES === undefined) {
+    throw new EngineRulesError(`the timing arms are built on ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES), which are not recorded`);
+  }
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, timingOverlay(timing), POCKET_1_S2_FORCING);
 }
 
 let stepSixLBundle: Tunables | undefined;
