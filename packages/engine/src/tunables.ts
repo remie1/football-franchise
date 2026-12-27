@@ -4199,8 +4199,19 @@ export interface WindowTunables {
  */
 export interface TimingTunables {
   readonly pace: TimingPaceTunables;
-  readonly hurry: { readonly on: boolean };
+  readonly hurry: {
+    readonly on: boolean;
+    /**
+     * ADR-089 M.37, the narrowed hurry: whose closing sets it off. Absent: the men he has registered or felt,
+     * free or in their blocks. `FREE`: only the threats he has registered, so a man still in his block no longer
+     * sets it off by the warning's distance. Alarms due are read either way. Only with `on`.
+     */
+    readonly closing?: HurryClosing;
+  };
 }
+
+/** `pocket.timing.hurry.closing`: the narrowed readings of the closing test. */
+export type HurryClosing = "FREE";
 
 export interface TimingPaceTunables {
   readonly on: boolean;

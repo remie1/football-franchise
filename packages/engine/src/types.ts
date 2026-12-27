@@ -385,6 +385,8 @@ export interface ThrowingWindowPayload {
 export interface TimingPayload {
   readonly pace: boolean;
   readonly hurry: boolean;
+  /** ADR-089 M.37: present iff `pocket.timing.hurry.closing` is; `FREE`, only a registered threat's closing set the hurry off. */
+  readonly hurryClosing?: "FREE";
   /** These three are present iff `pace`: the count as set at the snap, a clean look's seconds, the routes' ready times. */
   readonly countEndSeconds?: number;
   readonly lookSeconds?: number;

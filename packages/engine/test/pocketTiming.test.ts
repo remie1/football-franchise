@@ -30,6 +30,8 @@ const PACE_OFF = Object.freeze({ ...PACE, on: false });
 const BOTH: TimingTunables = Object.freeze({ pace: PACE, hurry: { on: true } });
 const PART1: TimingTunables = Object.freeze({ pace: PACE, hurry: { on: false } });
 const PART2: TimingTunables = Object.freeze({ pace: PACE_OFF, hurry: { on: true } });
+const FREE_ONLY: TimingTunables = Object.freeze({ pace: PACE_OFF, hurry: { on: true, closing: "FREE" as const } });
+const BOTH_FREE: TimingTunables = Object.freeze({ pace: PACE, hurry: { on: true, closing: "FREE" as const } });
 const NONE: TimingTunables = Object.freeze({ pace: PACE_OFF, hurry: { on: false } });
 
 const withBlock = (block: unknown, base: Tunables = BASE): Tunables => ({ ...base, pocket: { ...base.pocket, timing: block } }) as unknown as Tunables;
@@ -60,7 +62,7 @@ type Start = {
     quarterback: string;
     readOrder: readonly string[];
     routes: readonly { receiver: string; depthClass: RouteDepthClass; airYards: number }[];
-    timing?: { pace: boolean; hurry: boolean; countEndSeconds?: number; lookSeconds?: number; readySeconds?: Record<RouteDepthClass, number> };
+    timing?: { pace: boolean; hurry: boolean; hurryClosing?: "FREE"; countEndSeconds?: number; lookSeconds?: number; readySeconds?: Record<RouteDepthClass, number> };
   };
 };
 const startOf = (p: Played): Start => p.events.find((e) => e.event.type === "PLAY_START")!.event.payload as Start;
@@ -98,7 +100,7 @@ describe("timing: the block's gate", () => {
   it("is on no default tree, and is read into the rules only when a part is on", () => {
     expect("timing" in DEFAULT_TUNABLES.pocket).toBe(false);
     expect("timing" in BASE.pocket).toBe(false);
-    for (const block of [PART1, PART2, BOTH]) {
+    for (const block of [PART1, PART2, BOTH, FREE_ONLY, BOTH_FREE]) {
       const rules = pocketRulesUnder(withBlock(block), GRANTED_S7_L);
       expect(rules.kind === "L" && rules.timing).toBeTruthy();
     }
@@ -127,6 +129,9 @@ describe("timing: the block's gate", () => {
     ["no hurry.on", { ...BOTH, hurry: {} }, "hurry.on"],
     ["an unknown leaf of pace", { ...BOTH, pace: { ...PACE, extra: 0 } }, "extra"],
     ["an unknown leaf of hurry", { ...BOTH, hurry: { on: true, extra: 0 } }, "extra"],
+    ["an unknown closing test", { ...BOTH, hurry: { on: true, closing: "ALL" } }, "hurry.closing"],
+    ["a closing test that is not a string", { ...BOTH, hurry: { on: true, closing: true } }, "hurry.closing"],
+    ["a closing test with the hurry off", { ...BOTH, hurry: { on: false, closing: "FREE" } }, "there is no hurry"],
     ["a switch that is not a boolean", { ...BOTH, pace: { ...PACE, on: 1 } }, "pace.on"],
     ["a look of 0", { ...BOTH, pace: { ...PACE, lookSeconds: 0 } }, "lookSeconds"],
     ["a rating sd of 0", { ...BOTH, pace: { ...PACE, ratingSd: 0 } }, "ratingSd"],
@@ -494,5 +499,102 @@ describe("timing: the hurried throw", () => {
     });
     expect(extra).toBeGreaterThan(0);
     expect(held).toBeGreaterThan(0);
+  });
+});
+
+describe("timing: the narrowed hurry (closing FREE)", () => {
+  const today = plays(withBlock(PART2), 120);
+  const narrowed = plays(withBlock(FREE_ONLY), 120);
+  const off = plays(BASE, 120);
+  const hurryDie = (p: Played) => all(p, "CHECK").find((c) => c.payload.roll?.rngLabel.includes("hurry:decision"));
+  /** A registered threat is published: none by `tick` means only a man in his block can have been close. */
+  const freeManBy = (p: Played, tick: number): boolean => all(p, "RUSH_THREAT").some((t) => t.tick <= tick);
+  const movements = (p: Played) =>
+    all(p, "CHECK").filter((c) => c.payload.checkKind === "pocket_movement" && c.payload.roll?.rngLabel.endsWith(":movement"));
+  const extraPicks = (p: Played, i: number) => {
+    const before = new Set(movements(off[i]!).map((c) => c.payload.roll!.rngLabel));
+    return movements(p).filter((c) => !before.has(c.payload.roll!.rngLabel));
+  };
+
+  it("states itself only with the leaf, after `hurry`", () => {
+    expect(Object.keys(startOf(today[0]!).offense.timing!)).toEqual(["pace", "hurry"]);
+    expect(Object.keys(startOf(narrowed[0]!).offense.timing!)).toEqual(["pace", "hurry", "hurryClosing"]);
+    const both = plays(withBlock(BOTH_FREE), 1)[0]!;
+    expect(Object.keys(startOf(both).offense).at(-1)).toBe("timing");
+    expect(Object.keys(startOf(both).offense.timing!)).toEqual(["pace", "hurry", "hurryClosing", "countEndSeconds", "lookSeconds", "readySeconds"]);
+    expect(startOf(both).offense.timing).toMatchObject({ hurryClosing: "FREE" });
+    expect(Object.keys(startOf(plays(withBlock(BOTH), 1)[0]!).offense.timing!)).not.toContain("hurryClosing");
+  });
+
+  it("is not set off by a man still in his block: no hurry fork and no hurried pick", () => {
+    let thrown = 0;
+    let picked = 0;
+    today.forEach((p, i) => {
+      const die = hurryDie(p);
+      if (die !== undefined && !freeManBy(p, die.tick)) {
+        expect(labels(narrowed[i]!).filter((l) => l.includes(`t${die.tick.toFixed(1)}:hurry:`)), p.name).toHaveLength(0);
+        thrown += 1;
+      }
+      for (const c of extraPicks(p, i)) {
+        if (freeManBy(p, c.tick)) continue;
+        expect(extraPicks(narrowed[i]!, i).some((n) => n.tick === c.tick), p.name).toBe(false);
+        picked += 1;
+      }
+    });
+    expect(thrown).toBeGreaterThan(0);
+    expect(picked).toBeGreaterThan(0);
+    for (const p of narrowed) {
+      const die = hurryDie(p);
+      if (die !== undefined) expect(freeManBy(p, die.tick), p.name).toBe(true);
+    }
+    narrowed.forEach((p, i) => {
+      for (const c of extraPicks(p, i)) expect(freeManBy(p, c.tick), p.name).toBe(true);
+    });
+  });
+
+  it("is still set off by a free man: the hurried throw and the hurried pick", () => {
+    expect(narrowed.filter((p) => hurryDie(p) !== undefined).length).toBeGreaterThan(0);
+    expect(narrowed.flatMap((p, i) => extraPicks(p, i)).length).toBeGreaterThan(0);
+  });
+
+  it("is today's hurry where nobody is felt in his block, alarms due included: only the payload key differs", () => {
+    const unfelt = plays(withBlock(PART2, CONED_TREE), 60);
+    let hurriedPlays = 0;
+    plays(withBlock(FREE_ONLY, CONED_TREE), 60).forEach((p, i) => {
+      expect(json(p.events).replace(',"hurryClosing":"FREE"', ""), p.name).toBe(json(unfelt[i]!.events));
+      if (hurryDie(p) !== undefined) hurriedPlays += 1;
+    });
+    expect(hurriedPlays).toBeGreaterThan(0);
+  });
+
+  it("keeps the alarm-due path: an alarm due still hurries him on a CLEAN tick, and is folded into the throw", () => {
+    const travel = CONED_TREE.arrival.travelSecondsByAlignmentAndMove;
+    const slow = {
+      ...CONED_TREE,
+      arrival: {
+        ...CONED_TREE.arrival,
+        travelSecondsByAlignmentAndMove: Object.fromEntries(
+          Object.entries(travel).map(([a, moves]) => [a, Object.fromEntries(Object.entries(moves).map(([m, v]) => [m, (v as number) + 1.5]))]),
+        ),
+      },
+    } as unknown as Tunables;
+    let clean = 0;
+    for (const p of plays(withBlock(FREE_ONLY, slow), 120)) {
+      const die = hurryDie(p);
+      if (die === undefined) continue;
+      expect(all(p, "CHECK").filter((c) => c.tick === die.tick && c.payload.roll?.rngLabel.endsWith(":alarm")), p.name).toHaveLength(0);
+      const status = all(p, "POCKET_STATUS").filter((s) => s.tick === die.tick).at(-1);
+      if (status?.payload.status === "CLEAN") clean += 1;
+    }
+    expect(clean).toBeGreaterThan(0);
+  });
+
+  it("is deterministic and draws every die on its own label", () => {
+    const again = plays(withBlock(FREE_ONLY), 120);
+    narrowed.forEach((p, i) => {
+      expect(json(again[i]!.events)).toBe(json(p.events));
+      const seen = labels(p);
+      expect(new Set(seen).size, p.name).toBe(seen.length);
+    });
   });
 });

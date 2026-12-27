@@ -139,6 +139,7 @@ import type {
   HemmedDrill,
   JudgmentTerms,
   JudgmentTunables,
+  HurryClosing,
   TimingTunables,
   LateBlockTunables,
   LatePenaltyTunables,
@@ -1681,6 +1682,7 @@ function assertWindow(tunables: Tunables): void {
 
 const TIMING_BLOCK = "the timing block (pocket.timing)";
 const DEPTH_CLASSES = ["QUICK", "SHORT", "INTERMEDIATE", "DEEP"] as const;
+const HURRY_CLOSINGS: readonly HurryClosing[] = ["FREE"];
 
 /**
  * ADR-089 M.34: the passer's timing block is a `pocket-1` rule on the gradual clock, built on step 5a's
@@ -1709,8 +1711,14 @@ function assertTiming(tunables: Tunables): void {
     throw new PocketRulesError(`${label}.pace.spreadSeconds must be 0 or more, got ${String(pace.spreadSeconds)}`);
   }
   positive(pace.ratingSd, `${label}.pace.ratingSd`);
-  const hurry = part(block.hurry, `${label}.hurry`, ["on"]);
+  const hurry = part(block.hurry, `${label}.hurry`, ["on", "closing"]);
   isBoolean(hurry.on, `${label}.hurry.on`);
+  if (hurry.closing !== undefined) {
+    oneOf(hurry.closing, HURRY_CLOSINGS, `the hurry's closing test (${label}.hurry.closing)`);
+    if (hurry.on !== true) {
+      throw new PocketRulesError(`${label}.hurry.closing without ${label}.hurry.on: there is no hurry for it to narrow`);
+    }
+  }
   if (tunables.passRush.repClock === undefined) {
     throw new PocketRulesError(`${TIMING_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
   }

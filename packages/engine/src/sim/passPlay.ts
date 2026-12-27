@@ -1047,6 +1047,8 @@ export function simulatePassPlayWith(
   const timing = rules.kind === "L" ? rules.timing : undefined;
   const pace = timing?.pace.on === true ? timing.pace : undefined;
   const hurry = timing?.hurry.on === true;
+  // ADR-089 M.37: under `closing: "FREE"` the hurry's closing test leaves out the men still in their blocks.
+  const hurryClosing = hurry ? timing?.hurry.closing : undefined;
   if (pace !== undefined) {
     for (const track of tracks) {
       const shift = readyShift(tunables, pace, track.assignment.depthClass, isScreen(track.assignment));
@@ -1095,6 +1097,7 @@ export function simulatePassPlayWith(
             timing: {
               pace: pace !== undefined,
               hurry,
+              ...(hurryClosing === undefined ? {} : { hurryClosing }),
               ...(pace === undefined
                 ? {}
                 : {
@@ -3266,7 +3269,8 @@ export function simulatePassPlayWith(
     /**
      * ADR-089 M.34, THE HURRIED THROW (`pocket.timing`'s `hurry`): in the pocket, at or past the drop floor and with
      * nobody arrived, he feels a closing rusher when an alarm is due this tick or a man he has registered or felt,
-     * free or in his block, is within `arrival.pressureWithinSeconds`. Then, after today's throw checks: a look at
+     * free or in his block, is within `arrival.pressureWithinSeconds`; under `closing: "FREE"` (M.37) only a
+     * registered threat, never a felt man in his block. Then, after today's throw checks: a look at
      * his outlet (unless the expiry's was taken), and anyone at the clean expiry's bar gets the ball now. With
      * nobody there, today's alarm or must-act pick runs, on a tick neither would have come as well (`hurryPick`).
      */
@@ -3282,7 +3286,8 @@ export function simulatePassPlayWith(
       const due = alarmRules !== undefined && sightBook !== undefined ? sightBook.alarmsDue(tick, threats) : [];
       const felt =
         due.length > 0 ||
-        feltClosing<RushThreat | FeltClock>(tunables, [...registered, ...feltNow], tick, guessRule) !== undefined;
+        feltClosing<RushThreat | FeltClock>(tunables, hurryClosing === "FREE" ? registered : [...registered, ...feltNow], tick, guessRule) !==
+          undefined;
       if (felt) {
         if (!mustDecide) {
           const outlet = checkdownTrack(tracks, readOrder);
@@ -4130,7 +4135,7 @@ export function simulatePassPlayWith(
           ? // ADR-089 M.34: on the hurried pick the man he feels sets it, from the warning's distance.
             (hurryPick ? feltClosing<RushThreat | FeltClock> : mustActSetter<RushThreat | FeltClock>)(
               tunables,
-              [...pickThreats, ...feltNow],
+              hurryPick && hurryClosing === "FREE" ? pickThreats : [...pickThreats, ...feltNow],
               tick,
               guessRule,
             )
