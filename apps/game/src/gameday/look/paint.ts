@@ -44,6 +44,21 @@ export function digits(): HTMLCanvasElement {
   return canvas;
 }
 
+/** How large a name's place on the sheet of names is, in its pixels. */
+export const NAME = { wide: 480, tall: 80 } as const;
+/** The names for the men's backs, one under the other; red is the letters. */
+export function nameplates(names: readonly string[]): HTMLCanvasElement {
+  const [canvas, g] = sheet(NAME.wide, NAME.tall * Math.max(1, names.length));
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = "#f00";
+  g.textAlign = "center";
+  g.font = `700 84px ${HEADS}`;
+  g.letterSpacing = "5px";
+  names.forEach((name, i) => g.fillText(name.toUpperCase(), NAME.wide / 2 + 2, NAME.tall * i + 70, NAME.wide - 24));
+  return canvas;
+}
+
 /** The two marks beside each other, the home team's first. */
 export function helmetMarks(home: Picture | undefined, away: Picture | undefined): HTMLCanvasElement {
   const [canvas, g] = sheet(512, 256);

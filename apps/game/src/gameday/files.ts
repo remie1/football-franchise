@@ -1,13 +1,23 @@
 /** The Stadium's pictures and how they come in. What each of them shows is in their list, `assets/scenes/stadium.json`. */
 import { fetchFile, openFilm, playsBigFilms } from "../scenes/plates.js";
-import type { Body, Pictures } from "./look/look.js";
+import type { Body, Pictures, Skin } from "./look/look.js";
+import { checkMovement, type Movement } from "./pose.js";
 
+/** The four files of a body that comes by name: its points and bones, and three pictures of its skin. */
+const bodyFiles = (name: string) => ({ body: `${name}.json`, shape: `${name}-shape.webp`, look: `${name}-look.webp`, wear: `${name}-wear.webp` });
 export const FILES = {
-  photo: "top-row.jpg", smallPhoto: "top-row-small.jpg", sun: "sun.png", crowd: "crowd.png", front: "near-posts.png", body: "player.json",
+  photo: "top-row.jpg", smallPhoto: "top-row-small.jpg", sun: "sun.png", crowd: "crowd.png", front: "near-posts.png", turf: "turf.webp",
+  movement: "movement.json", official: "player.json",
+  lean: bodyFiles("lean"), smallLean: bodyFiles("lean-small"),
   film: "people.mp4", smallFilm: "people-small.mp4",
 } as const;
-/** What has to be here before the first play, for the bar. */
-export const FIRST_BYTES = { full: 5_054_000, small: 1_952_000 } as const;
+/** What has to be here before the first play; `small` takes the lighter photo and bodies. */
+export const firstFiles = (small: boolean): string[] => [
+  small ? FILES.smallPhoto : FILES.photo, FILES.sun, FILES.crowd, FILES.front, FILES.turf, FILES.movement, FILES.official,
+  ...Object.values(small ? FILES.smallLean : FILES.lean),
+];
+/** What those weigh, for the bar. */
+export const FIRST_BYTES = { full: 7_831_000, small: 3_232_000 } as const;
 type Heard = (bytes: number) => void;
 
 /** A file on its way, for whoever comes to ask for it. */
@@ -31,7 +41,7 @@ class Sent {
 const ahead = new Map<string, Sent>();
 /** Sends for the pictures while something else is still on the screen. */
 export function sendFor(folder: string, small: boolean): void {
-  for (const file of [small ? FILES.smallPhoto : FILES.photo, FILES.sun, FILES.crowd, FILES.front, FILES.body]) {
+  for (const file of firstFiles(small)) {
     if (!ahead.has(folder + file)) ahead.set(folder + file, new Sent(folder + file));
   }
 }
@@ -42,13 +52,22 @@ function bring(src: string, heard: Heard): Promise<Blob> {
 }
 const picture = async (src: string, heard: Heard): Promise<ImageBitmap> => createImageBitmap(await bring(src, heard), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
 
+const read = async <T>(src: string, heard: Heard): Promise<T> => JSON.parse(await (await bring(src, heard)).text()) as T;
+async function openSkin(folder: string, files: ReturnType<typeof bodyFiles>, heard: Heard): Promise<Skin> {
+  const [body, shape, look, wear] = await Promise.all([
+    read<Body>(folder + files.body, heard), picture(folder + files.shape, heard), picture(folder + files.look, heard), picture(folder + files.wear, heard),
+  ]);
+  return { body, shape, look, wear };
+}
+
 /** Everything a game is drawn with. `folder` ends in a slash; `small` for a phone, or for "lighter pictures". */
 export async function openPictures(folder: string, small: boolean, heard: Heard): Promise<Pictures> {
-  const [photo, sun, crowd, front, body] = await Promise.all([
+  const [photo, sun, crowd, front, turf, movement, official, lean] = await Promise.all([
     picture(folder + (small ? FILES.smallPhoto : FILES.photo), heard), picture(folder + FILES.sun, heard), picture(folder + FILES.crowd, heard), picture(folder + FILES.front, heard),
-    bring(folder + FILES.body, heard).then(async (file) => JSON.parse(await file.text()) as Body),
+    picture(folder + FILES.turf, heard), read<Movement>(folder + FILES.movement, heard).then(checkMovement), read<Body>(folder + FILES.official, heard),
+    openSkin(folder, small ? FILES.smallLean : FILES.lean, heard),
   ]);
-  return { photo, sun, crowd, front, body };
+  return { photo, sun, crowd, front, turf, movement, official, lean };
 }
 /** The people in front, who move while the camera is wide. */
 export const openPeople = (folder: string, small: boolean): Promise<HTMLVideoElement> =>

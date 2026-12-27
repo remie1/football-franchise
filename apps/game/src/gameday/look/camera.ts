@@ -1,5 +1,6 @@
 /** The camera in the top row. It turns and zooms like a TV camera on a tripod, and never leaves its seat (ADR-108 D1). */
-import { lerp } from "../math.js";
+import { clamp, ease, lerp } from "../math.js";
+import { FIELD } from "../staged.js";
 import type { Mat3, Seat } from "./stadium.js";
 
 /** Which way a camera looks (radians: round the field, up, leaning), and its lens in points of the photo. */
@@ -17,6 +18,8 @@ export interface Shown {
   lens: number;
   fromPicture: Mat3;
   field: readonly number[];
+  /** The way that goes from left to right in the picture, on the field. */
+  across: readonly number[];
   /** Where a place on the field is in the picture, in its pixels, and how far away. */
   spot(x: number, y: number, z?: number): [number, number, number];
 }
@@ -47,6 +50,23 @@ export const pan = (a: Aim, b: Aim, k: number, dip = 0): Aim => ({
   yaw: lerp(a.yaw, b.yaw, k), pitch: lerp(a.pitch, b.pitch, k), roll: lerp(a.roll, b.roll, k),
   lens: Math.exp(lerp(Math.log(a.lens), Math.log(b.lens), k) - dip * 4 * k * (1 - k)),
 });
+
+/** The closest the hand may go over the field, in yards across the picture; and the longest lens anywhere else, next to the seat's. */
+const HAND = { yards: 4.5, beside: 8, over: 4, lens: 4.6 } as const;
+/**
+ * The longest lens the hand may have, looking the way `aim` does: close over the field and a few yards round it, and further
+ * out only as close as the photo still has something to show.
+ */
+export function handLimit({ seat }: Camera, { yaw, pitch }: Aim): number {
+  const photo = seat.lens * HAND.lens;
+  if (pitch > -0.01) return photo;                  // it looks at the sky
+  const [x, y, z] = seat.at;
+  const far = z / -Math.sin(pitch);                 // to where the middle of the picture meets the grass
+  const [px, py] = [x + Math.cos(yaw) * Math.cos(pitch) * far, y + Math.sin(yaw) * Math.cos(pitch) * far];
+  const beside = Math.hypot(px - clamp(px, 0, FIELD.long), py - clamp(py, 0, FIELD.wide));
+  const close = Math.max(photo, (seat.size[0] * far) / HAND.yards);
+  return Math.exp(lerp(Math.log(close), Math.log(photo), ease((beside - HAND.beside) / HAND.over)));
+}
 
 export class Camera {
   private readonly fromPhoto: number[];
@@ -110,7 +130,7 @@ export class Camera {
     const field: number[] = [];
     for (let r = 0; r < 3; r++) for (let j = 0; j < 4; j++) field.push(photo[r * 3]! * toPhoto[j]! + photo[r * 3 + 1]! * toPhoto[4 + j]! + photo[r * 3 + 2]! * toPhoto[8 + j]!);
     return {
-      w, h, lens, field, fromPicture: inverse(photo),
+      w, h, lens, field, across: right, fromPicture: inverse(photo),
       spot(x, y, z = 0) {
         const [a, b, d] = [0, 4, 8].map((r) => field[r]! * x + field[r + 1]! * y + field[r + 2]! * z + field[r + 3]!) as [number, number, number];
         return [a / d, b / d, d];

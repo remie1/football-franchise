@@ -6,14 +6,16 @@ import type { GameMan, GamePlay, GameScore, GameView, PlayerId, TeamLabel } from
 import { nickname } from "../../scenes/notes.js";
 import { between, clamp, ease, lerp } from "../math.js";
 import type { Moment } from "../play.js";
-import { ballAt, fieldOf, stands, viewAt, type Reel, type ReelMan } from "../reel.js";
+import { carry, type Vec } from "../skeleton.js";
+import type { View } from "../staged.js";
+import { ballAt, closeAt, fieldOf, stands, viewAt, type NameNow, type Reel, type ReelMan } from "../reel.js";
 import { downWord, lastName, quarterWord } from "../tell.js";
-import { pan, type Aim, type Shown } from "./camera.js";
+import { handLimit, pan, type Aim, type Shown } from "./camera.js";
 import { Bulbs, fits, type Row, type Sign } from "./bulbs.js";
 import { drawCall } from "./call.js";
 import { PLAIN, STRIPES, awayKit, homeKit, light, type Kit } from "./kit.js";
 import type { Look, Standing, Wears } from "./look.js";
-import { helmetMarks, paintField, type Picture } from "./paint.js";
+import { helmetMarks, nameplates, paintField, type Picture } from "./paint.js";
 
 /** A game opens on the big scoreboard: so long before the first play, and the turn to the field takes so much of it. */
 export const OPENING = 6.4;
@@ -26,6 +28,10 @@ const RISES = 6;
 /** After a touchdown the camera leaves the field so long after the whistle, and is all the way out so much later. */
 const PULLS_OUT = 1.5;
 const ALL_OUT = 3.2;
+/** So long the camera takes from the TV view to the close one and back. */
+const CLOSES = 0.7;
+/** The top of a helmet on the body as it was modeled, in meters. */
+const HELMET = 1.87;
 
 const inBulbs = (text: string): string => text.normalize("NFD").replace(/[^\w\s&:.'!-]/g, "").toUpperCase();
 
@@ -64,6 +70,9 @@ export class Show {
   private aim: Aim | undefined;
   private hand: Aim | undefined;
   private byHand = 0;
+  /** The close view is wanted; and how far the camera is on its way there, 0 to 1. */
+  closeUp = false;
+  private near = 0;
   /** The last moment drawn. */
   shown: Shown | undefined;
 
@@ -80,7 +89,13 @@ export class Show {
     this.opens = opens;
     this.final = undefined;
     this.wears.clear();
-    for (const man of reel.men) this.wears.set(man, this.dress(man));
+    const names: string[] = [];
+    for (const man of reel.men) {
+      const wears = this.dress(man);
+      const who = man.who === undefined ? undefined : this.men.get(man.who);
+      this.wears.set(man, who === undefined ? wears : { ...wears, name: names.push(lastName(who.name)) - 1 });
+    }
+    this.look.setNames(nameplates(names), names.length);
     this.cheers = this.cheering(film, reel.moments);
     const yours = this.game.yours === this.home.team.team ? this.home : this.away;
     this.look.setCall(reel.called === undefined ? undefined : drawCall(reel.called, fieldOf(reel), light((yours.team.colors ?? PLAIN).secondary)));
@@ -201,11 +216,22 @@ export class Show {
 
   // ---- the camera
 
+  /** Where a name hangs: at its usual height for the TV camera, and from close just over his helmet, wherever he has it. */
+  hangs({ who, x, y, z }: NameNow, t: number): Vec {
+    const k = ease(this.near);
+    if (k === 0) return [x, y, z];
+    const { skeleton } = this.look;
+    const man = this.reel!.men.find((m) => m.who === who)!;
+    const { pose, turn, lift, ...stand } = stands(this.reel!, man, t);
+    const head = skeleton.place(carry(skeleton.local(pose), skeleton.bone.head, 0, 0, HELMET), stand.x, stand.y, turn, man.size, lift);
+    return [lerp(x, head[0], k), lerp(y, head[1], k), lerp(z, head[2], k)];
+  }
   private aimAt(t: number, time: number): Aim {
     const { look: { camera, canvas: { width: w, height: h } }, reel, film } = this;
     const tall = Math.max(1, (h / w) * 1.1);
-    const { x, y, z, wide } = viewAt(reel!, t);
-    let aim = camera.at(x, y, z, Math.max(wide / tall ** 0.75, Math.min(wide, 14)));
+    const looks = ({ x, y, z, wide }: View): Aim => camera.at(x, y, z, Math.max(wide / tall ** 0.75, Math.min(wide, 14)));
+    let aim = looks(viewAt(reel!, t));
+    if (this.near > 0) aim = pan(aim, looks(closeAt(reel!, t)), ease(this.near));
     if (t < reel!.from) {
       const on = t - this.from;
       const near = camera.toward(1255 + 12 * on, 402, 1010 - 18 * on);
@@ -240,12 +266,13 @@ export class Show {
     const hand = this.grab();
     hand.yaw += dx / this.shown.lens;
     hand.pitch += dy / this.shown.lens;
+    hand.lens = Math.min(hand.lens, handLimit(this.look.camera, hand));
     Object.assign(hand, this.look.camera.inside(hand, this.shown.w, this.shown.h));
   }
   zoom(by: number): void {
     if (this.shown === undefined || this.aim === undefined) return;
     const hand = this.grab();
-    hand.lens = clamp(hand.lens * by, 300, this.look.camera.seat.lens * 4.6);
+    hand.lens = clamp(hand.lens * by, 300, handLimit(this.look.camera, hand));
     Object.assign(hand, this.look.camera.inside(hand, this.shown.w, this.shown.h));
   }
   /** Whether the camera is in the player's hand; `tv` gives it back. */
@@ -263,6 +290,7 @@ export class Show {
   draw(t: number, time: number, dt = 0, fade = 0): Shown | undefined {
     const { reel, film, look, final } = this;
     if (this.hand !== undefined && this.byHand < 1 && (this.byHand -= dt / 0.9) <= 0) this.hand = undefined;
+    this.near = clamp(this.near + (this.closeUp ? dt : -dt) / CLOSES, 0, 1);
     if (final !== undefined) return this.drawFinal(final, t, time, fade);
     if (reel === undefined || film === undefined) return undefined;
     this.sayBoard(t);

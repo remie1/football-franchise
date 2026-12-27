@@ -334,7 +334,7 @@ export class PlaceKick extends Play {
   readonly end: number;
   private readonly kicker: Man;
   private readonly holder: Man;
-  private readonly kicked = 1.32;
+  readonly kicked = 1.32;
   private readonly approach: (t: number) => Spot;
   readonly good: boolean;
   /** When it passes the posts, and where. */

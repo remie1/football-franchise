@@ -9,6 +9,7 @@ const ICONS = {
   pause: <path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" />,
   again: <><path d="M12 5a7 7 0 1 1-6.6 4.7" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M12.6 1.4v7.2L7.4 5z" /></>,
   slow: <><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M10.9 7h2.2v4.5l3.2 1.9-1.1 1.9-4.3-2.6z" /></>,
+  close: <><path d="M3 4h6v2.2H5.2V10H3zM15 4h6v6h-2.2V6.2H15zM3 14h2.2v3.8H9V20H3zM18.8 14H21v6h-6v-2.2h3.8z" /><circle cx="12" cy="12" r="3.4" /></>,
   big: <path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" />,
   names: <path d="M3 5h18v10h-7.2L12 18.4 10.2 15H3zm3.4 3v1.8h11.2V8zm0 3.2v1.6h7v-1.6z" fillRule="evenodd" />,
   tv: <path d="M3 7h12v3.2L21 7v10l-6-3.2V17H3z" />,
@@ -24,20 +25,27 @@ function Button({ icon, name, keys, pressed, className = "", onClick }: { icon: 
   );
 }
 
+/** What the keys do while a game is on the field; each button's title names its own. */
+export const dayKeys = (day: GameDay): Readonly<Record<string, () => void>> => ({
+  " ": () => day.run(), r: () => day.again(), s: () => day.slower(), c: () => day.closer(), n: () => day.naming(), b: () => day.bigger(), d: () => day.nextDrive(),
+  arrowright: () => day.next(), arrowleft: () => (day.atStart ? day.before() : day.again()),
+});
+
 export function Controls({ day, now, last }: { day: GameDay; now: DayNow; /** The play that is on is the last one. */ last: boolean }) {
   const next = now.back ? "Back to the game" : last ? "Final score" : now.big ? "Next big play" : "Next play";
   return (
     // A press of the mouse leaves the keyboard where it was, so that the space bar goes on stopping and starting the play.
-    <nav className="day-controls" aria-label="The play" onMouseDown={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }}>
+    <nav className={["day-controls", ...(now.back ? ["looking-back"] : []), ...(now.held ? ["by-hand"] : [])].join(" ")} aria-label="The play" onMouseDown={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }}>
       <Button icon={now.playing ? "pause" : "play"} name={now.playing ? "Pause" : "Play"} keys="space" className="bare" onClick={() => day.run()} />
       <Button icon="again" name="Run it again" keys="R" onClick={() => day.again()} />
       <Button icon="slow" name="Slow motion" keys="S" pressed={now.slow} onClick={() => day.slower()} />
+      <Button icon="close" name="Close up" keys="C" className="close-up" pressed={now.close} onClick={() => day.closer()} />
       <TimeLine day={day} line={now.line} />
       {now.held && <Button icon="tv" name="TV camera" keys="Esc" onClick={() => day.tv()} />}
       <Button icon="names" name="Names" keys="N" pressed={now.names} onClick={() => day.naming()} />
       <Button icon="big" name="Big plays only" keys="B" pressed={now.big} onClick={() => day.bigger()} />
       <Button icon="next" name={next} keys="right arrow" className="on" onClick={() => day.next()} />
-      <Button icon="drive" name="Next drive" keys="D" onClick={() => day.nextDrive()} />
+      <Button icon="drive" name="Next drive" keys="D" className="next-drive" onClick={() => day.nextDrive()} />
     </nav>
   );
 }

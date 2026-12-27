@@ -22,6 +22,7 @@ const COS_OUT = Math.cos(ARMS_OUT);
 const SIN_OUT = Math.sin(ARMS_OUT);
 
 const BONES = ["pelvis", "belly", "chest", "head", "armL", "foreL", "thighL", "shinL", "footL", "armR", "foreR", "thighR", "shinR", "footR"] as const;
+export const BONE_COUNT = BONES.length;
 type BoneName = (typeof BONES)[number];
 const B = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<BoneName, number>;
 /** What can touch the grass, by bone: soles, knees, elbows, hands, chest, hips, helmet. */
@@ -161,6 +162,19 @@ export class Skeleton {
       }
     }
     return out;
+  }
+  /** How every bone is turned, as four numbers a bone (x, y, z, w) written at `o`, from its matrices at `m`. */
+  turns(m: Float32Array, at: number, o: number): void {
+    for (let i = 0; i < BONES.length; i++) {
+      const b = at + i * 12;
+      const k = 1 / Math.hypot(m[b]!, m[b + 4]!, m[b + 8]!);
+      const [a, c, d, e, f, g, h, j, l] = [m[b]! * k, m[b + 1]! * k, m[b + 2]! * k, m[b + 4]! * k, m[b + 5]! * k, m[b + 6]! * k, m[b + 8]! * k, m[b + 9]! * k, m[b + 10]! * k];
+      const [w, x, y, z] = [1 + a + f + l, 1 + a - f - l, 1 - a + f - l, 1 - a - f + l];
+      const most = Math.max(w, x, y, z);
+      const q = most === w ? [j - g, d - h, e - c, w] : most === x ? [x, c + e, d + h, j - g] : most === y ? [c + e, y, g + j, d - h] : [d + h, g + j, z, e - c];
+      const n = 1 / (2 * Math.sqrt(most));
+      for (let r = 0; r < 4; r++) m[o + i * 4 + r] = q[r]! * n;
+    }
   }
   /** The joint of a bone, in the body as it was modeled. */
   jointOf(bone: number): Vec {

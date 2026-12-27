@@ -115,42 +115,101 @@ export function stride(v: number): number {
   return STRIDES[STRIDES.length - 1]![1];
 }
 
-/** Walking, jogging or sprinting: `phase` counts strides, `v` is his speed in yards a second. */
-export function run(phase: number, v: number): Pose {
+/** A walk or a slow jog, made by hand. */
+function stroll(phase: number, v: number): Pose {
   const out = new Float32Array(SIZE);
   const jogs = v < 1.5 ? 0 : Math.min(1, (v - 1.5) / 2.2);
-  const sprints = clamp((v - 4) / 4.5, 0, 1);
   const small = v < 1.5 ? 0.35 + (0.65 * v) / 1.5 : 1;
   const joint = (u: number, part: keyof Gait): number => {
     const walks = WALK[part](u) * small;
-    return (walks + (JOG[part](u) - walks) * jogs) * (1 - sprints) + SPRINT[part](u) * sprints;
+    return walks + (JOG[part](u) - walks) * jogs;
   };
   const swing = Math.cos(2 * Math.PI * (phase - 0.03)) * small;
   const loose = 0.25 + 0.75 * jogs;
-  const lean = (3 + 7 * jogs + 6 * sprints) * DEG;
+  const lean = (3 + 7 * jogs) * DEG;
   out[J.thighLFlex] = joint(phase, "hip") + lean * 0.7;
   out[J.kneeL] = joint(phase, "knee") + 3 * DEG;
   out[J.footL] = joint(phase, "foot");
   out[J.thighRFlex] = joint(phase + 0.5, "hip") + lean * 0.7;
   out[J.kneeR] = joint(phase + 0.5, "knee") + 3 * DEG;
   out[J.footR] = joint(phase + 0.5, "foot");
-  out[J.thighLOut] = out[J.thighROut] = (2.5 - 1.5 * sprints) * DEG;
+  out[J.thighLOut] = out[J.thighROut] = 2.5 * DEG;
   out[J.pelvisPitch] = lean * 0.7;
   out[J.bellyPitch] = out[J.chestPitch] = lean * 0.3;
   out[J.headPitch] = -lean * 1.1;
   // the arms go against the legs, the shoulders with the arms
-  const arm = (12 + 22 * jogs + 18 * sprints) * DEG;
+  const arm = (12 + 22 * jogs) * DEG;
   out[J.armLFlex] = -4 * DEG * jogs - swing * arm;
   out[J.armRFlex] = -4 * DEG * jogs + swing * arm;
   out[J.armLOut] = out[J.armROut] = (9 + 5 * jogs) * DEG;
-  out[J.elbowL] = (22 + 54 * jogs + 14 * sprints - swing * 16) * DEG;
-  out[J.elbowR] = (22 + 54 * jogs + 14 * sprints + swing * 16) * DEG;
+  out[J.elbowL] = (22 + 54 * jogs - swing * 16) * DEG;
+  out[J.elbowR] = (22 + 54 * jogs + swing * 16) * DEG;
   out[J.pelvisYaw] = -swing * 7 * loose * DEG;
   out[J.chestYaw] = swing * 16 * loose * DEG;
   out[J.headYaw] = -swing * 8 * loose * DEG;
   out[J.pelvisRoll] = Math.sin(2 * Math.PI * phase) * 3 * loose * DEG;
   out[J.chestRoll] = -out[J.pelvisRoll]!;
   return out;
+}
+
+/**
+ * A real stride and a real start, as `movement.json` of the picture pack has them: a row for every joint, in the joints'
+ * order, with its mean and then the cosine and sine of each of its waves.
+ */
+export interface Movement {
+  joints: readonly string[];
+  waves: number;
+  gaits: Record<"run" | "drive", readonly (readonly number[])[]>;
+}
+/** The movement as it was read, or an error when it is not for the joints we have. */
+export function checkMovement(movement: Movement): Movement {
+  const { joints, waves, gaits } = movement;
+  if (joints.join() !== JOINTS.join()) throw new Error(`the movement is for other joints: ${joints.join(", ")}`);
+  for (const rows of [gaits.run, gaits.drive]) {
+    if (rows.length !== SIZE || rows.some((row) => row.length !== 1 + 2 * waves)) throw new Error("the movement does not have a whole row for every joint");
+  }
+  return movement;
+}
+
+/** How much of a stride a foot is down in the run as it was taken. */
+const DOWN_THEN = 0.31;
+const LEAN: readonly number[] = [J.pelvisPitch, J.bellyPitch, J.chestPitch, J.headPitch];
+/** A pose out of a real stride: `size` is how large its swings are next to the real ones, `lean` the same for how far he bends over. */
+function strides(rows: Movement["gaits"]["run"], u: number, size: number, lean: number): Pose {
+  const out = new Float32Array(SIZE);
+  rows.forEach((row, j) => {
+    let swings = 0;
+    for (let at = 1; at < row.length; at += 2) {
+      const angle = 2 * Math.PI * ((at + 1) / 2) * u;
+      swings += row[at]! * Math.cos(angle) + row[at + 1]! * Math.sin(angle);
+    }
+    out[j] = row[0]! * (LEAN.includes(j) ? lean : 1) + swings * size;
+  });
+  // the push off his toes
+  for (const [j, at] of [[J.footL, 0.35], [J.footR, 0.85]] as const) {
+    const d = u - at - Math.round(u - at);
+    out[j]! -= 30 * DEG * size * Math.exp(-(d * d) / 0.0072);
+  }
+  return out;
+}
+
+/**
+ * Walking, jogging or sprinting: `phase` counts strides, `v` is his speed in yards a second, `starts` (0 to 1) how much he is
+ * still getting under way: bent low, driving.
+ */
+export type Run = (phase: number, v: number, starts?: number) => Pose;
+/** The run of a movement. */
+export function runner({ gaits }: Movement): Run {
+  return (phase, v, starts = 0) => {
+    const real = clamp((v - 1.8) / 1.7, 0, 1);
+    if (real <= 0) return stroll(phase, v);
+    // the faster he is, the shorter a foot is down
+    const down = v < 4.5 ? 0.33 : 0.33 - 0.115 * clamp((v - 4.5) / 4, 0, 1);
+    const u = phase + (DOWN_THEN - down) * 1.05 * Math.sin(2 * Math.PI * phase) ** 2;
+    const fast = strides(gaits.run, u, 0.62 + 0.38 * clamp((v - 2) / 3, 0, 1) + 0.1 * clamp((v - 6) / 3, 0, 1), 0.55 + 0.25 * clamp((v - 2) / 4, 0, 1));
+    const out = starts > 0 ? mix(fast, strides(gaits.drive, phase, 1, 1), starts) : fast;
+    return real < 1 ? mix(stroll(phase, v), out, real) : out;
+  };
 }
 
 /** Small quick steps under a held pose: a backpedal, a slide, a drive. */

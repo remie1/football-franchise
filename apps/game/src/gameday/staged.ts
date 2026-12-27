@@ -5,11 +5,13 @@
 import type { GameMan, GamePlay, TeamId } from "@ff/contracts";
 import { LIES, bounces, flightAt, isPlace, placeOn, rolls, under, type Flight, type Point } from "./ball.js";
 import { HZ, embody, stanceAt, type Figure, type Frame, type Lay, type Stance, type Track } from "./body.js";
+import { PlaceKick } from "./kick.js";
 import { blur, clamp, ease, lerp } from "./math.js";
 import type { Man } from "./man.js";
 import { officiate } from "./officials.js";
 import type { Spot } from "./path.js";
 import { FROM, type Moment, type Named, type Play } from "./play.js";
+import type { Run } from "./pose.js";
 import type { Skeleton, Vec } from "./skeleton.js";
 import { stage } from "./stage.js";
 import type { Squads } from "./units.js";
@@ -58,6 +60,12 @@ export interface View {
 const RIGHT_HAND: Vec = [0.545, 0.02, 1.005];
 const LEFT_HAND: Vec = [-0.545, 0.02, 1.005];
 const TUCKED: Vec = [0.19, 0.135, 1.2];
+/**
+ * The close view. How many yards it takes in: with a man who has the ball, with a ball on its way or a loose one, with a man
+ * who waits for a high one, and at most while it swings far up the field. A ball that climbs more than `low` yards is let go
+ * on its way, and from `high` on altogether.
+ */
+const CLOSE = { held: 8, flies: 20, loose: 10, waits: 16, swings: 28, low: 2.5, high: 6.5 } as const;
 const mix = (a: Vec, b: Vec, k: number): Vec => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const long = (a: Vec): Vec => {
   const l = Math.hypot(...a) || 1;
@@ -74,9 +82,10 @@ export class Staged {
   readonly end: number;
   readonly moments: readonly Moment[];
   private readonly looks: Float32Array;
+  private closeLooks: Float32Array | undefined;
   private readonly bones = new Float32Array(14 * 12);
 
-  constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeleton: Skeleton) {
+  constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeleton: Skeleton, private readonly run: Run) {
     this.lay = layOf(film, home);
     // the home team's bench is on the near sideline
     const near = this.lay.right ? 1 : -1;
@@ -96,7 +105,7 @@ export class Staged {
 
   /** His body at every moment, made the first time it is asked for. */
   figureOf(body: Body): Figure {
-    return (body.figure ??= embody(body.frame, body.track, this.skeleton, this.lay, FROM));
+    return (body.figure ??= embody(body.frame, body.track, this.skeleton, this.run, this.lay, FROM));
   }
 
   now(body: Body, t: number): BodyNow {
@@ -208,11 +217,80 @@ export class Staged {
     return blur(want, 11, 4);
   }
   view(t: number): View {
-    const n = this.looks.length / 4;
-    const f = clamp((t - FROM) * 30, 0, n - 1.001);
+    return this.lookAt(this.looks, t);
+  }
+  private lookAt(looks: Float32Array, t: number): View {
+    const f = clamp((t - FROM) * 30, 0, looks.length / 4 - 1.001);
     const i = Math.floor(f);
-    const at = (j: number): number => lerp(this.looks[i * 4 + j]!, this.looks[i * 4 + 4 + j]!, f - i);
+    const at = (j: number): number => lerp(looks[i * 4 + j]!, looks[i * 4 + 4 + j]!, f - i);
     return { x: at(0), y: at(1), z: at(2), wide: at(3) };
+  }
+
+  // ---- the close view
+
+  /** Where a man stands on the field. */
+  private standsAt(man: Man, t: number): { x: number; y: number } {
+    const figure = this.figureOf(this.bodyOf(man));
+    const i = clamp(Math.round((t - FROM) * HZ), 0, figure.length - 1);
+    return { x: figure.x[i]!, y: figure.y[i]! };
+  }
+  /** Where the close view looks at a moment, before anybody smooths it: at whoever or whatever has the ball. */
+  private closely(t: number): View {
+    const { flights, men } = this.play;
+    const { flight } = flightAt(flights, t);
+    const ball = this.ball(t)?.at;
+    const chest = (man: Man): View => ({ ...this.standsAt(man, t), z: 1.2, wide: CLOSE.held });
+    if (t <= 0) {
+      // the ball and whoever gets it from the snap; on a kickoff, whoever kicks it
+      const first = flights[0]!;
+      const kicker = this.film.beats.flatMap((b) => (b.kind === "KICK" ? men.filter((m) => m.id === b.by) : []))[0];
+      const man = this.film.kind !== "KICKOFF" && first.kind === "flies" && !isPlace(first.into) ? first.into : kicker;
+      const at = ball!;
+      if (man === undefined) return { x: at[0], y: at[1], z: 1, wide: CLOSE.held };
+      const { x, y } = this.standsAt(man, t);
+      return { x: (at[0] + x) / 2, y: (at[1] + y) / 2, z: 1, wide: clamp(Math.hypot(at[0] - x, at[1] - y) * 1.6 + 3, CLOSE.held, CLOSE.flies) };
+    }
+    // once it has been put away, the man who had it
+    if (flight.kind === "held") return chest(flight.by);
+    const [x, y, z] = ball ?? [0, 0, 0];
+    const { play } = this;
+    const posts = play instanceof PlaceKick && t >= play.kicked ? { x: this.lay.x(play.at[0]), y: this.lay.y(0), z: 5, wide: CLOSE.flies, passed: play.passes } : undefined;
+    if (flight.kind === "loose") return posts ?? { x, y, z: 1, wide: CLOSE.loose };
+    // on its way: a little ahead of it, toward where it is meant to come down
+    const into = isPlace(flight.into) ? { x: this.lay.x(flight.into[0]), y: this.lay.y(flight.into[1]) } : this.standsAt(flight.into, flight.to);
+    const out = isPlace(flight.out) ? { x: this.lay.x(flight.out[0]), y: this.lay.y(flight.out[1]) } : this.standsAt(flight.out, flight.from);
+    const long = Math.hypot(into.x - out.x, into.y - out.y);
+    const far = Math.hypot(into.x - x, into.y - y);
+    const ahead = far > 0 ? Math.min(0.3, 3 / far) : 0;
+    const along: View = { x: lerp(x, into.x, ahead), y: lerp(y, into.y, ahead), z: clamp(z, 1, 4), wide: lerp(CLOSE.held, CLOSE.flies, ease((long - 6) / 8)) };
+    // one that climbs high would leave only the stands behind it: the camera goes ahead of it to the posts, or to whoever
+    // waits for it, and there it comes down to him
+    const waits = posts ?? { ...(isPlace(flight.into) ? into : this.standsAt(flight.into, t)), z: 2.5, wide: CLOSE.waits };
+    const lasts = (posts?.passed ?? flight.to) - flight.from;
+    const goes = ease((flight.high - CLOSE.low) / (CLOSE.high - CLOSE.low)) * ease((t - flight.from) / (0.7 * lasts));
+    const swings = Math.min(CLOSE.swings, long * 0.8) * Math.sin(Math.PI * goes);
+    return { x: lerp(along.x, waits.x, goes), y: lerp(along.y, waits.y, goes), z: lerp(along.z, waits.z, goes), wide: Math.max(lerp(along.wide, waits.wide, goes), swings) };
+  }
+  /** The close view's work for the whole scene: it starts to open before the ball is gone, and nothing in it rushes. */
+  private followClose(): Float32Array {
+    const n = Math.ceil((this.to - FROM) * 30) + 1;
+    const want = new Float32Array(n * 3);
+    const wide = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const look = this.closely(FROM + i / 30);
+      want.set([look.x, look.y, look.z], i * 3);
+      wide[i] = look.wide;
+    }
+    // as wide as anything within half a second asks for
+    const opened = wide.map((_, i) => wide.subarray(Math.max(0, i - 15), i + 16).reduce((most, w) => Math.max(most, w), 0));
+    const [place, width] = [blur(want, 7, 3), blur(opened, 10)];
+    const out = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) out.set([...place.subarray(i * 3, i * 3 + 3), width[i]!], i * 4);
+    return out;
+  }
+  /** Where the close view looks, and how many yards it takes in. */
+  close(t: number): View {
+    return this.lookAt((this.closeLooks ??= this.followClose()), t);
   }
   /** Names over the men who matter now, each once, with where to put it. */
   names(t: number): (Named & { x: number; y: number; z: number })[] {
