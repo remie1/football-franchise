@@ -250,6 +250,16 @@
   .stadium .lined.drives .score td:last-child { color: var(--green); }
   .stadium .page-foot button:not(.main) { padding-inline: 8px; }
 }
+/* on a narrow phone the buttons still fit in one row under the line: the way back to the game comes before the next drive, and
+   the way back to the TV camera before its close-up */
+@media (max-width: 560px) {
+  .looking-back .next-drive, .by-hand .close-up { display: none; }
+}
+@media (max-width: 440px) {
+  .day-controls { padding-inline: 4px; }
+  .stadium .day-controls button { min-width: 32px; padding-inline: 3px; }
+  .stadium .day-controls .on { font-size: 0.875rem; }
+}
 /* a phone held sideways */
 @media (max-height: 480px) {
   .plate { scale: 0.74; transform-origin: 0 100%; }

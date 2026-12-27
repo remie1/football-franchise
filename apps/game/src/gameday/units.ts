@@ -6,6 +6,7 @@ import type { GameMan, GamePlay, PlayerId, Position, TeamId } from "@ff/contract
 import { clamp } from "./math.js";
 import type { Entry, SideOfBall } from "./man.js";
 import type { Spot } from "./path.js";
+import { GUN, HOLDER, STAND, type Pose } from "./pose.js";
 
 /** Both squads of a game, and who plays the regular downs. */
 export class Squads {
@@ -48,7 +49,7 @@ export function onTheField(film: GamePlay, squads: Squads): Entry[] {
   const back = film.beats.find((b) => b.kind === "RETURN");
   const [kicker, returner] = [squads.find(kick?.by), squads.find(back?.by)];
   const [ours, theirs] = [squads.bench(ball, [kicker]), squads.bench(squads.other(ball), [returner])];
-  const entry = (side: SideOfBall) => (who: GameMan, home: Spot, down = false): Entry => ({ who, side, home, down, jobs: [] });
+  const entry = (side: SideOfBall) => (who: GameMan, home: Spot, down = false, set?: Pose): Entry => ({ who, side, home, down, jobs: [], ...(set !== undefined ? { set } : {}) });
   const [us, them] = [entry("ball"), entry("other")];
   const punts = film.kind === "PUNT";
   const kicks = kicker ?? ours.take(punts ? "P" : "K");
@@ -59,7 +60,7 @@ export function onTheField(film: GamePlay, squads: Squads): Entry[] {
     const cover: Position[][] = [["CB"], ["WR"], ["OLB"], ["SS"], ["ILB", "MLB"], ["TE"], ["OLB", "MLB"], ["FS"], ["RB"], ["CB", "WR"]];
     const front: Position[][] = [["CB", "FS"], ["OLB"], ["TE"], ["ILB", "MLB"], ["TE", "FB"], ["OLB"], ["SS", "CB"]];
     return [
-      us(kicks, [-7.5, -3.6]), ...across.map((r, i) => us(ours.take(...cover[i]!), [toGo - 40, r])),
+      us(kicks, [-6.8, -5], false, STAND), ...across.map((r, i) => us(ours.take(...cover[i]!), [toGo - 40, r])),
       them(returner ?? theirs.take("WR", "RB", "CB"), [toGo - 3, 1.5]),
       ...front.map((p, i) => them(theirs.take(...p), [toGo - 35, (i - 3) * 6.6])), ...[-13, 0, 13].map((r, i) => them(theirs.take(...([["FB", "RB"], ["RB", "FB"], ["CB", "WR"]] as Position[][])[i]!), [toGo - 30.5, r])),
     ];
@@ -70,18 +71,18 @@ export function onTheField(film: GamePlay, squads: Squads): Entry[] {
     const wall: Position[][] = [["OLB", "TE"], ["TE", "OLB"], ["ILB", "MLB"], ["LS", "C"], ["MLB", "OLB"], ["FB", "TE"], ["TE", "OLB"]];
     const far = (kick?.yards ?? 42) + 1;
     return [
-      us(kicks, [deep, 0]), ...wall.map((p, i) => us(ours.take(...p), [i === 3 ? -0.5 : -0.9, (i - 3) * 1.35], true)), us(ours.take("SS", "FS", "RB"), [Math.max(-5.5, deep + 5), 1.6]),
+      us(kicks, [deep, 0], false, GUN), ...wall.map((p, i) => us(ours.take(...p), [i === 3 ? -0.5 : -0.9, (i - 3) * 1.35], true)), us(ours.take("SS", "FS", "RB"), [Math.max(-5.5, deep + 5), 1.6]),
       us(ours.take("CB", "WR"), [-0.5, -20]), us(ours.take("WR", "CB"), [-0.5, 20]),
       them(returner ?? theirs.take("WR", "CB", "RB"), [Math.min(far, toGo - 6), 0]),
       ...([["DE"], ["OLB"], ["DT", "NT"], ["DE", "DT"], ["OLB", "ILB"], ["TE", "ILB"]] as Position[][]).map((p, i) => them(theirs.take(...p), [0.9, (i - 2.5) * 1.6], i === 2 || i === 3)),
       them(theirs.take("ILB", "MLB"), [4.5, -3]), them(theirs.take("SS", "FS"), [6, 4]), them(theirs.take("CB"), [1.1, -19.4]), them(theirs.take("CB", "FS"), [1.1, 19.4]),
     ];
   }
-  // a field goal or an extra point: nine on the line, the holder on a knee, the kicker two steps behind and to the side
+  // a field goal or an extra point: nine on the line, the holder on a knee, the kicker two steps behind and two to the side
   const wall: Position[][] = [["TE", "DE"], ["TE", "LT"], ["LT", "RT"], ["LG", "RG"], ["LS", "C"], ["RG", "LG"], ["RT", "LT"], ["TE", "OLB"], ["FB", "TE"]];
   const rush: Position[][] = [["CB"], ["OLB"], ["DE"], ["DT", "NT"], ["NT", "DT"], ["DT", "DE"], ["DE"], ["OLB"], ["CB", "SS"]];
   return [
-    us(kicks, [HELD_AT - 2.9, -2.1]), us(ours.take("P", "QB"), [HELD_AT - 0.1, 0.55]), ...wall.map((p, i) => us(ours.take(...p), [i === 0 || i === 8 ? -1.6 : -0.5 - Math.abs(i - 4) * 0.1, clamp((i - 4) * 1.15, -4.4, 4.4)], i > 0 && i < 8)),
+    us(kicks, [HELD_AT - 1.9, -2.2], false, STAND), us(ours.take("P", "QB"), [HELD_AT - 0.1, 0.55], false, HOLDER), ...wall.map((p, i) => us(ours.take(...p), [i === 0 || i === 8 ? -1.6 : -0.5 - Math.abs(i - 4) * 0.1, clamp((i - 4) * 1.15, -4.4, 4.4)], i > 0 && i < 8)),
     ...rush.map((p, i) => them(theirs.take(...p), [0.9, (i - 4) * 1.22], i > 1 && i < 7)), them(theirs.take("ILB", "MLB"), [4.5, -1.5]), them(theirs.take("FS", "SS"), [Math.min(9, toGo - 1), 2]),
   ];
 }

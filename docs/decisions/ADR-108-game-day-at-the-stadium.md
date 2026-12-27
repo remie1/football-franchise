@@ -178,3 +178,129 @@ The film and the box score differ in three places, each a rule of the box score'
 
 The host watches the games it already plays (`onGame`); the same seed gives the same season with and without it
 (a host test). The golden games are untouched.
+
+## Amendment 1: real players
+
+- **Date:** 2026-12-26. **Status:** RULED, and merged on 2026-12-27 (pull request 197, the owner's card). The owner's
+  goal is "we need to get the game graphics to the standards of today's leading games" (2026-12-24 20:24Z), and they said yes
+  to real players step by step (card, 2026-12-26 19:21Z): one man first, a film of him in a real play, the other men and
+  movements only after they like him. They saw the film: "The 13-second film looks great!" (2026-12-26 21:02Z), and said yes to
+  the rest: the big linemen, the officials and about 13 more movements (card, 2026-12-26 21:05Z). This amendment puts the
+  first man into the game. It takes the place of D13's "one player's body made by our own script" for the players; the
+  officials keep it until theirs is in.
+- **The plan with its prices:** https://claude.ai/artifact/2rw7mvyTzM9C11inZi4Utx
+- No contracts edit, no change in the host, the engine or the season. The picture and the staging's bodies change, nothing else.
+
+| Claim | Source | Kind |
+|---|---|---|
+| The model as made has 489,188 triangles; made light it has 14,000, and 5,200 for a phone | `assets/scenes/stadium.json`, the files themselves | COMPUTED |
+| Before the first play 7,832,055 bytes come in, 5,054,700 until now; on a phone 3,233,058, until now 1,952,079 | the same list | COMPUTED |
+| The hand can zoom in until about 16 yards fit across the picture; the film showed him at 3.5 to 4.6 | `look/show.ts`, the film | COMPUTED (read) |
+| Where a man runs, how fast, which way he faces, and when things happen are the same to the last number with the new bodies | the 237 plays of the test game and 195 of another, staged by main's code and by this | COMPUTED |
+| A picture 20 yards wide with the ball in its middle shows none of the field once the ball is 14 yards up over the middle of it; kickoffs and punts climb 22 to 27 yards | the seat's place and height; the 40 kickoffs and punts of the test game | COMPUTED |
+| How far a stride goes and how long a foot is down at each speed | as in D3's staging, unchanged | CHOSEN, by eye |
+| How close the close-up camera is, and how it opens for a throw | seen on the test game's plays | CHOSEN, by eye |
+
+**A1. One real body, bound to the bones we have.** The players wear a real 3D model: a helmet with its facemask, his face behind
+it, pads, folds, laces, a belt. It was made with Magnific from our own picture sheet, made light, and bound to the same 14
+bones, up to four a point. The staging (D12), the ball in his hands and the officials rest on those bones and stay as they are. What he
+lost by being made light is kept in three pictures of his skin: which way it faces, its own shades, and how open it lies
+to the sky. His team's colors, number, name and mark are painted on by code, so one body serves all 32 teams.
+
+**A2. More bodies come by name.** This one is `lean`. A `big` one for the heaviest men and an `official` follow.
+Who wears which goes by the man's own weight, never by his position (the owner, 2026-11-06: nothing is based on somebody's
+position). Until then a heavy man is this body made wider.
+
+**A3. The movements are a file, not code.** `movement.json` holds one even stride of a real sprint and one of a sprint start: for each
+of the 29 joint angles its mean and six waves. The staging still says where he goes and how fast, and the stride is laid
+on the ground he covers, so no foot slides. Below a slow jog he walks by the poses we made by hand. New movements go into
+the same file.
+
+**A4. Made for a closer look.** The map of shadows covers only what the picture shows, so it gets finer as the camera comes
+closer. Blades of grass, seen from the seat's own low angle, are laid over the photo's grass where it can no longer show any,
+and stand in front of his shoes. Names are on the backs. The far goal posts stand still: the crowd behind them sways in the
+photo, and its map (`crowd.png`) now leaves the posts out.
+
+**A5. The camera comes closer.** By hand it goes in until 4.5 yards fit across the picture, over the field; over the stands it
+stays where it was, because the photo has no more to show there. A new button, "Close up" (key C), lets the TV camera follow
+the ball from close: about 8 yards across, wider while the ball is in the air. A ball that climbs high would leave only the
+stands behind it, so the camera lets it go and swings ahead of it: to whoever waits for it, or to the posts, and there it
+comes down to him. It works with slow motion and "run it again", and stays on until it is pressed again. The seat stays in
+the top row (D1).
+
+**A6. Phones get a lighter man:** 5,200 triangles and pictures a quarter of the size, by the same switch that gives them the smaller photo.
+
+**A7. The body, its pictures and the movements are bought work** and stay out of this public repository, like the photos. They are in
+the pack `stadium-2.tar`. The tests stage plays with a stride of their own.
+
+**Rejected.** *The rig the model could have come with.* Its bones are not ours, and the staging, the ball and the officials would
+have had to change with them. *Whole movements played as they were taken.* Their feet would slide as soon as the play asks for
+another speed or another way to go. *Hand-made players from a shop,* about $30 to $75: not needed, the owner likes this one.
+
+**Implied scope.** Blocks, tackles, falls, throws, catches and stances are still the poses we made by hand, so two men pass
+through each other a little when they meet. Everybody has one face. An automatic close replay after a big play. All unruled.
+
+## Amendment 2: real men who block, tackle, kick and officiate
+
+- **Date:** 2026-12-27. **Status:** the owner said yes to the plan (card, 2026-12-26 21:05Z: "the big linemen, the officials and
+  about 13 more movements, blocks and tackles first", never more than 10,000 credits in all). This amendment is PROPOSED until
+  its pull request is merged. Eight movements were enough, and 5,910 credits are spent in all. It takes up what amendment 1 left open:
+  A2's other bodies, and "blocks, tackles, falls, throws, catches and stances are still the poses we made by hand".
+- No contracts edit, no change in the host, the engine or the season. What decides a play is told by the film (H9) as before; only
+  how the men do it changes.
+
+| Claim | Source | Kind |
+|---|---|---|
+| A player has 14,000 triangles and an official 9,000; on a phone 5,200 and 4,000 | the files in `assets/scenes/stadium.json` | COMPUTED |
+| Before the first play 11,175,993 bytes come in, 7,832,055 until now; on a phone 4,430,678, until now 3,233,058 | the same list | COMPUTED |
+| Of 4,085 times a hand holds another man, 20 are off their place by more than the test allows | `test/contact.test.ts` | COMPUTED |
+| While two men push each other their helmets are in each other in 12 of 2,627 moments | the same test | COMPUTED |
+| A kicker's foot comes to 11 to 15 cm from the middle of the ball as he strikes it: it touches it | every kick of a saved game, on the bought movement | COMPUTED |
+| Next to his hips no hand goes faster than 13 meters a second, no foot faster than 12, no elbow or knee faster than 10.1 | `test/body.test.ts`, twelve plays | COMPUTED |
+| Making a play takes about .45 seconds, .8 before this amendment's last step made the sums faster | 16 plays on the build machine | COMPUTED |
+| From 263 pounds at 6 feet 2 on a man wears the big body | `builds.ts` | CHOSEN, by eye |
+| How low a blocker bends, how far apart two men stand while they push, how long a man lies before he gets up | seen on the test game's plays | CHOSEN, by eye |
+
+**B1. Three bodies.** `lean` and `big` for the players, by a man's own weight and height and never by his position, and `official`. Each
+is a real 3D model made light and bound to the same 14 bones. The officials' striped shirt, their caps (the referee's is white) and the stripe
+down their trousers are painted on by code, as the teams' colors are. Our own hand-made body is gone.
+
+**B2. Eight movements, as parts and not as films.** `movement.json` now holds three strides (a sprint, a start, the steps of a man who pushes),
+seven acts (standing about, a tackle with the way up again, a man run into who falls on his back and gets up, a throw, a catch, a kick off the
+ground, a punt) and two stances. An act also says how far the man moves over the grass in it, so nobody slides while he falls or gets up. Which
+act a man does, when, and where he is stays with the staging (D12): it is told where in the act he is, never how his joints turn. The
+change from one act to another takes the longer the farther the joints have to go.
+
+**B3. Hands on the other man.** The staging says who has hold of whom: a blocker's hands go to the chest, a tackler's arms round the hips. When both
+bodies are worked out, the arms alone are turned so that the hands are there. A hand that cannot reach lets go; an arm is never made longer.
+
+**B4. A tackle is made by two.** The tackler comes in from where the film has him, takes hold and goes down with the man. They come to lie
+beside each other and not in each other, they get up one after the other, and those who come late stop before the pile.
+
+**B5. Helmets go past each other.** Two men who push drive with their heads down. Where two helmets would meet in one place both men bend aside
+a little at the waist, each to his own left or each to his own right, whichever is less for the whole push.
+
+**B6. The kick is the clip's own way.** Where the kicker is next to the ball at every moment of a kick is the real man's, and his run is laid so that he comes
+to it on the right foot. The ball leaves at the moment the foot meets it. A try at the posts then flies as a real one does: over the hands at the
+line, about 27 feet up between the posts (15 from 49 yards and farther), and on into the seats, where somebody keeps it. Until now it only just got
+over the bar. The posts at both ends are drawn in front of a ball and of men behind them.
+
+**B7. A pass knocked away** meets the hand of a man beside the receiver, not a point in front of both of them.
+
+**B8. Phones** get lighter bodies here too. The words over the play's line are left out where they would run into the snap or the end of the
+play; names glide with their men in slow motion.
+
+**B9. A long lens leaves the stands out of focus.** Close to a man or to the goal posts one point of the photo is 3 to 13 pixels wide on a full
+HD screen, and the crowd looked smeared. What lies behind the field now goes out of focus as the lens gets longer, as on TV: from 7 times the
+seat's own lens on, and fully at 12. The grass, the men, the ball and the goal posts stay sharp, and so do the stands for a player who takes the
+camera to them himself. The soft copy of the photo is made once, on the player's own machine, so the picture pack does not grow.
+
+**B10. Bought work stays out of this repository** (A7): the pack is `stadium-3.tar`. The tests play with small movements of their own, so they
+need none of it.
+
+**Rejected.** *Letting physics throw the men about.* It would decide for itself where a runner is brought down, and that is the film's to say; and
+it is not the same on every machine. *Clips of two men together.* They fit one size of man and one angle, and every tackle comes from another.
+*Moving the men until no two bodies touch.* It makes them tremble, and in football they do touch.
+
+**Implied scope.** Everybody has one face, and every passer and kicker is right-handed. While men get up, an arm or a leg still
+goes through another man now and then (in 4 of 100 moments of getting up). An automatic close replay after a big play. All unruled.

@@ -59,5 +59,7 @@ export function onAir({ primary, secondary }: TeamColors): { field: string; bar:
   while (bright(bar) < 0.16) bar = between(bar, "#ffffff", 0.12);
   return { field: primary, bar };
 }
-/** The officials: black and white, whoever plays. */
+/** The officials, whoever plays: `jersey` and `trim` are the shirt's white and black, `helmet` the cap. Six wear a black cap. */
 export const STRIPES: Kit = { helmet: light("#141414"), jersey: light("#d9d8d4"), pants: light("#17181a"), trim: light("#17181a"), digits: light("#17181a"), mark: 0, turned: false };
+/** The referee's cap is white, so that he is found at once. */
+export const REFEREE: Kit = { ...STRIPES, helmet: light(WHITE) };

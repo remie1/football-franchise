@@ -1,22 +1,30 @@
 /** Draws a moment of a game on the photo of the Stadium: the field's paint, the men under the photo's own sun, the ball, the people. */
 import type { BallNow } from "../staged.js";
 import type { Stance } from "../body.js";
+import type { Movement } from "../pose.js";
 import { clamp } from "../math.js";
-import { Skeleton, type Bone, type Vec } from "../skeleton.js";
-import { Camera, inverse, square, type Aim, type Shown } from "./camera.js";
+import { BODIES, YARD, skeletonsOf, type BodyName, type Rig, type Skeletons, type Vec } from "../skeleton.js";
+import { Camera, inverse, square, times, type Aim, type Shown } from "./camera.js";
 import { compile, type Program } from "../../scenes/gl.js";
 import type { Kit } from "./kit.js";
 import { digits } from "./paint.js";
-import { BALL, BALL_AT, BALL_CORNERS, FINISH, FRONT, GROUND, MAN, MAN_AT, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
+import { PLAYER, PLAYER_AT, measures } from "./player.js";
+import { AT, BALL, BALL_AT, BALL_CORNERS, BLURRED, FINISH, FRONT, GROUND, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
 import { BOARD, LIGHT, NEAR_POSTS, PEOPLE, PEOPLE_PICTURE, POSTS_AT, SEAT } from "./stadium.js";
 
-/** The body every man wears, as `player.json` of the picture pack has it. */
-export interface Body {
+/** A body as its file in the picture pack has it. */
+export interface Body extends Rig {
   points: number;
   triangles: number;
-  bones: Bone[];
-  /** Base64: places, normals, bones, how hidden from the sky, and the corners of the triangles. */
+  /** Base64: a row for each thing a point has (`POINT`), and then the corners of the triangles. */
   data: string;
+}
+/** A body and the three pictures of its skin. */
+export interface Skin {
+  body: Body;
+  shape: ImageBitmap;
+  look: ImageBitmap;
+  wear: ImageBitmap;
 }
 export interface Pictures {
   photo: ImageBitmap;
@@ -24,7 +32,11 @@ export interface Pictures {
   sun: ImageBitmap;
   crowd: ImageBitmap;
   front: ImageBitmap;
-  body: Body;
+  /** A tile of grass as it stands before the seat in the top row, next to its own mean: the root of a third of it. */
+  turf: ImageBitmap;
+  /** How the men move; the worker that moves them needs it. */
+  movement: Movement;
+  bodies: Readonly<Record<BodyName, Skin>>;
 }
 /** What a man wears that is his own. */
 export interface Wears {
@@ -38,8 +50,11 @@ export interface Wears {
   sleeves: number;
   darkGloves: boolean;
   darkShoes: boolean;
+  /** Where his name is on the sheet of names; nothing for an official. */
+  name?: number;
 }
 export interface Standing extends Stance {
+  body: BodyName;
   size: number;
   wears: Wears;
 }
@@ -48,6 +63,8 @@ export interface Scene {
   ball: BallNow | undefined;
   /** 0 quiet, 1 everybody on their feet. */
   roar: number;
+  /** How far out of focus the stands are, 0 to 1. */
+  blurs: number;
   /** The lines TV paints on the grass, as places on the field, and how much of them shows. */
   lines: { scrimmage: number; first: number; shows: number };
   /** The call on the grass: how far it is drawn, and how much of it shows. */
@@ -61,7 +78,6 @@ export interface CallSheet {
   first: Vec;
 }
 
-const COLUMNS = 48;
 const NEAR = 20;
 const FAR = 320;
 const SHADOWS = 2048;
@@ -70,28 +86,50 @@ const BALL_SIZE = 1.12;
 /** What every program is told of the light. */
 const LIT = { uSunTo: LIGHT.sun, uSunColor: LIGHT.sunColor, uSky: LIGHT.sky, uGrass: LIGHT.grass, uTexel: 1 / SHADOWS, uNearFar: [NEAR, FAR] } as const;
 
+/** What each point of a body has, in the file's order: how many numbers, what they are, and whether they are read as 0 to 1. */
+type Part = readonly [count: number, type: "FLOAT" | "UNSIGNED_SHORT" | "UNSIGNED_BYTE", as?: "PART" | "WHOLE"];
+/** Its place, which way it faces, what it turns about, its spot in the pictures, four bones and their shares, and what it is made of. */
+const POINT: readonly Part[] = [
+  [3, "FLOAT"], [3, "FLOAT"], [3, "FLOAT"], [2, "UNSIGNED_SHORT", "PART"], [4, "UNSIGNED_BYTE", "WHOLE"], [4, "UNSIGNED_BYTE", "PART"], [1, "UNSIGNED_BYTE", "WHOLE"],
+];
+const BYTES = { FLOAT: 4, UNSIGNED_SHORT: 2, UNSIGNED_BYTE: 1 } as const;
+
+/** One of the bodies on the card, with the pictures of its skin. */
+interface Kind {
+  name: BodyName;
+  array: WebGLVertexArrayObject;
+  buffers: readonly WebGLBuffer[];
+  corners: number;
+  skin: Readonly<Record<string, WebGLTexture>>;
+  measures: ReturnType<typeof measures>;
+}
+
 interface TextureAsk {
   small?: boolean;
   slant?: boolean;
   premultiplied?: boolean;
+  repeats?: boolean;
 }
 
 export class Look {
   readonly camera = new Camera(SEAT);
-  readonly skeleton: Skeleton;
+  readonly skeletons: Skeletons;
   private readonly gl: WebGL2RenderingContext;
   private readonly slant: { ext: EXT_texture_filter_anisotropic; most: number } | null;
   private readonly programs: Record<"ground" | "man" | "manInSun" | "patch" | "ball" | "ballInSun" | "front" | "finish", Program>;
-  private readonly textures: Record<"photo" | "sun" | "crowd" | "front" | "digits" | "nothing" | "men" | "shadow", WebGLTexture>;
+  private readonly textures: Record<"photo" | "blurred" | "sun" | "crowd" | "front" | "turf" | "digits" | "nothing" | "men" | "shadow", WebGLTexture>;
+  /** The bodies, in the order they are drawn. */
+  private readonly kinds: readonly Kind[];
+  /** How fine the map of shadows is now. */
+  private fine = 1;
   private paint: WebGLTexture | null = null;
   private marks: WebGLTexture | null = null;
+  private names: { sheet: WebGLTexture; count: number } | null = null;
   private board: WebGLTexture | null = null;
   private people: WebGLTexture | null = null;
   private call: { sheet: WebGLTexture; from: number; long: number; first: Vec } | null = null;
-  private readonly body: WebGLVertexArrayObject;
   private readonly patches: { array: WebGLVertexArrayObject; buffer: WebGLBuffer };
   private readonly none: WebGLVertexArrayObject;
-  private readonly corners: number;
   private readonly shadows: WebGLFramebuffer;
   private canvases: { w: number; h: number; soft: WebGLFramebuffer; color: WebGLRenderbuffer; depth: WebGLRenderbuffer; picture: WebGLTexture; flat: WebGLFramebuffer; before: WebGLTexture | null } | null = null;
   private men = new Float32Array(0);
@@ -104,7 +142,7 @@ export class Look {
     const ext = gl.getExtension("EXT_texture_filter_anisotropic");
     this.slant = ext === null ? null : { ext, most: Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) };
     this.programs = {
-      ground: compile(gl, WHOLE, GROUND), man: compile(gl, MAN_AT, MAN), manInSun: compile(gl, MAN_AT, NOTHING), patch: compile(gl, PATCH_AT, PATCH),
+      ground: compile(gl, WHOLE, GROUND), man: compile(gl, PLAYER_AT, PLAYER), manInSun: compile(gl, PLAYER_AT, NOTHING), patch: compile(gl, PATCH_AT, PATCH),
       ball: compile(gl, BALL_AT, BALL), ballInSun: compile(gl, BALL_AT, NOTHING), front: compile(gl, WHOLE, FRONT), finish: compile(gl, WHOLE, FINISH),
     };
     const men = this.blank(gl.NEAREST, gl.NEAREST);
@@ -112,8 +150,11 @@ export class Look {
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOWS, SHADOWS);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    const photo = this.texture(pictures.photo, { small: true });
+    const front = this.texture(pictures.front);
     this.textures = {
-      photo: this.texture(pictures.photo, { small: true }), sun: this.texture(pictures.sun), crowd: this.texture(pictures.crowd), front: this.texture(pictures.front),
+      photo, front, blurred: this.blurred(photo, pictures.photo, front), sun: this.texture(pictures.sun), crowd: this.texture(pictures.crowd),
+      turf: this.texture(pictures.turf, { small: true, slant: true, repeats: true }),
       digits: this.texture(digits(), { small: true }), nothing: this.texture(new ImageData(1, 1)), men, shadow,
     };
     this.shadows = gl.createFramebuffer()!;
@@ -122,9 +163,13 @@ export class Look {
     gl.drawBuffers([gl.NONE]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-    this.skeleton = new Skeleton(pictures.body.bones);
-    this.body = this.bodyOf(pictures.body);
-    this.corners = pictures.body.triangles * 3;
+    const { bodies } = pictures;
+    this.skeletons = skeletonsOf({ lean: bodies.lean.body, big: bodies.big.body, official: bodies.official.body });
+    this.kinds = BODIES.map((name) => {
+      const { body, shape, look, wear } = bodies[name];
+      const [uShape, uLook, uWear] = [shape, look, wear].map((picture) => this.texture(picture, { small: true, slant: true })) as [WebGLTexture, WebGLTexture, WebGLTexture];
+      return { name, ...this.upload(body), skin: { uShape, uLook, uWear }, measures: measures(body) };
+    });
     this.none = gl.createVertexArray()!;
     this.patches = { array: gl.createVertexArray()!, buffer: gl.createBuffer()! };
     gl.bindVertexArray(this.patches.array);
@@ -137,22 +182,27 @@ export class Look {
     gl.bindVertexArray(null);
   }
 
-  private bodyOf({ points, data }: Body): WebGLVertexArrayObject {
+  /** A body's points and triangles, on the card. */
+  private upload({ points, triangles, data }: Body): Pick<Kind, "array" | "buffers" | "corners"> {
     const { gl } = this;
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const array = gl.createVertexArray()!;
+    const buffers = [gl.createBuffer()!, gl.createBuffer()!];
     gl.bindVertexArray(array);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]!);
     gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STATIC_DRAW);
-    for (let at = 0; at < 4; at++) gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, points * 12);
-    gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_BYTE, 0, points * 24);
-    gl.vertexAttribPointer(3, 1, gl.UNSIGNED_BYTE, true, 0, points * 28);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, bytes.subarray(Math.ceil((points * 29) / 4) * 4), gl.STATIC_DRAW);
+    // each part lies in a row of its own, one row after the other
+    let from = 0;
+    POINT.forEach(([count, type, as], at) => {
+      gl.enableVertexAttribArray(at);
+      if (as === "WHOLE") gl.vertexAttribIPointer(at, count, gl[type], 0, from);
+      else gl.vertexAttribPointer(at, count, gl[type], as === "PART", 0, from);
+      from += points * count * BYTES[type];
+    });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]!);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, bytes.subarray(Math.ceil(from / 4) * 4), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return array;
+    return { array, buffers, corners: triangles * 3 };
   }
 
   // ---- pictures on the card
@@ -165,8 +215,8 @@ export class Look {
     for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, small], [gl.TEXTURE_MAG_FILTER, large], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, key, value);
     return texture;
   }
-  /** `small` when it is also seen smaller than it is, `slant` when it lies flat on the field. */
-  private texture(picture: TexImageSource, { small = false, slant = false, premultiplied = false }: TextureAsk = {}): WebGLTexture {
+  /** `small` when it is also seen smaller than it is, `slant` when it lies flat on the field, `repeats` when it is laid as tiles. */
+  private texture(picture: TexImageSource, { small = false, slant = false, premultiplied = false, repeats = false }: TextureAsk = {}): WebGLTexture {
     const { gl } = this;
     const texture = this.blank(small ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, gl.LINEAR);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiplied);
@@ -174,6 +224,32 @@ export class Look {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     if (small) gl.generateMipmap(gl.TEXTURE_2D);
     if (slant && this.slant !== null) gl.texParameterf(gl.TEXTURE_2D, this.slant.ext.TEXTURE_MAX_ANISOTROPY_EXT, this.slant.most);
+    if (repeats) for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.REPEAT);
+    return texture;
+  }
+  /** The photo out of focus, half as large. */
+  private blurred(photo: WebGLTexture, { width, height }: ImageBitmap, front: WebGLTexture): WebGLTexture {
+    const { gl } = this;
+    const [w, h] = [Math.ceil(width / 2), Math.ceil(height / 2)];
+    const texture = this.blank(gl.LINEAR, gl.LINEAR);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    const [sheet, { program, at }] = [gl.createFramebuffer()!, compile(gl, WHOLE, BLURRED)];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sheet);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(program);
+    ([["uPhoto", photo], ["uFront", front]] as const).forEach(([name, picture], unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, picture);
+      gl.uniform1i(at[name] ?? null, unit);
+    });
+    gl.uniform2f(at["uPhotoSize"] ?? null, ...SEAT.size);
+    gl.uniform4f(at["uFrontBox"] ?? null, ...NEAR_POSTS);
+    gl.uniform2f(at["uSize"] ?? null, w, h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(sheet);
+    gl.deleteProgram(program);
     return texture;
   }
   private swap(old: WebGLTexture | null, picture: TexImageSource, ask: TextureAsk): WebGLTexture {
@@ -184,6 +260,10 @@ export class Look {
   setTeams(paint: HTMLCanvasElement, marks: HTMLCanvasElement): void {
     this.paint = this.swap(this.paint, paint, { small: true, slant: true, premultiplied: true });
     this.marks = this.swap(this.marks, marks, { small: true, premultiplied: true });
+  }
+  /** The names on the men's backs, `count` of them: for every play. */
+  setNames(sheet: HTMLCanvasElement, count: number): void {
+    this.names = { sheet: this.swap(this.names?.sheet ?? null, sheet, { small: true, slant: true }), count: Math.max(1, count) };
   }
   setBoard(board: HTMLCanvasElement): void {
     this.board = this.swap(this.board, board, { small: true, slant: true, premultiplied: true });
@@ -256,15 +336,18 @@ export class Look {
 
   /** Bones and clothes of everybody, for the card; and where the grass is darker under them. */
   private laid(men: readonly Standing[]): Float32Array {
-    const { gl, skeleton } = this;
-    const size = COLUMNS * 4 * Math.max(1, men.length);
+    const { gl, skeletons } = this;
+    const size = AT.columns * 4 * Math.max(1, men.length);
     if (this.men.length !== size) this.men = new Float32Array(size);
     const patches = new Float32Array(men.length * 3 * 5);
     men.forEach((man, i) => {
+      const skeleton = skeletons[man.body];
       const { kit, number, girth, skin, sleeves, darkGloves, darkShoes } = man.wears;
-      const o = i * COLUMNS * 4;
+      const o = i * AT.columns * 4;
       skeleton.bend(man.pose, man.x, man.y, man.turn, man.size, man.lift, this.men, o);
-      this.men.set([...kit.helmet, 1, ...kit.jersey, number, ...kit.pants, girth, ...kit.trim, skin, ...kit.digits, kit.turned ? 1 : 0, kit.mark, sleeves, darkGloves ? 1 : 0, darkShoes ? 1 : 0], o + skeleton.count * 12);
+      this.men.set([...kit.helmet, 1, ...kit.jersey, number, ...kit.pants, girth, ...kit.trim, skin, ...kit.digits, kit.turned ? 1 : 0, kit.mark, sleeves, darkGloves ? 1 : 0, darkShoes ? 1 : 0], o + AT.clothes * 4);
+      skeleton.turns(this.men, o, o + AT.turns * 4);
+      this.men.set([man.size / YARD, man.wears.number, man.wears.name ?? -1, 0], o + AT.rest * 4);
       [skeleton.bone.footL, skeleton.bone.footR].forEach((bone, f) => {
         const [x, y] = skeleton.jointOf(bone);
         const b = o + bone * 12;
@@ -275,14 +358,24 @@ export class Look {
     });
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.textures.men);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, COLUMNS, Math.max(1, men.length), 0, gl.RGBA, gl.FLOAT, this.men);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, AT.columns, Math.max(1, men.length), 0, gl.RGBA, gl.FLOAT, this.men);
     return patches;
   }
-  /** What the sun sees of the men: a square around them, straight along its light. */
-  private fromSun(men: readonly Standing[]): number[] {
+  /** What the sun sees of the men: a square around those in the picture, straight along its light. */
+  private fromSun(men: readonly Standing[], shown: Shown): number[] {
     const count = Math.max(1, men.length);
-    const [cx, cy] = [men.reduce((sum, m) => sum + m.x, 0) / count, men.reduce((sum, m) => sum + m.y, 0) / count];
-    const reach = clamp(6 + men.reduce((far, m) => Math.max(far, Math.hypot(m.x - cx, m.y - cy)), 8), 14, 46);
+    let [cx, cy] = [men.reduce((sum, m) => sum + m.x, 0) / count, men.reduce((sum, m) => sum + m.y, 0) / count];
+    let reach = clamp(6 + men.reduce((far, m) => Math.max(far, Math.hypot(m.x - cx, m.y - cy)), 8), 14, 46);
+    // a closer look has a finer map: only what it sees, and who may throw a shadow into it
+    const seen = times(SEAT.toField, shown.fromPicture);
+    const ground = (x: number, y: number): [number, number] => {
+      const d = seen[6]! * x + seen[7]! * y + seen[8]!;
+      return [(seen[0]! * x + seen[1]! * y + seen[2]!) / d, (seen[3]! * x + seen[4]! * y + seen[5]!) / d];
+    };
+    const [mx, my] = ground(shown.w / 2, shown.h * 0.6);
+    const near = 3.4 + (0.62 * shown.w) / (shown.lens / shown.spot(mx, my)[2]);
+    if (near < reach) [cx, cy, reach] = [mx + LIGHT.sun[0] * 1.6, my + LIGHT.sun[1] * 1.6, near];
+    this.fine = clamp(reach / 30, 0.2, 1);
     const f = LIGHT.sun.map((v) => -v) as Vec;
     const flat = Math.hypot(f[0], f[1]);
     const right: Vec = [f[1] / flat, -f[0] / flat, 0];
@@ -299,13 +392,16 @@ export class Look {
    * Draws one moment, seen by `aim`; `time` is the page's own clock, for everything that never stops moving. `fade` is how much
    * of the picture held still lies over it.
    */
-  draw({ men, ball, roar, lines, call }: Scene, aim: Aim, time: number, fade = 0): Shown {
+  draw({ men: all, ball, roar, blurs, lines, call }: Scene, aim: Aim, time: number, fade = 0): Shown {
+    // those who wear the same body stand together in the men's table, and are drawn together
+    const worn = this.kinds.map((kind) => all.filter((man) => man.body === kind.name));
+    const men = worn.flat();
     const { gl, programs, textures } = this;
     const { width: w, height: h } = this.canvas;
     const shown = this.camera.show(aim, w, h);
     const enlarged = shown.lens / SEAT.lens;
     const patches = this.laid(men);
-    const toSun = this.fromSun(men);
+    const toSun = this.fromSun(men, shown);
 
     /** Turns to a program and tells it what it needs of this moment: single numbers, rows of two to four, and the pictures it reads. */
     const use = ({ program, at }: Program, numbers: Record<string, number | readonly number[]>, pictures: Record<string, WebGLTexture | null> = {}): Program["at"] => {
@@ -313,7 +409,7 @@ export class Look {
       gl.uniformMatrix3x4fv(at["uView"] ?? null, false, shown.field as number[]);
       gl.uniformMatrix4fv(at["uToSun"] ?? null, false, toSun);
       gl.uniformMatrix3fv(at["uToPhoto"] ?? null, true, shown.fromPicture as number[]);
-      const all = { ...LIT, uSize: [w, h], uTime: time, ...numbers };
+      const all = { ...LIT, uSize: [w, h], uTime: time, uFine: this.fine, ...numbers };
       for (const [name, value] of Object.entries(all)) {
         const place = at[name];
         if (place === undefined) continue;
@@ -334,9 +430,19 @@ export class Look {
       gl.bindVertexArray(this.none);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 3);
     };
-    const everybody = (): void => {
-      gl.bindVertexArray(this.body);
-      if (men.length > 0) gl.drawElementsInstanced(gl.TRIANGLES, this.corners, gl.UNSIGNED_SHORT, 0, men.length);
+    const everybody = (fromSun: boolean): void => {
+      const numbers = fromSun ? { uFromSun: 1 } : { uFromSun: 0, uEye: SEAT.at, uHaze: 0.03, uDeep: clamp(enlarged - 0.9, 0, 1), uAcross: shown.across, uNamed: this.names?.count ?? 0 };
+      const pictures = fromSun ? { uMen: textures.men } : { uMen: textures.men, uDigits: textures.digits, uSunMap: textures.sun, uShadow: textures.shadow, uMarks: this.marks, uNames: this.names?.sheet ?? null };
+      let first = 0;
+      this.kinds.forEach((kind, i) => {
+        const count = worn[i]!.length;
+        if (count === 0) return;
+        const at = use(fromSun ? programs.manInSun : programs.man, { ...numbers, ...kind.measures }, fromSun ? pictures : { ...pictures, ...kind.skin });
+        gl.uniform1i(at["uFirst"] ?? null, first);
+        gl.bindVertexArray(kind.array);
+        gl.drawElementsInstanced(gl.TRIANGLES, kind.corners, gl.UNSIGNED_SHORT, 0, count);
+        first += count;
+      });
     };
     const theBall = (program: Program, fromSun: boolean): void => {
       if (ball === undefined) return;
@@ -353,8 +459,7 @@ export class Look {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.FRONT);
-    use(programs.manInSun, { uFromSun: 1 }, { uMen: textures.men });
-    everybody();
+    everybody(true);
     gl.disable(gl.CULL_FACE);
     theBall(programs.ballInSun, true);
 
@@ -365,13 +470,13 @@ export class Look {
     gl.disable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const ground = use(programs.ground, {
-      uPhotoSize: SEAT.size, uZoom: enlarged, uRoar: roar, uPaintInSun: LIGHT.paintInSun, uPaintInShade: LIGHT.paintInShade, uShade: LIGHT.shade,
+      uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uZoom: enlarged, uBlurs: blurs, uRoar: roar, uPaintInSun: LIGHT.paintInSun, uPaintInShade: LIGHT.paintInShade, uShade: LIGHT.shade,
       // the people in front move by their film while the camera is wide; a close look has the sharper photo
       uPeopleBox: PEOPLE, uPeoplePicture: PEOPLE_PICTURE, uPeopleOn: this.people === null ? 0 : 1 - clamp((enlarged - 0.55) / 0.5, 0, 1),
       uLines: [lines.scrimmage, lines.first, lines.shows],
       uCallBox: [this.call?.from ?? 0, this.call?.long ?? 1], uCallShow: [call.drawn, this.call === null ? 0 : call.shows], uCallFirst: this.call?.first ?? [1, 1, 1],
     }, {
-      uPhoto: textures.photo, uPaint: this.paint, uSunMap: textures.sun, uShadow: textures.shadow, uCrowd: textures.crowd, uBoard: this.board, uPeople: this.people, uCall: this.call?.sheet ?? null,
+      uPhoto: textures.photo, uBlurred: textures.blurred, uFront: textures.front, uPaint: this.paint, uSunMap: textures.sun, uShadow: textures.shadow, uCrowd: textures.crowd, uBoard: this.board, uPeople: this.people, uCall: this.call?.sheet ?? null, uTurf: textures.turf,
     });
     gl.uniformMatrix3fv(ground["uToField"] ?? null, true, SEAT.toField as number[]);
     gl.uniformMatrix3fv(ground["uToBoard"] ?? null, true, this.toBoard);
@@ -389,19 +494,18 @@ export class Look {
 
     // 4. the men and the ball
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    use(programs.man, { uFromSun: 0, uEye: SEAT.at, uHaze: 0.03 }, { uMen: textures.men, uDigits: textures.digits, uSunMap: textures.sun, uShadow: textures.shadow, uMarks: this.marks });
-    everybody();
-    gl.disable(gl.CULL_FACE);
+    // both sides of their clothes are drawn: where two pieces of a body do not quite meet, the inside shows and not the grass
+    everybody(false);
     theBall(programs.ball, false);
 
     // 5. the goal posts in front of them
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
-    const away = shown.spot(POSTS_AT, 26.67, 3)[2];
-    const depth = (((FAR + NEAR) * away - 2 * FAR * NEAR) / (FAR - NEAR) / away) * 0.5 + 0.5;
-    use(programs.front, { uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uDepth: depth }, { uPhoto: textures.photo, uFront: textures.front });
+    const depths = POSTS_AT.map((x) => {
+      const away = shown.spot(x, 26.67, 3)[2];
+      return (((FAR + NEAR) * away - 2 * FAR * NEAR) / (FAR - NEAR) / away) * 0.5 + 0.5;
+    });
+    use(programs.front, { uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uDepths: depths, uBlurs: blurs }, { uPhoto: textures.photo, uFront: textures.front });
     whole();
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
@@ -415,7 +519,7 @@ export class Look {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
-    use(programs.finish, { uGrain: 0.03, uSoft: clamp(enlarged * 0.62 - 0.12, 0, 1.5), uFade: before === null ? 0 : fade }, { uPicture: picture, uBefore: before });
+    use(programs.finish, { uGrain: 0.03, uFade: before === null ? 0 : fade }, { uPicture: picture, uBefore: before });
     whole();
     return shown;
   }
@@ -424,9 +528,14 @@ export class Look {
   free(): void {
     const { gl } = this;
     this.dropCanvases();
-    for (const texture of [...Object.values(this.textures), this.paint, this.marks, this.board, this.people, this.call?.sheet ?? null]) gl.deleteTexture(texture);
+    for (const texture of [...Object.values(this.textures), this.paint, this.marks, this.board, this.people, this.call?.sheet ?? null, this.names?.sheet ?? null]) gl.deleteTexture(texture);
     for (const { program } of Object.values(this.programs)) gl.deleteProgram(program);
-    for (const array of [this.body, this.patches.array, this.none]) gl.deleteVertexArray(array);
+    for (const { array, buffers, skin } of this.kinds) {
+      gl.deleteVertexArray(array);
+      for (const buffer of buffers) gl.deleteBuffer(buffer);
+      for (const texture of Object.values(skin)) gl.deleteTexture(texture);
+    }
+    for (const array of [this.patches.array, this.none]) gl.deleteVertexArray(array);
     gl.deleteBuffer(this.patches.buffer);
     gl.deleteFramebuffer(this.shadows);
     // a browser keeps only so many cards' contexts, and would take the office's for the next game's

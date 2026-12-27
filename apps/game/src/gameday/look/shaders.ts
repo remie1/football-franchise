@@ -2,8 +2,24 @@
  * What the graphics card is told to draw at the Stadium: the photo with a true field painted on its grass, shadows and the call
  * on top, the men, the ball, what stands in front of them, and the finish that makes one picture of it.
  */
+import { BONE_COUNT } from "../skeleton.js";
+import { FAR_POSTS } from "./stadium.js";
 
-const HEAD = `#version 300 es
+/**
+ * A man's row of the men's table, column by column: 3 for each of his bones; then 6 for his clothes (helmet, jersey and
+ * number, pants and how heavy he is, trim and skin, digits, what he wears on his arms, hands and feet); then a turn for
+ * each bone, and in one more his size, his number again and where his name is.
+ */
+const clothes = BONE_COUNT * 3;
+const turns = clothes + 6;
+const rest = turns + BONE_COUNT;
+export const AT = { clothes, turns, rest, columns: rest + 1 } as const;
+/** The same for a shader. */
+export const ROW = `
+const int CLOTHES = ${AT.clothes}, TURNS = ${AT.turns}, REST = ${AT.rest};
+`;
+
+export const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -29,17 +45,17 @@ float noise(vec3 p) {
 `;
 
 /** The photo's evening sun: where the stand's shade lies on the field, and what stands between a place and the sun. */
-const LIGHT = `
+export const LIGHT = `
 uniform vec3 uSunTo, uSunColor, uSky, uGrass;
 uniform sampler2D uSunMap;
 uniform sampler2DShadow uShadow;
 uniform mat4 uToSun;
-uniform float uTexel;
+uniform float uTexel, uFine;               // how fine the map of shadows is now: 1 for the whole field, less for a closer look
 
 float inSun(vec2 field) { return texture(uSunMap, vec2(field.x / 120., 1. - field.y / 53.333)).r; }
 float lit(vec3 p, float bias, float soft) {
   vec3 q = (uToSun * vec4(p, 1.)).xyz * .5 + .5;
-  q.z -= bias;
+  q.z -= bias * uFine;
   if (any(lessThan(q.xy, vec2(.002))) || any(greaterThan(q.xy, vec2(.998)))) return 1.;
   float s = 0.;
   for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) s += texture(uShadow, vec3(q.xy + vec2(i, j) * uTexel * soft, q.z));
@@ -57,13 +73,66 @@ void main() {
   gl_Position = vec4(p * 2. - 1., 0., 1.);
 }`;
 
-export const GROUND = HEAD + LIGHT + `
+const floats = (row: readonly number[]): string => row.map((v) => v.toFixed(2)).join(", ");
+const POSTS = FAR_POSTS.length;
+/** The goal posts in the photo. */
+const GOALS = `
+uniform sampler2D uFront;
+uniform vec4 uFrontBox;
+const vec4 POSTS[${POSTS}] = vec4[${POSTS}](${FAR_POSTS.map(({ from, to }) => `vec4(${floats([...from, ...to])})`).join(", ")});
+const float HALF[${POSTS}] = float[${POSTS}](${floats(FAR_POSTS.map(({ half }) => half))});
+/** How much of a far post is at a point of the photo, and which way the post runs. */
+vec3 farPost(vec2 ph) {
+  vec3 on = vec3(0.);
+  for (int i = 0; i < ${POSTS}; i++) {
+    vec2 a = POSTS[i].xy, d = POSTS[i].zw - a;
+    float k = smoothstep(HALF[i] + .8, HALF[i] - .4, length(ph - a - d * clamp(dot(ph - a, d) / dot(d, d), 0., 1.)));
+    if (k > on.x) on = vec3(k, normalize(d));
+  }
+  return on;
+}
+/** Whether a near post is there, or as good as there. */
+float nearPost(vec2 ph) {
+  vec2 at = (ph - uFrontBox.xy) / uFrontBox.zw, e = 1.5 / uFrontBox.zw;
+  if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) return 0.;
+  float a = 0.;
+  for (int i = 0; i < 9; i++) a = max(a, textureLod(uFront, at + e * (vec2(i % 3, i / 3) - 1.), 0.).r);
+  return smoothstep(0., .3, a);
+}
+`;
+
+/**
+ * The photo out of focus, made once: every point of it spread into a small disc, as a long lens does with what is far behind
+ * the men. The goal posts are left out of it, or they would glow round themselves.
+ */
+export const BLURRED = HEAD + GOALS + `
+out vec4 color;
+uniform sampler2D uPhoto;
+uniform vec2 uPhotoSize, uSize;
+void main() {
+  vec2 ph = gl_FragCoord.xy / uSize * uPhotoSize;
+  vec3 sum = vec3(0.);
+  float all = 0.;
+  for (int i = 0; i < 64; i++) {
+    // the last ones lie farther out: they count only where a post fills all of the disc
+    float far = i < 48 ? 3. * sqrt((float(i) + .5) / 48.) : 9.;
+    vec2 at = ph + far * vec2(cos(2.39996 * float(i)), sin(2.39996 * float(i)));
+    vec3 c = textureLod(uPhoto, at / uPhotoSize, 0.).rgb;
+    float w = max(1. - max(farPost(at).x, nearPost(at)), 1e-4) * (i < 48 ? 1. : .002);
+    sum += c * c * w;
+    all += w;
+  }
+  color = vec4(sqrt(sum / all), 1.);
+}`;
+
+export const GROUND = HEAD + LIGHT + GOALS + `
 in vec2 vPx;
 out vec4 color;
 uniform mat3 uToPhoto, uToField, uToBoard;
 uniform vec2 uPhotoSize;
-uniform sampler2D uPhoto, uPaint, uCrowd, uBoard, uPeople, uCall;
+uniform sampler2D uPhoto, uBlurred, uPaint, uCrowd, uBoard, uPeople, uCall, uTurf;
 uniform float uZoom, uTime, uRoar, uPeopleOn;
+uniform float uBlurs;                     // how far out of focus the stands are
 uniform vec4 uPeopleBox;
 uniform float uPeoplePicture;
 uniform vec3 uLines;                      // the line of scrimmage, the line to gain, how much of them shows
@@ -79,6 +148,25 @@ vec3 crisp(vec2 uv) {
   vec3 sum = texture(uPhoto, vec2(t12.x, t0.y)).rgb * w12.x * w0.y + texture(uPhoto, vec2(t0.x, t12.y)).rgb * w0.x * w12.y
     + texture(uPhoto, t12).rgb * w12.x * w12.y + texture(uPhoto, vec2(t3.x, t12.y)).rgb * w3.x * w12.y + texture(uPhoto, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
   return sum / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y);
+}
+/** The photo out of focus, enlarged without an edge (B-spline). */
+vec3 blurred(vec2 uv) {
+  vec2 s = vec2(textureSize(uBlurred, 0)), p = uv * s - .5, c = floor(p), f = p - c, r = 1. - f;
+  vec2 w0 = r * r * r / 6., w1 = (4. + 3. * f * f * (f - 2.)) / 6., w3 = f * f * f / 6., g = w0 + w1;
+  vec2 a = (c - .5 + w1 / g) / s, b = (c + 1.5 + w3 / (1. - g)) / s;
+  return mix(mix(textureLod(uBlurred, b, 0.).rgb, textureLod(uBlurred, vec2(a.x, b.y), 0.).rgb, g.x), mix(textureLod(uBlurred, vec2(b.x, a.y), 0.).rgb, textureLod(uBlurred, a, 0.).rgb, g.x), g.y);
+}
+/** The tile of grass laid in a honeycomb, moved its own way in every cell, so that it never repeats; p counts tiles. */
+vec3 laid(vec2 p) {
+  vec2 dx = dFdx(p), dy = dFdy(p), q = mat2(1., 0., -.57735, 1.15470) * (p * 1.7), b = floor(q), f = fract(q);
+  float z = 1. - f.x - f.y, e = step(z, 0.), g = 2. * e - 1.;
+  vec3 w = vec3(-z * g, e - f.y * g, e - f.x * g);
+  w = w * w * w * w * w * w;
+  w /= w.x + w.y + w.z;
+  vec2 v[3] = vec2[3](b + e, b + vec2(e, 1. - e), b + vec2(1. - e, e));
+  vec3 sum = vec3(0.);
+  for (int i = 0; i < 3; i++) { vec3 t = textureGrad(uTurf, p + vec2(hash(v[i]), hash(v[i] + 7.7)), dx, dy).rgb; sum += w[i] * t * t; }
+  return sum * 3.;
 }
 float own(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
@@ -116,12 +204,16 @@ void main() {
     float beat = floor(uTime * 14.);
     if (uRoar > .2 && own(at + beat * 7.13) > 1. - .0016 * uRoar) { vec2 e = fract(cell) - .5; flash = exp(-dot(e, e) * 60.) * crowd.r; }
   }
-  vec3 c = uZoom > 1.05 ? crisp(from) : texture(uPhoto, from).rgb;
-  c *= 1. + lively * .10;
-  c += flash * vec3(.85, .88, .95);
-
   vec3 g = uToField * vec3(ph, 1.);
   vec2 f = g.xy / g.z;
+  vec3 c = uZoom > 1.05 ? crisp(from) : texture(uPhoto, from).rgb;
+  // out of focus: what is round the field, more and more; over the skyline there is no grass to measure by
+  float off = uBlurs * (g.z < 0. ? smoothstep(2., 11., length(max(max(-f, f - vec2(120., 53.333)), 0.))) : 1.);
+  // the goal posts are drawn after the men, in front of who is behind them: here is what the near ones hide
+  off = max(off, nearPost(ph));
+  if (off > 0.) c = mix(c, blurred(from), off);
+  c *= 1. + lively * .10;
+  c += flash * vec3(.85, .88, .95);
 
   // the film of the people in front
   if (uPeopleOn > 0.) {
@@ -138,7 +230,8 @@ void main() {
   }
 
   // what an enlarged photo cannot show any more: the finest grain, fixed to the photo
-  float fine = smoothstep(1.1, 2.6, uZoom);
+  bool fieldside = f.x > -8. && f.x < 128. && f.y > -9. && f.y < 62.;    // the field and what is round it
+  float fine = fieldside ? 0. : smoothstep(1.1, 2.6, uZoom) * (1. - off);
   if (fine > 0.) {
     float grain = noise(vec2(ph.x * .86 + ph.y * .51, ph.y * .86 - ph.x * .51) * 1.6) * .5 + noise(vec2(ph.x * .60 - ph.y * .80, ph.y * .60 + ph.x * .80) * 2.7 + 9.) * .5 - .5;
     c *= 1. + grain * .16 * fine;
@@ -153,18 +246,18 @@ void main() {
     c += textureLod(uBoard, clamp(bulb, 0., 1.), 5.).rgb * .38 * exp(-dot(e, e) * 60.);
   }
 
-  if (f.x > -8. && f.x < 128. && f.y > -9. && f.y < 62.) {
+  if (fieldside) {
     bool on = f.x > -.02 && f.x < 120.02 && f.y > -.02 && f.y < 53.36;
     vec3 L = toLight(c);
     float s;
     if (on) {
       s = inSun(f);
-      // blades that the photo cannot show from up here
+      // blades that the photo cannot show from up here, standing as they do before this seat: laid on the photo in the two
+      // sizes next to the right one
       float z = smoothstep(1.0, 2.6, uZoom);
-      vec2 b1 = vec2(ph.x * .94 + ph.y * .34, ph.y * .94 - ph.x * .34) * vec2(1.25, .50);
-      vec2 b2 = vec2(ph.x * .90 - ph.y * .44, ph.y * .90 + ph.x * .44) * vec2(1.45, .58) + 13.7;
-      vec2 b3 = vec2(ph.x * .77 + ph.y * .64, ph.y * .77 - ph.x * .64) * 2.3;
-      L *= 1. + ((noise(b1) + noise(b2) + noise(b3)) / 3. - .5) * .95 * z;
+      float l = log2(max(-.51733 * g.z, .01)), k = floor(l), tile = 31.28 * exp2(k);
+      vec3 blades = mix(laid(ph / tile), laid(ph / (tile * 2.) + 3.7), smoothstep(.25, .75, l - k));
+      L *= mix(vec3(1.), blades, z * mix(.62, .92, s));
       // the paint, worn where they play and as uneven as the grass under it
       vec4 p = texture(uPaint, vec2(f.x / 120., 1. - f.y / 53.333));
       if (p.a > .002) {
@@ -224,175 +317,6 @@ void main() {
   color = vec4(vec3(1. - exp(-r * r * 3.2) * smoothstep(1., .6, r) * vDark), 1.);
 }`;
 
-/**
- * A man: 48 columns of numbers for each, 3 for each of his 14 bones, then helmet, jersey and number, pants and how heavy he is,
- * trim and skin, digits, and what he wears on his arms, hands and feet. A number below 0 is an official's.
- */
-export const MAN_AT = `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-layout(location = 0) in vec3 aPos;
-layout(location = 1) in vec3 aNormal;
-layout(location = 2) in uvec4 aBone;                 // two bones, how much of the first, and what it is made of
-layout(location = 3) in float aHidden;
-uniform sampler2D uMen;
-uniform mat3x4 uView;
-uniform mat4 uToSun;
-uniform vec2 uSize, uNearFar;
-uniform bool uFromSun;
-out vec3 vRest, vNormal, vPos, vRestNormal;
-out float vHidden;
-flat out int vStuff, vMan;
-
-vec4 at(int column) { return texelFetch(uMen, ivec2(column, gl_InstanceID), 0); }
-
-void main() {
-  int b0 = int(aBone.x) * 3, b1 = int(aBone.y) * 3, stuff = int(aBone.w);
-  float w = float(aBone.z) / 255.;
-  vec4 r0 = at(b0) * w + at(b1) * (1. - w), r1 = at(b0 + 1) * w + at(b1 + 1) * (1. - w), r2 = at(b0 + 2) * w + at(b1 + 2) * (1. - w);
-  bool body = stuff == 2 || stuff == 3, official = at(43).a < 0.;
-  float girth = at(44).a, share = body ? 1. : stuff == 4 || stuff == 6 ? .45 : stuff == 0 || stuff == 7 ? .12 : .3;
-  float belly = body ? smoothstep(.32, .0, abs(aPos.z - 1.10)) * smoothstep(-.12, .10, aPos.y) : 0.;
-  vec3 p = aPos + aNormal * girth * (share + belly * 1.4);
-  if (official) {                                    // no helmet and no pads
-    if (stuff == 0) p = vec3(0., .004, 1.70) + (p - vec3(0., .004, 1.70)) * vec3(.80, .80, .84);
-    if (stuff == 2) p -= aNormal * .030 * smoothstep(1.16, 1.36, aPos.z);
-  }
-  vNormal = vec3(dot(r0.xyz, aNormal), dot(r1.xyz, aNormal), dot(r2.xyz, aNormal));
-  vPos = vec3(dot(r0, vec4(p, 1.)), dot(r1, vec4(p, 1.)), dot(r2, vec4(p, 1.)));
-  vRest = aPos;
-  vRestNormal = aNormal;
-  vHidden = aHidden;
-  vStuff = stuff;
-  vMan = gl_InstanceID;
-  if (uFromSun) { gl_Position = uToSun * vec4(vPos, 1.); return; }
-  vec3 q = vec4(vPos, 1.) * uView;
-  float a = uNearFar.x, z = uNearFar.y;
-  gl_Position = vec4(2. * q.x / uSize.x - q.z, q.z - 2. * q.y / uSize.y, ((z + a) * q.z - 2. * z * a) / (z - a), q.z);
-}`;
-export const MAN = HEAD + LIGHT + `
-in vec3 vRest, vNormal, vPos, vRestNormal;
-in float vHidden;
-flat in int vStuff, vMan;
-out vec4 color;
-uniform sampler2D uMen, uDigits, uMarks;
-uniform vec3 uEye;
-uniform float uHaze;
-
-vec4 at(int column) { return texelFetch(uMen, ivec2(column, vMan), 0); }
-float bar(float x, float middle, float half_, float soft) { return smoothstep(half_ + soft, half_ - soft, abs(x - middle)); }
-
-const int HELMET = 0, SKIN = 1, JERSEY = 2, PANTS = 3, ARMS = 4, GLOVES = 5, SOCKS = 6;
-
-void main() {
-  vec4 helmet = at(42), jersey = at(43), pants = at(44), trim = at(45), digits = at(46), wears = at(47);   // the fourth of the digits: his mark is turned round on the left; wears: whose mark, sleeves, gloves, shoes
-  float number = jersey.a, soft = fwidth(vRest.z) * .7 + .0015;
-  bool official = number < 0.;
-  vec3 r = vRest, rn = normalize(vRestNormal), n = normalize(vNormal);
-  vec3 skin = mix(vec3(.62, .36, .23), vec3(.085, .042, .026), trim.a);
-  vec2 dx = vec2(dFdx(r.x), dFdx(r.z)), dy = vec2(dFdy(r.x), dFdy(r.z));
-  vec3 c = jersey.rgb;
-  float gloss = 0., fold = 0.;
-
-  if (vStuff == HELMET && official) {
-    // a cap, his hair under it at the back, and his face
-    float cap = smoothstep(1.728 - soft, 1.728 + soft, r.z + max(r.y, 0.) * .10), hair = smoothstep(.03, .0, r.y) * smoothstep(1.60, 1.63, r.z);
-    c = mix(mix(skin, vec3(.02, .015, .012), hair * .9), helmet.rgb, cap);
-    c = mix(c, helmet.rgb * .6, bar(r.z, 1.722, .012, soft) * step(.07, r.y));
-    gloss = .04;
-  } else if (vStuff == HELMET) {
-    c = helmet.rgb;
-    gloss = .55;
-    c = mix(c, trim.rgb, bar(r.x, 0., .017, soft) * step(1.70, r.z) * helmet.a);
-    // his team's mark on both sides; one that looks ahead does so on both
-    if (abs(rn.x) > .45 && r.z > 1.62) {
-      float ahead = rn.x > 0. || digits.a > .5 ? 1. : -1.;
-      vec2 u = vec2((r.y + .012) * ahead, 1.716 - r.z) / .150 + .5;
-      if (all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) { vec4 t = texture(uMarks, vec2((u.x + wears.r) * .5, u.y)); c = mix(c, toLight(t.rgb / max(t.a, .01)), t.a); }
-    }
-    // the opening, and the mask in front of it
-    float open = smoothstep(.088, .10, r.y) * step(r.z, 1.735) * step(1.578, r.z) * step(abs(r.x), .098);
-    if (open > 0.) {
-      vec3 dark = mix(vec3(.012), skin * .55, step(r.z, 1.725) * step(1.60, r.z) * .75);
-      float across = max(max(bar(r.z, 1.664, .0065, soft), bar(r.z, 1.628, .0065, soft)), max(bar(r.z, 1.592, .007, soft), bar(r.z, 1.735, .006, soft)));
-      float bars = max(across, bar(abs(r.x), .040, .0055, soft) * step(r.z, 1.664));
-      c = mix(c, mix(dark, digits.rgb * .55 + .05, bars), open);
-      gloss *= 1. - open * (1. - bars);
-    }
-  } else if (vStuff == SKIN) {
-    c = skin;
-    gloss = .08;
-  } else if (vStuff == JERSEY && official) {
-    fold = .8;
-    float wide = .040, stripe = abs(fract(r.x / (wide * 2.) + .25) - .5) * 2. * wide, aa = max(fwidth(r.x), .002);
-    c = mix(jersey.rgb, digits.rgb, smoothstep(wide * .5 - aa, wide * .5 + aa, stripe));
-    c = mix(c, digits.rgb, smoothstep(.108, .100, length(r.xy + vec2(0., .004))) * smoothstep(1.47, 1.48, r.z));
-  } else if (vStuff == JERSEY) {
-    // numbers in front and on the back, stripes on the sleeves
-    fold = 1.;
-    float side = r.y < 0. ? 1. : -1., middle = side > 0. ? 1.335 : 1.318;
-    vec2 box = side > 0. ? vec2(.262, .215) : vec2(.215, .175), u = vec2(r.x * side / box.x + .5, .5 - (r.z - middle) / box.y);
-    if (abs(rn.y) > .35 && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) {
-      bool two = number >= 10.;
-      float x = two ? u.x * 2. : u.x * 2. - .5;
-      if (x >= 0. && x < 2. && (two || x < 1.)) {
-        float digit = two && x < 1. ? floor(number / 10.) : mod(number, 10.);
-        vec2 per = vec2(.2 / box.x, 1. / box.y);
-        vec4 t = textureGrad(uDigits, vec2((digit + clamp(fract(x), .01, .99)) / 10., u.y), dx * per, dy * per);
-        c = mix(mix(c, trim.rgb, t.g), digits.rgb, t.r);
-      }
-    }
-    if (abs(r.x) > .285) {
-      float s = abs(r.x);
-      c = mix(c, digits.rgb, bar(s, .318, .010, soft) + bar(s, .352, .010, soft));
-      c = mix(c, trim.rgb, bar(s, .335, .0075, soft));
-    }
-    c = mix(c, trim.rgb, smoothstep(.108, .100, length(r.xy + vec2(0., .004))) * smoothstep(1.47, 1.48, r.z));
-  } else if (vStuff == PANTS) {
-    fold = .8;
-    gloss = .05;
-    float side = step(.6, abs(rn.x)) * step(r.z, 1.0);
-    c = mix(pants.rgb, trim.rgb, bar(rn.y, .0, .16, .05) * side);
-    if (!official) c = mix(c, jersey.rgb, bar(rn.y, .0, .055, .03) * side);
-    if (r.z > 1.015) c = vec3(.02);
-  } else if (vStuff == ARMS) {
-    bool sleeve = wears.g > .5;
-    c = sleeve ? mix(vec3(.62), vec3(.02), step(.75, wears.g)) : skin;
-    gloss = sleeve ? 0. : .10;
-    fold = sleeve ? .35 : 0.;
-  } else if (vStuff == GLOVES) {
-    c = official ? skin : wears.b > .5 ? vec3(.015) : vec3(.66);
-    gloss = .12;
-  } else if (vStuff == SOCKS) {
-    fold = .2;
-    c = r.z > .30 ? (jersey.r > .5 ? trim.rgb : jersey.rgb * .9 + .01) : vec3(.60);
-    if (official) { c = mix(pants.rgb, trim.rgb, bar(rn.y, .0, .16, .05) * step(.6, abs(rn.x))); fold = .6; }
-  } else {
-    c = mix(vec3(.03), wears.a > .5 ? vec3(.02) : vec3(.62), smoothstep(.02, .03, r.z));
-    gloss = .12;
-  }
-
-  // folds in the cloth
-  if (fold > 0.) {
-    vec3 p = r * vec3(9., 9., 14.);
-    float b = noise(p);
-    n = normalize(n + (vec3(noise(p + vec3(.35, 0, 0)), noise(p + vec3(0, .35, 0)), noise(p + vec3(0, 0, .35))) - b) * fold * 1.15);
-    c *= 1. - .16 * fold * (.5 - b);
-  }
-
-  float s = inSun(clamp(vPos.xy, vec2(0.), vec2(120., 53.3))), facing = dot(n, uSunTo);
-  float direct = facing > 0. ? lit(vPos + n * .03, .0009, .9) * s : 0.;
-  float up = n.z * .5 + .5, reached = vHidden * mix(.55, 1., smoothstep(0., .9, vPos.z));
-  vec3 L = c * (uSunColor * max(facing, 0.) * direct + uSky * mix(.62, 1.22, up) * reached + uGrass * mix(.35, 1., s) * (1. - up) * reached);
-  vec3 V = normalize(uEye - vPos), h = normalize(V + uSunTo);
-  float rim = 1. - max(dot(n, V), 0.);
-  L += gloss * (pow(max(dot(n, h), 0.), 60.) * 1.6 * uSunColor * direct + pow(rim, 4.) * uSky * .45 * reached + pow(max(dot(n, normalize(V + vec3(0, 0, 1))), 0.), 24.) * uSky * .22);
-  L += c * uSunColor * pow(rim, 3.) * smoothstep(-.1, .6, facing) * .55 * (facing > 0. ? direct : 0.);
-  L = mix(L, vec3(.30, .31, .30), uHaze);
-  color = vec4(toScreen(L / (1. + max(L - .68, 0.) * .72)), 1.);
-}`;
-
 export const BALL_AT = `#version 300 es
 precision highp float;
 uniform mat3x4 uView;
@@ -437,42 +361,42 @@ export const NOTHING = `#version 300 es
 precision mediump float;
 void main() {}`;
 
-/** What stands in front of the men: the near goal posts, cut from the photo. */
-export const FRONT = HEAD + `
+/** What stands in front of the men and the ball when they are behind it: the goal posts at both ends, cut from the photo. */
+export const FRONT = HEAD + GOALS + `
 in vec2 vPx;
 out vec4 color;
 uniform mat3 uToPhoto;
-uniform vec2 uPhotoSize;
-uniform sampler2D uPhoto, uFront;
-uniform vec4 uFrontBox;
-uniform float uDepth;
+uniform vec2 uPhotoSize, uDepths;         // how deep in the picture the far posts are, and the near ones
+uniform sampler2D uPhoto;
+uniform float uBlurs;
 void main() {
   vec3 q = uToPhoto * vec3(vPx, 1.);
   vec2 ph = q.xy / q.z, at = (ph - uFrontBox.xy) / uFrontBox.zw;
-  if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) discard;
-  float a = texture(uFront, at).r;
+  vec3 c = texture(uPhoto, ph / uPhotoSize).rgb;
+  bool near = all(greaterThanEqual(at, vec2(0.))) && all(lessThanEqual(at, vec2(1.)));
+  vec3 far = near ? vec3(0.) : farPost(ph);
+  float a = near ? textureLod(uFront, at, 0.).r : far.x;
   if (a < .02) discard;
-  color = vec4(texture(uPhoto, ph / uPhotoSize).rgb, a);
-  gl_FragDepth = uDepth;
+  if (!near && uBlurs > 0.) {
+    // an enlarged photo frays what is as thin as the far ones are: each is smoothed along itself
+    vec3 along = vec3(0.);
+    for (int i = -3; i <= 3; i++) along += textureLod(uPhoto, (ph + far.yz * float(i) * 1.5) / uPhotoSize, 0.).rgb;
+    c = mix(c, along / 7., uBlurs);
+  }
+  color = vec4(c, a);
+  gl_FragDepth = near ? uDepths.y : uDepths.x;
 }`;
 
-/** One picture of it all: men as soft as the photo is here, a little glow, a darker rim, the grain of film. */
+/** One picture of it all: a little glow, a darker rim, the grain of film. */
 export const FINISH = HEAD + `
 in vec2 vPx;
 out vec4 color;
 uniform vec2 uSize;
 uniform sampler2D uPicture, uBefore;
-uniform float uTime, uGrain, uSoft, uFade;
+uniform float uTime, uGrain, uFade;
 void main() {
-  vec2 uv = vec2(vPx.x, uSize.y - vPx.y) / uSize, px = 1. / uSize;
-  vec4 t = textureLod(uPicture, uv, 0.);
-  vec3 c = t.rgb;
-  if (uSoft > .15) {
-    vec4 around = vec4(0.);
-    for (int i = 0; i < 8; i++) { float a = float(i) * .7854; around += textureLod(uPicture, uv + vec2(cos(a), sin(a)) * px * uSoft, 0.); }
-    around /= 8.;
-    c = mix(c, (c + around.rgb * 2.) / 3., smoothstep(.02, .5, max(t.a, around.a)));
-  }
+  vec2 uv = vec2(vPx.x, uSize.y - vPx.y) / uSize;
+  vec3 c = textureLod(uPicture, uv, 0.).rgb;
   if (uFade > 0.) c = mix(c, texture(uBefore, uv).rgb, uFade);
   c += (max(vec3(0.), textureLod(uPicture, uv, 3.).rgb - .70) + max(vec3(0.), textureLod(uPicture, uv, 5.).rgb - .62)) * .5 * .55;
   vec2 d = uv - .5;

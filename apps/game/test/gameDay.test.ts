@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { GamePlay, GameView, TeamId } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
 import { bigAfter, driveOf, isBig, nextDrive } from "../src/gameday/drives.js";
-import { FILES, FIRST_BYTES } from "../src/gameday/files.js";
+import { FILES, FIRST_BYTES, firstFiles } from "../src/gameday/files.js";
 import { Show, situationAt } from "../src/gameday/look/show.js";
 import { Pace } from "../src/gameday/pace.js";
 import { Teller, clockWord, downWord, lastName, quarterWord, spotWord } from "../src/gameday/tell.js";
@@ -213,10 +213,12 @@ describe("the Stadium's pictures", () => {
   const list = JSON.parse(readFileSync(join(__dirname, "../../../assets/scenes/stadium.json"), "utf8")) as { files: { file: string; bytes: number }[] };
 
   it("are the files of their list, and the bar counts what the first of them weigh", () => {
-    expect(Object.values(FILES).sort()).toEqual(list.files.map((f) => f.file).sort());
+    const named = new Set([...firstFiles(false), ...firstFiles(true), FILES.film, FILES.smallFilm]);
+    expect([...named].sort()).toEqual(list.files.map((f) => f.file).sort());
     const bytes = (name: string): number => list.files.find((f) => f.file === name)!.bytes;
-    const first = (photo: string): number => [photo, FILES.sun, FILES.crowd, FILES.front, FILES.body].reduce((sum, f) => sum + bytes(f), 0);
-    expect(Math.abs(FIRST_BYTES.full / first(FILES.photo) - 1)).toBeLessThan(0.01);
-    expect(Math.abs(FIRST_BYTES.small / first(FILES.smallPhoto) - 1)).toBeLessThan(0.01);
+    for (const size of ["full", "small"] as const) {
+      const first = firstFiles(size === "small").reduce((sum, f) => sum + bytes(f), 0);
+      expect(Math.abs(FIRST_BYTES[size] / first - 1), size).toBeLessThan(0.001);
+    }
   });
 });

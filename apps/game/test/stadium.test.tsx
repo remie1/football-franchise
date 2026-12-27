@@ -1,13 +1,15 @@
 /** The Stadium's screen and what TV puts over it (ADR-108), rendered to markup from a filmed game. */
-import { createElement, type ComponentProps } from "react";
+import { createElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { GamePlay } from "@ff/contracts";
 import { driveOf } from "../src/gameday/drives.js";
+import { GameDay, type DayNow } from "../src/gameday/GameDay.js";
 import { Teller } from "../src/gameday/tell.js";
 import { GameBook } from "../src/shell/GameBook.js";
 import { Header } from "../src/shell/Header.js";
 import { Stadium } from "../src/shell/Stadium.js";
+import { Controls, dayKeys, roomFor } from "../src/shell/StadiumControls.js";
 import { CallPlate, FinalPlate, ResultPlate, Strip, gameTitle } from "../src/shell/stadiumTv.js";
 import { FILM } from "./film.js";
 import { at, game, hub, team } from "./officeViews.js";
@@ -137,6 +139,41 @@ describe("what TV puts over the picture", () => {
   });
 });
 
+describe("the close-up camera's button", () => {
+  /** Only what the switch needs of a game day. */
+  const day = () => {
+    const made = {
+      now: { close: false, playing: true, slow: false, big: false, names: true, held: false, back: false, n: 0 } as DayNow,
+      show: { closeUp: false },
+      say(change: Partial<DayNow>) { this.now = { ...this.now, ...change }; },
+      closer: GameDay.prototype.closer,
+    };
+    return { made, day: made as unknown as GameDay };
+  };
+  const controls = (of: GameDay): string => renderToStaticMarkup(createElement(Controls, { day: of, now: of.now, last: false }));
+  type Props = { name?: string; onClick?: () => void; children?: ReactNode };
+  const find = (node: ReactNode): ReactElement<Props> | undefined => {
+    if (Array.isArray(node)) return node.map(find).find((found) => found !== undefined);
+    if (!isValidElement<Props>(node)) return undefined;
+    return node.props.name === "Close up" ? node : find(node.props.children);
+  };
+
+  it("stands beside slow motion, is named with its key and shows when it is on", () => {
+    const { made, day: of } = day();
+    expect(controls(of)).toMatch(/Slow motion.*aria-label="Close up" title="Close up \(C\)" aria-pressed="false"/);
+    made.closer();
+    expect(tab(controls(of).replace(/<svg.*?<\/svg>|<\/?span>/g, ""), "Close up")).toContain('aria-pressed="true"');
+  });
+
+  it("goes on and off by the button and by the key C, and tells the camera", () => {
+    const { made, day: of } = day();
+    find(Controls({ day: of, now: of.now, last: false }))!.props.onClick!();
+    expect([made.now.close, made.show.closeUp]).toEqual([true, true]);
+    dayKeys(of)["c"]!();
+    expect([made.now.close, made.show.closeUp]).toEqual([false, false]);
+  });
+});
+
 describe("the way to the Stadium in the header", () => {
   const header = (more: { onStadium?: () => void; playing?: boolean }): string =>
     renderToStaticMarkup(createElement(Header, { hub: hub(at(3)), record: "1-1", ahead: "Week 3", place: "office", playing: false, onPlace: nothing, ...more }))
@@ -146,5 +183,17 @@ describe("the way to the Stadium in the header", () => {
     expect(header({})).not.toContain("The Stadium");
     expect(tab(header({ onStadium: nothing }), "The Stadium")).not.toContain("disabled");
     expect(tab(header({ onStadium: nothing, playing: true }), "The Stadium")).toContain("disabled");
+  });
+});
+
+describe("the words over the play's line", () => {
+  const kick = [{ at: 0.42, word: "Snap" }, { at: 0.52, word: "Kick" }, { at: 0.62, word: "Good" }];
+  it("are all there where there is room", () => {
+    expect(roomFor(kick, 600)).toEqual([true, true, true]);
+    expect(roomFor([], 600)).toEqual([]);
+  });
+  it("keep the end and the snap on a short line, and leave out what would run into them", () => {
+    expect(roomFor(kick, 240)).toEqual([true, false, true]);
+    expect(roomFor([{ at: 0.1, word: "Snap" }, { at: 0.12, word: "Sack" }], 240)).toEqual([false, true]);
   });
 });

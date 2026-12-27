@@ -14,8 +14,10 @@ import { SEAT } from "./look/stadium.js";
 import { clamp, ease } from "./math.js";
 import { Pace } from "./pace.js";
 import type { Moment } from "./play.js";
+import type { Movement } from "./pose.js";
 import { ballAt, namesAt, type Reel } from "./reel.js";
 import { startReels, type Reels } from "./reels.js";
+import type { Rig, Rigs } from "./skeleton.js";
 import { PIECE, Tags } from "./tags.js";
 import { Teller } from "./tell.js";
 
@@ -34,6 +36,8 @@ export interface DayNow {
   seconds: number;
   playing: boolean;
   slow: boolean;
+  /** The TV camera stays close to the ball. */
+  close: boolean;
   /** It goes from one big play to the next. */
   big: boolean;
   names: boolean;
@@ -60,7 +64,7 @@ const AGAIN = -1.5;
 
 export class GameDay {
   now: DayNow = {
-    n: 0, back: false, told: 0, phase: "OPENING", score: { away: 0, home: 0 }, seconds: 900, playing: false, slow: false, big: false, names: true, held: false, waiting: true, line: undefined,
+    n: 0, back: false, told: 0, phase: "OPENING", score: { away: 0, home: 0 }, seconds: 900, playing: false, slow: false, close: false, big: false, names: true, held: false, waiting: true, line: undefined,
   };
   /** Told the play's own clock on every frame. */
   onTime: ((t: number) => void) | undefined;
@@ -126,11 +130,15 @@ export class GameDay {
     if (this.gone) return;
     this.size();
     this.look = new Look(this.canvas, pictures);
-    this.bones = pictures.body.bones;
-    for (const picture of [pictures.photo, pictures.sun, pictures.crowd, pictures.front]) picture.close();
+    const { photo, sun, crowd, front, turf, bodies, movement } = pictures;
+    const rig = ({ bones, touches, girth }: Rig): Rig => ({ bones, touches, girth });
+    this.moves = { rigs: { lean: rig(bodies.lean.body), big: rig(bodies.big.body), official: rig(bodies.official.body) }, movement };
+    // the card has them now
+    for (const picture of [photo, sun, crowd, front, turf, ...Object.values(bodies).flatMap(({ shape, look, wear }) => [shape, look, wear])]) picture.close();
     openPeople(this.folder, this.options.small).then((film) => this.walks(film), () => {});   // without it the people in front stand still
   }
-  private bones: Parameters<typeof startReels>[1] = [];
+  /** What the worker needs to move the men: the bones of their bodies and how they move. */
+  private moves: { rigs: Rigs; movement: Movement } | undefined;
   private walks(film: HTMLVideoElement): void {
     if (this.gone) { stopFilm(film); return; }
     this.people = film;
@@ -153,7 +161,8 @@ export class GameDay {
     const teller = new Teller(view);
     const men = new Map<PlayerId, GameMan>(view.men.map((m) => [m.player, m]));
     this.show = new Show(this.look, view, home, away);
-    this.reels = startReels(view, this.bones);
+    this.show.closeUp = this.now.close;
+    this.reels = startReels(view, this.moves!.rigs, this.moves!.movement);
     this.tags = new Tags(this.names, this.trail, men, (id) => teller.name(id), view.game.home.team);
     await this.put(n, n === 0);
     if (this.gone) return;
@@ -297,6 +306,10 @@ export class GameDay {
   slower(on = !this.now.slow): void {
     this.say({ slow: on });
   }
+  closer(on = !this.now.close): void {
+    if (this.show !== undefined) this.show.closeUp = on;
+    this.say({ close: on });
+  }
   bigger(on = !this.now.big): void {
     this.pace.big = on;
     this.say({ big: on });
@@ -386,7 +399,7 @@ export class GameDay {
       return [a / fine, b / fine];
     };
     const names = now.names ? namesAt(reel, t) : [];
-    tags.draw(names, names.map((n) => place(n.x, n.y, n.z)), w, h, t);
+    tags.draw(names, names.map((n) => place(...this.show!.hangs(n, t))), w, h, t);
     const flight = reel.moments.findIndex((m) => m.what === "THROW" || m.what === "KICK");
     const [out, into] = [reel.moments[flight]?.t, reel.moments[flight + 1]?.t];
     if (out === undefined || into === undefined || t < out || t > into + 0.3) { tags.trail([]); return; }

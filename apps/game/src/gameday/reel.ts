@@ -8,7 +8,8 @@ import { calledFor, type Called } from "./called.js";
 import { clamp, lerp } from "./math.js";
 import type { Spot } from "./path.js";
 import type { Moment, Named } from "./play.js";
-import type { Skeleton } from "./skeleton.js";
+import type { Moves } from "./pose.js";
+import type { BodyName, Skeletons } from "./skeleton.js";
 import { FIELD, Staged, type BallNow, type View } from "./staged.js";
 import type { Squads } from "./units.js";
 
@@ -18,6 +19,7 @@ const NOTES: readonly (Note | undefined)[] = [undefined, "MISSED", "TACKLE", "SA
 export interface ReelMan {
   /** Nobody the league knows when he is an official. */
   who: PlayerId | undefined;
+  body: BodyName;
   size: number;
   girth: number;
   own: number;
@@ -50,16 +52,18 @@ export interface Reel {
   ball: Float32Array;
   /** Four numbers a moment: the place to look at, and how many yards to take in. */
   views: Float32Array;
+  /** The same for the close view, which stays with the ball. */
+  close: Float32Array;
   names: ReelName[];
   /** Your call; nothing when it was the other side's, or a kick. */
   called: Called | undefined;
 }
 
-export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeleton: Skeleton, yours?: TeamId): Reel {
-  const staged = new Staged(film, squads, home, skeleton);
+export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeletons: Skeletons, moves: Moves, yours?: TeamId): Reel {
+  const staged = new Staged(film, squads, home, skeletons, moves);
   const { from, to, end, moments, lay, play } = staged;
   const n = Math.ceil((to - from) * HZ) + 1;
-  const [ball, views] = [new Float32Array(n * 8), new Float32Array(n * 4)];
+  const [ball, views, close] = [new Float32Array(n * 8), new Float32Array(n * 4), new Float32Array(n * 4)];
   const names = new Map<PlayerId, ReelName>();
   for (let i = 0; i < n; i++) {
     const t = from + i / HZ;
@@ -67,6 +71,8 @@ export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeleton: S
     if (now !== undefined) ball.set([...now.at, ...now.dir, now.spin, 1], i * 8);
     const { x, y, z, wide } = staged.view(t);
     views.set([x, y, z, wide], i * 4);
+    const near = staged.close(t);
+    close.set([near.x, near.y, near.z, near.wide], i * 4);
     for (const { man, k, z: high, note } of staged.names(t)) {
       let name = names.get(man.id);
       if (name === undefined) names.set(man.id, (name = { who: man.id, shows: new Float32Array(n), z: new Float32Array(n), note: new Uint8Array(n) }));
@@ -77,14 +83,14 @@ export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeleton: S
   }
   const side = yours === undefined ? undefined : film.start.ball === yours ? "ball" : "other";
   return {
-    from, to, end, moments: [...moments], right: lay.right, origin: lay.x(0), ball, views, names: [...names.values()],
-    men: staged.bodies.map((body) => ({ who: body.who?.player, girth: body.frame.girth, own: body.frame.own, ...staged.figureOf(body) })),
+    from, to, end, moments: [...moments], right: lay.right, origin: lay.x(0), ball, views, close, names: [...names.values()],
+    men: staged.bodies.map((body) => ({ who: body.who?.player, body: body.frame.body, girth: body.frame.girth, own: body.frame.own, ...staged.figureOf(body) })),
     called: side === undefined ? undefined : calledFor(film, play.men, side),
   };
 }
 /** What a worker hands over with it, so that nothing is copied. */
-export const rowsOf = ({ ball, views, names, men }: Reel): ArrayBuffer[] =>
-  [ball, views, ...names.flatMap((n) => [n.shows, n.z, n.note]), ...men.flatMap((m) => [m.x, m.y, m.turn, m.lift, m.speed, m.poses])].map((row) => row.buffer as ArrayBuffer);
+export const rowsOf = ({ ball, views, close, names, men }: Reel): ArrayBuffer[] =>
+  [ball, views, close, ...names.flatMap((n) => [n.shows, n.z, n.note]), ...men.flatMap((m) => [m.x, m.y, m.turn, m.lift, m.speed, m.poses])].map((row) => row.buffer as ArrayBuffer);
 
 // ---- reading it
 
@@ -107,10 +113,12 @@ export function ballAt(reel: Reel, t: number): BallNow | undefined {
   const long = Math.hypot(a, b, c) || 1;
   return { at: [x, y, z], dir: [a / long, b / long, c / long], spin };
 }
-export function viewAt(reel: Reel, t: number): View {
-  const [x, y, z, wide] = at(reel.views, 4, (t - reel.from) * HZ) as [number, number, number, number];
+function viewOf(row: Float32Array, moment: number): View {
+  const [x, y, z, wide] = at(row, 4, moment) as [number, number, number, number];
   return { x, y, z, wide };
 }
+export const viewAt = (reel: Reel, t: number): View => viewOf(reel.views, (t - reel.from) * HZ);
+export const closeAt = (reel: Reel, t: number): View => viewOf(reel.close, (t - reel.from) * HZ);
 export interface NameNow {
   who: PlayerId;
   /** How much of it shows, 0 to 1. */
@@ -122,11 +130,11 @@ export interface NameNow {
 }
 /** Names over the men who matter now, each once, with where to put it. */
 export function namesAt(reel: Reel, t: number): NameNow[] {
-  const i = clamp(Math.round((t - reel.from) * HZ), 0, reel.ball.length / 8 - 1);
+  const moment = (t - reel.from) * HZ;
+  const one = (row: Float32Array): number => at(row, 1, moment)[0]!;
   return reel.names.flatMap(({ who, shows, z, note }) => {
-    if (shows[i]! <= 0.01) return [];
+    if (one(shows) <= 0.01) return [];
     const man = reel.men.find((m) => m.who === who)!;
-    const j = Math.min(i, man.length - 1);
-    return [{ who, shows: shows[i]!, note: NOTES[note[i]!], x: man.x[j]!, y: man.y[j]!, z: z[i]! }];
+    return [{ who, shows: one(shows), note: NOTES[note[Math.round(clamp(moment, 0, note.length - 1))]!], x: one(man.x), y: one(man.y), z: one(z) }];
   });
 }

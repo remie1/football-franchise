@@ -1,12 +1,13 @@
 /** The kicks: kickoffs, punts, field goals and extra points. Only the kicker, the man who brings it back and where it ends are the league's; the rest is staged. */
 import type { GamePlay } from "@ff/contracts";
-import { climbs, type Point } from "./ball.js";
+import { GRAVITY, climbs, type Point } from "./ball.js";
 import { Blocks } from "./blocks.js";
 import { Carry } from "./carry.js";
 import { between, clamp, ease, lerp } from "./math.js";
 import type { Man } from "./man.js";
 import { apart, glide, type Spot } from "./path.js";
 import { FROM, Play, type Learned, type Moment, type Named, type Watch } from "./play.js";
+import { PLACED, PUNTED, Strike, runUp } from "./strike.js";
 import { HELD_AT } from "./units.js";
 
 /** Who is who in `onTheField`'s order. */
@@ -105,8 +106,9 @@ abstract class LongKick extends Play {
     const { t } = this;
     this.comesTo(man, spot, at, [0, 0]);
     man.face(Math.PI, 7);
-    man.does(man.speed > 0.8 ? "back" : "ready");
-    man.arms = "up";
+    // he looks up at it, and stands nearly upright
+    man.does(man.speed > 0.8 ? "back" : "ready", 0.55);
+    man.arms = "reach";
     man.armsOn = ease((t - at + 0.75) / 0.5);
   }
 }
@@ -118,6 +120,10 @@ export class Kickoff extends LongKick {
   protected readonly opens = 17;
   protected readonly down: number;
   protected readonly lies: Spot;
+  private readonly strike = new Strike(PLACED, 0, [0, 0], 1.3, 0.3);
+  /** From when he runs up to it, and until when his way is known. */
+  private readonly starts = -2.3;
+  private readonly known = 1.5;
   private readonly approach: (t: number) => Spot;
 
   constructor(film: GamePlay, men: readonly Man[], learned: Learned) {
@@ -126,8 +132,11 @@ export class Kickoff extends LongKick {
     const kick = this.beats("KICK")[0];
     const back = this.beats("RETURN")[0];
     const { rest, theirs } = parts(men);
-    const [u, r] = this.kicker.home;
-    this.approach = glide([[-1.5, u, r], [-1.15, u + 0.7, r + 0.35], [0, -0.35, -0.42], [0.5, 1.9, 0.1], [1.4, 4.6, 0.3]]);
+    // he comes to it at a run, and is carried on after it
+    const strikes = this.strike.way(0.4, 0.5).filter(([t]) => t < 0.4);
+    const [first, last] = [strikes[0]!, strikes[strikes.length - 1]!];
+    this.approach = glide([...runUp(this.kicker.home, this.starts, [first[1], first[2]], first[0]), ...strikes, [1, last[1] + 2, last[2] + 0.1], [this.known, last[1] + 4, last[2] + 0.4]]);
+    this.kicker.waits = this.kicker.toward([first[1], first[2]]);
     const aside = (chance(film, 1) - 0.5) * 17;
     if (kick?.yards !== undefined && back !== undefined) {
       this.down = 3.7 + kick.yards * 0.006;
@@ -149,21 +158,32 @@ export class Kickoff extends LongKick {
   }
 
   protected override lineUp(man: Man): void {
-    if (man !== this.kicker || this.t < -1.5) return super.lineUp(man);
+    if (man !== this.kicker) return super.lineUp(man);
+    // he has set the ball on its tee and measured his steps already
+    if (this.t <= FROM) man.turn = man.waits;
     this.kicks(man);
   }
   private kicks(man: Man): void {
-    const { t } = this;
+    const { t, strike } = this;
     man.put(this.approach(t));
-    man.face(man.speed > 1 && t < 0 ? man.going * 0.6 : 0, 8);
-    man.eyes = man.toward(t < 0.1 ? [0, 0] : [40, 0]);
-    if (t > -0.3 && t < 0.75) man.does("kick", t < -0.08 ? (t + 0.3) / 0.22 : t < 0.03 ? 1 + (t + 0.08) / 0.11 : 2 + clamp((t - 0.03) / 0.6, 0, 1));
-    else man.does("run");
+    if (t < this.starts) {
+      man.eyes = man.toward([0, 0]);
+      return man.does("stand");
+    }
+    if (t < strike.from) {
+      man.face(lerp(man.waits, strike.turn(t), ease((t - strike.from + 0.6) / 0.6)), 8);
+      man.eyes = man.toward([0, 0]);
+      return man.does("run");
+    }
+    man.turn = strike.turn(t);
+    if (t < 0.4) return man.does("kick", strike.k(t));
+    man.eyes = man.toward(this.dead());
+    man.does("run");
   }
   protected act(man: Man): void {
     const { t, carry } = this;
     if (man === this.kicker) {
-      if (t < 1.4) return this.kicks(man);
+      if (t < this.known) return this.kicks(man);
       // the last man back
       man.steer([Math.min(18, (carry?.at(t)[0] ?? 40) - 14), 0], 3.6);
       man.faceOn(this.dead(), 5);
@@ -193,6 +213,7 @@ export class Punt extends LongKick {
   protected readonly opens = 5;
   protected readonly down: number;
   protected readonly lies: Spot;
+  private readonly strike: Strike;
   private readonly steps: (t: number) => Spot;
   /** Where it comes down, when it does not stay there. */
   private readonly bounces: Spot | undefined;
@@ -208,7 +229,10 @@ export class Punt extends LongKick {
     const { rest, theirs } = parts(men);
     const [u, r] = this.kicker.home;
     this.gunners = rest.filter((m) => Math.abs(m.home[1]) > 12);
-    this.steps = glide([[0, u, r], [0.75, u, r], [1.2, u + 0.9, r + 0.15], [this.kicked, u + 3, r + 0.2], [2.6, u + 4.2, r + 0.2]]);
+    // where his foot meets it, two steps from where he caught it
+    const foot: Point = [u - PUNTED.way[0]![1], r - PUNTED.way[0]![2], 0.79];
+    this.strike = new Strike(PUNTED, this.kicked, [foot[0], foot[1]]);
+    this.steps = glide(this.strike.way());
     const aside = (chance(film, 1) - 0.5) * 22;
     this.down = this.kicked + 3.4 + (far - u) * 0.014;
     let stops = this.down;
@@ -225,11 +249,12 @@ export class Punt extends LongKick {
     }
     this.end = this.carry?.end ?? stops;
 
-    const hand: Point = [u + 3.4, r + 0.35, 1.0];
+    // he lets it fall onto his foot
+    const falls = 0.2;
     this.flights.push(
       { kind: "flies", from: 0, to: 0.75, out: [0, 0, 0.16], into: this.kicker, high: 0.4 }, { kind: "held", from: 0.75, by: this.kicker },
-      { kind: "flies", from: this.kicked - 0.1, to: this.kicked, out: this.kicker, into: hand, high: 0 },
-      { kind: "flies", from: this.kicked, to: this.down, out: hand, into: this.bounces === undefined ? this.returner : [...this.bounces, 0.15], high: climbs(this.down - this.kicked) },
+      { kind: "flies", from: this.kicked - falls, to: this.kicked, out: this.kicker, into: foot, high: climbs(falls) },
+      { kind: "flies", from: this.kicked, to: this.down, out: foot, into: this.bounces === undefined ? this.returner : [...this.bounces, 0.15], high: climbs(this.down - this.kicked) },
     );
     if (this.bounces === undefined) this.flights.push({ kind: "held", from: this.down, by: this.returner });
     else {
@@ -267,8 +292,8 @@ export class Punt extends LongKick {
     this.rushes(man);
   }
   private punts(man: Man): void {
-    const { t, kicked } = this;
-    if (t > 2.6) {
+    const { t, strike } = this;
+    if (t > strike.to) {
       man.steer([man.u + 2, man.r], 1.8);
       man.faceOn(this.dead(), 4);
       man.eyes = man.toward(this.dead());
@@ -276,12 +301,10 @@ export class Punt extends LongKick {
     }
     man.put(this.steps(t));
     man.face(0, 6);
+    if (t >= 0.8) return man.does("punt", strike.k(t));
+    // his hands are out for it already
     man.eyes = man.toward([0, 0]);
-    if (t < 0.75) {
-      man.does("stance");
-      man.arms = "reach";
-      man.armsOn = ease((t - 0.3) / 0.35);
-    } else man.does("punt", t < kicked - 0.35 ? -1 + clamp((t - 0.8) / 0.5, 0, 1) : t < kicked - 0.1 ? (t - kicked + 0.35) / 0.25 : t < kicked + 0.02 ? 1 + (t - kicked + 0.1) / 0.12 : 2 + clamp((t - kicked - 0.02) / 0.55, 0, 1));
+    man.does("stance");
   }
   /** Holds his man off until the ball is gone, then runs his lane down the field; a gunner runs from the snap. */
   private covers(man: Man): void {
@@ -329,12 +352,20 @@ export class Punt extends LongKick {
   }
 }
 
+/** A place kick: how fast it comes forward, and how high it is as it passes the posts. One from farther than `long` is lower there, and comes down before the stands. */
+const PLACE = { speed: 22, high: 8.6, long: 48, low: 5 } as const;
+/** The stands behind both end lines: how far behind, how high the heads in the first row are, and how much higher they get with every yard farther back. */
+const STANDS = { behind: 11.2, up: 3.1, climb: 0.29 } as const;
+
 /** Between the posts, or not. */
 export class PlaceKick extends Play {
   readonly end: number;
   private readonly kicker: Man;
   private readonly holder: Man;
-  private readonly kicked = 1.32;
+  readonly kicked = 1.32;
+  private readonly strike = new Strike(PLACED, this.kicked, [HELD_AT, 0], 1.2, 0.25);
+  /** From when he runs up to it. */
+  private readonly starts = 0.2;
   private readonly approach: (t: number) => Spot;
   readonly good: boolean;
   /** When it passes the posts, and where. */
@@ -351,22 +382,30 @@ export class PlaceKick extends Play {
     const side = chance(film, 1) < 0.5 ? -1 : 1;
     const short = !this.good && far > 50 && chance(film, 2) < 0.4;
     const r = this.good || short ? (chance(film, 3) - 0.5) * 4.4 : side * (3.8 + chance(film, 3) * 3);
-    const flies = far / 22;
+    const flies = far / PLACE.speed;
     this.passes = this.kicked + flies;
-    // it is on its way down as it goes over the bar, or comes down in front of it
-    const lands = short ? far - 3 : far + Math.max(7, 17 - far * 0.18);
-    const T = (lands / far) * flies;
-    const to: Point = [HELD_AT + lands, (r * lands) / far, 0.15];
-    const k = Math.min(1, far / lands);
-    this.at = [posts, r, 4 * climbs(T) * k * (1 - k)];
-    this.end = (short ? this.kicked + T : this.passes) + 0.35;
-    const [u, s] = kicker.home;
-    this.approach = glide([[0, u, s], [0.62, u, s], [this.kicked, HELD_AT - 0.35, -0.42], [1.8, HELD_AT + 1, 0.05], [2.6, HELD_AT + 1.8, 0.1]]);
+    // the higher it goes the longer it is in the air: as long as it takes to pass the posts that high, or to come down in front of them
+    const high = far > PLACE.long ? PLACE.low : PLACE.high + chance(film, 4) * 0.8;
+    const T = short ? (far - 3) / PLACE.speed : flies + (2 * high) / (GRAVITY * flies);
     const tee: Point = [HELD_AT, 0, 0.18];
+    const after = (t: number): Point => [HELD_AT + PLACE.speed * t, (r * t) / flies, tee[2] + (GRAVITY / 2) * t * (T - t)];
+    this.at = [posts, r, short ? 0 : after(flies)[2]];
+    // when it meets the slope of the stands; one that comes down before them stays on the grass
+    const b = (GRAVITY / 2) * T - STANDS.climb * PLACE.speed;
+    const meets = (b + Math.sqrt(b * b - 2 * GRAVITY * (STANDS.up - tee[2] - STANDS.climb * (far + STANDS.behind)))) / GRAVITY;
+    const seats = !short && PLACE.speed * meets > far + STANDS.behind;
+    const down = seats ? meets : T;
+    const to: Point = seats ? after(meets) : [after(T)[0], after(T)[1], 0.15];
+    this.end = (short ? this.kicked + T : this.passes) + 0.35;
+    const strikes = this.strike.way(0.15);
+    const [first, last] = [strikes[0]!, strikes[strikes.length - 1]!];
+    this.approach = glide([...runUp(kicker.home, this.starts, [first[1], first[2]], first[0]), ...strikes, [last[0] + 1, last[1] + 0.8, last[2] + 0.1]]);
+    kicker.waits = kicker.toward([first[1], first[2]]);
     this.flights.push(
       { kind: "flies", from: 0, to: 0.48, out: [0, 0, 0.16], into: this.holder, high: 0.15 }, { kind: "held", from: 0.48, by: this.holder },
       { kind: "flies", from: 0.6, to: 0.78, out: this.holder, into: tee, high: 0 }, { kind: "loose", from: 0.78, at: tee, going: [0, 0], rises: 0, stood: true },
-      { kind: "flies", from: this.kicked, to: this.kicked + T, out: tee, into: to, high: climbs(T), tumbles: true }, { kind: "loose", from: this.kicked + T, at: to, going: [2, 0], rises: 2 },
+      { kind: "flies", from: this.kicked, to: this.kicked + down, out: tee, into: to, high: climbs(down), tumbles: true },
+      seats ? { kind: "gone", from: this.kicked + down, at: [to[0], to[1]] } : { kind: "loose", from: this.kicked + down, at: to, going: [2, 0], rises: 2 },
     );
   }
 
@@ -394,13 +433,15 @@ export class PlaceKick extends Play {
     const { t, kicked } = this;
     const [u, r] = man.home;
     if (man === this.kicker) {
-      man.put(this.approach(Math.min(t, 2.6)));
-      man.face(t < kicked - 0.1 && man.speed > 1 ? man.going * 0.6 : 0, 7);
-      man.eyes = man.toward(t < kicked + 0.1 ? [HELD_AT, 0] : this.dead());
-      if (t < 0.6) man.does("stand");
-      else if (t > kicked - 0.3 && t < kicked + 0.65) man.does("kick", t < kicked - 0.08 ? (t - kicked + 0.3) / 0.22 : t < kicked + 0.03 ? 1 + (t - kicked + 0.08) / 0.11 : 2 + clamp((t - kicked - 0.03) / 0.6, 0, 1));
-      else man.does("run");
-      return;
+      const { strike } = this;
+      man.put(this.approach(t));
+      if (t >= strike.from && t < strike.to) {
+        man.turn = strike.turn(t);
+        return man.does("kick", strike.k(t));
+      }
+      if (t < strike.from) man.face(lerp(man.waits, strike.turn(t), ease((t - this.starts) / 0.6)), 8);
+      man.eyes = man.toward(t < kicked ? [HELD_AT, 0] : this.dead());
+      return man.does(t < this.starts ? "stand" : "run");
     }
     if (man === this.holder) {
       man.coast(0.5);

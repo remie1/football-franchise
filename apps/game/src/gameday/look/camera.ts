@@ -1,5 +1,6 @@
 /** The camera in the top row. It turns and zooms like a TV camera on a tripod, and never leaves its seat (ADR-108 D1). */
-import { lerp } from "../math.js";
+import { clamp, ease, lerp } from "../math.js";
+import { FIELD } from "../staged.js";
 import type { Mat3, Seat } from "./stadium.js";
 
 /** Which way a camera looks (radians: round the field, up, leaning), and its lens in points of the photo. */
@@ -17,6 +18,8 @@ export interface Shown {
   lens: number;
   fromPicture: Mat3;
   field: readonly number[];
+  /** The way that goes from left to right in the picture, on the field. */
+  across: readonly number[];
   /** Where a place on the field is in the picture, in its pixels, and how far away. */
   spot(x: number, y: number, z?: number): [number, number, number];
 }
@@ -47,6 +50,37 @@ export const pan = (a: Aim, b: Aim, k: number, dip = 0): Aim => ({
   yaw: lerp(a.yaw, b.yaw, k), pitch: lerp(a.pitch, b.pitch, k), roll: lerp(a.roll, b.roll, k),
   lens: Math.exp(lerp(Math.log(a.lens), Math.log(b.lens), k) - dip * 4 * k * (1 - k)),
 });
+
+/** The closest the hand may go over the field, in yards across the picture; and the longest lens anywhere else, next to the seat's. */
+const HAND = { yards: 4.5, beside: 8, over: 4, lens: 4.6 } as const;
+/**
+ * The longest lens the hand may have, looking the way `aim` does: close over the field and a few yards round it, and further
+ * out only as close as the photo still has something to show.
+ */
+export function handLimit({ seat }: Camera, aim: Aim): number {
+  const photo = seat.lens * HAND.lens;
+  const { far, beside } = meets(seat, aim);
+  if (far === Infinity) return photo;
+  const close = Math.max(photo, (seat.size[0] * far) / HAND.yards);
+  return Math.exp(lerp(Math.log(close), Math.log(photo), off(beside)));
+}
+/** How far it is to where the middle of the picture meets the grass, and how far beside the field that is (yards); a look at the sky never meets it. */
+function meets({ at: [x, y, z] }: Seat, { yaw, pitch }: Aim): { far: number; beside: number } {
+  if (pitch > -0.01) return { far: Infinity, beside: Infinity };
+  const far = z / -Math.sin(pitch);
+  const [px, py] = [x + Math.cos(yaw) * Math.cos(pitch) * far, y + Math.sin(yaw) * Math.cos(pitch) * far];
+  return { far, beside: Math.hypot(px - clamp(px, 0, FIELD.long), py - clamp(py, 0, FIELD.wide)) };
+}
+/** 0 while it looks at the field or close beside it, 1 when it looks at something else. */
+const off = (beside: number): number => ease((beside - HAND.beside) / HAND.over);
+
+/** A lens this much longer than the seat's begins to leave the stands behind the field out of focus, and one this much longer does it fully. */
+const BLURS = { from: 7, all: 12 } as const;
+/** How far out of focus the stands are, 0 to 1, for a look at the field; `byHand` is how much of the look is the player's own, who may look at the stands themselves. */
+export function blurs({ seat }: Camera, aim: Aim, w: number, h: number, byHand: number): number {
+  const long = aim.lens / seat.lens / Math.max(1, h / w);
+  return ease((long - BLURS.from) / (BLURS.all - BLURS.from)) * (1 - byHand * off(meets(seat, aim).beside));
+}
 
 export class Camera {
   private readonly fromPhoto: number[];
@@ -110,7 +144,7 @@ export class Camera {
     const field: number[] = [];
     for (let r = 0; r < 3; r++) for (let j = 0; j < 4; j++) field.push(photo[r * 3]! * toPhoto[j]! + photo[r * 3 + 1]! * toPhoto[4 + j]! + photo[r * 3 + 2]! * toPhoto[8 + j]!);
     return {
-      w, h, lens, field, fromPicture: inverse(photo),
+      w, h, lens, field, across: right, fromPicture: inverse(photo),
       spot(x, y, z = 0) {
         const [a, b, d] = [0, 4, 8].map((r) => field[r]! * x + field[r + 1]! * y + field[r + 2]! * z + field[r + 3]!) as [number, number, number];
         return [a / d, b / d, d];
