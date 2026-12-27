@@ -1,0 +1,6985 @@
+{
+  "format": "adr-089-timing-pass2-measures/v1",
+  "amendments": "fnv1a:d0024087",
+  "fingerprint": "4698fd5b17bcbcef",
+  "commit": "7073d71623d59a093d25ca258276dfb358687614",
+  "fit": {
+    "k": 2,
+    "readySeconds": {
+      "QUICK": 1.534,
+      "SHORT": 1.694,
+      "INTERMEDIATE": 2.317,
+      "DEEP": 2.73
+    },
+    "loss": 0.0818178179156196
+  },
+  "clauses": [
+    {
+      "id": "s9t.under2",
+      "kind": "graded",
+      "filed": "the share of attempts released under 2.0 s, 18 to 34. A miss outside 18 to 34% (step 10's acc.under2, real 26.1%).",
+      "values": [
+        "flat set 1: X5: 29.26 (SE 0.23)",
+        "flat set 1: X0: 39.72 (SE 0.25)",
+        "gen set 1: X5: 29.21 (SE 0.34)",
+        "gen set 1: X0: 39.28 (SE 0.35)",
+        "flat set 2: X5: 29.05 (SE 0.26)",
+        "flat set 2: X0: 40.39 (SE 0.25)",
+        "gen set 2: X5: 29.48 (SE 0.32)",
+        "gen set 2: X0: 39.06 (SE 0.32)",
+        "X5 less X0, seed set 1: flat -10.46, gen -10.07"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "s9t.over35",
+      "kind": "graded",
+      "filed": "the share of attempts released at 3.5 s or later, 10 to 22. A miss outside 10 to 22% (step 10's acc.over35, real 16.1%).",
+      "values": [
+        "flat set 1: X5: 7.37 (SE 0.13)",
+        "flat set 1: X0: 3.65 (SE 0.09)",
+        "gen set 1: X5: 9.48 (SE 0.24)",
+        "gen set 1: X0: 4.15 (SE 0.15)",
+        "flat set 2: X5: 7.50 (SE 0.14)",
+        "flat set 2: X0: 3.51 (SE 0.08)",
+        "gen set 2: X5: 9.86 (SE 0.23)",
+        "gen set 2: X0: 4.55 (SE 0.15)",
+        "X5 less X0, seed set 1: flat 3.73, gen 5.32"
+      ],
+      "verdict": "FAIL"
+    },
+    {
+      "id": "s9t.firstRead",
+      "kind": "graded",
+      "filed": "the first-read time to throw at each air-yard bin, the largest distance from real (s), at most 0.15. A miss at any of the bins 0-5, 5-10, 10-15, 15-20 and 20 or more more than 0.15 s from R97's real time.",
+      "values": [
+        "flat set 1: X5: 0.123 (SE 0.007); 0-5 2.107 (real 2.055), 5-10 2.128 (real 2.057), 10-15 2.547 (real 2.479), 15-20 2.641 (real 2.732), 20+ 3.000 (real 2.877)",
+        "flat set 1: X0: 0.427 (SE 0.008); 0-5 1.628 (real 2.055), 5-10 1.793 (real 2.057), 10-15 2.423 (real 2.479), 15-20 2.423 (real 2.732), 20+ 2.769 (real 2.877)",
+        "gen set 1: X5: 0.135 (SE 0.011); 0-5 2.076 (real 2.055), 5-10 2.094 (real 2.057), 10-15 2.540 (real 2.479), 15-20 2.657 (real 2.732), 20+ 3.012 (real 2.877)",
+        "gen set 1: X0: 0.441 (SE 0.011); 0-5 1.614 (real 2.055), 5-10 1.767 (real 2.057), 10-15 2.425 (real 2.479), 15-20 2.456 (real 2.732), 20+ 2.795 (real 2.877)",
+        "flat set 2: X5: 0.136 (SE 0.008); 0-5 2.107 (real 2.055), 5-10 2.130 (real 2.057), 10-15 2.546 (real 2.479), 15-20 2.639 (real 2.732), 20+ 3.013 (real 2.877)",
+        "flat set 2: X0: 0.436 (SE 0.009); 0-5 1.619 (real 2.055), 5-10 1.777 (real 2.057), 10-15 2.429 (real 2.479), 15-20 2.422 (real 2.732), 20+ 2.770 (real 2.877)",
+        "gen set 2: X5: 0.141 (SE 0.011); 0-5 2.061 (real 2.055), 5-10 2.091 (real 2.057), 10-15 2.535 (real 2.479), 15-20 2.689 (real 2.732), 20+ 3.018 (real 2.877)",
+        "gen set 2: X0: 0.415 (SE 0.011); 0-5 1.640 (real 2.055), 5-10 1.780 (real 2.057), 10-15 2.424 (real 2.479), 15-20 2.507 (real 2.732), 20+ 2.817 (real 2.877)",
+        "X5 less X0, seed set 1: flat 0.479 / 0.336 / 0.124 / 0.218 / 0.231, gen 0.463 / 0.326 / 0.115 / 0.200 / 0.217"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "s9t.noBlitzPressure",
+      "kind": "graded",
+      "filed": "pressured per 100 dropbacks without a blitzer, 23 to 30. A miss outside 23 to 30 (real 26.7).",
+      "values": [
+        "flat set 1: X5: 24.55 (SE 0.23)",
+        "flat set 1: X0: 19.76 (SE 0.21)",
+        "gen set 1: X5: 23.47 (SE 0.33)",
+        "gen set 1: X0: 19.48 (SE 0.32)",
+        "flat set 2: X5: 24.76 (SE 0.23)",
+        "flat set 2: X0: 20.05 (SE 0.22)",
+        "gen set 2: X5: 22.19 (SE 0.34)",
+        "gen set 2: X0: 19.17 (SE 0.31)",
+        "X5 less X0, seed set 1: flat 4.79, gen 3.99"
+      ],
+      "verdict": "PASS (split)"
+    },
+    {
+      "id": "s9.blitz.pressure",
+      "kind": "graded",
+      "filed": "pressure with at least one blitzer minus without, on X3, 8 to 16. A miss outside 8 to 16 points (step 9's, read again; real +12.4).",
+      "values": [
+        "flat set 1: X5: 21.72 (SE 0.52)",
+        "flat set 1: X0: 21.07 (SE 0.48)",
+        "gen set 1: X5: 22.85 (SE 0.74)",
+        "gen set 1: X0: 21.08 (SE 0.64)",
+        "flat set 2: X5: 23.02 (SE 0.53)",
+        "flat set 2: X0: 20.38 (SE 0.53)",
+        "gen set 2: X5: 24.23 (SE 0.63)",
+        "gen set 2: X0: 21.40 (SE 0.63)",
+        "X5 less X0, seed set 1: flat 0.65, gen 1.76"
+      ],
+      "verdict": "FAIL"
+    },
+    {
+      "id": "s9.blitz.p2s",
+      "kind": "graded",
+      "filed": "P2S with at least one blitzer minus without, on X3, -3 to 3. A miss outside -3 to +3 points (step 9's, read again).",
+      "values": [
+        "flat set 1: X5: -3.12 (SE 0.89)",
+        "flat set 1: X0: -5.57 (SE 0.84)",
+        "gen set 1: X5: -1.90 (SE 1.10)",
+        "gen set 1: X0: -2.47 (SE 1.20)",
+        "flat set 2: X5: -3.55 (SE 0.86)",
+        "flat set 2: X0: -5.36 (SE 0.88)",
+        "gen set 2: X5: -3.90 (SE 1.18)",
+        "gen set 2: X0: -4.25 (SE 1.22)",
+        "X5 less X0, seed set 1: flat 2.45, gen 0.58"
+      ],
+      "verdict": "PASS (split)"
+    },
+    {
+      "id": "s9t.hitOrSack",
+      "kind": "graded",
+      "filed": "hits on throws and sacks over the pressured, without a blitzer, 40 to 58. A miss outside 40 to 58% (real 49.0%).",
+      "values": [
+        "flat set 1: X5: 67.88 (SE 0.51)",
+        "flat set 1: X0: 69.20 (SE 0.54)",
+        "gen set 1: X5: 66.61 (SE 0.71)",
+        "gen set 1: X0: 72.30 (SE 0.82)",
+        "flat set 2: X5: 67.41 (SE 0.53)",
+        "flat set 2: X0: 70.03 (SE 0.55)",
+        "gen set 2: X5: 67.31 (SE 0.79)",
+        "gen set 2: X0: 74.09 (SE 0.73)",
+        "X5 less X0, seed set 1: flat -1.33, gen -5.69"
+      ],
+      "verdict": "FAIL"
+    },
+    {
+      "id": "s9t.noBlitzSacks",
+      "kind": "graded",
+      "filed": "sacks per 100 dropbacks without a blitzer, 5 to 7.5. A miss outside 5.0 to 7.5 (real 6.0).",
+      "values": [
+        "flat set 1: X5: 9.98 (SE 0.16)",
+        "flat set 1: X0: 6.95 (SE 0.14)",
+        "gen set 1: X5: 9.23 (SE 0.22)",
+        "gen set 1: X0: 6.65 (SE 0.20)",
+        "flat set 2: X5: 9.88 (SE 0.16)",
+        "flat set 2: X0: 7.10 (SE 0.15)",
+        "gen set 2: X5: 9.22 (SE 0.25)",
+        "gen set 2: X0: 6.69 (SE 0.20)",
+        "X5 less X0, seed set 1: flat 3.03, gen 2.58"
+      ],
+      "verdict": "FAIL"
+    }
+  ],
+  "misses": [
+    "s9t.over35: gen set 1 9.48 against the share of attempts released at 3.5 s or later, 10 to 22",
+    "s9.blitz.pressure: gen set 1 22.85 against pressure with at least one blitzer minus without, on X3, 8 to 16",
+    "s9t.hitOrSack: gen set 1 66.61 against hits on throws and sacks over the pressured, without a blitzer, 40 to 58",
+    "s9t.noBlitzSacks: gen set 1 9.23 against sacks per 100 dropbacks without a blitzer, 5 to 7.5"
+  ],
+  "d6": [],
+  "splits": [
+    "s9t.noBlitzPressure: gen set 2 reads the other way (22.19)",
+    "s9.blitz.p2s: gen set 2 reads the other way (-3.90)"
+  ],
+  "arms": {
+    "X0.set1": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.1726656993757314,
+          "under2": 39.71907920405774,
+          "over35": 3.6456301209520094,
+          "firstSeconds": [
+            1.6282296650717696,
+            1.7927495291902082,
+            2.422565217391305,
+            2.423104382077795,
+            2.7687119675456384
+          ],
+          "secondSeconds": [
+            2.1061704834605606,
+            2.0157679738562098,
+            2.5703754080522287,
+            2.707168458781361,
+            3.3399572649572717
+          ],
+          "gapSeconds": [
+            0.477940818388791,
+            0.22301844466600151,
+            0.1478101906609237,
+            0.28406407670356604,
+            0.5712452974116333
+          ],
+          "checkdownShare": 13.652401834769897,
+          "checkdownSeconds": 2.164394498800074,
+          "lap": {
+            "n": 1829,
+            "ballOut": 15.80098414434117,
+            "stay": 71.42857142857143,
+            "stepUp": 5.714285714285714,
+            "giveGround": 20,
+            "slide": 2.857142857142857
+          },
+          "blitzSacksPer100": 12.090010794652494,
+          "completionsPressured": 18.701027337628418,
+          "completionsClean": 33.08973036687785,
+          "interceptionsPressured": 4.945150618143828,
+          "interceptionsClean": 3.167820833947252,
+          "p2s": 32.81909850900629,
+          "pointsPerGame": 107.01612903225806,
+          "playsPerGame": 153.3266129032258,
+          "starters": {
+            "starters": 32,
+            "first": 0,
+            "gap": 0.02545199791028048
+          },
+          "window": {
+            "all": {
+              "dropbacks": 45881,
+              "pressured": 11603,
+              "sacks": 3808,
+              "pressuredShare": {
+                "value": 25.28933545476341,
+                "se": 0.20292874562016916,
+                "n": 45881
+              },
+              "p2s": {
+                "value": 32.81909850900629,
+                "se": 0.43591427504601965,
+                "n": 11603
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 64.83075783003858,
+                  "se": 0.22292337869117199,
+                  "n": 45881
+                },
+                "p2s": {
+                  "value": 7.883677929063708,
+                  "se": 0.15625205759932576,
+                  "n": 29745
+                }
+              },
+              "sacksPer100": {
+                "value": 8.299731915171858,
+                "se": 0.12879556171150167,
+                "n": 45881
+              },
+              "hitsPer100": {
+                "value": 11.403413177568055,
+                "se": 0.14839165830334006,
+                "n": 45881
+              },
+              "throwawaysPer100": {
+                "value": 2.8988034262548767,
+                "se": 0.07832587159878969,
+                "n": 45881
+              },
+              "timeToThrow": 2.1726656993757314
+            },
+            "aimed": 39678,
+            "completionsPer100Aimed": {
+              "value": 31.007107213065176,
+              "se": 0.2321977014500736,
+              "n": 39678
+            },
+            "intPer100Aimed": {
+              "value": 3.425071828217148,
+              "se": 0.0913044936177723,
+              "n": 39678
+            },
+            "under50Share": {
+              "value": 36.50637632945209,
+              "se": 0.24169882185449693,
+              "n": 39678
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": -1.7871328609339443,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": -0.08274608026263675,
+              "p2sSpread": 2.9685976713509703
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 32.363436727971454,
+                "intPerAimed": 3.4455128205128207
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 31.87149413564508,
+                "intPerAimed": 3.4685479129923573
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 34.1505695889054,
+                "intPerAimed": 3.362766740250184
+              }
+            ],
+            "thirdDownGap": 2.4001827775166156,
+            "thirdDownPressured": {
+              "third": 1588,
+              "early": 5744
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.1982361290898536,
+          "under2": 39.27598982279159,
+          "over35": 4.151229746016159,
+          "firstSeconds": [
+            1.613635117204776,
+            1.7673584645125642,
+            2.4252035623409696,
+            2.456221867881549,
+            2.794858761987795
+          ],
+          "secondSeconds": [
+            2.0921262433052794,
+            2.040403755868544,
+            2.490101970865465,
+            2.6561343283582066,
+            3.3222270916334646
+          ],
+          "gapSeconds": [
+            0.47849112610050337,
+            0.27304529135598,
+            0.06489840852449547,
+            0.19991246047665756,
+            0.5273683296456695
+          ],
+          "checkdownShare": 10.837256530970183,
+          "checkdownSeconds": 2.352547700170359,
+          "lap": {
+            "n": 1103,
+            "ballOut": 19.401631912964643,
+            "stay": 80.98987626546682,
+            "stepUp": 4.611923509561305,
+            "giveGround": 10.123734533183352,
+            "slide": 4.274465691788526
+          },
+          "blitzSacksPer100": 12.849834486909419,
+          "completionsPressured": 23.09136420525657,
+          "completionsClean": 36.719003789929616,
+          "interceptionsPressured": 7.822277847309136,
+          "interceptionsClean": 6.816459122902003,
+          "p2s": 33.08246597277822,
+          "pointsPerGame": 135.62867647058823,
+          "playsPerGame": 154.18382352941177,
+          "starters": {
+            "starters": 32,
+            "first": 0.03124247509028497,
+            "gap": 0.013158396593545604
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24863,
+              "pressured": 6245,
+              "sacks": 2066,
+              "pressuredShare": {
+                "value": 25.117644692917185,
+                "se": 0.2750441671904452,
+                "n": 24863
+              },
+              "p2s": {
+                "value": 33.08246597277822,
+                "se": 0.5953915683697542,
+                "n": 6245
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 65.59948517877972,
+                  "se": 0.3012700236716811,
+                  "n": 24863
+                },
+                "p2s": {
+                  "value": 8.313917841814837,
+                  "se": 0.21618601260925044,
+                  "n": 16310
+                }
+              },
+              "sacksPer100": {
+                "value": 8.309536258697662,
+                "se": 0.1750546748997166,
+                "n": 24863
+              },
+              "hitsPer100": {
+                "value": 13.099786831838475,
+                "se": 0.21397634760308779,
+                "n": 24863
+              },
+              "throwawaysPer100": {
+                "value": 2.964244057434742,
+                "se": 0.1075588402270389,
+                "n": 24863
+              },
+              "timeToThrow": 2.1982361290898536
+            },
+            "aimed": 21666,
+            "completionsPer100Aimed": {
+              "value": 34.70876026954676,
+              "se": 0.32341312362446056,
+              "n": 21666
+            },
+            "intPer100Aimed": {
+              "value": 6.9648296870672946,
+              "se": 0.1729376127281129,
+              "n": 21666
+            },
+            "under50Share": {
+              "value": 34.98569186744208,
+              "se": 0.32401143428828644,
+              "n": 21666
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": -0.8099539524472661,
+              "p2sByTerm": -0.08273404595940474,
+              "intByAccuracy": -0.33332427421197736,
+              "intThirds": -0.7228594140741142,
+              "p2sSpread": 4.985270384911283
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -8.2,
+                "p2s": 31.225099601593627,
+                "intPerAimed": 7.302173604205143
+              },
+              {
+                "starters": 11,
+                "meanTerm": -1.2727272727272727,
+                "p2s": 35.776454420522214,
+                "intPerAimed": 7.017308466389373
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.545454545454545,
+                "p2s": 32.03505355404089,
+                "intPerAimed": 6.579314190131028
+              }
+            ],
+            "thirdDownGap": 4.037365088047803,
+            "thirdDownPressured": {
+              "third": 783,
+              "early": 3278
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 9.807808325433077,
+            "se": 0.2761120173196436,
+            "n": 11603
+          },
+          "throwawaysPer100": {
+            "value": 2.8988034262548767,
+            "se": 0.07832587159878969,
+            "n": 45881
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.5601260283563803,
+            "se": 0.0403102435867642,
+            "n": 34278
+          },
+          "sackedPerPressured": {
+            "value": 32.81909850900629,
+            "se": 0.43591427504601965,
+            "n": 11603
+          },
+          "sacksPer100": {
+            "value": 8.299731915171858,
+            "se": 0.12879556171150167,
+            "n": 45881
+          },
+          "intPerAttempt": {
+            "value": 3.3139875146312914,
+            "se": 0.08839403607669986,
+            "n": 41008
+          },
+          "spreadSacked": {
+            "value": 1.6407317425644492,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.99150828952689,
+            "se": 0.5984645537793256,
+            "n": 4946
+          },
+          "pressuredShare": {
+            "value": 25.28933545476341,
+            "se": 0.20292874562016916,
+            "n": 45881
+          },
+          "scrambledPerPressured": {
+            "value": 7.877273119020943,
+            "se": 0.2500841675278442,
+            "n": 11603
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.7323292866328109,
+            "se": 0.03980527965131914,
+            "n": 45881
+          },
+          "completionPct": {
+            "value": 30.001463129145534,
+            "se": 0.22629835882311383,
+            "n": 41008
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 9.9919935948759,
+            "se": 0.37949007619745967,
+            "n": 6245
+          },
+          "throwawaysPer100": {
+            "value": 2.964244057434742,
+            "se": 0.1075588402270389,
+            "n": 24863
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6069395208937587,
+            "se": 0.05692253430558969,
+            "n": 18618
+          },
+          "sackedPerPressured": {
+            "value": 33.08246597277822,
+            "se": 0.5953915683697542,
+            "n": 6245
+          },
+          "sacksPer100": {
+            "value": 8.309536258697662,
+            "se": 0.1750546748997166,
+            "n": 24863
+          },
+          "intPerAttempt": {
+            "value": 6.735705039503638,
+            "se": 0.16745423932541095,
+            "n": 22403
+          },
+          "spreadSacked": {
+            "value": 3.6494040821216553,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 4.334593428867904,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.80297397769516,
+            "se": 0.8138212644920281,
+            "n": 2690
+          },
+          "pressuredShare": {
+            "value": 25.117644692917185,
+            "se": 0.2750441671904452,
+            "n": 24863
+          },
+          "scrambledPerPressured": {
+            "value": 5.748598879103282,
+            "se": 0.2945497707824172,
+            "n": 6245
+          },
+          "habitLink": {
+            "value": -0.6459029209509846,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.7963640751317218,
+            "se": 0.05636932833884463,
+            "n": 24863
+          },
+          "completionPct": {
+            "value": 33.566933000044635,
+            "se": 0.31549675218875733,
+            "n": 22403
+          }
+        }
+      },
+      "hurried": {
+        "flat": 0,
+        "gen": 0
+      },
+      "hurriedAway": {
+        "flat": 0,
+        "gen": 0
+      }
+    },
+    "X0.set2": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.158736387717059,
+          "under2": 40.392916707544394,
+          "over35": 3.5073089375061315,
+          "firstSeconds": [
+            1.6185359382537368,
+            1.7770359920695444,
+            2.4290699750089275,
+            2.421546692607005,
+            2.770100051308362
+          ],
+          "secondSeconds": [
+            2.082693974859126,
+            2.037246586677701,
+            2.566300627495724,
+            2.6730613165013546,
+            3.324252615844549
+          ],
+          "gapSeconds": [
+            0.46415803660538946,
+            0.26021059460815676,
+            0.13723065248679633,
+            0.25151462389434975,
+            0.5541525645361873
+          ],
+          "checkdownShare": 13.404077073443172,
+          "checkdownSeconds": 2.1601325757575793,
+          "lap": {
+            "n": 1791,
+            "ballOut": 16.02456728084869,
+            "stay": 71.27659574468085,
+            "stepUp": 5.917553191489362,
+            "giveGround": 19.414893617021278,
+            "slide": 3.390957446808511
+          },
+          "blitzSacksPer100": 12.155551932170226,
+          "completionsPressured": 19.576256347399756,
+          "completionsClean": 32.8978622327791,
+          "interceptionsPressured": 4.832778847837506,
+          "interceptionsClean": 3.3224465558194773,
+          "p2s": 33.14447592067989,
+          "pointsPerGame": 105.65725806451613,
+          "playsPerGame": 153.0241935483871,
+          "starters": {
+            "starters": 32,
+            "first": 0.004584324428267176,
+            "gap": 0
+          },
+          "window": {
+            "all": {
+              "dropbacks": 45640,
+              "pressured": 11649,
+              "sacks": 3861,
+              "pressuredShare": {
+                "value": 25.523663453111308,
+                "se": 0.2040834746365009,
+                "n": 45640
+              },
+              "p2s": {
+                "value": 33.14447592067989,
+                "se": 0.4361440020495243,
+                "n": 11649
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 64.45661700262927,
+                  "se": 0.22404761063797898,
+                  "n": 45640
+                },
+                "p2s": {
+                  "value": 8.318036576245834,
+                  "se": 0.16100738398817538,
+                  "n": 29418
+                }
+              },
+              "sacksPer100": {
+                "value": 8.459684487291849,
+                "se": 0.13025981815502932,
+                "n": 45640
+              },
+              "hitsPer100": {
+                "value": 11.665205959684487,
+                "se": 0.15025858268826217,
+                "n": 45640
+              },
+              "throwawaysPer100": {
+                "value": 3.0258545135845747,
+                "se": 0.08018242454269563,
+                "n": 45640
+              },
+              "timeToThrow": 2.158736387717059
+            },
+            "aimed": 39391,
+            "completionsPer100Aimed": {
+              "value": 30.966464420806783,
+              "se": 0.23295785917869546,
+              "n": 39391
+            },
+            "intPer100Aimed": {
+              "value": 3.541418090426747,
+              "se": 0.09312376668004341,
+              "n": 39391
+            },
+            "under50Share": {
+              "value": 36.04122769160468,
+              "se": 0.24190862024725807,
+              "n": 39391
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.023693663715803837,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": 0.2827890758565075,
+              "p2sSpread": 2.6010855113749822
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 33.533260632497274,
+                "intPerAimed": 3.451313260730301
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 32.42703916188576,
+                "intPerAimed": 3.4307496823379924
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 33.50956696878147,
+                "intPerAimed": 3.7341023365868087
+              }
+            ],
+            "thirdDownGap": 1.6001518693657744,
+            "thirdDownPressured": {
+              "third": 1595,
+              "early": 5664
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.2072910550970324,
+          "under2": 39.0586660718269,
+          "over35": 4.55052420254294,
+          "firstSeconds": [
+            1.640000431592578,
+            1.7799076161671712,
+            2.424070544554455,
+            2.506601976639712,
+            2.8172810020876824
+          ],
+          "secondSeconds": [
+            2.090850735294117,
+            2.038694444444445,
+            2.4897069767441837,
+            2.6619238578680204,
+            3.3171863468634664
+          ],
+          "gapSeconds": [
+            0.4508503037015388,
+            0.2587868282772736,
+            0.06563643218972892,
+            0.15532188122830837,
+            0.49990534477578397
+          ],
+          "checkdownShare": 9.847058283194782,
+          "checkdownSeconds": 2.414722481343285,
+          "lap": {
+            "n": 1096,
+            "ballOut": 19.343065693430656,
+            "stay": 79.52488687782805,
+            "stepUp": 4.524886877828054,
+            "giveGround": 12.895927601809955,
+            "slide": 3.0542986425339365
+          },
+          "blitzSacksPer100": 12.437128486511202,
+          "completionsPressured": 23.184792770333438,
+          "completionsClean": 37.35186382245206,
+          "interceptionsPressured": 8.569647865378622,
+          "interceptionsClean": 6.965093729799612,
+          "p2s": 33.068439831333116,
+          "pointsPerGame": 134.99632352941177,
+          "playsPerGame": 153.68014705882354,
+          "starters": {
+            "starters": 32,
+            "first": 0.020774394508968248,
+            "gap": 0
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24835,
+              "pressured": 6166,
+              "sacks": 2039,
+              "pressuredShare": {
+                "value": 24.82786390175156,
+                "se": 0.2741359810538659,
+                "n": 24835
+              },
+              "p2s": {
+                "value": 33.068439831333116,
+                "se": 0.5991293107107809,
+                "n": 6166
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 65.99154419166499,
+                  "se": 0.30061145085907687,
+                  "n": 24835
+                },
+                "p2s": {
+                  "value": 8.389773628653364,
+                  "se": 0.2165563246149871,
+                  "n": 16389
+                }
+              },
+              "sacksPer100": {
+                "value": 8.210187235755988,
+                "se": 0.1741974087950251,
+                "n": 24835
+              },
+              "hitsPer100": {
+                "value": 13.162874974833905,
+                "se": 0.21453394267130482,
+                "n": 24835
+              },
+              "throwawaysPer100": {
+                "value": 2.5850614052748138,
+                "se": 0.10069690682852925,
+                "n": 24835
+              },
+              "timeToThrow": 2.2072910550970324
+            },
+            "aimed": 21773,
+            "completionsPer100Aimed": {
+              "value": 35.263858907821614,
+              "se": 0.3238017451904351,
+              "n": 21773
+            },
+            "intPer100Aimed": {
+              "value": 7.201579938455886,
+              "se": 0.17519634748615537,
+              "n": 21773
+            },
+            "under50Share": {
+              "value": 35.61291507830799,
+              "se": 0.3245218980141834,
+              "n": 21773
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.3278741317574969,
+              "p2sByTerm": 0.14893809814767955,
+              "intByAccuracy": -0.1280744987212,
+              "intThirds": -0.5331014579679723,
+              "p2sSpread": 4.516601050396662
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 32.72632674297606,
+                "intPerAimed": 7.465675057208238
+              },
+              {
+                "starters": 11,
+                "meanTerm": 2.4545454545454546,
+                "p2s": 34.00735294117647,
+                "intPerAimed": 7.219973009446694
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.454545454545455,
+                "p2s": 32.398452611218566,
+                "intPerAimed": 6.932573599240266
+              }
+            ],
+            "thirdDownGap": 6.592525446844693,
+            "thirdDownPressured": {
+              "third": 742,
+              "early": 3259
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 10.327066701004378,
+            "se": 0.2819517902762026,
+            "n": 11649
+          },
+          "throwawaysPer100": {
+            "value": 3.0258545135845747,
+            "se": 0.08018242454269563,
+            "n": 45640
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.5236680297725869,
+            "se": 0.03914767201923623,
+            "n": 33991
+          },
+          "sackedPerPressured": {
+            "value": 33.14447592067989,
+            "se": 0.4361440020495243,
+            "n": 11649
+          },
+          "sacksPer100": {
+            "value": 8.459684487291849,
+            "se": 0.13025981815502932,
+            "n": 45640
+          },
+          "intPerAttempt": {
+            "value": 3.4214657117629748,
+            "se": 0.09002546915525274,
+            "n": 40772
+          },
+          "spreadSacked": {
+            "value": 0.816542939054479,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.24407582938389,
+            "se": 0.598056436761982,
+            "n": 5064
+          },
+          "pressuredShare": {
+            "value": 25.523663453111308,
+            "se": 0.2040834746365009,
+            "n": 45640
+          },
+          "scrambledPerPressured": {
+            "value": 7.502789939050563,
+            "se": 0.24407954656712055,
+            "n": 11649
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.7865907099035934,
+            "se": 0.04135107224007994,
+            "n": 45640
+          },
+          "completionPct": {
+            "value": 29.91759050328657,
+            "se": 0.2267706325092017,
+            "n": 40772
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 9.292896529354525,
+            "se": 0.36973829999298174,
+            "n": 6166
+          },
+          "throwawaysPer100": {
+            "value": 2.5850614052748138,
+            "se": 0.10069690682852925,
+            "n": 24835
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.36959665756066207,
+            "se": 0.04441190824807796,
+            "n": 18669
+          },
+          "sackedPerPressured": {
+            "value": 33.068439831333116,
+            "se": 0.5991293107107809,
+            "n": 6166
+          },
+          "sacksPer100": {
+            "value": 8.210187235755988,
+            "se": 0.1741974087950251,
+            "n": 24835
+          },
+          "intPerAttempt": {
+            "value": 6.995315636850323,
+            "se": 0.1703674792198462,
+            "n": 22415
+          },
+          "spreadSacked": {
+            "value": 2.96220130841723,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 2.946130157716079,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 78.06278713629403,
+            "se": 0.8097037767154117,
+            "n": 2612
+          },
+          "pressuredShare": {
+            "value": 24.82786390175156,
+            "se": 0.2741359810538659,
+            "n": 24835
+          },
+          "scrambledPerPressured": {
+            "value": 5.595199481024975,
+            "se": 0.29268675291870644,
+            "n": 6166
+          },
+          "habitLink": {
+            "value": -0.7793103783942725,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.8214213811153614,
+            "se": 0.05727430914351766,
+            "n": 24835
+          },
+          "completionPct": {
+            "value": 34.253847869730095,
+            "se": 0.31697169398666375,
+            "n": 22415
+          }
+        }
+      },
+      "hurried": {
+        "flat": 0,
+        "gen": 0
+      },
+      "hurriedAway": {
+        "flat": 0,
+        "gen": 0
+      }
+    },
+    "X1.set1": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.4777791553456954,
+          "under2": 28.903426626922368,
+          "over35": 7.103853966076657,
+          "firstSeconds": [
+            2.1237743351407175,
+            2.141020697167755,
+            2.5594736486486496,
+            2.6461853577371093,
+            2.9889835471277184
+          ],
+          "secondSeconds": [
+            2.9754347332576607,
+            3.028626415094343,
+            3.1580748971193406,
+            3.317782700421948,
+            3.713077448747159
+          ],
+          "gapSeconds": [
+            0.8516603981169433,
+            0.8876057179265882,
+            0.5986012484706911,
+            0.6715973426848385,
+            0.7240939016194408
+          ],
+          "checkdownShare": 21.356992581109512,
+          "checkdownSeconds": 2.5149653920933237,
+          "lap": {
+            "n": 1962,
+            "ballOut": 17.2782874617737,
+            "stay": 66.9747381392483,
+            "stepUp": 4.805914972273568,
+            "giveGround": 25.015403573629083,
+            "slide": 3.203943314849045
+          },
+          "blitzSacksPer100": 16.609294320137693,
+          "completionsPressured": 19.028006589785832,
+          "completionsClean": 33.955546682637916,
+          "interceptionsPressured": 4.233937397034596,
+          "interceptionsClean": 2.18273773873694,
+          "p2s": 36.40963511972634,
+          "pointsPerGame": 100.21975806451613,
+          "playsPerGame": 148.02620967741936,
+          "starters": {
+            "starters": 32,
+            "first": 0.010521966309186757,
+            "gap": 0
+          },
+          "window": {
+            "all": {
+              "dropbacks": 44462,
+              "pressured": 14032,
+              "sacks": 5109,
+              "pressuredShare": {
+                "value": 31.55953398407629,
+                "se": 0.22040795885382938,
+                "n": 44462
+              },
+              "p2s": {
+                "value": 36.40963511972634,
+                "se": 0.4062038485688538,
+                "n": 14032
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 77.07030722864468,
+                  "se": 0.19936465514815405,
+                  "n": 44462
+                },
+                "p2s": {
+                  "value": 9.458079201564187,
+                  "se": 0.15808413336898752,
+                  "n": 34267
+                }
+              },
+              "sacksPer100": {
+                "value": 11.490711169088211,
+                "se": 0.15124233809480395,
+                "n": 44462
+              },
+              "hitsPer100": {
+                "value": 15.334442895056451,
+                "se": 0.17088065077956432,
+                "n": 44462
+              },
+              "throwawaysPer100": {
+                "value": 4.014664207637983,
+                "se": 0.09309632987079812,
+                "n": 44462
+              },
+              "timeToThrow": 2.4777791553456954
+            },
+            "aimed": 36124,
+            "completionsPer100Aimed": {
+              "value": 31.447237293765916,
+              "se": 0.24429006943313417,
+              "n": 36124
+            },
+            "intPer100Aimed": {
+              "value": 2.5274056029232645,
+              "se": 0.08258112938318654,
+              "n": 36124
+            },
+            "under50Share": {
+              "value": 30.20706455542022,
+              "se": 0.24158061218749025,
+              "n": 36124
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.09571171484196839,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": 0.19079920467495937,
+              "p2sSpread": 2.1004871403019796
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 36.4203233256351,
+                "intPerAimed": 2.3515736766809727
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 36.486486486486484,
+                "intPerAimed": 2.6705276705276706
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 36.324611610793134,
+                "intPerAimed": 2.542372881355932
+              }
+            ],
+            "thirdDownGap": 3.272705257604457,
+            "thirdDownPressured": {
+              "third": 1772,
+              "early": 6786
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.486991826514221,
+          "under2": 28.777284323915715,
+          "over35": 9.052253614287064,
+          "firstSeconds": [
+            2.069170743639921,
+            2.1062892037127496,
+            2.550306674020959,
+            2.654340800000003,
+            3.0130430954587597
+          ],
+          "secondSeconds": [
+            2.8557034482758623,
+            2.847415467625899,
+            3.060771929824561,
+            3.1913727959697753,
+            3.7065548780487796
+          ],
+          "gapSeconds": [
+            0.7865327046359414,
+            0.7411262639131495,
+            0.5104652558036018,
+            0.5370319959697722,
+            0.6935117825900199
+          ],
+          "checkdownShare": 17.823890649762284,
+          "checkdownSeconds": 2.536955821061406,
+          "lap": {
+            "n": 1224,
+            "ballOut": 22.30392156862745,
+            "stay": 79.91587802313354,
+            "stepUp": 2.3133543638275498,
+            "giveGround": 13.8801261829653,
+            "slide": 3.8906414300736065
+          },
+          "blitzSacksPer100": 16.757514405855787,
+          "completionsPressured": 21.562317144528965,
+          "completionsClean": 37.03946583999046,
+          "interceptionsPressured": 7.577530719719134,
+          "interceptionsClean": 5.50852509836652,
+          "p2s": 35.94249201277955,
+          "pointsPerGame": 128.72058823529412,
+          "playsPerGame": 150.27205882352942,
+          "starters": {
+            "starters": 32,
+            "first": 0.033626667586999455,
+            "gap": 0.06901098751926558
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24399,
+              "pressured": 7512,
+              "sacks": 2700,
+              "pressuredShare": {
+                "value": 30.788147055207183,
+                "se": 0.29552620769244375,
+                "n": 24399
+              },
+              "p2s": {
+                "value": 35.94249201277955,
+                "se": 0.5536194283118301,
+                "n": 7512
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 79.13439075371942,
+                  "se": 0.2601430052648515,
+                  "n": 24399
+                },
+                "p2s": {
+                  "value": 9.819763828464884,
+                  "se": 0.21415960665935682,
+                  "n": 19308
+                }
+              },
+              "sacksPer100": {
+                "value": 11.066027296200664,
+                "se": 0.20083698888997004,
+                "n": 24399
+              },
+              "hitsPer100": {
+                "value": 16.517070371736548,
+                "se": 0.23772745259053127,
+                "n": 24399
+              },
+              "throwawaysPer100": {
+                "value": 3.991966883888684,
+                "se": 0.1253317886559793,
+                "n": 24399
+              },
+              "timeToThrow": 2.486991826514221
+            },
+            "aimed": 20192,
+            "completionsPer100Aimed": {
+              "value": 34.41957210776545,
+              "se": 0.3343491224931055,
+              "n": 20192
+            },
+            "intPer100Aimed": {
+              "value": 5.8587559429477025,
+              "se": 0.1652734151577661,
+              "n": 20192
+            },
+            "under50Share": {
+              "value": 30.02179080824089,
+              "se": 0.32255965104317846,
+              "n": 20192
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.3144567850450173,
+              "p2sByTerm": -0.11927933948925344,
+              "intByAccuracy": -0.20538071825210916,
+              "intThirds": -0.23018739906157126,
+              "p2sSpread": 5.433211603222921
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -8.2,
+                "p2s": 35.870012340600574,
+                "intPerAimed": 5.753968253968254
+              },
+              {
+                "starters": 11,
+                "meanTerm": -1.2727272727272727,
+                "p2s": 36.36363636363637,
+                "intPerAimed": 6.275014293882219
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.545454545454545,
+                "p2s": 35.55555555555556,
+                "intPerAimed": 5.523780854906683
+              }
+            ],
+            "thirdDownGap": 5.735999401714764,
+            "thirdDownPressured": {
+              "third": 856,
+              "early": 3874
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 11.160205245153934,
+            "se": 0.2658153620181172,
+            "n": 14032
+          },
+          "throwawaysPer100": {
+            "value": 4.014664207637983,
+            "se": 0.09309632987079812,
+            "n": 44462
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.7196845218534341,
+            "se": 0.04845645953905159,
+            "n": 30430
+          },
+          "sackedPerPressured": {
+            "value": 36.40963511972634,
+            "se": 0.4062038485688538,
+            "n": 14032
+          },
+          "sacksPer100": {
+            "value": 11.490711169088211,
+            "se": 0.15124233809480395,
+            "n": 44462
+          },
+          "intPerAttempt": {
+            "value": 2.408399060909019,
+            "se": 0.07874070187117006,
+            "n": 37909
+          },
+          "spreadSacked": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0.4715165596109772,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.53932584269663,
+            "se": 0.5186649794146384,
+            "n": 6675
+          },
+          "pressuredShare": {
+            "value": 31.55953398407629,
+            "se": 0.22040795885382938,
+            "n": 44462
+          },
+          "scrambledPerPressured": {
+            "value": 9.171892816419613,
+            "se": 0.24365752548181613,
+            "n": 14032
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9873599928028429,
+            "se": 0.04689090189387925,
+            "n": 44462
+          },
+          "completionPct": {
+            "value": 29.966498720620432,
+            "se": 0.23528798850416224,
+            "n": 37909
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 11.92758253461129,
+            "se": 0.3739541732453169,
+            "n": 7512
+          },
+          "throwawaysPer100": {
+            "value": 3.991966883888684,
+            "se": 0.1253317886559793,
+            "n": 24399
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.4618937644341801,
+            "se": 0.05217824706973564,
+            "n": 16887
+          },
+          "sackedPerPressured": {
+            "value": 35.94249201277955,
+            "se": 0.5536194283118301,
+            "n": 7512
+          },
+          "sacksPer100": {
+            "value": 11.066027296200664,
+            "se": 0.20083698888997004,
+            "n": 24399
+          },
+          "intPerAttempt": {
+            "value": 5.589152414249267,
+            "se": 0.15789360072025937,
+            "n": 21166
+          },
+          "spreadSacked": {
+            "value": 4.424940536168451,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 4.632532420512252,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 75.08342602892102,
+            "se": 0.7212841060100881,
+            "n": 3596
+          },
+          "pressuredShare": {
+            "value": 30.788147055207183,
+            "se": 0.29552620769244375,
+            "n": 24399
+          },
+          "scrambledPerPressured": {
+            "value": 6.6293929712460065,
+            "se": 0.2870543835415326,
+            "n": 7512
+          },
+          "habitLink": {
+            "value": -0.7889845012281161,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.0164350997991722,
+            "se": 0.06421483320694517,
+            "n": 24399
+          },
+          "completionPct": {
+            "value": 32.83567986393272,
+            "se": 0.3227921183824252,
+            "n": 21166
+          }
+        }
+      },
+      "hurried": {
+        "flat": 0,
+        "gen": 0
+      },
+      "hurriedAway": {
+        "flat": 0,
+        "gen": 0
+      }
+    },
+    "X1.set2": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.479373443654339,
+          "under2": 28.792725157947608,
+          "over35": 7.330355018636496,
+          "firstSeconds": [
+            2.118021148036257,
+            2.141695480533624,
+            2.561072849915685,
+            2.654166888297878,
+            3.013102079912427
+          ],
+          "secondSeconds": [
+            2.9341206088993026,
+            3.03379586563308,
+            3.1845380258899683,
+            3.330026119402992,
+            3.727044117647067
+          ],
+          "gapSeconds": [
+            0.8160994608630454,
+            0.892100385099456,
+            0.6234651759742831,
+            0.6758592311051141,
+            0.7139420377346402
+          ],
+          "checkdownShare": 21.483844127028153,
+          "checkdownSeconds": 2.5069736638264897,
+          "lap": {
+            "n": 1983,
+            "ballOut": 18.305597579425115,
+            "stay": 65.49382716049382,
+            "stepUp": 5.555555555555555,
+            "giveGround": 26.17283950617284,
+            "slide": 2.7777777777777777
+          },
+          "blitzSacksPer100": 17.175410254230083,
+          "completionsPressured": 19.337811900191937,
+          "completionsClean": 33.85565211555884,
+          "interceptionsPressured": 3.9027511196417146,
+          "interceptionsClean": 2.180988491091501,
+          "p2s": 36.05403884041655,
+          "pointsPerGame": 100.02217741935483,
+          "playsPerGame": 147.77217741935485,
+          "starters": {
+            "starters": 32,
+            "first": 0,
+            "gap": 0
+          },
+          "window": {
+            "all": {
+              "dropbacks": 44392,
+              "pressured": 14212,
+              "sacks": 5124,
+              "pressuredShare": {
+                "value": 32.014777437376104,
+                "se": 0.22142678247783873,
+                "n": 44392
+              },
+              "p2s": {
+                "value": 36.054038840416545,
+                "se": 0.4027688931196197,
+                "n": 14212
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 77.29996395746981,
+                  "se": 0.19881564807450103,
+                  "n": 44392
+                },
+                "p2s": {
+                  "value": 9.66632667929477,
+                  "se": 0.15951942219482054,
+                  "n": 34315
+                }
+              },
+              "sacksPer100": {
+                "value": 11.542620291944495,
+                "se": 0.15165854461746753,
+                "n": 44392
+              },
+              "hitsPer100": {
+                "value": 15.536583168138405,
+                "se": 0.17193319127620538,
+                "n": 44392
+              },
+              "throwawaysPer100": {
+                "value": 3.99621553433051,
+                "se": 0.09296431478328869,
+                "n": 44392
+              },
+              "timeToThrow": 2.479373443654339
+            },
+            "aimed": 36055,
+            "completionsPer100Aimed": {
+              "value": 31.338233254749685,
+              "se": 0.24429354487663377,
+              "n": 36055
+            },
+            "intPer100Aimed": {
+              "value": 2.479545139370406,
+              "se": 0.08189381793602168,
+              "n": 36055
+            },
+            "under50Share": {
+              "value": 30.00416031063653,
+              "se": 0.24134822134672385,
+              "n": 36055
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.5852771292982837,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": 0.10372252544916716,
+              "p2sSpread": 2.2180944077305056
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 36.483762597984324,
+                "intPerAimed": 2.4133663366336635
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 35.815675786875126,
+                "intPerAimed": 2.5024374390640234
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 35.89848546868604,
+                "intPerAimed": 2.5170888620828307
+              }
+            ],
+            "thirdDownGap": 2.9444299713432613,
+            "thirdDownPressured": {
+              "third": 1795,
+              "early": 6950
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.4977495271420453,
+          "under2": 29.113864195195763,
+          "over35": 10.052960090788726,
+          "firstSeconds": [
+            2.0694451335877866,
+            2.105072129538764,
+            2.5512622149837147,
+            2.6920494476591266,
+            3.010885290148448
+          ],
+          "secondSeconds": [
+            2.835976666666666,
+            2.8213408360128627,
+            3.0653000000000024,
+            3.212621559633025,
+            3.80074769230769
+          ],
+          "gapSeconds": [
+            0.7665315330788793,
+            0.7162687064740987,
+            0.5140377850162876,
+            0.5205721119738986,
+            0.7898624021592422
+          ],
+          "checkdownShare": 16.407522582555902,
+          "checkdownSeconds": 2.5872734657039715,
+          "lap": {
+            "n": 1224,
+            "ballOut": 23.529411764705884,
+            "stay": 76.38888888888889,
+            "stepUp": 1.9230769230769231,
+            "giveGround": 18.58974358974359,
+            "slide": 3.0982905982905984
+          },
+          "blitzSacksPer100": 16.766651284417783,
+          "completionsPressured": 22.810111699000586,
+          "completionsClean": 37.153704692412646,
+          "interceptionsPressured": 7.466196355085244,
+          "interceptionsClean": 5.267841252891974,
+          "p2s": 36.22580208474347,
+          "pointsPerGame": 127.18014705882354,
+          "playsPerGame": 149.66176470588235,
+          "starters": {
+            "starters": 32,
+            "first": 0.03973001180938133,
+            "gap": 0.09175118662162182
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24306,
+              "pressured": 7387,
+              "sacks": 2676,
+              "pressuredShare": {
+                "value": 30.39167283798239,
+                "se": 0.2950197932842711,
+                "n": 24306
+              },
+              "p2s": {
+                "value": 36.22580208474347,
+                "se": 0.5592390098841162,
+                "n": 7387
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 79.77042705504813,
+                  "se": 0.25766626910695895,
+                  "n": 24306
+                },
+                "p2s": {
+                  "value": 9.871576667182422,
+                  "se": 0.21421330557851226,
+                  "n": 19389
+                }
+              },
+              "sacksPer100": {
+                "value": 11.009627252530239,
+                "se": 0.20077104243191346,
+                "n": 24306
+              },
+              "hitsPer100": {
+                "value": 16.543240352176415,
+                "se": 0.2383330672503128,
+                "n": 24306
+              },
+              "throwawaysPer100": {
+                "value": 3.6575331193943885,
+                "se": 0.12040548408691797,
+                "n": 24306
+              },
+              "timeToThrow": 2.4977495271420453
+            },
+            "aimed": 20259,
+            "completionsPer100Aimed": {
+              "value": 34.745051582012934,
+              "se": 0.33453703506167587,
+              "n": 20259
+            },
+            "intPer100Aimed": {
+              "value": 5.637000839133225,
+              "se": 0.16203764227743395,
+              "n": 20259
+            },
+            "under50Share": {
+              "value": 29.56710597759021,
+              "se": 0.3206145101875448,
+              "n": 20259
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.19574707787635504,
+              "p2sByTerm": 0.05730408195486364,
+              "intByAccuracy": -0.4293434825579929,
+              "intThirds": -0.6566100984705638,
+              "p2sSpread": 4.159006240752749
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 36.12167300380228,
+                "intPerAimed": 6.062015503875969
+              },
+              {
+                "starters": 11,
+                "meanTerm": 2.4545454545454546,
+                "p2s": 36.602316602316606,
+                "intPerAimed": 5.472056033853787
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.454545454545455,
+                "p2s": 35.925925925925924,
+                "intPerAimed": 5.405405405405405
+              }
+            ],
+            "thirdDownGap": 2.720092915214863,
+            "thirdDownPressured": {
+              "third": 861,
+              "early": 3850
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 11.061075147762454,
+            "se": 0.26309767461608224,
+            "n": 14212
+          },
+          "throwawaysPer100": {
+            "value": 3.99621553433051,
+            "se": 0.09296431478328869,
+            "n": 44392
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6693174287607687,
+            "se": 0.04693514449170318,
+            "n": 30180
+          },
+          "sackedPerPressured": {
+            "value": 36.054038840416545,
+            "se": 0.4027688931196197,
+            "n": 14212
+          },
+          "sacksPer100": {
+            "value": 11.542620291944495,
+            "se": 0.15165854461746753,
+            "n": 44392
+          },
+          "intPerAttempt": {
+            "value": 2.363266277194745,
+            "se": 0.07809990751769055,
+            "n": 37829
+          },
+          "spreadSacked": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0.875076952036268,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.52329749103941,
+            "se": 0.5179736461045238,
+            "n": 6696
+          },
+          "pressuredShare": {
+            "value": 32.014777437376104,
+            "se": 0.22142678247783873,
+            "n": 44392
+          },
+          "scrambledPerPressured": {
+            "value": 8.893892485223756,
+            "se": 0.23877677606627726,
+            "n": 14212
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.975400973148315,
+            "se": 0.04664561061983864,
+            "n": 44392
+          },
+          "completionPct": {
+            "value": 29.868619313225302,
+            "se": 0.23531593518767827,
+            "n": 37829
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 11.37132800866387,
+            "se": 0.3693674872312069,
+            "n": 7387
+          },
+          "throwawaysPer100": {
+            "value": 3.6575331193943885,
+            "se": 0.12040548408691797,
+            "n": 24306
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.2896152254861398,
+            "se": 0.04131364807154849,
+            "n": 16919
+          },
+          "sackedPerPressured": {
+            "value": 36.22580208474347,
+            "se": 0.5592390098841162,
+            "n": 7387
+          },
+          "sacksPer100": {
+            "value": 11.009627252530239,
+            "se": 0.20077104243191346,
+            "n": 24306
+          },
+          "intPerAttempt": {
+            "value": 5.400037828636277,
+            "se": 0.1554208327482889,
+            "n": 21148
+          },
+          "spreadSacked": {
+            "value": 2.679972331534188,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 2.657102351957229,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.10921501706484,
+            "se": 0.7191332973997857,
+            "n": 3516
+          },
+          "pressuredShare": {
+            "value": 30.39167283798239,
+            "se": 0.2950197932842711,
+            "n": 24306
+          },
+          "scrambledPerPressured": {
+            "value": 6.348991471503994,
+            "se": 0.28370993984023374,
+            "n": 7387
+          },
+          "habitLink": {
+            "value": -1.204914541216823,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.073808936065169,
+            "se": 0.06610927646279012,
+            "n": 24306
+          },
+          "completionPct": {
+            "value": 33.28447134480802,
+            "se": 0.3240407634668679,
+            "n": 21148
+          }
+        }
+      },
+      "hurried": {
+        "flat": 0,
+        "gen": 0
+      },
+      "hurriedAway": {
+        "flat": 0,
+        "gen": 0
+      }
+    },
+    "X4.set1": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.1537730640887225,
+          "under2": 40.65904406713122,
+          "over35": 3.6190990283639217,
+          "firstSeconds": [
+            1.6025142314990493,
+            1.7738281249999992,
+            2.4159742120343854,
+            2.4171314741035856,
+            2.771696499078706
+          ],
+          "secondSeconds": [
+            2.1002414398595257,
+            1.989860358482702,
+            2.5471896955503515,
+            2.686395348837209,
+            3.374773755656118
+          ],
+          "gapSeconds": [
+            0.49772720836047646,
+            0.21603223348270273,
+            0.131215483515966,
+            0.26926387473362334,
+            0.6030772565774121
+          ],
+          "checkdownShare": 14.359299670134483,
+          "checkdownSeconds": 2.145993108323024,
+          "lap": {
+            "n": 1663,
+            "ballOut": 15.694527961515334,
+            "stay": 70.82738944365192,
+            "stepUp": 6.633380884450784,
+            "giveGround": 19.686162624821684,
+            "slide": 2.8530670470756063
+          },
+          "blitzSacksPer100": 12.376031335944662,
+          "completionsPressured": 20.157946692991114,
+          "completionsClean": 33.3731256369195,
+          "interceptionsPressured": 5.429417571569595,
+          "interceptionsClean": 3.2319114863881206,
+          "p2s": 35.06966578635826,
+          "pointsPerGame": 107.12298387096774,
+          "playsPerGame": 152.7076612903226,
+          "starters": {
+            "starters": 32,
+            "first": 0.005403889584225045,
+            "gap": 0.021551305250235325
+          },
+          "window": {
+            "all": {
+              "dropbacks": 45688,
+              "pressured": 10981,
+              "sacks": 3851,
+              "pressuredShare": {
+                "value": 24.03475748555419,
+                "se": 0.19990619961366102,
+                "n": 45688
+              },
+              "p2s": {
+                "value": 35.06966578635826,
+                "se": 0.4553744785306027,
+                "n": 10981
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 64.54211171423569,
+                  "se": 0.22380869013033453,
+                  "n": 45688
+                },
+                "p2s": {
+                  "value": 7.959169831795984,
+                  "se": 0.15761643143734058,
+                  "n": 29488
+                }
+              },
+              "sacksPer100": {
+                "value": 8.428909122745578,
+                "se": 0.12997619113723397,
+                "n": 45688
+              },
+              "hitsPer100": {
+                "value": 9.551742251794781,
+                "se": 0.13751191390217868,
+                "n": 45688
+              },
+              "throwawaysPer100": {
+                "value": 2.94606898966906,
+                "se": 0.0791091918636984,
+                "n": 45688
+              },
+              "timeToThrow": 2.1537730640887225
+            },
+            "aimed": 39410,
+            "completionsPer100Aimed": {
+              "value": 31.674701852321746,
+              "se": 0.23433859305250263,
+              "n": 39410
+            },
+            "intPer100Aimed": {
+              "value": 3.5143364628266935,
+              "se": 0.09275767316070503,
+              "n": 39410
+            },
+            "under50Share": {
+              "value": 36.277594519157574,
+              "se": 0.24219328879064397,
+              "n": 39410
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": -0.509494585762333,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": -0.022474107675019894,
+              "p2sSpread": 2.7171579897040523
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 35.039028620988724,
+                "intPerAimed": 3.5705531497671377
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 34.611260053619304,
+                "intPerAimed": 3.429709396666175
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 35.54852320675106,
+                "intPerAimed": 3.5480790420921178
+              }
+            ],
+            "thirdDownGap": 2.4200752551365667,
+            "thirdDownPressured": {
+              "third": 1476,
+              "early": 5406
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.176729495373889,
+          "under2": 40.365619273231125,
+          "over35": 4.049523979797077,
+          "firstSeconds": [
+            1.5891407831060274,
+            1.7403912203202656,
+            2.411486662329212,
+            2.447757322175731,
+            2.7953437926330165
+          ],
+          "secondSeconds": [
+            2.067622773044151,
+            2.0372511721366386,
+            2.4863998242530765,
+            2.6770014556040755,
+            3.3754449244060467
+          ],
+          "gapSeconds": [
+            0.47848198993812363,
+            0.29685995181637304,
+            0.07491316192386455,
+            0.22924413342834438,
+            0.5801011317730302
+          ],
+          "checkdownShare": 11.635016211208892,
+          "checkdownSeconds": 2.299677149681528,
+          "lap": {
+            "n": 1108,
+            "ballOut": 18.32129963898917,
+            "stay": 80.88397790055248,
+            "stepUp": 4.751381215469613,
+            "giveGround": 10.386740331491712,
+            "slide": 3.977900552486188
+          },
+          "blitzSacksPer100": 12.915407854984894,
+          "completionsPressured": 23.752792256142964,
+          "completionsClean": 36.627168853152774,
+          "interceptionsPressured": 8.562918838421444,
+          "interceptionsClean": 6.585907744392721,
+          "p2s": 35.08771929824562,
+          "pointsPerGame": 133.96323529411765,
+          "playsPerGame": 153.88970588235293,
+          "starters": {
+            "starters": 32,
+            "first": 0.03630750224475325,
+            "gap": 0.04625241243637933
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24809,
+              "pressured": 5757,
+              "sacks": 2020,
+              "pressuredShare": {
+                "value": 23.20528840340199,
+                "se": 0.2680121683980288,
+                "n": 24809
+              },
+              "p2s": {
+                "value": 35.08771929824561,
+                "se": 0.6289887669128662,
+                "n": 5757
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 65.02882018622275,
+                  "se": 0.30276345315419173,
+                  "n": 24809
+                },
+                "p2s": {
+                  "value": 8.28116283394285,
+                  "se": 0.21697883110504165,
+                  "n": 16133
+                }
+              },
+              "sacksPer100": {
+                "value": 8.142206457334032,
+                "se": 0.17362986607663616,
+                "n": 24809
+              },
+              "hitsPer100": {
+                "value": 10.459913740981095,
+                "se": 0.1942979310914442,
+                "n": 24809
+              },
+              "throwawaysPer100": {
+                "value": 3.1561127010359145,
+                "se": 0.11099610235624717,
+                "n": 24809
+              },
+              "timeToThrow": 2.176729495373889
+            },
+            "aimed": 21590,
+            "completionsPer100Aimed": {
+              "value": 35.02547475683186,
+              "se": 0.32466632985374433,
+              "n": 21590
+            },
+            "intPer100Aimed": {
+              "value": 6.831866604909681,
+              "se": 0.17170267654612356,
+              "n": 21590
+            },
+            "under50Share": {
+              "value": 34.678091709124594,
+              "se": 0.3239147360008772,
+              "n": 21590
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.2333470046400663,
+              "p2sByTerm": -0.008748080747054335,
+              "intByAccuracy": -0.34103945878830777,
+              "intThirds": -0.7371930024664044,
+              "p2sSpread": 5.293591409215472
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -8.2,
+                "p2s": 33.97027600849257,
+                "intPerAimed": 7.136739937196689
+              },
+              {
+                "starters": 11,
+                "meanTerm": -1.2727272727272727,
+                "p2s": 37.30544747081712,
+                "intPerAimed": 6.953862518282143
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.545454545454545,
+                "p2s": 33.7369290038525,
+                "intPerAimed": 6.399546934730284
+              }
+            ],
+            "thirdDownGap": 3.501915899753037,
+            "thirdDownPressured": {
+              "third": 711,
+              "early": 3048
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 10.299608414534195,
+            "se": 0.29005915696581785,
+            "n": 10981
+          },
+          "throwawaysPer100": {
+            "value": 2.94606898966906,
+            "se": 0.0791091918636984,
+            "n": 45688
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.619471576339067,
+            "se": 0.04211655159813421,
+            "n": 34707
+          },
+          "sackedPerPressured": {
+            "value": 35.06966578635826,
+            "se": 0.4553744785306027,
+            "n": 10981
+          },
+          "sacksPer100": {
+            "value": 8.428909122745578,
+            "se": 0.12997619113723397,
+            "n": 45688
+          },
+          "intPerAttempt": {
+            "value": 3.398272646972225,
+            "se": 0.08974820664277827,
+            "n": 40756
+          },
+          "spreadSacked": {
+            "value": 0.8385821850162654,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 77.29827378562825,
+            "se": 0.5934887308196948,
+            "n": 4982
+          },
+          "pressuredShare": {
+            "value": 24.03475748555419,
+            "se": 0.19990619961366102,
+            "n": 45688
+          },
+          "scrambledPerPressured": {
+            "value": 8.50560058282488,
+            "se": 0.2662127194618481,
+            "n": 10981
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.6807039047452285,
+            "se": 0.0384675798377937,
+            "n": 45688
+          },
+          "completionPct": {
+            "value": 30.628619099028363,
+            "se": 0.2283274368997255,
+            "n": 40756
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 11.620635747785304,
+            "se": 0.42236922427092793,
+            "n": 5757
+          },
+          "throwawaysPer100": {
+            "value": 3.1561127010359145,
+            "se": 0.11099610235624717,
+            "n": 24809
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.5983623766533697,
+            "se": 0.05587385321227856,
+            "n": 19052
+          },
+          "sackedPerPressured": {
+            "value": 35.08771929824561,
+            "se": 0.6289887669128662,
+            "n": 5757
+          },
+          "sacksPer100": {
+            "value": 8.142206457334032,
+            "se": 0.17362986607663616,
+            "n": 24809
+          },
+          "intPerAttempt": {
+            "value": 6.592768068654181,
+            "se": 0.16590597938400917,
+            "n": 22373
+          },
+          "spreadSacked": {
+            "value": 3.8895788294612736,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 4.990335906921744,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 75.12086277426553,
+            "se": 0.8336860609960979,
+            "n": 2689
+          },
+          "pressuredShare": {
+            "value": 23.20528840340199,
+            "se": 0.2680121683980288,
+            "n": 24809
+          },
+          "scrambledPerPressured": {
+            "value": 6.6354003821434775,
+            "se": 0.3280398250200738,
+            "n": 5757
+          },
+          "habitLink": {
+            "value": -0.8539810113705903,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.7739126929743237,
+            "se": 0.055635793757822724,
+            "n": 24809
+          },
+          "completionPct": {
+            "value": 33.79966924417825,
+            "se": 0.3162453828178,
+            "n": 22373
+          }
+        }
+      },
+      "hurried": {
+        "flat": 1.2229511116388139,
+        "gen": 1.814283358073561
+      },
+      "hurriedAway": {
+        "flat": 0.029683279408709073,
+        "gen": 0.04948045522018803
+      }
+    },
+    "X4.set2": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.150980885929785,
+          "under2": 40.699702724614895,
+          "over35": 3.5279954794486894,
+          "firstSeconds": [
+            1.5992288073840175,
+            1.7726699770817416,
+            2.424075062255427,
+            2.423089639970613,
+            2.766503440974059
+          ],
+          "secondSeconds": [
+            2.086862917398947,
+            2.024915110356536,
+            2.557774116237268,
+            2.6964689265536728,
+            3.3435185185185246
+          ],
+          "gapSeconds": [
+            0.4876341100149295,
+            0.25224513327479436,
+            0.13369905398184123,
+            0.27337928658305977,
+            0.5770150775444653
+          ],
+          "checkdownShare": 14.202567035201424,
+          "checkdownSeconds": 2.1424659985683583,
+          "lap": {
+            "n": 1860,
+            "ballOut": 15.64516129032258,
+            "stay": 71.12810707456978,
+            "stepUp": 5.991077119184194,
+            "giveGround": 19.949012109623965,
+            "slide": 2.9318036966220524
+          },
+          "blitzSacksPer100": 12.27332673920211,
+          "completionsPressured": 20.706769902719873,
+          "completionsClean": 32.83490731024834,
+          "interceptionsPressured": 4.804447091522732,
+          "interceptionsClean": 3.2703742567331235,
+          "p2s": 35.07619308331052,
+          "pointsPerGame": 105.13911290322581,
+          "playsPerGame": 152.8125,
+          "starters": {
+            "starters": 32,
+            "first": 0.009811793929169964,
+            "gap": 0
+          },
+          "window": {
+            "all": {
+              "dropbacks": 45587,
+              "pressured": 10959,
+              "sacks": 3844,
+              "pressuredShare": {
+                "value": 24.039748173821486,
+                "se": 0.20014172951738715,
+                "n": 45587
+              },
+              "p2s": {
+                "value": 35.07619308331052,
+                "se": 0.4558508314945418,
+                "n": 10959
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 64.55787834250992,
+                  "se": 0.22403402116324694,
+                  "n": 45587
+                },
+                "p2s": {
+                  "value": 8.341828066598708,
+                  "se": 0.161183685488929,
+                  "n": 29430
+                }
+              },
+              "sacksPer100": {
+                "value": 8.432228486191239,
+                "se": 0.1301433551848129,
+                "n": 45587
+              },
+              "hitsPer100": {
+                "value": 9.695746594423849,
+                "se": 0.13858755244960508,
+                "n": 45587
+              },
+              "throwawaysPer100": {
+                "value": 2.978919428784522,
+                "se": 0.07962362132013073,
+                "n": 45587
+              },
+              "timeToThrow": 2.150980885929785
+            },
+            "aimed": 39345,
+            "completionsPer100Aimed": {
+              "value": 31.282246791206,
+              "se": 0.23374303019244252,
+              "n": 39345
+            },
+            "intPer100Aimed": {
+              "value": 3.466768331427119,
+              "se": 0.09222657024257985,
+              "n": 39345
+            },
+            "under50Share": {
+              "value": 35.885118820688774,
+              "se": 0.2418197903660509,
+              "n": 39345
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": -0.4056318853951808,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": 0.12728728685835966,
+              "p2sSpread": 2.87730176742526
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 35.38951636258326,
+                "intPerAimed": 3.388741668674215
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 34.088514225500525,
+                "intPerAimed": 3.489591133742699
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 35.79514824797844,
+                "intPerAimed": 3.5160289555325748
+              }
+            ],
+            "thirdDownGap": 1.0943153747434096,
+            "thirdDownPressured": {
+              "third": 1454,
+              "early": 5403
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.192785784357442,
+          "under2": 39.70837420850798,
+          "over35": 4.699901899580843,
+          "firstSeconds": [
+            1.615553089643169,
+            1.7608626681614352,
+            2.406517868338559,
+            2.4955092802172936,
+            2.8223320123293685
+          ],
+          "secondSeconds": [
+            2.0678786764705874,
+            2.0339916025192446,
+            2.506231627906974,
+            2.657279792746114,
+            3.3544296874999997
+          ],
+          "gapSeconds": [
+            0.4523255868274185,
+            0.2731289343578094,
+            0.09971375956841522,
+            0.16177051252882046,
+            0.5320976751706312
+          ],
+          "checkdownShare": 10.965780868604062,
+          "checkdownSeconds": 2.332415791684167,
+          "lap": {
+            "n": 1109,
+            "ballOut": 19.3868349864743,
+            "stay": 79.19463087248322,
+            "stepUp": 3.9149888143176734,
+            "giveGround": 12.863534675615213,
+            "slide": 4.026845637583893
+          },
+          "blitzSacksPer100": 12.384696809314987,
+          "completionsPressured": 25.524737631184408,
+          "completionsClean": 37.075347860330794,
+          "interceptionsPressured": 9.44527736131934,
+          "interceptionsClean": 7.025466001575216,
+          "p2s": 35.7909554812599,
+          "pointsPerGame": 134.47058823529412,
+          "playsPerGame": 153.55882352941177,
+          "starters": {
+            "starters": 32,
+            "first": 0.02731129222106057,
+            "gap": 0.007830365514249055
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24834,
+              "pressured": 5683,
+              "sacks": 2034,
+              "pressuredShare": {
+                "value": 22.883949424176535,
+                "se": 0.2665720065215474,
+                "n": 24834
+              },
+              "p2s": {
+                "value": 35.7909554812599,
+                "se": 0.6359103915008257,
+                "n": 5683
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 65.91366674720142,
+                  "se": 0.30078386831355625,
+                  "n": 24834
+                },
+                "p2s": {
+                  "value": 8.491661066650376,
+                  "se": 0.21787910743134137,
+                  "n": 16369
+                }
+              },
+              "sacksPer100": {
+                "value": 8.190384150761053,
+                "se": 0.1740094693491494,
+                "n": 24834
+              },
+              "hitsPer100": {
+                "value": 10.747362486913104,
+                "se": 0.1965342019319817,
+                "n": 24834
+              },
+              "throwawaysPer100": {
+                "value": 2.8710638640573407,
+                "se": 0.10596743059788248,
+                "n": 24834
+              },
+              "timeToThrow": 2.192785784357442
+            },
+            "aimed": 21713,
+            "completionsPer100Aimed": {
+              "value": 35.65605858241606,
+              "se": 0.32505779218326347,
+              "n": 21713
+            },
+            "intPer100Aimed": {
+              "value": 7.322802008013632,
+              "se": 0.176793045508353,
+              "n": 21713
+            },
+            "under50Share": {
+              "value": 34.84087873624096,
+              "se": 0.3233495368373106,
+              "n": 21713
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 2.9201851161362455,
+              "p2sByTerm": -0.0683661233483863,
+              "intByAccuracy": -0.20535315504151944,
+              "intThirds": -0.5928180476959417,
+              "p2sSpread": 5.011173146617729
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 36.93593314763231,
+                "intPerAimed": 7.572098309418951
+              },
+              {
+                "starters": 11,
+                "meanTerm": 2.4545454545454546,
+                "p2s": 36.45990922844175,
+                "intPerAimed": 7.427091850640502
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.454545454545455,
+                "p2s": 34.01574803149607,
+                "intPerAimed": 6.97928026172301
+              }
+            ],
+            "thirdDownGap": 4.9535365207761615,
+            "thirdDownPressured": {
+              "third": 690,
+              "early": 3010
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 10.749155944885484,
+            "se": 0.2958747365802391,
+            "n": 10959
+          },
+          "throwawaysPer100": {
+            "value": 2.978919428784522,
+            "se": 0.07962362132013073,
+            "n": 45587
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.5198105579299989,
+            "se": 0.038643561511286076,
+            "n": 34628
+          },
+          "sackedPerPressured": {
+            "value": 35.07619308331052,
+            "se": 0.4558508314945418,
+            "n": 10959
+          },
+          "sacksPer100": {
+            "value": 8.432228486191239,
+            "se": 0.1301433551848129,
+            "n": 45587
+          },
+          "intPerAttempt": {
+            "value": 3.3511043412033508,
+            "se": 0.089202949224095,
+            "n": 40703
+          },
+          "spreadSacked": {
+            "value": 1.2669567209416444,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.5432098765432,
+            "se": 0.5979285244911761,
+            "n": 5022
+          },
+          "pressuredShare": {
+            "value": 24.039748173821486,
+            "se": 0.20014172951738715,
+            "n": 45587
+          },
+          "scrambledPerPressured": {
+            "value": 8.212428141253763,
+            "se": 0.2622661665659618,
+            "n": 10959
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.712922543707636,
+            "se": 0.03940460978575901,
+            "n": 45587
+          },
+          "completionPct": {
+            "value": 30.238557354494755,
+            "se": 0.2276538767723354,
+            "n": 40703
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 11.29685025514693,
+            "se": 0.419913056666262,
+            "n": 5683
+          },
+          "throwawaysPer100": {
+            "value": 2.8710638640573407,
+            "se": 0.10596743059788248,
+            "n": 24834
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.37073782047934833,
+            "se": 0.04391684928962221,
+            "n": 19151
+          },
+          "sackedPerPressured": {
+            "value": 35.7909554812599,
+            "se": 0.6359103915008257,
+            "n": 5683
+          },
+          "sacksPer100": {
+            "value": 8.190384150761053,
+            "se": 0.1740094693491494,
+            "n": 24834
+          },
+          "intPerAttempt": {
+            "value": 7.08998483902613,
+            "se": 0.17138705247284086,
+            "n": 22426
+          },
+          "spreadSacked": {
+            "value": 3.4590020306880422,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 3.751618706192357,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.00896860986546,
+            "se": 0.8254938169349573,
+            "n": 2676
+          },
+          "pressuredShare": {
+            "value": 22.883949424176535,
+            "se": 0.2665720065215474,
+            "n": 24834
+          },
+          "scrambledPerPressured": {
+            "value": 5.96515924687665,
+            "se": 0.3141713583626957,
+            "n": 5683
+          },
+          "habitLink": {
+            "value": -0.8202862925672478,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.724812756704518,
+            "se": 0.053828209398141376,
+            "n": 24834
+          },
+          "completionPct": {
+            "value": 34.522429323107104,
+            "se": 0.31748341613285497,
+            "n": 22426
+          }
+        }
+      },
+      "hurried": {
+        "flat": 1.2046031983261096,
+        "gen": 2.1239229460512594
+      },
+      "hurriedAway": {
+        "flat": 0.04782543715438649,
+        "gen": 0.021952691948850227
+      }
+    },
+    "X5.set1": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.4687987139464758,
+          "under2": 29.259051735638625,
+          "over35": 7.372128391899464,
+          "firstSeconds": [
+            2.1073281081081094,
+            2.128314092636917,
+            2.5466034115138614,
+            2.641159552134364,
+            2.9999195702671337
+          ],
+          "secondSeconds": [
+            2.9708478002378165,
+            3.0351299504950524,
+            3.1726541598694937,
+            3.3333995771670266,
+            3.6703086734693957
+          ],
+          "gapSeconds": [
+            0.863519692129707,
+            0.9068158578581356,
+            0.6260507483556323,
+            0.6922400250326626,
+            0.670389103202262
+          ],
+          "checkdownShare": 22.80038108047523,
+          "checkdownSeconds": 2.467970013518495,
+          "lap": {
+            "n": 1927,
+            "ballOut": 18.111053450960043,
+            "stay": 67.42712294043092,
+            "stepUp": 4.3726235741444865,
+            "giveGround": 25.285171102661597,
+            "slide": 2.915082382762991
+          },
+          "blitzSacksPer100": 17.362010883648615,
+          "completionsPressured": 19.184928873510188,
+          "completionsClean": 33.87128518008266,
+          "interceptionsPressured": 4.825067281814687,
+          "interceptionsClean": 2.0829233090598964,
+          "p2s": 39.395752318277,
+          "pointsPerGame": 100.49798387096774,
+          "playsPerGame": 147.28024193548387,
+          "starters": {
+            "starters": 32,
+            "first": 0.011126837261259952,
+            "gap": 0.03334398338903705
+          },
+          "window": {
+            "all": {
+              "dropbacks": 44234,
+              "pressured": 13372,
+              "sacks": 5268,
+              "pressuredShare": {
+                "value": 30.230139711534115,
+                "se": 0.21836141354695157,
+                "n": 44234
+              },
+              "p2s": {
+                "value": 39.395752318277,
+                "se": 0.42254994298347265,
+                "n": 13372
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 77.23018492562282,
+                  "se": 0.19938623942432052,
+                  "n": 44234
+                },
+                "p2s": {
+                  "value": 10.028686845032492,
+                  "se": 0.1625183560372377,
+                  "n": 34162
+                }
+              },
+              "sacksPer100": {
+                "value": 11.909390966225075,
+                "se": 0.1540038137491298,
+                "n": 44234
+              },
+              "hitsPer100": {
+                "value": 12.845322602522947,
+                "se": 0.1590888530968383,
+                "n": 44234
+              },
+              "throwawaysPer100": {
+                "value": 4.048921643984266,
+                "se": 0.09371659678848926,
+                "n": 44234
+              },
+              "timeToThrow": 2.4687987139464758
+            },
+            "aimed": 35688,
+            "completionsPer100Aimed": {
+              "value": 31.730553687514014,
+              "se": 0.24637175116773968,
+              "n": 35688
+            },
+            "intPer100Aimed": {
+              "value": 2.482627213629231,
+              "se": 0.08236366185549635,
+              "n": 35688
+            },
+            "under50Share": {
+              "value": 29.93162967944407,
+              "se": 0.24241812335963103,
+              "n": 35688
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": -0.8474136171311102,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": -0.045535989422518686,
+              "p2sSpread": 1.9340860366766959
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 39.10962182862614,
+                "intPerAimed": 2.401727084645138
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 39.083498567966515,
+                "intPerAimed": 2.68286716137976
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 39.95703544575725,
+                "intPerAimed": 2.3561910952226195
+              }
+            ],
+            "thirdDownGap": 3.8242880887955977,
+            "thirdDownPressured": {
+              "third": 1758,
+              "early": 6429
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.4735878339694657,
+          "under2": 29.208015267175572,
+          "over35": 9.475190839694656,
+          "firstSeconds": [
+            2.0762696078431357,
+            2.0936034392912966,
+            2.540433849821217,
+            2.6565498591549304,
+            3.011571428571428
+          ],
+          "secondSeconds": [
+            2.865243856332702,
+            2.8499508506616253,
+            3.092154501216544,
+            3.2129895833333335,
+            3.7723490566037734
+          ],
+          "gapSeconds": [
+            0.7889742484895663,
+            0.7563474113703288,
+            0.551720651395327,
+            0.5564397241784032,
+            0.7607776280323453
+          ],
+          "checkdownShare": 19.70832285642444,
+          "checkdownSeconds": 2.4682347537637166,
+          "lap": {
+            "n": 1268,
+            "ballOut": 20.977917981072554,
+            "stay": 80.63872255489022,
+            "stepUp": 2.395209580838323,
+            "giveGround": 13.273453093812375,
+            "slide": 3.6926147704590817
+          },
+          "blitzSacksPer100": 17.34085920351207,
+          "completionsPressured": 22.676837725381414,
+          "completionsClean": 37.350744073878005,
+          "interceptionsPressured": 8.599167822468793,
+          "interceptionsClean": 5.158520087053703,
+          "p2s": 38.55505869200671,
+          "pointsPerGame": 129.29779411764707,
+          "playsPerGame": 149.53308823529412,
+          "starters": {
+            "starters": 32,
+            "first": 0.036729784472641115,
+            "gap": 0.09237802962922358
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24284,
+              "pressured": 7156,
+              "sacks": 2759,
+              "pressuredShare": {
+                "value": 29.467962444407842,
+                "se": 0.2925554256268981,
+                "n": 24284
+              },
+              "p2s": {
+                "value": 38.5550586920067,
+                "se": 0.5753718167978011,
+                "n": 7156
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 78.73085158952397,
+                  "se": 0.2625955808715389,
+                  "n": 24284
+                },
+                "p2s": {
+                  "value": 10.392802970866677,
+                  "se": 0.22070146023933862,
+                  "n": 19119
+                }
+              },
+              "sacksPer100": {
+                "value": 11.361390215779938,
+                "se": 0.2036418782449795,
+                "n": 24284
+              },
+              "hitsPer100": {
+                "value": 13.51507165211662,
+                "se": 0.2193912381532838,
+                "n": 24284
+              },
+              "throwawaysPer100": {
+                "value": 4.426783067040026,
+                "se": 0.13199336782936355,
+                "n": 24284
+              },
+              "timeToThrow": 2.4735878339694657
+            },
+            "aimed": 19885,
+            "completionsPer100Aimed": {
+              "value": 35.22252954488308,
+              "se": 0.3387345266648319,
+              "n": 19885
+            },
+            "intPer100Aimed": {
+              "value": 5.657530802112145,
+              "se": 0.163834094535536,
+              "n": 19885
+            },
+            "under50Share": {
+              "value": 30.188584360070404,
+              "se": 0.32555307268573674,
+              "n": 19885
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 2.7208281395841,
+              "p2sByTerm": -0.29354166075619986,
+              "intByAccuracy": -0.11435933849204127,
+              "intThirds": 0.03637786129470477,
+              "p2sSpread": 5.83497938488195
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -8.2,
+                "p2s": 39.70653623832815,
+                "intPerAimed": 5.603174603174603
+              },
+              {
+                "starters": 11,
+                "meanTerm": -1.2727272727272727,
+                "p2s": 38.95304080061586,
+                "intPerAimed": 5.7237125233108594
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.545454545454545,
+                "p2s": 36.98570809874405,
+                "intPerAimed": 5.639552464469308
+              }
+            ],
+            "thirdDownGap": 3.1980447850428675,
+            "thirdDownPressured": {
+              "third": 858,
+              "early": 3661
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 11.823212683218665,
+            "se": 0.2792201157347079,
+            "n": 13372
+          },
+          "throwawaysPer100": {
+            "value": 4.048921643984266,
+            "se": 0.09371659678848926,
+            "n": 44234
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6804484479294927,
+            "se": 0.04679537753507399,
+            "n": 30862
+          },
+          "sackedPerPressured": {
+            "value": 39.395752318277,
+            "se": 0.42254994298347265,
+            "n": 13372
+          },
+          "sacksPer100": {
+            "value": 11.909390966225075,
+            "se": 0.1540038137491298,
+            "n": 44234
+          },
+          "intPerAttempt": {
+            "value": 2.363990501347421,
+            "se": 0.07847546120115198,
+            "n": 37479
+          },
+          "spreadSacked": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0.26927197425684873,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.91633815155498,
+            "se": 0.509152720697145,
+            "n": 6849
+          },
+          "pressuredShare": {
+            "value": 30.230139711534115,
+            "se": 0.21836141354695157,
+            "n": 44234
+          },
+          "scrambledPerPressured": {
+            "value": 9.878851331139694,
+            "se": 0.258028929230258,
+            "n": 13372
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9630600895238958,
+            "se": 0.046435186308182316,
+            "n": 44234
+          },
+          "completionPct": {
+            "value": 30.214253315189836,
+            "se": 0.23718941310246652,
+            "n": 37479
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 13.750698714365567,
+            "se": 0.40710366301517353,
+            "n": 7156
+          },
+          "throwawaysPer100": {
+            "value": 4.426783067040026,
+            "se": 0.13199336782936355,
+            "n": 24284
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.5312937879495563,
+            "se": 0.055546573837851436,
+            "n": 17128
+          },
+          "sackedPerPressured": {
+            "value": 38.5550586920067,
+            "se": 0.5753718167978011,
+            "n": 7156
+          },
+          "sacksPer100": {
+            "value": 11.361390215779938,
+            "se": 0.2036418782449795,
+            "n": 24284
+          },
+          "intPerAttempt": {
+            "value": 5.367366412213741,
+            "se": 0.15567018665832358,
+            "n": 20960
+          },
+          "spreadSacked": {
+            "value": 4.828367609348369,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 5.802064927095922,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 73.71092706385252,
+            "se": 0.7195213064523269,
+            "n": 3743
+          },
+          "pressuredShare": {
+            "value": 29.467962444407842,
+            "se": 0.2925554256268981,
+            "n": 24284
+          },
+          "scrambledPerPressured": {
+            "value": 7.392397987702627,
+            "se": 0.309300643440414,
+            "n": 7156
+          },
+          "habitLink": {
+            "value": -0.9192647963206775,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.0171306209850108,
+            "se": 0.0643884946942011,
+            "n": 24284
+          },
+          "completionPct": {
+            "value": 33.416030534351144,
+            "se": 0.32581166678304785,
+            "n": 20960
+          }
+        }
+      },
+      "hurried": {
+        "flat": 2.1832991395412926,
+        "gen": 2.786775382553334
+      },
+      "hurriedAway": {
+        "flat": 0.02755917567443427,
+        "gen": 0.07818608287724785
+      }
+    },
+    "X5.set2": {
+      "league": {
+        "flat": {
+          "meanSeconds": 2.466648894144202,
+          "under2": 29.05054956867593,
+          "over35": 7.497782913654564,
+          "firstSeconds": [
+            2.1072043194089276,
+            2.1297113809658286,
+            2.546172450805011,
+            2.6394229440221184,
+            3.0132029282576904
+          ],
+          "secondSeconds": [
+            2.965831055900623,
+            3.02112844036698,
+            3.1770067510548534,
+            3.3153405088062726,
+            3.764473821989535
+          ],
+          "gapSeconds": [
+            0.8586267364916953,
+            0.8914170594011512,
+            0.6308343002498424,
+            0.6759175647841542,
+            0.7512708937318444
+          ],
+          "checkdownShare": 22.6787786173133,
+          "checkdownSeconds": 2.4693626154230093,
+          "lap": {
+            "n": 1949,
+            "ballOut": 18.522319138019498,
+            "stay": 66.81360201511335,
+            "stepUp": 5.352644836272041,
+            "giveGround": 25.188916876574307,
+            "slide": 2.6448362720403025
+          },
+          "blitzSacksPer100": 17.3713313483624,
+          "completionsPressured": 19.588601622947724,
+          "completionsClean": 33.93701311671882,
+          "interceptionsPressured": 4.34044159275335,
+          "interceptionsClean": 2.1839003928357412,
+          "p2s": 38.44683041623768,
+          "pointsPerGame": 99.52822580645162,
+          "playsPerGame": 146.75604838709677,
+          "starters": {
+            "starters": 32,
+            "first": 0.006750021109166212,
+            "gap": 0
+          },
+          "window": {
+            "all": {
+              "dropbacks": 43996,
+              "pressured": 13598,
+              "sacks": 5228,
+              "pressuredShare": {
+                "value": 30.90735521411037,
+                "se": 0.22031305548992608,
+                "n": 43996
+              },
+              "p2s": {
+                "value": 38.44683041623768,
+                "se": 0.417174700852872,
+                "n": 13598
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 77.05473224838622,
+                  "se": 0.2004654928718441,
+                  "n": 43996
+                },
+                "p2s": {
+                  "value": 10.020353381906139,
+                  "se": 0.16308251710709742,
+                  "n": 33901
+                }
+              },
+              "sacksPer100": {
+                "value": 11.88289844531321,
+                "se": 0.15427114319601132,
+                "n": 43996
+              },
+              "hitsPer100": {
+                "value": 12.967087917083372,
+                "se": 0.16016085867464433,
+                "n": 43996
+              },
+              "throwawaysPer100": {
+                "value": 4.259478134375852,
+                "se": 0.0962763229627254,
+                "n": 43996
+              },
+              "timeToThrow": 2.466648894144202
+            },
+            "aimed": 35337,
+            "completionsPer100Aimed": {
+              "value": 31.785380762373716,
+              "se": 0.24770661270907338,
+              "n": 35337
+            },
+            "intPer100Aimed": {
+              "value": 2.507286979653055,
+              "se": 0.08317125647948896,
+              "n": 35337
+            },
+            "under50Share": {
+              "value": 29.878031525030423,
+              "se": 0.24349396512717286,
+              "n": 35337
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 0.4193270607938615,
+              "p2sByTerm": null,
+              "intByAccuracy": null,
+              "intThirds": -0.003062595713542393,
+              "p2sSpread": 2.6973500216460713
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 38.28217939566976,
+                "intPerAimed": 2.5100036376864314
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 39.1941391941392,
+                "intPerAimed": 2.5051674245556015
+              },
+              {
+                "starters": 11,
+                "meanTerm": -9,
+                "p2s": 37.862852334875896,
+                "intPerAimed": 2.506941041972889
+              }
+            ],
+            "thirdDownGap": 3.343100886353483,
+            "thirdDownPressured": {
+              "third": 1734,
+              "early": 6660
+            }
+          }
+        },
+        "gen": {
+          "meanSeconds": 2.4792846778455786,
+          "under2": 29.476769326863018,
+          "over35": 9.859222601258828,
+          "firstSeconds": [
+            2.0609652917505032,
+            2.090739938080495,
+            2.5352055808656053,
+            2.689176269252709,
+            3.017747756258857
+          ],
+          "secondSeconds": [
+            2.8793435897435895,
+            2.8291309328968883,
+            3.075101965601966,
+            3.2070496453900703,
+            3.754405487804876
+          ],
+          "gapSeconds": [
+            0.8183782979930863,
+            0.7383909948163931,
+            0.5398963847363607,
+            0.5178733761373615,
+            0.736657731546019
+          ],
+          "checkdownShare": 18.314538864277083,
+          "checkdownSeconds": 2.4920601979109405,
+          "lap": {
+            "n": 1174,
+            "ballOut": 21.976149914821125,
+            "stay": 78.93013100436681,
+            "stepUp": 1.5283842794759825,
+            "giveGround": 16.48471615720524,
+            "slide": 3.056768558951965
+          },
+          "blitzSacksPer100": 17.46697746697747,
+          "completionsPressured": 24.447663889894965,
+          "completionsClean": 37.648365783780626,
+          "interceptionsPressured": 8.185440057950018,
+          "interceptionsClean": 5.367479389580775,
+          "p2s": 39.84057971014493,
+          "pointsPerGame": 128.0808823529412,
+          "playsPerGame": 148.54044117647058,
+          "starters": {
+            "starters": 32,
+            "first": 0.03422185142372466,
+            "gap": 0.09115673952739975
+          },
+          "window": {
+            "all": {
+              "dropbacks": 24069,
+              "pressured": 6900,
+              "sacks": 2749,
+              "pressuredShare": {
+                "value": 28.667580705471767,
+                "se": 0.2914808150861286,
+                "n": 24069
+              },
+              "p2s": {
+                "value": 39.84057971014493,
+                "se": 0.5893728156704515,
+                "n": 6900
+              },
+              "registry": {
+                "pressuredShare": {
+                  "value": 79.44659105072915,
+                  "se": 0.2604657008115041,
+                  "n": 24069
+                },
+                "p2s": {
+                  "value": 10.28135132308336,
+                  "se": 0.21963411817741274,
+                  "n": 19122
+                }
+              },
+              "sacksPer100": {
+                "value": 11.421330341933608,
+                "se": 0.20501890031766506,
+                "n": 24069
+              },
+              "hitsPer100": {
+                "value": 12.875482986414061,
+                "se": 0.21588523114427022,
+                "n": 24069
+              },
+              "throwawaysPer100": {
+                "value": 3.942831027462711,
+                "se": 0.12544112801594295,
+                "n": 24069
+              },
+              "timeToThrow": 2.4792846778455786
+            },
+            "aimed": 19864,
+            "completionsPer100Aimed": {
+              "value": 35.8135320177205,
+              "se": 0.34018249572263604,
+              "n": 19864
+            },
+            "intPer100Aimed": {
+              "value": 5.7591623036649215,
+              "se": 0.165297343707687,
+              "n": 19864
+            },
+            "under50Share": {
+              "value": 29.339508658880387,
+              "se": 0.3230586630873523,
+              "n": 19864
+            },
+            "starters": 32,
+            "checks": {
+              "p2sThirds": 2.953855241723936,
+              "p2sByTerm": -0.13077502457786838,
+              "intByAccuracy": -0.3048076215157884,
+              "intThirds": -0.05366171566991884,
+              "p2sSpread": 4.703953544278618
+            },
+            "thirds": [
+              {
+                "starters": 10,
+                "meanTerm": -9,
+                "p2s": 41.274864376130196,
+                "intPerAimed": 5.94365738479075
+              },
+              {
+                "starters": 11,
+                "meanTerm": 2.4545454545454546,
+                "p2s": 39.97488488907493,
+                "intPerAimed": 5.459093584461448
+              },
+              {
+                "starters": 11,
+                "meanTerm": 9.454545454545455,
+                "p2s": 38.32100913440626,
+                "intPerAimed": 5.8899956691208315
+              }
+            ],
+            "thirdDownGap": 0.40216033994512657,
+            "thirdDownPressured": {
+              "third": 809,
+              "early": 3523
+            }
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 12.288571848801293,
+            "se": 0.28154076044840315,
+            "n": 13598
+          },
+          "throwawaysPer100": {
+            "value": 4.259478134375852,
+            "se": 0.0962763229627254,
+            "n": 43996
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6678070925718798,
+            "se": 0.04671410364036659,
+            "n": 30398
+          },
+          "sackedPerPressured": {
+            "value": 38.44683041623768,
+            "se": 0.417174700852872,
+            "n": 13598
+          },
+          "sacksPer100": {
+            "value": 11.88289844531321,
+            "se": 0.15427114319601132,
+            "n": 43996
+          },
+          "intPerAttempt": {
+            "value": 2.3810163661282955,
+            "se": 0.07903376302887714,
+            "n": 37211
+          },
+          "spreadSacked": {
+            "value": 1.302334185232012,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 1.0392701035875058,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 75.77909842006088,
+            "se": 0.5157946070160832,
+            "n": 6899
+          },
+          "pressuredShare": {
+            "value": 30.90735521411037,
+            "se": 0.22031305548992608,
+            "n": 43996
+          },
+          "scrambledPerPressured": {
+            "value": 10.295631710545669,
+            "se": 0.26061282089193155,
+            "n": 13598
+          },
+          "habitLink": {
+            "value": -0.980659109899907,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.8955359578143468,
+            "se": 0.044913978435431996,
+            "n": 43996
+          },
+          "completionPct": {
+            "value": 30.184622826583535,
+            "se": 0.23797577530490424,
+            "n": 37211
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 12.956521739130435,
+            "se": 0.40428514803085586,
+            "n": 6900
+          },
+          "throwawaysPer100": {
+            "value": 3.942831027462711,
+            "se": 0.12544112801594295,
+            "n": 24069
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.320344807501893,
+            "se": 0.04312604260726582,
+            "n": 17169
+          },
+          "sackedPerPressured": {
+            "value": 39.84057971014493,
+            "se": 0.5893728156704515,
+            "n": 6900
+          },
+          "sacksPer100": {
+            "value": 11.421330341933608,
+            "se": 0.20501890031766506,
+            "n": 24069
+          },
+          "intPerAttempt": {
+            "value": 5.496564647095565,
+            "se": 0.15798000602557788,
+            "n": 20813
+          },
+          "spreadSacked": {
+            "value": 3.299437580894099,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 3.9752845579659093,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 75.45978589074939,
+            "se": 0.712963624175931,
+            "n": 3643
+          },
+          "pressuredShare": {
+            "value": 28.667580705471767,
+            "se": 0.2914808150861286,
+            "n": 24069
+          },
+          "scrambledPerPressured": {
+            "value": 7.188405797101449,
+            "se": 0.3109516486497873,
+            "n": 6900
+          },
+          "habitLink": {
+            "value": -0.9831867476337043,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.1176201753292618,
+            "se": 0.06776064762772989,
+            "n": 24069
+          },
+          "completionPct": {
+            "value": 34.18056022678134,
+            "se": 0.32877541673399097,
+            "n": 20813
+          }
+        }
+      },
+      "hurried": {
+        "flat": 2.3107223721348595,
+        "gen": 3.3911761370080526
+      },
+      "hurriedAway": {
+        "flat": 0.024813126143730033,
+        "gen": 0.062379494159011
+      }
+    }
+  },
+  "differences": [
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "thrownPerPressured",
+      "difference": 1.3523969197208565,
+      "se": 0.38326968676526696
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "throwawaysPer100",
+      "difference": 1.1158607813831063,
+      "se": 0.12166293107237942
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "throwawaysPer100Clean",
+      "difference": 0.15955849349705387,
+      "se": 0.06303129547362966
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sackedPerPressured",
+      "difference": 3.5905366107200507,
+      "se": 0.5958379156960768
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sacksPer100",
+      "difference": 3.1909792539163533,
+      "se": 0.19865180983057823
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "intPerAttempt",
+      "difference": -0.9055884537222725,
+      "se": 0.11837906801919587
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "spreadSacked",
+      "difference": -1.6407317425644492,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "spreadThrown",
+      "difference": 0.4715165596109772,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -0.452182446830264,
+      "se": 0.7919426639608922
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "pressuredShare",
+      "difference": 6.270198529312879,
+      "se": 0.2995993059489402
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "scrambledPerPressured",
+      "difference": 1.2946196973986694,
+      "se": 0.3491576729387695
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "habitLink",
+      "difference": null,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "horizonSacksPer100",
+      "difference": 0.255030706170032,
+      "se": 0.06150786103044984
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionPct",
+      "difference": -0.034964408525102186,
+      "se": 0.32645272971805517
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL pressuredShare",
+      "difference": 6.270198529312879,
+      "se": 0.2995993059489402
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL p2s",
+      "difference": 3.5905366107200507,
+      "se": 0.5958379156960768
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL sacksPer100",
+      "difference": 3.1909792539163533,
+      "se": 0.19865180983057823
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL hitsPer100",
+      "difference": 3.9310297174883964,
+      "se": 0.22631898078787527
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL throwawaysPer100",
+      "difference": 1.1158607813831063,
+      "se": 0.12166293107237942
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "meanSeconds",
+      "difference": 0.305113455969964,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "under2",
+      "difference": -10.815652577135374,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "over35",
+      "difference": 3.4582238451246474,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "checkdownShare",
+      "difference": 7.7045907463396155,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "checkdownSeconds",
+      "difference": 0.35057089329324986,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "blitzSacksPer100",
+      "difference": 4.519283525485198,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionsPressured",
+      "difference": 0.32697925215741463,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionsClean",
+      "difference": 0.865816315760064,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "interceptionsPressured",
+      "difference": -0.7112132211092312,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "interceptionsClean",
+      "difference": -0.985083095210312,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "p2s",
+      "difference": 3.5905366107200507,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "pointsPerGame",
+      "difference": -6.796370967741936,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "playsPerGame",
+      "difference": -5.300403225806434,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "thrownPerPressured",
+      "difference": 1.9355889397353891,
+      "se": 0.5327799185591948
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "throwawaysPer100",
+      "difference": 1.027722826453942,
+      "se": 0.1651573836033156
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "throwawaysPer100Clean",
+      "difference": -0.14504575645957857,
+      "se": 0.0772188084539085
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sackedPerPressured",
+      "difference": 2.8600260400013298,
+      "se": 0.813010203558426
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sacksPer100",
+      "difference": 2.756491037503002,
+      "se": 0.26642003549026755
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "intPerAttempt",
+      "difference": -1.1465526252543707,
+      "se": 0.23015497260858975
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "spreadSacked",
+      "difference": 0.7755364540467959,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "spreadThrown",
+      "difference": 0.29793899164434823,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -1.7195479487741352,
+      "se": 1.087453820684895
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "pressuredShare",
+      "difference": 5.670502362289998,
+      "se": 0.40371404897348195
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "scrambledPerPressured",
+      "difference": 0.8807940921427244,
+      "se": 0.41129039203266565
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "habitLink",
+      "difference": -0.14308158027713158,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "horizonSacksPer100",
+      "difference": 0.22007102466745043,
+      "se": 0.08544615837571787
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionPct",
+      "difference": -0.731253136111917,
+      "se": 0.45136786807599383
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL pressuredShare",
+      "difference": 5.670502362289998,
+      "se": 0.40371404897348195
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL p2s",
+      "difference": 2.8600260400013298,
+      "se": 0.813010203558426
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL sacksPer100",
+      "difference": 2.756491037503002,
+      "se": 0.26642003549026755
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL hitsPer100",
+      "difference": 3.4172835398980723,
+      "se": 0.31984405426510704
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL throwawaysPer100",
+      "difference": 1.027722826453942,
+      "se": 0.1651573836033156
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "meanSeconds",
+      "difference": 0.28875569742436724,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "under2",
+      "difference": -10.498705498875871,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "over35",
+      "difference": 4.901023868270905,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "checkdownShare",
+      "difference": 6.9866341187921,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "checkdownSeconds",
+      "difference": 0.18440812089104686,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "blitzSacksPer100",
+      "difference": 3.907679918946368,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionsPressured",
+      "difference": -1.5290470607276063,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionsClean",
+      "difference": 0.32046205006084705,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "interceptionsPressured",
+      "difference": -0.24474712759000194,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "interceptionsClean",
+      "difference": -1.3079340245354834,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "p2s",
+      "difference": 2.8600260400013298,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "pointsPerGame",
+      "difference": -6.908088235294116,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "playsPerGame",
+      "difference": -3.911764705882348,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "thrownPerPressured",
+      "difference": 0.7340084467580752,
+      "se": 0.3856386889672062
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "throwawaysPer100",
+      "difference": 0.9703610207459352,
+      "se": 0.1227663839520879
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "throwawaysPer100Clean",
+      "difference": 0.14564939898818186,
+      "se": 0.0611183116012112
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sackedPerPressured",
+      "difference": 2.9095629197366577,
+      "se": 0.593670255098383
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sacksPer100",
+      "difference": 3.082935804652646,
+      "se": 0.19991981988104554
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "intPerAttempt",
+      "difference": -1.05819943456823,
+      "se": 0.11918129320868766
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "spreadSacked",
+      "difference": -0.816542939054479,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "spreadThrown",
+      "difference": 0.875076952036268,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": 0.27922166165552653,
+      "se": 0.791181521277673
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "pressuredShare",
+      "difference": 6.491113984264796,
+      "se": 0.30113100906116497
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "scrambledPerPressured",
+      "difference": 1.391102546173193,
+      "se": 0.34145156880737315
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "habitLink",
+      "difference": null,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "horizonSacksPer100",
+      "difference": 0.1888102632447216,
+      "se": 0.062335577044749596
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionPct",
+      "difference": -0.04897119006126616,
+      "se": 0.3268004117529153
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL pressuredShare",
+      "difference": 6.491113984264796,
+      "se": 0.30113100906116497
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL p2s",
+      "difference": 2.9095629197366577,
+      "se": 0.593670255098383
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL sacksPer100",
+      "difference": 3.082935804652646,
+      "se": 0.19991981988104554
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL hitsPer100",
+      "difference": 3.871377208453918,
+      "se": 0.22833892338781303
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL throwawaysPer100",
+      "difference": 0.9703610207459352,
+      "se": 0.1227663839520879
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "meanSeconds",
+      "difference": 0.32063705593727976,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "under2",
+      "difference": -11.600191549596786,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "over35",
+      "difference": 3.8230460811303644,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "checkdownShare",
+      "difference": 8.07976705358498,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "checkdownSeconds",
+      "difference": 0.34684108806891034,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "blitzSacksPer100",
+      "difference": 5.019858322059857,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionsPressured",
+      "difference": -0.23844444720781865,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionsClean",
+      "difference": 0.9577898827797426,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "interceptionsPressured",
+      "difference": -0.9300277281957916,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "interceptionsClean",
+      "difference": -1.1414580647279764,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "p2s",
+      "difference": 2.909562919736665,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "pointsPerGame",
+      "difference": -5.635080645161295,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "playsPerGame",
+      "difference": -5.252016129032256,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "thrownPerPressured",
+      "difference": 2.0784314793093444,
+      "se": 0.5226267799349703
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "throwawaysPer100",
+      "difference": 1.0724717141195748,
+      "se": 0.15696288619619148
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "throwawaysPer100Clean",
+      "difference": -0.07998143207452224,
+      "se": 0.06065669881567457
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sackedPerPressured",
+      "difference": 3.157362253410355,
+      "se": 0.8195756225809441
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sacksPer100",
+      "difference": 2.79944001677425,
+      "se": 0.26580772883815523
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "intPerAttempt",
+      "difference": -1.5952778082140462,
+      "se": 0.23060943872247797
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "spreadSacked",
+      "difference": -0.28222897688304194,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "spreadThrown",
+      "difference": -0.2890278057588498,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -1.953572119229193,
+      "se": 1.082946400084644
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "pressuredShare",
+      "difference": 5.563808936230831,
+      "se": 0.4027247379263652
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "scrambledPerPressured",
+      "difference": 0.7537919904790185,
+      "se": 0.4076234356587523
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "habitLink",
+      "difference": -0.4256041628225504,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "horizonSacksPer100",
+      "difference": 0.2523875549498076,
+      "se": 0.08746875397706799
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionPct",
+      "difference": -0.969376524922076,
+      "se": 0.45329181679903047
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL pressuredShare",
+      "difference": 5.563808936230831,
+      "se": 0.4027247379263652
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL p2s",
+      "difference": 3.157362253410355,
+      "se": 0.8195756225809441
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL sacksPer100",
+      "difference": 2.79944001677425,
+      "se": 0.26580772883815523
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL hitsPer100",
+      "difference": 3.3803653773425104,
+      "se": 0.32066721613385557
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL throwawaysPer100",
+      "difference": 1.0724717141195748,
+      "se": 0.15696288619619148
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "meanSeconds",
+      "difference": 0.29045847204501296,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "under2",
+      "difference": -9.944801876631136,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "over35",
+      "difference": 5.502435888245786,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "checkdownShare",
+      "difference": 6.56046429936112,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "checkdownSeconds",
+      "difference": 0.1725509843606865,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "blitzSacksPer100",
+      "difference": 4.329522797906581,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionsPressured",
+      "difference": -0.37468107133285145,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionsClean",
+      "difference": -0.19815913003941432,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "interceptionsPressured",
+      "difference": -1.103451510293378,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "interceptionsClean",
+      "difference": -1.6972524769076385,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "p2s",
+      "difference": 3.157362253410355,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "pointsPerGame",
+      "difference": -7.816176470588232,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "playsPerGame",
+      "difference": -4.018382352941188,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "thrownPerPressured",
+      "difference": 0.49180008910111717,
+      "se": 0.4004649306094656
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "throwawaysPer100",
+      "difference": 0.0472655634141832,
+      "se": 0.11132477890854998
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "throwawaysPer100Clean",
+      "difference": 0.059345547982686764,
+      "se": 0.058298539060104806
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sackedPerPressured",
+      "difference": 2.250567277351969,
+      "se": 0.6303865249875787
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sacksPer100",
+      "difference": 0.1291772075737203,
+      "se": 0.18298116564041234
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "intPerAttempt",
+      "difference": 0.08428513234093371,
+      "se": 0.12596922723238302
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "spreadSacked",
+      "difference": -0.8021495575481838,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "spreadThrown",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": 0.30676549610136306,
+      "se": 0.8428455942462174
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "pressuredShare",
+      "difference": -1.254577969209219,
+      "se": 0.2848553395022677
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "scrambledPerPressured",
+      "difference": 0.6283274638039362,
+      "se": 0.3652551202260791
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "habitLink",
+      "difference": null,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "horizonSacksPer100",
+      "difference": -0.05162538188758248,
+      "se": 0.055355351924603946
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionPct",
+      "difference": 0.6271559698828284,
+      "se": 0.3214721848733307
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL pressuredShare",
+      "difference": -1.254577969209219,
+      "se": 0.2848553395022677
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL p2s",
+      "difference": 2.250567277351969,
+      "se": 0.6303865249875787
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL sacksPer100",
+      "difference": 0.1291772075737203,
+      "se": 0.18298116564041234
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL hitsPer100",
+      "difference": -1.8516709257732735,
+      "se": 0.2023106787074163
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL throwawaysPer100",
+      "difference": 0.0472655634141832,
+      "se": 0.11132477890854998
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "meanSeconds",
+      "difference": -0.018892635287008908,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "under2",
+      "difference": 0.9399648630734774,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "over35",
+      "difference": -0.026531092588087724,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "checkdownShare",
+      "difference": 0.7068978353645861,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "checkdownSeconds",
+      "difference": -0.018401390477049695,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "blitzSacksPer100",
+      "difference": 0.28602054129216725,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionsPressured",
+      "difference": 1.4569193553626967,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionsClean",
+      "difference": 0.28339527004164466,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "interceptionsPressured",
+      "difference": 0.48426695342576753,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "interceptionsClean",
+      "difference": 0.06409065244086865,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "p2s",
+      "difference": 2.250567277351969,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "pointsPerGame",
+      "difference": 0.10685483870967971,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "playsPerGame",
+      "difference": -0.6189516129032029,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "thrownPerPressured",
+      "difference": 1.6286421529094035,
+      "se": 0.5678102495936289
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "throwawaysPer100",
+      "difference": 0.19186864360117228,
+      "se": 0.15456079337679457
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "throwawaysPer100Clean",
+      "difference": -0.008577144240389023,
+      "se": 0.07976253747567391
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sackedPerPressured",
+      "difference": 2.005253325467386,
+      "se": 0.8660935218487456
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sacksPer100",
+      "difference": -0.16732980136363018,
+      "se": 0.2465592618378715
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "intPerAttempt",
+      "difference": -0.14293697084945656,
+      "se": 0.2357238135263794
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "spreadSacked",
+      "difference": 0.2401747473396183,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "spreadThrown",
+      "difference": 0.6557424780538401,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -1.6821112034296277,
+      "se": 1.1650482817628602
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "pressuredShare",
+      "difference": -1.9123562895151949,
+      "se": 0.38403100957461617
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "scrambledPerPressured",
+      "difference": 0.8868015030401954,
+      "se": 0.4408737849625164
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "habitLink",
+      "difference": -0.2080780904196058,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "horizonSacksPer100",
+      "difference": -0.02245138215739806,
+      "se": 0.07920127981564097
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionPct",
+      "difference": 0.23273624413361205,
+      "se": 0.4467094612779441
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL pressuredShare",
+      "difference": -1.9123562895151949,
+      "se": 0.38403100957461617
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL p2s",
+      "difference": 2.005253325467386,
+      "se": 0.8660935218487456
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL sacksPer100",
+      "difference": -0.16732980136363018,
+      "se": 0.2465592618378715
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL hitsPer100",
+      "difference": -2.63987309085738,
+      "se": 0.28902865491153823
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL throwawaysPer100",
+      "difference": 0.19186864360117228,
+      "se": 0.15456079337679457
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "meanSeconds",
+      "difference": -0.021506633715964618,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "under2",
+      "difference": 1.0896294504395385,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "over35",
+      "difference": -0.1017057662190819,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "checkdownShare",
+      "difference": 0.797759680238709,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "checkdownSeconds",
+      "difference": -0.052870550488830936,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "blitzSacksPer100",
+      "difference": 0.06557336807547465,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionsPressured",
+      "difference": 0.6614280508863928,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionsClean",
+      "difference": -0.0918349367768414,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "interceptionsPressured",
+      "difference": 0.7406409911123077,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "interceptionsClean",
+      "difference": -0.23055137850928187,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "p2s",
+      "difference": 2.005253325467393,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "pointsPerGame",
+      "difference": -1.6654411764705799,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "playsPerGame",
+      "difference": -0.29411764705884025,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "thrownPerPressured",
+      "difference": 0.42208924388110525,
+      "se": 0.4087036478750607
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "throwawaysPer100",
+      "difference": -0.04693508480005271,
+      "se": 0.11300062954548819
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "throwawaysPer100Clean",
+      "difference": -0.0038574718425880006,
+      "se": 0.055007863717856216
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sackedPerPressured",
+      "difference": 1.9317171626306333,
+      "se": 0.6308895078363885
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sacksPer100",
+      "difference": -0.027456001100610194,
+      "se": 0.1841328681266375
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "intPerAttempt",
+      "difference": -0.07036137055962399,
+      "se": 0.12673496457923453
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "spreadSacked",
+      "difference": 0.4504137818871654,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "spreadThrown",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": 0.29913404715931335,
+      "se": 0.8456890811359891
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "pressuredShare",
+      "difference": -1.4839152792898211,
+      "se": 0.28584397232392056
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "scrambledPerPressured",
+      "difference": 0.7096382022032008,
+      "se": 0.3582713596948771
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "habitLink",
+      "difference": null,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "horizonSacksPer100",
+      "difference": -0.0736681661959574,
+      "se": 0.05711947520567958
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionPct",
+      "difference": 0.3209668512081869,
+      "se": 0.32132725900255815
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL pressuredShare",
+      "difference": -1.4839152792898211,
+      "se": 0.28584397232392056
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL p2s",
+      "difference": 1.9317171626306333,
+      "se": 0.6308895078363885
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL sacksPer100",
+      "difference": -0.027456001100610194,
+      "se": 0.1841328681266375
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL hitsPer100",
+      "difference": -1.9694593652606383,
+      "se": 0.2044117202252781
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL throwawaysPer100",
+      "difference": -0.04693508480005271,
+      "se": 0.11300062954548819
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "meanSeconds",
+      "difference": -0.007755501787273911,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "under2",
+      "difference": 0.30678601707050035,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "over35",
+      "difference": 0.020686541942557923,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "checkdownShare",
+      "difference": 0.7984899617582517,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "checkdownSeconds",
+      "difference": -0.017666577189221044,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "blitzSacksPer100",
+      "difference": 0.11777480703188381,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionsPressured",
+      "difference": 1.1305135553201175,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionsClean",
+      "difference": -0.06295492253075707,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "interceptionsPressured",
+      "difference": -0.028331756314774026,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "interceptionsClean",
+      "difference": -0.0520722990863538,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "p2s",
+      "difference": 1.9317171626306333,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "pointsPerGame",
+      "difference": -0.5181451612903203,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "playsPerGame",
+      "difference": -0.2116935483871032,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "thrownPerPressured",
+      "difference": 2.003953725792405,
+      "se": 0.5594938655968478
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "throwawaysPer100",
+      "difference": 0.28600245878252695,
+      "se": 0.1461812689517728
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "throwawaysPer100Clean",
+      "difference": 0.001141162918686267,
+      "se": 0.062458844415847835
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sackedPerPressured",
+      "difference": 2.722515649926784,
+      "se": 0.8736921408433916
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sacksPer100",
+      "difference": -0.019803084994935105,
+      "se": 0.24621948065511318
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "intPerAttempt",
+      "difference": 0.09466920217580643,
+      "se": 0.24165802227745933
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "spreadSacked",
+      "difference": 0.4968007222708124,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "spreadThrown",
+      "difference": 0.8054885484762782,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -2.0538185264285715,
+      "se": 1.156313213547716
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "pressuredShare",
+      "difference": -1.9439144775750243,
+      "se": 0.38237569322498705
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "scrambledPerPressured",
+      "difference": 0.3699597658516742,
+      "se": 0.4293823211888879
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "habitLink",
+      "difference": -0.0409759141729753,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "horizonSacksPer100",
+      "difference": -0.0966086244108435,
+      "se": 0.07859912604397956
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionPct",
+      "difference": 0.2685814533770099,
+      "se": 0.44862765664653664
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL pressuredShare",
+      "difference": -1.9439144775750243,
+      "se": 0.38237569322498705
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL p2s",
+      "difference": 2.722515649926784,
+      "se": 0.8736921408433916
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL sacksPer100",
+      "difference": -0.019803084994935105,
+      "se": 0.24621948065511318
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL hitsPer100",
+      "difference": -2.4155124879208003,
+      "se": 0.29094759852443475
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL throwawaysPer100",
+      "difference": 0.28600245878252695,
+      "se": 0.1461812689517728
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "meanSeconds",
+      "difference": -0.014505270739590514,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "under2",
+      "difference": 0.6497081366810846,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "over35",
+      "difference": 0.14937769703790327,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "checkdownShare",
+      "difference": 1.1187225854092802,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "checkdownSeconds",
+      "difference": -0.08230668965911825,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "blitzSacksPer100",
+      "difference": -0.05243167719621589,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionsPressured",
+      "difference": 2.33994486085097,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionsClean",
+      "difference": -0.27651596212126606,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "interceptionsPressured",
+      "difference": 0.8756294959407178,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "interceptionsClean",
+      "difference": 0.06037227177560389,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "p2s",
+      "difference": 2.722515649926784,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "pointsPerGame",
+      "difference": -0.5257352941176521,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "playsPerGame",
+      "difference": -0.12132352941176805,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "thrownPerPressured",
+      "difference": 2.015404357785588,
+      "se": 0.39268526728058795
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "throwawaysPer100",
+      "difference": 1.1501182177293892,
+      "se": 0.12213821136452901
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "throwawaysPer100Clean",
+      "difference": 0.1203224195731124,
+      "se": 0.0617634446632826
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sackedPerPressured",
+      "difference": 6.576653809270709,
+      "se": 0.6070994230801351
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sacksPer100",
+      "difference": 3.6096590510532174,
+      "se": 0.2007622259436717
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "intPerAttempt",
+      "difference": -0.9499970132838702,
+      "se": 0.1182028071775896
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "spreadSacked",
+      "difference": -1.6407317425644492,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "spreadThrown",
+      "difference": 0.26927197425684873,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -0.07517013797190941,
+      "se": 0.7857457063984457
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "pressuredShare",
+      "difference": 4.940804256770704,
+      "se": 0.29809693511540525
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "scrambledPerPressured",
+      "difference": 2.0015782121187513,
+      "se": 0.35933413304027817
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "habitLink",
+      "difference": null,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "horizonSacksPer100",
+      "difference": 0.23073080289108483,
+      "se": 0.06116115446584804
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionPct",
+      "difference": 0.21279018604430178,
+      "se": 0.3278258148680901
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL pressuredShare",
+      "difference": 4.940804256770704,
+      "se": 0.29809693511540525
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL p2s",
+      "difference": 6.576653809270709,
+      "se": 0.6070994230801351
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL sacksPer100",
+      "difference": 3.6096590510532174,
+      "se": 0.2007622259436717
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL hitsPer100",
+      "difference": 1.4419094249548916,
+      "se": 0.21755309106901383
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "ALL throwawaysPer100",
+      "difference": 1.1501182177293892,
+      "se": 0.12213821136452901
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "meanSeconds",
+      "difference": 0.29613301457074437,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "under2",
+      "difference": -10.460027468419117,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "over35",
+      "difference": 3.7264982709474546,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "checkdownShare",
+      "difference": 9.147979245705333,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "checkdownSeconds",
+      "difference": 0.30357551471842115,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "blitzSacksPer100",
+      "difference": 5.272000088996121,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionsPressured",
+      "difference": 0.48390153588177043,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "completionsClean",
+      "difference": 0.7815548132048065,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "interceptionsPressured",
+      "difference": -0.1200833363291407,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "interceptionsClean",
+      "difference": -1.0848975248873556,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "p2s",
+      "difference": 6.576653809270709,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "pointsPerGame",
+      "difference": -6.51814516129032,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "playsPerGame",
+      "difference": -6.046370967741922,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "thrownPerPressured",
+      "difference": 3.758705119489667,
+      "se": 0.5565483899650826
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "throwawaysPer100",
+      "difference": 1.4625390096052842,
+      "se": 0.17026788676060836
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "throwawaysPer100Clean",
+      "difference": -0.0756457329442024,
+      "se": 0.07953362041863124
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sackedPerPressured",
+      "difference": 5.47259271922848,
+      "se": 0.8279757528158648
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sacksPer100",
+      "difference": 3.051853957082276,
+      "se": 0.26854078606310167
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "intPerAttempt",
+      "difference": -1.368338627289897,
+      "se": 0.22863536314903107
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "spreadSacked",
+      "difference": 1.1789635272267138,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "spreadThrown",
+      "difference": 1.4674714982280186,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -3.092046913842637,
+      "se": 1.0862853957309133
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "pressuredShare",
+      "difference": 4.350317751490657,
+      "se": 0.40154448193098247
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "scrambledPerPressured",
+      "difference": 1.643799108599345,
+      "se": 0.4271141012664281
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "habitLink",
+      "difference": -0.2733618753696929,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "horizonSacksPer100",
+      "difference": 0.22076654585328903,
+      "se": 0.08557674582710911
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionPct",
+      "difference": -0.1509024656934912,
+      "se": 0.4535321850250564
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL pressuredShare",
+      "difference": 4.350317751490657,
+      "se": 0.40154448193098247
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL p2s",
+      "difference": 5.47259271922848,
+      "se": 0.8279757528158648
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL sacksPer100",
+      "difference": 3.051853957082276,
+      "se": 0.26854078606310167
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL hitsPer100",
+      "difference": 0.41528482027814384,
+      "se": 0.30646107862498356
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "ALL throwawaysPer100",
+      "difference": 1.4625390096052842,
+      "se": 0.17026788676060836
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "meanSeconds",
+      "difference": 0.27535170487961214,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "under2",
+      "difference": -10.067974555616015,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "over35",
+      "difference": 5.323961093678498,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "checkdownShare",
+      "difference": 8.871066325454258,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "checkdownSeconds",
+      "difference": 0.11568705359335762,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "blitzSacksPer100",
+      "difference": 4.491024716602652,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionsPressured",
+      "difference": -0.4145264798751569,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "completionsClean",
+      "difference": 0.631740283948389,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "interceptionsPressured",
+      "difference": 0.7768899751596567,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "interceptionsClean",
+      "difference": -1.6579390358483002,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "p2s",
+      "difference": 5.472592719228487,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "pointsPerGame",
+      "difference": -6.33088235294116,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "playsPerGame",
+      "difference": -4.650735294117652,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "thrownPerPressured",
+      "difference": 1.961505147796915,
+      "se": 0.398449509767324
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "throwawaysPer100",
+      "difference": 1.2336236207912776,
+      "se": 0.12529306273201277
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "throwawaysPer100Clean",
+      "difference": 0.1441390627992929,
+      "se": 0.060948730121706415
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sackedPerPressured",
+      "difference": 5.302354495557793,
+      "se": 0.6035365121974468
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sacksPer100",
+      "difference": 3.4232139580213605,
+      "se": 0.20190890482785928
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "intPerAttempt",
+      "difference": -1.0404493456346793,
+      "se": 0.11979532877006545
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "spreadSacked",
+      "difference": 0.4857912461775331,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "spreadThrown",
+      "difference": 1.0392701035875058,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -0.4649774093230121,
+      "se": 0.7897566575720107
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "pressuredShare",
+      "difference": 5.3836917609990635,
+      "se": 0.3003130151009352
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "scrambledPerPressured",
+      "difference": 2.792841771495106,
+      "se": 0.35706283405818245
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "habitLink",
+      "difference": null,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "horizonSacksPer100",
+      "difference": 0.10894524791075344,
+      "se": 0.0610506071575276
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionPct",
+      "difference": 0.26703232329696647,
+      "se": 0.32872083809912883
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL pressuredShare",
+      "difference": 5.3836917609990635,
+      "se": 0.3003130151009352
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL p2s",
+      "difference": 5.302354495557793,
+      "se": 0.6035365121974468
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL sacksPer100",
+      "difference": 3.4232139580213605,
+      "se": 0.20190890482785928
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL hitsPer100",
+      "difference": 1.3018819573988853,
+      "se": 0.21961134379372282
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "ALL throwawaysPer100",
+      "difference": 1.2336236207912776,
+      "se": 0.12529306273201277
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "meanSeconds",
+      "difference": 0.30791250642714285,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "under2",
+      "difference": -11.342367138868465,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "over35",
+      "difference": 3.990473976148433,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "checkdownShare",
+      "difference": 9.274701543870126,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "checkdownSeconds",
+      "difference": 0.30923003966542995,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "blitzSacksPer100",
+      "difference": 5.215779416192174,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionsPressured",
+      "difference": 0.01234527554796827,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "completionsClean",
+      "difference": 1.039150883939726,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "interceptionsPressured",
+      "difference": -0.4923372550841565,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "interceptionsClean",
+      "difference": -1.1385461629837361,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "p2s",
+      "difference": 5.302354495557793,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "pointsPerGame",
+      "difference": -6.1290322580645125,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "playsPerGame",
+      "difference": -6.2681451612903345,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "thrownPerPressured",
+      "difference": 3.66362520977591,
+      "se": 0.5478621098415469
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "throwawaysPer100",
+      "difference": 1.3577696221878974,
+      "se": 0.1608581475796165
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "throwawaysPer100Clean",
+      "difference": -0.04925185005876909,
+      "se": 0.06190535635306045
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sackedPerPressured",
+      "difference": 6.772139878811814,
+      "se": 0.8404262292456677
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sacksPer100",
+      "difference": 3.2111431061776194,
+      "se": 0.2690306427126207
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "intPerAttempt",
+      "difference": -1.4987509897547584,
+      "se": 0.23234190383907583
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "spreadSacked",
+      "difference": 0.3372362724768694,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "spreadThrown",
+      "difference": 1.0291544002498303,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "sackShareOfSackOrThrow",
+      "difference": -2.6030012455446467,
+      "se": 1.0788592750795998
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "pressuredShare",
+      "difference": 3.839716803720208,
+      "se": 0.40013947777198816
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "scrambledPerPressured",
+      "difference": 1.5932063160764738,
+      "se": 0.427032157023469
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "habitLink",
+      "difference": -0.20387636923943175,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "horizonSacksPer100",
+      "difference": 0.2961987942139004,
+      "se": 0.08872345718465104
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionPct",
+      "difference": -0.07328764294875612,
+      "se": 0.45668843803777714
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL pressuredShare",
+      "difference": 3.839716803720208,
+      "se": 0.40013947777198816
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL p2s",
+      "difference": 6.772139878811814,
+      "se": 0.8404262292456677
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL sacksPer100",
+      "difference": 3.2111431061776194,
+      "se": 0.2690306427126207
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL hitsPer100",
+      "difference": -0.28739198841984326,
+      "se": 0.3043538164444627
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "ALL throwawaysPer100",
+      "difference": 1.3577696221878974,
+      "se": 0.1608581475796165
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "meanSeconds",
+      "difference": 0.2719936227485462,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "under2",
+      "difference": -9.581896744963881,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "over35",
+      "difference": 5.3086983987158884,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "checkdownShare",
+      "difference": 8.4674805810823,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "checkdownSeconds",
+      "difference": 0.07733771656765542,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "blitzSacksPer100",
+      "difference": 5.029848980466266,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionsPressured",
+      "difference": 1.2628711195615274,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "completionsClean",
+      "difference": 0.2965019613285662,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "interceptionsPressured",
+      "difference": -0.38420780742860394,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "interceptionsClean",
+      "difference": -1.5976143402188372,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "p2s",
+      "difference": 6.772139878811814,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "pointsPerGame",
+      "difference": -6.91544117647058,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "playsPerGame",
+      "difference": -5.139705882352956,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "hurriedPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "hurriedAwayPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "hurriedPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "hurriedAwayPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "hurriedPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "hurriedAwayPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "hurriedPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X1",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "hurriedAwayPer100",
+      "difference": 0,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "hurriedPer100",
+      "difference": 1.2229511116388139,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.029683279408709073,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "hurriedPer100",
+      "difference": 1.814283358073561,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.04948045522018803,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "hurriedPer100",
+      "difference": 1.2046031983261096,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.04782543715438649,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "hurriedPer100",
+      "difference": 2.1239229460512594,
+      "se": null
+    },
+    {
+      "arm": "X4",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.021952691948850227,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "hurriedPer100",
+      "difference": 2.1832991395412926,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 1,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.02755917567443427,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "hurriedPer100",
+      "difference": 2.786775382553334,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 1,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.07818608287724785,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "hurriedPer100",
+      "difference": 2.3107223721348595,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "flat",
+      "seedSet": 2,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.024813126143730033,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "hurriedPer100",
+      "difference": 3.3911761370080526,
+      "se": null
+    },
+    {
+      "arm": "X5",
+      "league": "gen",
+      "seedSet": 2,
+      "metric": "hurriedAwayPer100",
+      "difference": 0.062379494159011,
+      "se": null
+    }
+  ]
+}
