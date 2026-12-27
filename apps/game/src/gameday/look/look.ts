@@ -9,7 +9,7 @@ import { compile, type Program } from "../../scenes/gl.js";
 import type { Kit } from "./kit.js";
 import { digits } from "./paint.js";
 import { PLAYER, PLAYER_AT, measures } from "./player.js";
-import { AT, BALL, BALL_AT, BALL_CORNERS, FINISH, FRONT, GROUND, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
+import { AT, BALL, BALL_AT, BALL_CORNERS, BLURRED, FINISH, FRONT, GROUND, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
 import { BOARD, LIGHT, NEAR_POSTS, PEOPLE, PEOPLE_PICTURE, POSTS_AT, SEAT } from "./stadium.js";
 
 /** A body as its file in the picture pack has it. */
@@ -63,6 +63,8 @@ export interface Scene {
   ball: BallNow | undefined;
   /** 0 quiet, 1 everybody on their feet. */
   roar: number;
+  /** How far out of focus the stands are, 0 to 1. */
+  blurs: number;
   /** The lines TV paints on the grass, as places on the field, and how much of them shows. */
   lines: { scrimmage: number; first: number; shows: number };
   /** The call on the grass: how far it is drawn, and how much of it shows. */
@@ -115,7 +117,7 @@ export class Look {
   private readonly gl: WebGL2RenderingContext;
   private readonly slant: { ext: EXT_texture_filter_anisotropic; most: number } | null;
   private readonly programs: Record<"ground" | "man" | "manInSun" | "patch" | "ball" | "ballInSun" | "front" | "finish", Program>;
-  private readonly textures: Record<"photo" | "sun" | "crowd" | "front" | "turf" | "digits" | "nothing" | "men" | "shadow", WebGLTexture>;
+  private readonly textures: Record<"photo" | "blurred" | "sun" | "crowd" | "front" | "turf" | "digits" | "nothing" | "men" | "shadow", WebGLTexture>;
   /** The bodies, in the order they are drawn. */
   private readonly kinds: readonly Kind[];
   /** How fine the map of shadows is now. */
@@ -148,8 +150,10 @@ export class Look {
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOWS, SHADOWS);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    const photo = this.texture(pictures.photo, { small: true });
+    const front = this.texture(pictures.front);
     this.textures = {
-      photo: this.texture(pictures.photo, { small: true }), sun: this.texture(pictures.sun), crowd: this.texture(pictures.crowd), front: this.texture(pictures.front),
+      photo, front, blurred: this.blurred(photo, pictures.photo, front), sun: this.texture(pictures.sun), crowd: this.texture(pictures.crowd),
       turf: this.texture(pictures.turf, { small: true, slant: true, repeats: true }),
       digits: this.texture(digits(), { small: true }), nothing: this.texture(new ImageData(1, 1)), men, shadow,
     };
@@ -221,6 +225,31 @@ export class Look {
     if (small) gl.generateMipmap(gl.TEXTURE_2D);
     if (slant && this.slant !== null) gl.texParameterf(gl.TEXTURE_2D, this.slant.ext.TEXTURE_MAX_ANISOTROPY_EXT, this.slant.most);
     if (repeats) for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.REPEAT);
+    return texture;
+  }
+  /** The photo out of focus, half as large. */
+  private blurred(photo: WebGLTexture, { width, height }: ImageBitmap, front: WebGLTexture): WebGLTexture {
+    const { gl } = this;
+    const [w, h] = [Math.ceil(width / 2), Math.ceil(height / 2)];
+    const texture = this.blank(gl.LINEAR, gl.LINEAR);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    const [sheet, { program, at }] = [gl.createFramebuffer()!, compile(gl, WHOLE, BLURRED)];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sheet);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(program);
+    ([["uPhoto", photo], ["uFront", front]] as const).forEach(([name, picture], unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, picture);
+      gl.uniform1i(at[name] ?? null, unit);
+    });
+    gl.uniform2f(at["uPhotoSize"] ?? null, ...SEAT.size);
+    gl.uniform4f(at["uFrontBox"] ?? null, ...NEAR_POSTS);
+    gl.uniform2f(at["uSize"] ?? null, w, h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(sheet);
+    gl.deleteProgram(program);
     return texture;
   }
   private swap(old: WebGLTexture | null, picture: TexImageSource, ask: TextureAsk): WebGLTexture {
@@ -363,7 +392,7 @@ export class Look {
    * Draws one moment, seen by `aim`; `time` is the page's own clock, for everything that never stops moving. `fade` is how much
    * of the picture held still lies over it.
    */
-  draw({ men: all, ball, roar, lines, call }: Scene, aim: Aim, time: number, fade = 0): Shown {
+  draw({ men: all, ball, roar, blurs, lines, call }: Scene, aim: Aim, time: number, fade = 0): Shown {
     // those who wear the same body stand together in the men's table, and are drawn together
     const worn = this.kinds.map((kind) => all.filter((man) => man.body === kind.name));
     const men = worn.flat();
@@ -441,13 +470,13 @@ export class Look {
     gl.disable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const ground = use(programs.ground, {
-      uPhotoSize: SEAT.size, uZoom: enlarged, uRoar: roar, uPaintInSun: LIGHT.paintInSun, uPaintInShade: LIGHT.paintInShade, uShade: LIGHT.shade,
+      uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uZoom: enlarged, uBlurs: blurs, uRoar: roar, uPaintInSun: LIGHT.paintInSun, uPaintInShade: LIGHT.paintInShade, uShade: LIGHT.shade,
       // the people in front move by their film while the camera is wide; a close look has the sharper photo
       uPeopleBox: PEOPLE, uPeoplePicture: PEOPLE_PICTURE, uPeopleOn: this.people === null ? 0 : 1 - clamp((enlarged - 0.55) / 0.5, 0, 1),
       uLines: [lines.scrimmage, lines.first, lines.shows],
       uCallBox: [this.call?.from ?? 0, this.call?.long ?? 1], uCallShow: [call.drawn, this.call === null ? 0 : call.shows], uCallFirst: this.call?.first ?? [1, 1, 1],
     }, {
-      uPhoto: textures.photo, uPaint: this.paint, uSunMap: textures.sun, uShadow: textures.shadow, uCrowd: textures.crowd, uBoard: this.board, uPeople: this.people, uCall: this.call?.sheet ?? null, uTurf: textures.turf,
+      uPhoto: textures.photo, uBlurred: textures.blurred, uFront: textures.front, uPaint: this.paint, uSunMap: textures.sun, uShadow: textures.shadow, uCrowd: textures.crowd, uBoard: this.board, uPeople: this.people, uCall: this.call?.sheet ?? null, uTurf: textures.turf,
     });
     gl.uniformMatrix3fv(ground["uToField"] ?? null, true, SEAT.toField as number[]);
     gl.uniformMatrix3fv(ground["uToBoard"] ?? null, true, this.toBoard);

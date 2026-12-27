@@ -288,7 +288,12 @@ to it on the right foot. The ball leaves at the moment the foot meets it.
 **B8. Phones** get lighter bodies here too. The words over the play's line are left out where they would run into the snap or the end of the
 play; names glide with their men in slow motion.
 
-**B9. Bought work stays out of this repository** (A7): the pack is `stadium-3.tar`. The tests play with small movements of their own, so they
+**B9. A long lens leaves the stands out of focus.** Close to a man or to the goal posts one point of the photo is 3 to 13 pixels wide on a full
+HD screen, and the crowd looked smeared. What lies behind the field now goes out of focus as the lens gets longer, as on TV: from 7 times the
+seat's own lens on, and fully at 12. The grass, the men, the ball and the goal posts stay sharp, and so do the stands for a player who takes the
+camera to them himself. The soft copy of the photo is made once, on the player's own machine, so the picture pack does not grow.
+
+**B10. Bought work stays out of this repository** (A7): the pack is `stadium-3.tar`. The tests play with small movements of their own, so they
 need none of it.
 
 **Rejected.** *Letting physics throw the men about.* It would decide for itself where a runner is brought down, and that is the film's to say; and

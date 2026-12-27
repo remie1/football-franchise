@@ -45,6 +45,14 @@ export const SEAT: Seat = {
 export const BOARD = [[1003.3, 239.9], [1466.6, 259.7], [1479.4, 510.7], [1026.8, 514.7]] as const;
 /** The near goal posts, cut out of the photo so that a man can stand behind them: left, top, width and height. */
 export const NEAR_POSTS = [3879, 1264, 212, 576] as const;
+/**
+ * The far goal posts in the photo, lines from one point to another and half of how wide each is: the uprights, the crossbar,
+ * what it stands on, and the pad round that. A long lens leaves the stands behind them out of focus, and not them.
+ */
+export const FAR_POSTS: readonly { from: readonly [number, number]; to: readonly [number, number]; half: number }[] = [
+  { from: [1716.4, 881], to: [1726, 1099], half: 2.1 }, { from: [1836.7, 881], to: [1845.8, 1083], half: 2.1 }, { from: [1724.5, 1099.6], to: [1846.5, 1083.6], half: 2 },
+  { from: [1770, 1096], to: [1768.5, 1110], half: 4 }, { from: [1768, 1118], to: [1768, 1147], half: 6.4 },
+];
 /** How far the near posts are from the far end line, in yards. */
 export const POSTS_AT = 120.6;
 /** Where the film of the people in front lies in the photo (left, top, width and height, in parts of it), and how much of its height is picture; the rest says where the people are. */

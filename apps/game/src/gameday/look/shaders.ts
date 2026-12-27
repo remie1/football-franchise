@@ -3,6 +3,7 @@
  * on top, the men, the ball, what stands in front of them, and the finish that makes one picture of it.
  */
 import { BONE_COUNT } from "../skeleton.js";
+import { FAR_POSTS } from "./stadium.js";
 
 /**
  * A man's row of the men's table, column by column: 3 for each of his bones; then 6 for his clothes (helmet, jersey and
@@ -72,13 +73,66 @@ void main() {
   gl_Position = vec4(p * 2. - 1., 0., 1.);
 }`;
 
-export const GROUND = HEAD + LIGHT + `
+const floats = (row: readonly number[]): string => row.map((v) => v.toFixed(2)).join(", ");
+const POSTS = FAR_POSTS.length;
+/** The goal posts in the photo. */
+const GOALS = `
+uniform sampler2D uFront;
+uniform vec4 uFrontBox;
+const vec4 POSTS[${POSTS}] = vec4[${POSTS}](${FAR_POSTS.map(({ from, to }) => `vec4(${floats([...from, ...to])})`).join(", ")});
+const float HALF[${POSTS}] = float[${POSTS}](${floats(FAR_POSTS.map(({ half }) => half))});
+/** How much of a far post is at a point of the photo, and which way the post runs. */
+vec3 farPost(vec2 ph) {
+  vec3 on = vec3(0.);
+  for (int i = 0; i < ${POSTS}; i++) {
+    vec2 a = POSTS[i].xy, d = POSTS[i].zw - a;
+    float k = smoothstep(HALF[i] + .8, HALF[i] - .4, length(ph - a - d * clamp(dot(ph - a, d) / dot(d, d), 0., 1.)));
+    if (k > on.x) on = vec3(k, normalize(d));
+  }
+  return on;
+}
+/** Whether a near post is there, or as good as there. */
+float nearPost(vec2 ph) {
+  vec2 at = (ph - uFrontBox.xy) / uFrontBox.zw, e = 1.5 / uFrontBox.zw;
+  if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) return 0.;
+  float a = 0.;
+  for (int i = 0; i < 9; i++) a = max(a, textureLod(uFront, at + e * (vec2(i % 3, i / 3) - 1.), 0.).r);
+  return smoothstep(0., .3, a);
+}
+`;
+
+/**
+ * The photo out of focus, made once: every point of it spread into a small disc, as a long lens does with what is far behind
+ * the men. The goal posts are left out of it, or they would glow round themselves.
+ */
+export const BLURRED = HEAD + GOALS + `
+out vec4 color;
+uniform sampler2D uPhoto;
+uniform vec2 uPhotoSize, uSize;
+void main() {
+  vec2 ph = gl_FragCoord.xy / uSize * uPhotoSize;
+  vec3 sum = vec3(0.);
+  float all = 0.;
+  for (int i = 0; i < 64; i++) {
+    // the last ones lie farther out: they count only where a post fills all of the disc
+    float far = i < 48 ? 3. * sqrt((float(i) + .5) / 48.) : 9.;
+    vec2 at = ph + far * vec2(cos(2.39996 * float(i)), sin(2.39996 * float(i)));
+    vec3 c = textureLod(uPhoto, at / uPhotoSize, 0.).rgb;
+    float w = max(1. - max(farPost(at).x, nearPost(at)), 1e-4) * (i < 48 ? 1. : .002);
+    sum += c * c * w;
+    all += w;
+  }
+  color = vec4(sqrt(sum / all), 1.);
+}`;
+
+export const GROUND = HEAD + LIGHT + GOALS + `
 in vec2 vPx;
 out vec4 color;
 uniform mat3 uToPhoto, uToField, uToBoard;
 uniform vec2 uPhotoSize;
-uniform sampler2D uPhoto, uPaint, uCrowd, uBoard, uPeople, uCall, uTurf;
+uniform sampler2D uPhoto, uBlurred, uPaint, uCrowd, uBoard, uPeople, uCall, uTurf;
 uniform float uZoom, uTime, uRoar, uPeopleOn;
+uniform float uBlurs;                     // how far out of focus the stands are
 uniform vec4 uPeopleBox;
 uniform float uPeoplePicture;
 uniform vec3 uLines;                      // the line of scrimmage, the line to gain, how much of them shows
@@ -94,6 +148,13 @@ vec3 crisp(vec2 uv) {
   vec3 sum = texture(uPhoto, vec2(t12.x, t0.y)).rgb * w12.x * w0.y + texture(uPhoto, vec2(t0.x, t12.y)).rgb * w0.x * w12.y
     + texture(uPhoto, t12).rgb * w12.x * w12.y + texture(uPhoto, vec2(t3.x, t12.y)).rgb * w3.x * w12.y + texture(uPhoto, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
   return sum / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y);
+}
+/** The photo out of focus, enlarged without an edge (B-spline). */
+vec3 blurred(vec2 uv) {
+  vec2 s = vec2(textureSize(uBlurred, 0)), p = uv * s - .5, c = floor(p), f = p - c, r = 1. - f;
+  vec2 w0 = r * r * r / 6., w1 = (4. + 3. * f * f * (f - 2.)) / 6., w3 = f * f * f / 6., g = w0 + w1;
+  vec2 a = (c - .5 + w1 / g) / s, b = (c + 1.5 + w3 / (1. - g)) / s;
+  return mix(mix(textureLod(uBlurred, b, 0.).rgb, textureLod(uBlurred, vec2(a.x, b.y), 0.).rgb, g.x), mix(textureLod(uBlurred, vec2(b.x, a.y), 0.).rgb, textureLod(uBlurred, a, 0.).rgb, g.x), g.y);
 }
 /** The tile of grass laid in a honeycomb, moved its own way in every cell, so that it never repeats; p counts tiles. */
 vec3 laid(vec2 p) {
@@ -143,12 +204,23 @@ void main() {
     float beat = floor(uTime * 14.);
     if (uRoar > .2 && own(at + beat * 7.13) > 1. - .0016 * uRoar) { vec2 e = fract(cell) - .5; flash = exp(-dot(e, e) * 60.) * crowd.r; }
   }
-  vec3 c = uZoom > 1.05 ? crisp(from) : texture(uPhoto, from).rgb;
-  c *= 1. + lively * .10;
-  c += flash * vec3(.85, .88, .95);
-
   vec3 g = uToField * vec3(ph, 1.);
   vec2 f = g.xy / g.z;
+  vec3 c = uZoom > 1.05 ? crisp(from) : texture(uPhoto, from).rgb;
+  // out of focus: what is round the field, more and more; over the skyline there is no grass to measure by
+  float off = uBlurs * (g.z < 0. ? smoothstep(2., 11., length(max(max(-f, f - vec2(120., 53.333)), 0.))) : 1.);
+  // the near posts stand in front of the men and are drawn after them: here is what is behind them
+  off = max(off, nearPost(ph));
+  if (off > 0.) c = mix(c, blurred(from), off);
+  vec3 post = uBlurs > 0. ? farPost(ph) : vec3(0.);
+  if (post.x > 0.) {
+    // an enlarged photo frays what is as thin as they are: each is smoothed along itself
+    vec3 along = vec3(0.);
+    for (int i = -3; i <= 3; i++) along += textureLod(uPhoto, (ph + post.yz * float(i) * 1.5) / uPhotoSize, 0.).rgb;
+    c = mix(c, along / 7., post.x * uBlurs);
+  }
+  c *= 1. + lively * .10;
+  c += flash * vec3(.85, .88, .95);
 
   // the film of the people in front
   if (uPeopleOn > 0.) {
@@ -166,7 +238,7 @@ void main() {
 
   // what an enlarged photo cannot show any more: the finest grain, fixed to the photo
   bool fieldside = f.x > -8. && f.x < 128. && f.y > -9. && f.y < 62.;    // the field and what is round it
-  float fine = fieldside ? 0. : smoothstep(1.1, 2.6, uZoom);
+  float fine = fieldside ? 0. : smoothstep(1.1, 2.6, uZoom) * (1. - off);
   if (fine > 0.) {
     float grain = noise(vec2(ph.x * .86 + ph.y * .51, ph.y * .86 - ph.x * .51) * 1.6) * .5 + noise(vec2(ph.x * .60 - ph.y * .80, ph.y * .60 + ph.x * .80) * 2.7 + 9.) * .5 - .5;
     c *= 1. + grain * .16 * fine;

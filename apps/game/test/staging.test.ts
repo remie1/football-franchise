@@ -1,8 +1,8 @@
 /** Plays put on the field (ADR-108 D3): who is out there, what happens when, where the ball is dead, whose name shows and where the cameras look. */
 import type { GamePlay, PlayerId, TeamId } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
-import { Camera, handLimit } from "../src/gameday/look/camera.js";
-import { SEAT } from "../src/gameday/look/stadium.js";
+import { Camera, blurs, handLimit } from "../src/gameday/look/camera.js";
+import { FAR_POSTS, SEAT } from "../src/gameday/look/stadium.js";
 import { SIZE, movesOf } from "../src/gameday/pose.js";
 import { ballAt, closeAt, fieldOf, namesAt, reelOf, stands, type Reel } from "../src/gameday/reel.js";
 import { Reels, type ReelAnswer, type ReelAsk, type ReelPort } from "../src/gameday/reels.js";
@@ -262,6 +262,46 @@ describe("how close the hand may take the camera", () => {
     // a quarter of a yard farther out takes off less than a third
     expect(Math.max(...steps)).toBeLessThan(1.3);
     expect(was).toBeCloseTo(today, 6);
+  });
+});
+
+describe("the stands behind a long lens", () => {
+  const camera = new Camera(SEAT);
+  /** How far out of focus they are when the camera looks at a place on the grass with so many yards across a wide picture. */
+  const soft = (x: number, y: number, yards: number, byHand = 0): number => blurs(camera, camera.at(x, y, 0, yards), 1600, 900, byHand);
+
+  it("are sharp while the whole play is in the picture, and out of focus close to a man or to the posts", () => {
+    for (const [x, y] of [[60, 26], [1, 1], [119, 52]] as const) expect(soft(x, y, 45), `${x} ${y}`).toBe(0);
+    expect(soft(60, 26, 9)).toBe(1);
+    expect(soft(0, 26, 20)).toBe(1);
+  });
+
+  it("go out of focus steadily as the lens gets longer", () => {
+    let was = 0;
+    for (let yards = 40; yards >= 10; yards -= 0.5) {
+      const now = soft(60, 26, yards);
+      expect(now, `${yards}`).toBeGreaterThanOrEqual(was);
+      expect(now - was, `${yards}`).toBeLessThan(0.16);
+      was = now;
+    }
+    expect(was).toBe(1);
+  });
+
+  it("stay sharp for a player who looks at them himself", () => {
+    expect(soft(60, 90, 9)).toBe(1);
+    expect(soft(60, 90, 9, 0.5)).toBeCloseTo(0.5, 6);
+    expect(soft(60, 90, 9, 1)).toBe(0);
+    expect(soft(60, 26, 9, 1)).toBe(1);
+  });
+
+  it("have the far goal posts before them, which are left sharp where the photo has them", () => {
+    const [left, right, bar] = FAR_POSTS;
+    const width = SEAT.size[0];
+    // the camera's own look at the photo puts the crossbar, 10 feet up behind the middle of the end line, on the line drawn over it
+    const { spot } = camera.show(camera.toward(width / 2, SEAT.size[1] / 2, width), width, SEAT.size[1]);
+    const middle = spot(-0.6, 26.667, 3.333);
+    expect(Math.hypot(middle[0] - (bar!.from[0] + bar!.to[0]) / 2, middle[1] - (bar!.from[1] + bar!.to[1]) / 2)).toBeLessThan(12);
+    for (const post of [left!, right!]) expect(post.to[1] - post.from[1]).toBeGreaterThan(200);
   });
 });
 

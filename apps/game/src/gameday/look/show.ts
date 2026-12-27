@@ -10,7 +10,7 @@ import { carry, type Vec } from "../skeleton.js";
 import type { View } from "../staged.js";
 import { ballAt, closeAt, fieldOf, stands, viewAt, type NameNow, type Reel, type ReelMan } from "../reel.js";
 import { downWord, lastName, quarterWord } from "../tell.js";
-import { handLimit, pan, type Aim, type Shown } from "./camera.js";
+import { blurs, handLimit, pan, type Aim, type Shown } from "./camera.js";
 import { Bulbs, fits, type Row, type Sign } from "./bulbs.js";
 import { drawCall } from "./call.js";
 import { PLAIN, REFEREE, STRIPES, awayKit, homeKit, light, type Kit } from "./kit.js";
@@ -301,7 +301,7 @@ export class Show {
     const { down, distance, yardsToGo } = film.start;
     const field = fieldOf(reel);
     this.shown = look.draw({
-      men, ball: ballAt(reel, t), roar: this.roar(t),
+      men, ball: ballAt(reel, t), roar: this.roar(t), blurs: blurs(look.camera, this.aim, look.canvas.width, look.canvas.height, this.hand === undefined ? 0 : ease(this.byHand)),
       lines: {
         scrimmage: down === undefined ? -99 : field([0, 0])[0], first: down === undefined || distance === undefined || distance >= yardsToGo ? -99 : field([distance, 0])[0],
         shows: 1 - ease((t - reel.end - 0.8) / 0.8),
@@ -319,7 +319,7 @@ export class Show {
     const aim = pan(from === undefined ? this.stadium() : pan(from, this.stadium(), ease(t / STAYS)), board, ease((t - STAYS) / RISES));
     this.aim = this.steady(aim, time);
     const roar = won ? 0.25 + 0.75 * (1 - ease((t - 6) / 8)) : 0.05;
-    this.shown = this.look.draw({ men: [], ball: undefined, roar, lines: { scrimmage: -99, first: -99, shows: 0 }, call: { drawn: 0, shows: 0 } }, this.aim, time, fade);
+    this.shown = this.look.draw({ men: [], ball: undefined, roar, blurs: 0, lines: { scrimmage: -99, first: -99, shows: 0 }, call: { drawn: 0, shows: 0 } }, this.aim, time, fade);
     return this.shown;
   }
 }

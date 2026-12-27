@@ -57,15 +57,29 @@ const HAND = { yards: 4.5, beside: 8, over: 4, lens: 4.6 } as const;
  * The longest lens the hand may have, looking the way `aim` does: close over the field and a few yards round it, and further
  * out only as close as the photo still has something to show.
  */
-export function handLimit({ seat }: Camera, { yaw, pitch }: Aim): number {
+export function handLimit({ seat }: Camera, aim: Aim): number {
   const photo = seat.lens * HAND.lens;
-  if (pitch > -0.01) return photo;                  // it looks at the sky
-  const [x, y, z] = seat.at;
-  const far = z / -Math.sin(pitch);                 // to where the middle of the picture meets the grass
-  const [px, py] = [x + Math.cos(yaw) * Math.cos(pitch) * far, y + Math.sin(yaw) * Math.cos(pitch) * far];
-  const beside = Math.hypot(px - clamp(px, 0, FIELD.long), py - clamp(py, 0, FIELD.wide));
+  const { far, beside } = meets(seat, aim);
+  if (far === Infinity) return photo;
   const close = Math.max(photo, (seat.size[0] * far) / HAND.yards);
-  return Math.exp(lerp(Math.log(close), Math.log(photo), ease((beside - HAND.beside) / HAND.over)));
+  return Math.exp(lerp(Math.log(close), Math.log(photo), off(beside)));
+}
+/** How far it is to where the middle of the picture meets the grass, and how far beside the field that is (yards); a look at the sky never meets it. */
+function meets({ at: [x, y, z] }: Seat, { yaw, pitch }: Aim): { far: number; beside: number } {
+  if (pitch > -0.01) return { far: Infinity, beside: Infinity };
+  const far = z / -Math.sin(pitch);
+  const [px, py] = [x + Math.cos(yaw) * Math.cos(pitch) * far, y + Math.sin(yaw) * Math.cos(pitch) * far];
+  return { far, beside: Math.hypot(px - clamp(px, 0, FIELD.long), py - clamp(py, 0, FIELD.wide)) };
+}
+/** 0 while it looks at the field or close beside it, 1 when it looks at something else. */
+const off = (beside: number): number => ease((beside - HAND.beside) / HAND.over);
+
+/** A lens this much longer than the seat's begins to leave the stands behind the field out of focus, and one this much longer does it fully. */
+const BLURS = { from: 7, all: 12 } as const;
+/** How far out of focus the stands are, 0 to 1, for a look at the field; `byHand` is how much of the look is the player's own, who may look at the stands themselves. */
+export function blurs({ seat }: Camera, aim: Aim, w: number, h: number, byHand: number): number {
+  const long = aim.lens / seat.lens / Math.max(1, h / w);
+  return ease((long - BLURS.from) / (BLURS.all - BLURS.from)) * (1 - byHand * off(meets(seat, aim).beside));
 }
 
 export class Camera {
