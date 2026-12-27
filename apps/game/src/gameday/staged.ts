@@ -68,7 +68,7 @@ export interface View {
  * who waits for a high one, and at most while it swings far up the field. A ball that climbs more than `low` yards is let go
  * on its way, and from `high` on altogether.
  */
-const CLOSE = { held: 8, flies: 20, loose: 10, waits: 16, swings: 28, low: 2.5, high: 6.5 } as const;
+const CLOSE = { held: 8, flies: 20, loose: 10, waits: 16, posts: 24, swings: 28, low: 2.5, high: 6.5 } as const;
 const mix = (a: Vec, b: Vec, k: number): Vec => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const long = (a: Vec): Vec => {
   const l = Math.hypot(...a) || 1;
@@ -201,7 +201,7 @@ export class Staged {
   private point([u, r, z]: Point): Vec {
     return [this.lay.x(u), this.lay.y(r), z];
   }
-  private onFlight(flight: Flight, nth: number, t: number): BallNow {
+  private onFlight(flight: Exclude<Flight, { kind: "gone" }>, nth: number, t: number): BallNow {
     const { flights } = this.play;
     const ahead = this.lay.right ? 1 : -1;
     const at = (end: Man | Point, when: number): Vec => (isPlace(end) ? this.point(end) : this.holds(end, when).at);
@@ -236,10 +236,11 @@ export class Staged {
     const over = (t - flight.from) * 13 + 1.5;
     return { at: place, dir: [(Math.cos(over) * going[0]) / flat, (Math.cos(over) * going[1]) / flat, Math.sin(over)], spin: 0.6 };
   }
-  /** Where the ball is; nowhere once it has been put away for the next play. */
+  /** Where the ball is; nowhere once it is in the stands, or has been put away for the next play. */
   ball(t: number): BallNow | undefined {
     const { flights, carry } = this.play;
     const { flight, nth } = flightAt(flights, t);
+    if (flight.kind === "gone") return undefined;
     const over = t - this.end;
     if (t < 0) {
       const first = flights[0]!;
@@ -305,8 +306,8 @@ export class Staged {
     if (flight.kind === "held") return chest(flight.by);
     const [x, y, z] = ball ?? [0, 0, 0];
     const { play } = this;
-    const posts = play instanceof PlaceKick && t >= play.kicked ? { x: this.lay.x(play.at[0]), y: this.lay.y(0), z: 5, wide: CLOSE.flies, passed: play.passes } : undefined;
-    if (flight.kind === "loose") return posts ?? { x, y, z: 1, wide: CLOSE.loose };
+    const posts = play instanceof PlaceKick && t >= play.kicked ? { x: this.lay.x(play.at[0]), y: this.lay.y(0), z: 6.5, wide: CLOSE.posts, passed: play.passes } : undefined;
+    if (flight.kind === "loose" || flight.kind === "gone") return posts ?? { x, y, z: 1, wide: CLOSE.loose };
     // on its way: a little ahead of it, toward where it is meant to come down
     const into = isPlace(flight.into) ? { x: this.lay.x(flight.into[0]), y: this.lay.y(flight.into[1]) } : this.standsAt(flight.into, flight.to);
     const out = isPlace(flight.out) ? { x: this.lay.x(flight.out[0]), y: this.lay.y(flight.out[1]) } : this.standsAt(flight.out, flight.from);

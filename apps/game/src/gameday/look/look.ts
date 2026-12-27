@@ -501,9 +501,11 @@ export class Look {
     // 5. the goal posts in front of them
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
-    const away = shown.spot(POSTS_AT, 26.67, 3)[2];
-    const depth = (((FAR + NEAR) * away - 2 * FAR * NEAR) / (FAR - NEAR) / away) * 0.5 + 0.5;
-    use(programs.front, { uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uDepth: depth }, { uPhoto: textures.photo, uFront: textures.front });
+    const depths = POSTS_AT.map((x) => {
+      const away = shown.spot(x, 26.67, 3)[2];
+      return (((FAR + NEAR) * away - 2 * FAR * NEAR) / (FAR - NEAR) / away) * 0.5 + 0.5;
+    });
+    use(programs.front, { uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uDepths: depths, uBlurs: blurs }, { uPhoto: textures.photo, uFront: textures.front });
     whole();
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);

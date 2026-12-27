@@ -53,8 +53,8 @@ export const FAR_POSTS: readonly { from: readonly [number, number]; to: readonly
   { from: [1716.4, 881], to: [1726, 1099], half: 2.1 }, { from: [1836.7, 881], to: [1845.8, 1083], half: 2.1 }, { from: [1724.5, 1099.6], to: [1846.5, 1083.6], half: 2 },
   { from: [1770, 1096], to: [1768.5, 1110], half: 4 }, { from: [1768, 1118], to: [1768, 1147], half: 6.4 },
 ];
-/** How far the near posts are from the far end line, in yards. */
-export const POSTS_AT = 120.6;
+/** Where the far and the near posts are along the field, in yards from the far end line. */
+export const POSTS_AT = [-0.6, 120.6] as const;
 /** Where the film of the people in front lies in the photo (left, top, width and height, in parts of it), and how much of its height is picture; the rest says where the people are. */
 export const PEOPLE = [592 / 3061, 468 / 1312, 1968 / 3061, 842 / 1312] as const;
 export const PEOPLE_PICTURE = 0.80024;

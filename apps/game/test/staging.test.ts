@@ -190,7 +190,8 @@ describe("the close view", () => {
   it("goes ahead of a kick, over the field, to where it comes down or through", () => {
     for (const n of KICKS) {
       const r = reel(n);
-      expect(Math.max(...moments(r.from, r.to).map((t) => closeAt(r, t).z)), `play ${n}`).toBeLessThan(5.01);
+      // never up into the stands after the ball: at most halfway up the goal posts
+      expect(Math.max(...moments(r.from, r.to).map((t) => closeAt(r, t).z)), `play ${n}`).toBeLessThan(6.51);
       const down = r.moments.find((m) => m.what !== "SNAP" && m.what !== "KICK")!.t;
       expect(aside(r, down), `play ${n}`).toBeLessThan(0.75);
       // it is there before the ball is, and stays there

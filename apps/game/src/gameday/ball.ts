@@ -19,7 +19,9 @@ export type Flight =
   /** Through the air: from a man's hands or a place, to a man's hands or a place. `high`: how far over the straight line it climbs. */
   | { kind: "flies"; from: number; to: number; out: Man | Point; into: Man | Point; high: number; tumbles?: boolean }
   /** On the grass from then on, bouncing and rolling this way (yards a second); or stood on its end to be kicked. */
-  | { kind: "loose"; from: number; at: Point; going: Spot; rises: number; stood?: boolean };
+  | { kind: "loose"; from: number; at: Point; going: Spot; rises: number; stood?: boolean }
+  /** In the stands from then on, where somebody keeps it. */
+  | { kind: "gone"; from: number; at: Spot };
 
 export const isPlace = (end: Man | Point): end is Point => Array.isArray(end);
 /** The part of its way the ball is on at a moment: before the snap it lies where it will be snapped, or stands on its tee. */
@@ -46,6 +48,7 @@ export function under(flights: readonly Flight[], place: (man: Man, t: number) =
   const { flight } = flightAt(flights, t);
   const at = (end: Man | Point, when: number): Spot => (isPlace(end) ? [end[0], end[1]] : place(end, when));
   if (flight.kind === "held") return place(flight.by, t);
+  if (flight.kind === "gone") return flight.at;
   if (flight.kind === "loose") return [flight.at[0] + flight.going[0] * rolls(t - flight.from), flight.at[1] + flight.going[1] * rolls(t - flight.from)];
   const k = clamp((t - flight.from) / (flight.to - flight.from), 0, 1);
   const [a, b] = [at(flight.out, flight.from), at(flight.into, flight.to)];

@@ -209,16 +209,9 @@ void main() {
   vec3 c = uZoom > 1.05 ? crisp(from) : texture(uPhoto, from).rgb;
   // out of focus: what is round the field, more and more; over the skyline there is no grass to measure by
   float off = uBlurs * (g.z < 0. ? smoothstep(2., 11., length(max(max(-f, f - vec2(120., 53.333)), 0.))) : 1.);
-  // the near posts stand in front of the men and are drawn after them: here is what is behind them
+  // the goal posts are drawn after the men, in front of who is behind them: here is what the near ones hide
   off = max(off, nearPost(ph));
   if (off > 0.) c = mix(c, blurred(from), off);
-  vec3 post = uBlurs > 0. ? farPost(ph) : vec3(0.);
-  if (post.x > 0.) {
-    // an enlarged photo frays what is as thin as they are: each is smoothed along itself
-    vec3 along = vec3(0.);
-    for (int i = -3; i <= 3; i++) along += textureLod(uPhoto, (ph + post.yz * float(i) * 1.5) / uPhotoSize, 0.).rgb;
-    c = mix(c, along / 7., post.x * uBlurs);
-  }
   c *= 1. + lively * .10;
   c += flash * vec3(.85, .88, .95);
 
@@ -368,23 +361,30 @@ export const NOTHING = `#version 300 es
 precision mediump float;
 void main() {}`;
 
-/** What stands in front of the men: the near goal posts, cut from the photo. */
-export const FRONT = HEAD + `
+/** What stands in front of the men and the ball when they are behind it: the goal posts at both ends, cut from the photo. */
+export const FRONT = HEAD + GOALS + `
 in vec2 vPx;
 out vec4 color;
 uniform mat3 uToPhoto;
-uniform vec2 uPhotoSize;
-uniform sampler2D uPhoto, uFront;
-uniform vec4 uFrontBox;
-uniform float uDepth;
+uniform vec2 uPhotoSize, uDepths;         // how deep in the picture the far posts are, and the near ones
+uniform sampler2D uPhoto;
+uniform float uBlurs;
 void main() {
   vec3 q = uToPhoto * vec3(vPx, 1.);
   vec2 ph = q.xy / q.z, at = (ph - uFrontBox.xy) / uFrontBox.zw;
-  if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) discard;
-  float a = texture(uFront, at).r;
+  vec3 c = texture(uPhoto, ph / uPhotoSize).rgb;
+  bool near = all(greaterThanEqual(at, vec2(0.))) && all(lessThanEqual(at, vec2(1.)));
+  vec3 far = near ? vec3(0.) : farPost(ph);
+  float a = near ? textureLod(uFront, at, 0.).r : far.x;
   if (a < .02) discard;
-  color = vec4(texture(uPhoto, ph / uPhotoSize).rgb, a);
-  gl_FragDepth = uDepth;
+  if (!near && uBlurs > 0.) {
+    // an enlarged photo frays what is as thin as the far ones are: each is smoothed along itself
+    vec3 along = vec3(0.);
+    for (int i = -3; i <= 3; i++) along += textureLod(uPhoto, (ph + far.yz * float(i) * 1.5) / uPhotoSize, 0.).rgb;
+    c = mix(c, along / 7., uBlurs);
+  }
+  color = vec4(c, a);
+  gl_FragDepth = near ? uDepths.y : uDepths.x;
 }`;
 
 /** One picture of it all: a little glow, a darker rim, the grain of film. */

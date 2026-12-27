@@ -281,7 +281,9 @@ beside each other and not in each other, they get up one after the other, and th
 a little at the waist, each to his own left or each to his own right, whichever is less for the whole push.
 
 **B6. The kick is the clip's own way.** Where the kicker is next to the ball at every moment of a kick is the real man's, and his run is laid so that he comes
-to it on the right foot. The ball leaves at the moment the foot meets it.
+to it on the right foot. The ball leaves at the moment the foot meets it. A try at the posts then flies as a real one does: over the hands at the
+line, about 27 feet up between the posts (15 from 49 yards and farther), and on into the seats, where somebody keeps it. Until now it only just got
+over the bar. The posts at both ends are drawn in front of a ball and of men behind them.
 
 **B7. A pass knocked away** meets the hand of a man beside the receiver, not a point in front of both of them.
 

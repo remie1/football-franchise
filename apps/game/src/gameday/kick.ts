@@ -1,6 +1,6 @@
 /** The kicks: kickoffs, punts, field goals and extra points. Only the kicker, the man who brings it back and where it ends are the league's; the rest is staged. */
 import type { GamePlay } from "@ff/contracts";
-import { climbs, type Point } from "./ball.js";
+import { GRAVITY, climbs, type Point } from "./ball.js";
 import { Blocks } from "./blocks.js";
 import { Carry } from "./carry.js";
 import { between, clamp, ease, lerp } from "./math.js";
@@ -352,6 +352,11 @@ export class Punt extends LongKick {
   }
 }
 
+/** A place kick: how fast it comes forward, and how high it is as it passes the posts. One from farther than `long` is lower there, and comes down before the stands. */
+const PLACE = { speed: 22, high: 8.6, long: 48, low: 5 } as const;
+/** The stands behind both end lines: how far behind, how high the heads in the first row are, and how much higher they get with every yard farther back. */
+const STANDS = { behind: 11.2, up: 3.1, climb: 0.29 } as const;
+
 /** Between the posts, or not. */
 export class PlaceKick extends Play {
   readonly end: number;
@@ -377,24 +382,30 @@ export class PlaceKick extends Play {
     const side = chance(film, 1) < 0.5 ? -1 : 1;
     const short = !this.good && far > 50 && chance(film, 2) < 0.4;
     const r = this.good || short ? (chance(film, 3) - 0.5) * 4.4 : side * (3.8 + chance(film, 3) * 3);
-    const flies = far / 22;
+    const flies = far / PLACE.speed;
     this.passes = this.kicked + flies;
-    // it is on its way down as it goes over the bar, or comes down in front of it
-    const lands = short ? far - 3 : far + Math.max(7, 17 - far * 0.18);
-    const T = (lands / far) * flies;
-    const to: Point = [HELD_AT + lands, (r * lands) / far, 0.15];
-    const k = Math.min(1, far / lands);
-    this.at = [posts, r, 4 * climbs(T) * k * (1 - k)];
+    // the higher it goes the longer it is in the air: as long as it takes to pass the posts that high, or to come down in front of them
+    const high = far > PLACE.long ? PLACE.low : PLACE.high + chance(film, 4) * 0.8;
+    const T = short ? (far - 3) / PLACE.speed : flies + (2 * high) / (GRAVITY * flies);
+    const tee: Point = [HELD_AT, 0, 0.18];
+    const after = (t: number): Point => [HELD_AT + PLACE.speed * t, (r * t) / flies, tee[2] + (GRAVITY / 2) * t * (T - t)];
+    this.at = [posts, r, short ? 0 : after(flies)[2]];
+    // when it meets the slope of the stands; one that comes down before them stays on the grass
+    const b = (GRAVITY / 2) * T - STANDS.climb * PLACE.speed;
+    const meets = (b + Math.sqrt(b * b - 2 * GRAVITY * (STANDS.up - tee[2] - STANDS.climb * (far + STANDS.behind)))) / GRAVITY;
+    const seats = !short && PLACE.speed * meets > far + STANDS.behind;
+    const down = seats ? meets : T;
+    const to: Point = seats ? after(meets) : [after(T)[0], after(T)[1], 0.15];
     this.end = (short ? this.kicked + T : this.passes) + 0.35;
     const strikes = this.strike.way(0.15);
     const [first, last] = [strikes[0]!, strikes[strikes.length - 1]!];
     this.approach = glide([...runUp(kicker.home, this.starts, [first[1], first[2]], first[0]), ...strikes, [last[0] + 1, last[1] + 0.8, last[2] + 0.1]]);
     kicker.waits = kicker.toward([first[1], first[2]]);
-    const tee: Point = [HELD_AT, 0, 0.18];
     this.flights.push(
       { kind: "flies", from: 0, to: 0.48, out: [0, 0, 0.16], into: this.holder, high: 0.15 }, { kind: "held", from: 0.48, by: this.holder },
       { kind: "flies", from: 0.6, to: 0.78, out: this.holder, into: tee, high: 0 }, { kind: "loose", from: 0.78, at: tee, going: [0, 0], rises: 0, stood: true },
-      { kind: "flies", from: this.kicked, to: this.kicked + T, out: tee, into: to, high: climbs(T), tumbles: true }, { kind: "loose", from: this.kicked + T, at: to, going: [2, 0], rises: 2 },
+      { kind: "flies", from: this.kicked, to: this.kicked + down, out: tee, into: to, high: climbs(down), tumbles: true },
+      seats ? { kind: "gone", from: this.kicked + down, at: [to[0], to[1]] } : { kind: "loose", from: this.kicked + down, at: to, going: [2, 0], rises: 2 },
     );
   }
 
