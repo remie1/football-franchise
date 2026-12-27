@@ -161,6 +161,11 @@ export interface PersonalityStepsConfig {
    * coaching staff in the walk (`runSeason`'s `coaching`).
    */
   readonly presidentsHand?: boolean;
+  /**
+   * With `offField`: weekly pay (ADR-085 step 15 part 3), so a man let go in the season over a mark is owed the checks he
+   * has earned. `runSeason` sets it from its `leagueYear`.
+   */
+  readonly weeklyPay?: boolean;
 }
 
 export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[] {
@@ -175,7 +180,7 @@ export function personalitySteps(config: PersonalityStepsConfig = {}): DayStep[]
     ...(requests ? [requestStep()] : []),
     ...(config.rehab === true ? [rehabStep()] : []),
     ...(complaints ? [complaintStep(config.context ? { context: config.context } : {})] : []),
-    ...(config.offField === true ? [offFieldStep()] : []),
+    ...(config.offField === true ? [offFieldStep(config.weeklyPay === true)] : []),
     ...(config.tolerances ? [characterStep()] : []),
     ...(config.presidentsHand === true ? [handStep(config.context)] : []),
   ];

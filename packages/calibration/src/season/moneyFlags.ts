@@ -18,7 +18,10 @@
  *    step 7: every GM's front-office style flipped; it needs `--trades`), `--resign-bid` (`resignBid`),
  *    `--own-read` (`ownRead`) and `--extension-read` (`extensionRead`, cut-down day's dead money, 2026-12-24),
  *    `--second-deals` (`secondDeals`, own young stars' second deals, 2026-12-25), `--room-bids` (`roomBids`),
- *    `--veteran-terms` (`veteranTerms`) and `--backup-starts` (`backupStarts`, unspent cap room's fixes, 2026-12-26);
+ *    `--veteran-terms` (`veteranTerms`) and `--backup-starts` (`backupStarts`, unspent cap room's fixes, 2026-12-26),
+ *    `--weekly-pay` (`weeklyPay`) and `--season-room` (`seasonRoom`; it needs `--injured-reserve`), money in the
+ *    season (ADR-085 step 15 part 3, 2026-12-26), and `--roster-swaps` (`rosterSwaps`, roster places in free agency,
+ *    2026-12-27);
  *  - `--seat-future wide|view` (`seatFuture`) and `--gm-durability truth|record` (`durability`);
  *  - `--no-trades` and `--no-classes-ahead` (`trades` and `classesAhead` false): the commands play the
  *    trade market and the early classes by default (`withTradesOn`; ADR-095 §10 step 7), and these turn
@@ -56,7 +59,7 @@ export type MoneySwitches = Pick<CapCheckInput,
   | "marketPrices" | "veteranTape" | "streetMarket" | "squadVeterans" | "aheadSeasons" | "aheadRookieDeals" | "injuredReserve"
   | "asksFromBidders" | "medicalRead" | "medicalReadUnderContract" | "lowestPrice" | "campRead" | "futuresAtSeasonEnd" | "trades"
   | "classesAhead" | "seatFuture" | "seatCost" | "marketPickSeats" | "durability" | "stylesFlipped" | "resignBid" | "ownRead"
-  | "extensionRead" | "secondDeals" | "roomBids" | "veteranTerms" | "backupStarts">;
+  | "extensionRead" | "secondDeals" | "roomBids" | "veteranTerms" | "backupStarts" | "weeklyPay" | "seasonRoom" | "rosterSwaps">;
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -86,6 +89,9 @@ const SWITCHES = [
   ["--room-bids", "roomBids", "roombids"],
   ["--veteran-terms", "veteranTerms", "vetterms"],
   ["--backup-starts", "backupStarts", "backupstarts"],
+  ["--weekly-pay", "weeklyPay", "weeklypay"],
+  ["--season-room", "seasonRoom", "seasonroom"],
+  ["--roster-swaps", "rosterSwaps", "rosterswaps"],
 ] as const satisfies readonly (readonly [string, keyof MoneySwitches, string])[];
 
 type SwitchField = (typeof SWITCHES)[number][1];
@@ -124,10 +130,13 @@ type ValuedField = (typeof VALUED)[number][1];
  * from 22.0% to 19.8% of the cap, with the career check's GATE at 14 of 25 as before. The seasons view
  * (`aheadSeasons`) stays out: it made careers run longer. Room bids and veterans' deal lengths drawn at
  * their pay joined it on 2026-12-26 (ADR-085, the owner's pick "Merge, turn both on"): graded on the same
- * seeds over 20 seasons (with backup starts on too, which showed nothing and stays out), they held the room
- * carried into each league year at 4.7% and 4.4% of the cap in 2033-38 and 2039-44 (16.1% and 24.7%
- * without them; real 5.3%) and put deals up to 4% of the cap at real veterans' lengths, with the GATE at
- * 14 of 25 as before.
+ * seeds over 20 seasons (with backup starts on too, which showed nothing and stays out), they stopped the room
+ * carried into each league year from piling up (4.7% and 4.4% of the cap in 2033-38 and 2039-44, 16.1% and
+ * 24.7% without them; real 5.3%) and put deals up to 4% of the cap at real veterans' lengths, with the GATE at
+ * 14 of 25 as before. Those shares forgive the teams that ended a season over their cap, nearly half of them;
+ * with the overages counted they are 3.0% and 2.7% (ADR-085, "Money in the season"). Its two switches,
+ * `weeklyPay` and `seasonRoom`, stop it: graded on 2026-12-27, 0.7% of team-seasons end over the cap and the
+ * GATE holds at 14 of 25, but the carried room reads 10.0% and 11.3%. They are not in the set.
  */
 export const MONEY_RULES: MoneySwitches = {
   marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, injuredReserve: true,
@@ -174,8 +183,9 @@ export function readMoneyFlag(arg: string, next: () => string, into: MoneyFlags)
 /**
  * The flags checked and settled: `--money-rules` read as `MONEY_RULES` (a valued flag typed beside it
  * with another value refused), `--asks-from-bidders` refused without `--market-prices offers` and
- * `--medical-read-contract` without `--medical-read`, and the defaults dropped (`--market-prices
- * calendar`). The result lists the options in one order, so one set reads the same however it was typed.
+ * `--medical-read-contract` without `--medical-read`, `--season-room` without `--injured-reserve`, and the
+ * defaults dropped (`--market-prices calendar`). The result lists the options in one order, so one set reads
+ * the same however it was typed.
  */
 export function settleMoney(flags: MoneyFlags): MoneySwitches {
   const { moneyRules, ...typed } = flags;
@@ -188,6 +198,7 @@ export function settleMoney(flags: MoneyFlags): MoneySwitches {
   const merged: MoneySwitches = moneyRules === true ? { ...MONEY_RULES, ...typed } : typed;
   if (merged.asksFromBidders === true && merged.marketPrices !== "offers") throw new SyntaxError("--asks-from-bidders needs --market-prices offers");
   if (merged.medicalReadUnderContract === true && merged.medicalRead !== true) throw new SyntaxError("--medical-read-contract needs --medical-read");
+  if (merged.seasonRoom === true && merged.injuredReserve !== true) throw new SyntaxError("--season-room needs --injured-reserve (the season's moves read the room)");
   if (merged.stylesFlipped === true && merged.trades !== true) throw new SyntaxError("--styles-flipped needs --trades, the trade market (on by default in the commands: drop --no-trades)");
   return ordered(merged);
 }

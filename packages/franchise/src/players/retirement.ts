@@ -523,6 +523,8 @@ export interface OwnRetirementInput {
   readonly dealRates?: boolean;
   /** ADR-105 §7: each man's own push on his log-odds, group totals held (`pushEach`). Default none. */
   readonly push?: (p: PlayerState) => number;
+  /** ADR-085 step 15 part 3 (`LeagueYearConfig.seasonRoom`): a retirement before June 1 is filed after it, his bonus split over two years. Default off. */
+  readonly filedAfterJune1?: boolean;
 }
 
 export interface OwnRetirementResult {
@@ -755,7 +757,7 @@ export function ownRetirements(input: OwnRetirementInput): OwnRetirementResult {
   const events: FranchiseEvent[] = [];
   for (const p of gone) {
     const team = p.teamId;
-    if (team !== undefined && book && dead) charges.push(...retire(book, dead, p.bio.id, team, at).charges);
+    if (team !== undefined && book && dead) charges.push(...retire(book, dead, p.bio.id, team, at, input.filedAfterJune1).charges);
     events.push({ type: "PLAYER_RETIRED", payload: { player: p.bio.id, timing, reason: "OWN_CHOICE", ...(team === undefined ? {} : { team }) } });
   }
   const keep = (list: readonly PlayerId[]) => list.filter((id) => !ids.has(String(id)));

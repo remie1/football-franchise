@@ -18,7 +18,7 @@ import type {
   CalendarStamp, ContractYear, DeadMoneyCharge, LeagueRules, PlayerContract, TeamId,
 } from "@ff/contracts";
 import { DEFAULT_LEAGUE_RULES } from "@ff/contracts";
-import { capNumber, isAfterJune1, proration, transactionYear, withCapHits } from "../cap/money.js";
+import { capCount, capNumber, isAfterJune1, proration, transactionYear, withCapHits } from "../cap/money.js";
 
 export interface TradeMoneyResult {
   /** His old contract, ended with reason TRADED. */
@@ -73,7 +73,7 @@ export function tradePlayer(
   let now = 0;
   if (thisYear) {
     const r = receivedYears.find((y) => y.season === year)!;
-    now = capNumber(thisYear) - capNumber(r);
+    now = capCount(c, thisYear) - capNumber(r);
   }
   const later = years.filter((y) => y.season > year).reduce((s, y) => s + proration(y), 0);
   const charges: DeadMoneyCharge[] = [
@@ -88,7 +88,7 @@ export function tradePlayer(
   const capMoves: TradeMoneyResult["capMoves"] = [];
   for (const y of years) {
     const dead = charges.filter((d) => d.season === y.season).reduce((s, d) => s + d.amount, 0);
-    capMoves.push({ team: c.team, season: y.season, change: dead - capNumber(y) });
+    capMoves.push({ team: c.team, season: y.season, change: dead - capCount(c, y) });
   }
   for (const d of charges) {
     if (!years.some((y) => y.season === d.season)) capMoves.push({ team: c.team, season: d.season, change: d.amount });

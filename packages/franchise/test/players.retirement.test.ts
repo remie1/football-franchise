@@ -603,6 +603,15 @@ describe("test 5: signed vs free agent (§12.4.6)", () => {
     expect(r.people.deadMoney).toEqual(want);
   });
 
+  it("filed after June 1 (ADR-085 step 15 part 3), leaves this year its share and its earned bonus, and the next year the rest", () => {
+    const on = ownRetirements({ people: people(), at: momentDay("SLOW"), timing: "SLOW", seed: SEED, rules: RULES, cap: CAP, filedAfterJune1: true });
+    expect(on.events).toEqual(r.events);
+    expect(on.people.deadMoney).toEqual(["s-signed", "s-squad"].flatMap((id) => [
+      { team: T1, player: playerId(id), reason: "RETIRED", season: Y + 1, amount: 3e6 + 1e6 }, { team: T1, player: playerId(id), reason: "RETIRED", season: Y + 2, amount: 6e6 },
+    ]));
+    expect(on.people.contracts!.some((c) => c.ended?.postJune1)).toBe(false);
+  });
+
   it("forgets everything the steps remember of the men who go, unsignedSince and contact included", () => {
     const m = r.people.playerMemory!;
     expect(m.injuries).toEqual({ "s-stays": [] });
@@ -770,6 +779,27 @@ describe("retirement by choice beside the league year and the draft (§12.4.2, �
       const later = r.events.filter((x) => x.seq > e.seq && (x.event.type === "PLAYER_RELEASED" || x.event.type === "CONTRACT_SIGNED" || x.event.type === "CONTRACT_EXPIRED") && String(x.event.payload.player) === id);
       expect(later, id).toEqual([]);
     }
+  });
+
+  it("with the season's room (ADR-085 step 15 part 3), files them all after June 1: the coming year keeps its share, the next takes the rest", () => {
+    const on = runSeason({
+      league, season: WORLD_SEASON, seed: "retire-year", resolve, people: people(), through: "YEAR", stopAfter: momentDay("SLOW", WORLD_SEASON),
+      players: { development: true, injuries: true, retirement: "choice" }, leagueYear: { rate, cap, seasonRoom: true }, draft: { rate, makeClass, cap, injuredReserve: true },
+    });
+    // The moments after the season: camp's (LATE), which opened the walk, comes after June 1 anyway.
+    const gone = on.events.flatMap((e) => (e.event.type === "PLAYER_RETIRED" && e.event.payload.team !== undefined && e.event.payload.timing !== "LATE" ? [String(e.event.payload.player)] : []));
+    expect(gone.length).toBeGreaterThan(3);
+    const next = transactionYear(momentDay("SLOW", WORLD_SEASON));
+    let split = 0;
+    for (const id of gone) {
+      const deals = on.people!.contracts!.filter((c) => String(c.player) === id && c.ended?.reason === "RETIRED");
+      const bonus = (from: number, to: number) => deals.flatMap((c) => c.years.filter((y) => y.season >= from && y.season <= to))
+        .reduce((n, y) => n + y.signingBonusProration + (y.optionBonusProration ?? 0), 0);
+      const charged = (season: number) => on.people!.deadMoney!.filter((d) => String(d.player) === id && d.reason === "RETIRED" && d.season === season).reduce((n, d) => n + d.amount, 0);
+      expect([charged(next), charged(next + 1)], id).toEqual([bonus(next, next), bonus(next + 1, next + 9)]);
+      if (charged(next + 1) > 0) split++;
+    }
+    expect(split).toBeGreaterThan(0);
   });
 
   it("leaves nobody who retired by choice on any list at the year's end", () => {

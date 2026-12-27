@@ -50,7 +50,14 @@
  * number at their position (`WANTED`); with none spare, the weakest of all.
  *
  * Money: a man on the list is paid as before and counts on the cap (his deal is untouched). In-season
- * signings count their whole minimum and in-season cuts their whole season, as today (Part 3).
+ * signings count their whole minimum and in-season cuts their whole season; with weekly pay
+ * (`weeklyPay`, part 3) a signing counts the checks left and a cut the checks earned. Nothing here reads the cap;
+ * with the season's room (`seasonRoom`, part 3) a team signs nobody it has no room for (`cap/seasonRoom.ts`): for an
+ * open place it first restructures, then takes the best man it can pay, then reworks whatever pay it has left for the
+ * man who costs the least, and with none leaves the place open, unless it has fewer fit men than a club must dress for
+ * a game (`LEAST_DRESSED`): that man it signs over its cap, and its next cap pays. It swaps for a veteran or claims a man
+ * only within the room it has; and a team over its cap once the side checks are done restructures, then lets go its
+ * weakest spare men whose cut saves it money, keeping its side and the men it must dress.
  */
 import {
   compareStamps, DEFAULT_LEAGUE_RULES,
@@ -65,10 +72,13 @@ import { awayMen, reportedMen, returnDidNotReport } from "../personality/didNotR
 import { servingMen } from "../personality/offField.js";
 import { barredAt, type MedicalRead } from "../cap/medicalRead.js";
 import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
+import { capCount, payLeft } from "../cap/money.js";
+import { LEAST_DRESSED } from "../cap/rules.js";
+import { seasonRooms } from "../cap/seasonRoom.js";
 import { minimumSalary } from "../cap/signings.js";
 import { WANTED, type Rate } from "./board.js";
 import {
-  CLAIM_MARGIN, NEWER_PLAYER_SEASONS, STREET_MARGIN, cutSaving, leanFor, minimumCost, pointPrices, seasonsIn,
+  CLAIM_MARGIN, NEWER_PLAYER_SEASONS, STREET_MARGIN, cutSaving, cutSavesThisSeason, leanFor, minimumCost, pointPrices, seasonsIn, weeklyPayOf,
   type CoachLean, type PointPrices,
 } from "./cutdown.js";
 import { claimedDeal, creditedSeasons, endSquadDeal, release, signStreetVeteran, type CapForSeason } from "./money.js";
@@ -196,6 +206,10 @@ export interface ReserveWeekInput {
   readonly lowestPrice?: LowestPrice;
   /** Real teams' cap habit B (ADR-085, "Real teams' cap habits"): a cut's cost to next season counts against its saving (`cutSaving`). On by default; `false` turns it off. */
   readonly uncuttable?: boolean;
+  /** ADR-085 step 15 part 3 (`LeagueYearConfig.weeklyPay`): the week's signings count the checks left, its cuts the checks earned. Absent = whole seasons. */
+  readonly weeklyPay?: boolean;
+  /** ADR-085 step 15 part 3 (`LeagueYearConfig.seasonRoom`): the week's moves stay under each team's cap. Absent = none reads it. */
+  readonly seasonRoom?: boolean;
 }
 
 /**
@@ -232,10 +246,15 @@ const byIdAsc = (a: PlayerState, b: PlayerState) => String(a.bio.id).localeCompa
 export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { people: LeaguePeople; events: FranchiseEvent[] } {
   const { at, season, rules } = input;
   const limit = rules.rosterLimit;
+  /** The season's paychecks under weekly pay (part 3); undefined without it. */
+  const checks = input.weeklyPay === true ? rules.weeksPerSeason : undefined;
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const contracts: PlayerContract[] = [...(people.contracts ?? [])];
   const deadMoney = [...(people.deadMoney ?? [])];
   const events: FranchiseEvent[] = [];
+  /** Each team's cap room as the day's moves are made (part 3's `seasonRoom`); undefined without it. */
+  const rooms = input.seasonRoom === true
+    ? seasonRooms({ at, season, weeks: rules.weeksPerSeason, cap: input.cap, book: { contracts, dead: deadMoney, events }, people, byId }) : undefined;
   const claimOrder = waiverOrderOn(input.state, people.waiverOrder ?? people.teams.map((t) => t.id), at);
   const order = claimOrder.filter((t) => input.playing.has(String(t)));
   const teams = new Map(people.teams.map((t) => [String(t.id), t]));
@@ -266,8 +285,8 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
         judged,
         // Habit B (`uncuttable`): a waiver claim's man let go is weighed as the cut-down weighs him, a cut that
         // costs more next season than it saves counting for keeping him (turned off, today's rating alone).
-        hold: memo((p) => judged(p) + (input.uncuttable !== false ? Math.max(0, -cutSaving(contracts, prices, p, team, at, true)) : 0)),
-        kept: memo((p) => judged(p) - cutSaving(contracts, prices, p, team, at, input.uncuttable !== false) + leanFor(p, lean, season)),
+        hold: memo((p) => judged(p) + (input.uncuttable !== false ? Math.max(0, -cutSaving(contracts, prices, p, team, at, true, checks)) : 0)),
+        kept: memo((p) => judged(p) - cutSaving(contracts, prices, p, team, at, input.uncuttable !== false, checks) + leanFor(p, lean, season)),
         signing: memo((p) => judged(p) - minimumCost(prices, p, season, input.cap) + leanFor(p, lean, season)),
       };
       scores.set(String(team), s);
@@ -276,6 +295,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   };
 
   const rosterOf = (t: Team) => t.roster.map((id) => byId.get(String(id))!).filter((p) => p !== undefined);
+  const fitMen = (t: Team) => rosterOf(t).filter(isAvailable).length;
   const fieldable = (t: Team) => {
     if (!input.unfilled) return true;
     const available = new Set(t.roster.map(String).filter((id) => { const p = byId.get(id); return p !== undefined && isAvailable(p); }));
@@ -301,7 +321,8 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   /** Let a man go from a team's 53: his deal ends (dead money as any cut), newer men to waivers, vested men to the street. */
   const letGo = (t: Team, p: PlayerState): Team => {
     const id = String(p.bio.id);
-    events.push(...release(contracts, deadMoney, p.bio.id, t.id, at));
+    events.push(...release(contracts, deadMoney, p.bio.id, t.id, at, weeklyPayOf(p, season, checks)));
+    rooms?.changed(t.id);
     const depthChart: Team["depthChart"] = {};
     for (const [pos, list] of Object.entries(t.depthChart) as [Position, PlayerId[]][]) {
       const kept = list.filter((x) => String(x) !== id);
@@ -316,11 +337,12 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   /** Sign a man onto a team's 53 on a minimum deal (`signStreetVeteran`): off its practice squad (his squad deal ends) or off the street. */
   const sign = (t: Team, p: PlayerState, fromSquad: boolean): Team => {
     const id = String(p.bio.id);
-    if (fromSquad) endSquadDeal(contracts, p.bio.id, at);
+    if (fromSquad) deadMoney.push(...endSquadDeal(contracts, p.bio.id, at, checks));
     else free.delete(id);
-    const { contract, event } = signStreetVeteran(p, t.id, season, at, input.cap);
+    const { contract, event } = signStreetVeteran(p, t.id, season, at, input.cap, checks);
     contracts.push(contract);
     events.push(event);
+    rooms?.changed(t.id);
     byId.set(id, { ...p, teamId: t.id });
     signedToday.add(id);
     const pos = p.bio.position;
@@ -328,6 +350,12 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       ...t, roster: [...t.roster, p.bio.id], depthChart: { ...t.depthChart, [pos]: [...(t.depthChart[pos] ?? []), p.bio.id] },
       ...(fromSquad ? { practiceSquad: (t.practiceSquad ?? []).filter((x) => String(x) !== id) } : {}),
     };
+  };
+  /** What signing him adds to his team's cap this season: his minimum, for the checks left under weekly pay, less the squad pay he no longer draws. */
+  const costOf = (p: PlayerState, fromSquad: boolean): number => {
+    const squadDeal = fromSquad ? contracts.find((c) => String(c.player) === String(p.bio.id) && !c.ended && c.kind === "PRACTICE_SQUAD") : undefined;
+    const squadPay = squadDeal?.years.find((y) => y.season === season)?.baseSalary ?? 0;
+    return (minimumSalary(season, creditedSeasons(p), input.cap) - squadPay) * (checks === undefined ? 1 : payLeft(at, checks));
   };
   // A man serving a suspension (ADR-105 §11) is nobody's to sign, call up or activate until his games are served.
   const serving = servingMen(people, input.state);
@@ -413,7 +441,23 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       const there = at0 === undefined ? [] : pool.filter(([p]) => p.bio.position === at0);
       const choose = (list: readonly (readonly [PlayerState, boolean])[]) =>
         [...list].sort(([a], [b]) => s.signing(b) - s.signing(a) || byIdAsc(a, b))[0];
-      const pick = choose(there) ?? choose(pool);
+      let pick = choose(there) ?? choose(pool);
+      if (pick && rooms && !rooms.fits(t.id, costOf(...pick))) {
+        // No room for him, even restructuring: the best man the team can pay.
+        const paid = () => {
+          const left = rooms.left(t.id);
+          const can = (list: readonly (readonly [PlayerState, boolean])[]) => list.filter((x) => costOf(...x) <= left);
+          return choose(can(there)) ?? choose(can(pool));
+        };
+        pick = paid();
+        if (!pick) {
+          // Nobody: whatever pay it can still rework, for the man who costs the least. With nothing left the place stays
+          // open, unless the team could not dress the men a club must: then he signs over its cap, which its next cap pays.
+          const least = Math.min(...pool.map((x) => costOf(...x)));
+          if (rooms.fits(t.id, least, true)) pick = paid();
+          else if (fitMen(t) < LEAST_DRESSED) pick = choose(pool.filter((x) => costOf(...x) === least));
+        }
+      }
       if (!pick) { want.set(String(team), []); continue; }
       t = sign(t, pick[0], pick[1]);
       teams.set(String(t.id), t);
@@ -446,6 +490,9 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       if (!best) continue;
       const without = { ...t, roster: t.roster.filter((x) => String(x) !== String(best.out.bio.id)) };
       if (!fieldable(without)) continue;
+      // A swap is made within the room the team has: it restructures only to fill a place.
+      const adds = rooms ? costOf(best.vet, false) - cutSavesThisSeason(contracts, best.out, t.id, at, checks) : 0;
+      if (rooms && adds > Math.max(0, rooms.left(t.id))) continue;
       t = sign(letGo(t, best.out), best.vet, false);
       teams.set(String(t.id), t);
       signed = true;
@@ -466,10 +513,15 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       if (!weakest || judged(p) < hold(weakest) + CLAIM_MARGIN) continue;
       const without = { ...t, roster: t.roster.filter((x) => String(x) !== String(weakest.bio.id)) };
       if (!fieldable(without)) continue;
-      events.push({ type: "WAIVER_CLAIMED", payload: { player: p.bio.id, from, to: t.id } });
       const old = [...contracts].reverse().find((c) => String(c.player) === String(p.bio.id) && c.ended !== undefined && compareStamps(c.ended.at, at) === 0);
-      const deal = claimedDeal(old, t.id, at);
+      const deal = claimedDeal(old, t.id, at, checks);
+      // A claim, too, is made within the room the team has.
+      const thisYear = rooms && deal?.years.find((y) => y.season === season);
+      const adds = thisYear ? capCount(deal!, thisYear) - cutSavesThisSeason(contracts, weakest, t.id, at, checks) : 0;
+      if (rooms && adds > Math.max(0, rooms.left(t.id))) continue;
+      events.push({ type: "WAIVER_CLAIMED", payload: { player: p.bio.id, from, to: t.id } });
       if (deal) contracts.push(deal);
+      rooms?.changed(t.id);
       waived.delete(String(p.bio.id));
       t = letGo(t, weakest);
       // The claimed man joins: his own deal, no new signing.
@@ -493,7 +545,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
   if (input.unfilled) {
     const r = emergencySignings(next, at, input.unfilled, {
       seed: input.seed, playing: input.playing, cap: input.cap, rules, serving, ...(input.medicalRead ? { medicalRead: input.medicalRead } : {}),
-      ...(input.lowestPrice ? { lowestPrice: input.lowestPrice } : {}),
+      ...(input.lowestPrice ? { lowestPrice: input.lowestPrice } : {}), ...(checks !== undefined ? { weeklyPay: true } : {}),
     });
     if (r.events.length > 0) {
       events.push(...r.events);
@@ -505,6 +557,7 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       for (const id of next.freeAgents) free.add(String(id));
       contracts.length = 0;
       contracts.push(...(next.contracts ?? []));
+      if (checks !== undefined) deadMoney.splice(0, deadMoney.length, ...(next.deadMoney ?? []));
       let over = false;
       for (const team of order) {
         let t = teams.get(String(team))!;
@@ -519,6 +572,28 @@ export function reserveWeek(people: LeaguePeople, input: ReserveWeekInput): { pe
       for (const id of waived.keys()) free.add(id);
       if (over) next = writeBack(next, teams, byId, free, contracts, deadMoney);
     }
+  }
+
+  // Part 3, the season's room: a team over its cap now (a man it had to sign to field a side) makes the room today. It
+  // restructures, then lets go its weakest spare men whose cut saves it money this season, while its side holds and it
+  // has the men it must dress.
+  if (rooms) {
+    let made = false;
+    for (const team of order) {
+      rooms.changed(team);
+      if (rooms.left(team) >= 0) continue;
+      made = true;
+      let t = teams.get(String(team))!;
+      while (!rooms.fits(t.id, 0, true)) {
+        const saves = (p: PlayerState) => cutSavesThisSeason(contracts, p, t.id, at, checks) > 0;
+        const out = weakestSpare(t, new Set([...cameBack, ...rosterOf(t).filter((p) => !saves(p)).map((p) => String(p.bio.id))]));
+        if (out === undefined || fitMen(t) <= LEAST_DRESSED) break;
+        t = letGo(t, out);
+      }
+      teams.set(String(t.id), t);
+    }
+    for (const id of waived.keys()) free.add(id);
+    if (made) next = writeBack(next, teams, byId, free, contracts, deadMoney);
   }
   return { people: next, events };
 }

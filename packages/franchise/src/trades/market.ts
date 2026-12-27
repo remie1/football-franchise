@@ -28,12 +28,14 @@ import {
   type TradeDirection, type TradeId, type TradePiece, type TradeReason, type TradeTalkEndReason,
 } from "@ff/contracts";
 import { gmEvaluation, gmOf, type AheadView } from "../cap/ahead.js";
-import { teamGrade, adjustedCap, type CapForSeason } from "../cap/leagueYear.js";
+import { teamGrade, type CapForSeason } from "../cap/leagueYear.js";
 import { capNumber, guaranteedOf, proration, teamCapTotal, transactionYear } from "../cap/money.js";
 import { marketCurves, valuePlayer, type PriceList } from "../cap/value.js";
 import { TAG_GROUP, TOP_51 } from "../cap/rules.js";
+import { adjustedCap } from "../cap/seasonRoom.js";
 import { helpOf } from "../cap/valueForMoney.js";
 import { STARTERS, WANTED, type Rate } from "../draft/board.js";
+import { NEWER_PLAYER_SEASONS, seasonsIn, weeklyPayOf } from "../draft/cutdown.js";
 import { isAvailable } from "../players/injuries.js";
 import type { PlayerStepsConfig } from "../players/steps.js";
 import { DRAFT_DAYS } from "../draft/steps.js";
@@ -110,6 +112,12 @@ export interface TradeStepsConfig {
    * (`presidentStops`). `runSeason` sets it with `personality.presidentsHand`. Absent, the default: he never does.
    */
   presidentsHand?: boolean;
+  /**
+   * ADR-085 step 15 part 3 (`LeagueYearConfig.weeklyPay`; `runSeason` hands the league year's on): a man cut in the
+   * season is owed the checks he has earned, so a full roster's cut after a trade counts them, and paying to move a
+   * man saves only what a cut would still owe (`savingOverCut`). Absent = his whole season.
+   */
+  weeklyPay?: boolean;
 }
 
 export const TRADE_STREAM = "franchise:trades";
@@ -272,6 +280,8 @@ export interface MarketContext {
    * presidents who may stop a trade; absent, none may.
    */
   starPlace?: () => ReadonlyMap<string, number>;
+  /** ADR-085 step 15 part 3: weekly pay (`TradeStepsConfig.weeklyPay`). */
+  weeklyPay?: boolean;
 }
 type Ctx = MarketContext;
 
@@ -402,14 +412,19 @@ function blockOf(team: Team, c: Ctx): string[] {
  * rest of this season's pay (ADR-085 §2: a cut in the season costs the whole season). His bonus shares
  * stay behind either way. A holder pays picks to move a man only up to it (`negotiate`), since past it
  * a cut costs him less: before, our teams paid a pick to move a man 9.3 times a season and got nothing
- * back, most of them men on the minimum with nothing guaranteed; real teams never did (2016-25).
+ * back, most of them men on the minimum with nothing guaranteed; real teams never did (2016-25). Under weekly pay
+ * (part 3) a cut in the season owes the rest of it only to a vested veteran, else the guarantees he has not earned.
  */
-export function savingOverCut(contract: PlayerContract, c: Pick<Ctx, "at" | "rules" | "cap">): number {
+export function savingOverCut(contract: PlayerContract, c: Pick<Ctx, "at" | "rules" | "cap"> & Partial<Pick<Ctx, "weeklyPay" | "byId">>): number {
   const year = transactionYear(c.at);
   const inSeason = c.at.phase === "REGULAR_SEASON" || c.at.phase === "PLAYOFFS";
+  const p = c.weeklyPay ? c.byId?.get(String(contract.player)) : undefined;
+  const owedAll = p === undefined || seasonsIn(p, year) >= NEWER_PLAYER_SEASONS;
   const dollars = contract.years.reduce((s, y) => {
     if (y.season < year || y.voidYear) return s;
-    return s + (y.season === year && inSeason ? y.baseSalary * salaryLeft(c.at, c.rules) : guaranteedOf(y));
+    if (y.season !== year || !inSeason) return s + guaranteedOf(y);
+    const left = salaryLeft(c.at, c.rules);
+    return s + (owedAll ? y.baseSalary * left : Math.max(0, guaranteedOf(y) - y.baseSalary * (1 - left)));
   }, 0);
   return toPickUnits(dollars, c.cap);
 }
@@ -892,7 +907,7 @@ export function executeDeal(pieces: readonly TradePiece[], talk: TradeId, c: Ctx
     const lowest = roster.filter((p) => !got.has(String(p.bio.id)) && canSpare(roster, p.bio.position))
       .sort((a, b) => rate(a) - rate(b)).find(keeps);
     if (!lowest) return team;
-    events.push(...release(book, dead, lowest.bio.id, team.id, c.at));
+    events.push(...release(book, dead, lowest.bio.id, team.id, c.at, weeklyPayOf(lowest, transactionYear(c.at), c.weeklyPay ? c.rules.weeksPerSeason : undefined)));
     const lid = String(lowest.bio.id);
     players = players.map((p) => {
       if (String(p.bio.id) !== lid) return p;
@@ -1282,6 +1297,7 @@ export function marketContext(
     drafts, landing, classOf, rawNotProducing: rawNotProducingReader(people.players, config.rate),
     ...(config.user ? { user: config.user } : {}),
     ...(config.unfilled ? { unfilled: config.unfilled } : {}),
+    ...(config.weeklyPay === true ? { weeklyPay: true } : {}),
     ...(config.presidentsHand === true ? { starPlace: () => (places ??= talentPlaces(
       [...new Set((people.contracts ?? []).filter((k) => k.ended === undefined).map((k) => String(k.player)))]
         .map((x) => byId.get(x)).filter((p): p is PlayerState => p !== undefined))) } : {}),

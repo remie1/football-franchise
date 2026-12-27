@@ -379,21 +379,28 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   }
   // ADR-085 step 14: one small walk-away for every signing path, the league year's, unless a step brings its own.
   const lowestPrice = input.leagueYear?.lowestPrice;
+  // ADR-085 step 15 part 3: one pay rule for every move in the season, the league year's.
+  const weeklyPay = input.leagueYear?.weeklyPay === true ? { weeklyPay: true } : {};
+  const seasonRoom = input.leagueYear?.seasonRoom === true ? { seasonRoom: true } : {};
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
   const seatFuture = cutdownSeatOf(input);
   const draftBase = draftIn && {
     ...draftIn, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
     ...(seatFuture ? { seatFuture } : {}),
     ...(medicalRead && !draftIn.medicalRead ? { medicalRead } : {}),
-    ...(lowestPrice && !draftIn.lowestPrice ? { lowestPrice } : {}),
+    ...(lowestPrice && !draftIn.lowestPrice ? { lowestPrice } : {}), ...weeklyPay, ...seasonRoom,
   };
   const playersCapped = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
   const playersRead = playersCapped && medicalRead && !playersCapped.medicalRead ? { ...playersCapped, medicalRead } : playersCapped;
-  const playersBase = playersRead && lowestPrice && !playersRead.lowestPrice ? { ...playersRead, lowestPrice } : playersRead;
+  const playersPriced = playersRead && lowestPrice && !playersRead.lowestPrice ? { ...playersRead, lowestPrice } : playersRead;
+  const playersBase = playersPriced && { ...playersPriced, ...weeklyPay, ...seasonRoom };
   // ADR-085 step 15 part 2: with injured reserve, the week's moves run in the players' week, judged by
   // the view the cut-down judges by (the draft's own, made here so both read the one view).
   const reserve = draftBase?.injuredReserve === true;
   if (reserve && playersBase?.injuries !== true) throw new Error("runSeason: injured reserve (draft.injuredReserve) needs the players' injuries");
+  if (input.leagueYear?.seasonRoom === true && !reserve) {
+    throw new Error("runSeason: cap room in the season (leagueYear.seasonRoom) needs injured reserve and the season's signings (draft.injuredReserve), whose moves read it");
+  }
   const draftConfig = reserve && draftBase && !draftBase.ahead
     ? { ...draftBase, ahead: aheadView(draftBase.rate, aheadOptionsOf(draftBase)) } : draftBase;
   const playersConfig = reserve && draftConfig && playersBase
@@ -421,7 +428,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       ...input.trades,
       // ADR-102 step 4: the buzz's public read with the switch, unless the market's own setting says otherwise (§11).
       ...(input.personality && input.trades.personality === undefined ? { personality: true } : {}),
-      ...(hand ? { presidentsHand: true } : {}),
+      ...(hand ? { presidentsHand: true } : {}), ...weeklyPay,
       ...(!input.trades.ahead && ahead ? { ahead } : {}),
       // ADR-105 §8: a market with no view to share still weighs men by their GMs' tolerances.
       ...(!input.trades.ahead && !ahead && aheadCharacter ? { ahead: aheadView(input.trades.rate, aheadOptionsOf({ aheadCharacter })) } : {}),
@@ -439,11 +446,11 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
     } : draftWith) : []),
     // ADR-103 step 3: the coach's GM, with the books as the day left them, before the personality and mood read the day.
-    ...(input.briefings ? capBriefingSteps({ ...input.briefings, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
+    ...(input.briefings ? capBriefingSteps({ ...input.briefings, ...weeklyPay, ...seasonRoom, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
     // ADR-105 §4: with the trade market on, a team may shop a man over his camp stance. §7: the retirement watch weighs
     // his money ahead against the cap the players' own steps do.
     ...(input.personality ? personalitySteps({
-      ...input.personality, market: input.trades !== undefined,
+      ...input.personality, market: input.trades !== undefined, ...weeklyPay,
       // §10.1: the human answers for the coordinators of the human's own team.
       ...((input.personality.complaints === true || hand) && (input.coaching?.context || hand)
         ? { context: { ...input.coaching?.context, ...(hand ? { presidents: true } : {}) } } : {}),

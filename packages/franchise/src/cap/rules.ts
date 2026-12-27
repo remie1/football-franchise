@@ -14,6 +14,9 @@ export const CBA_LAST_SEASON = 2030;
 /** A bonus spreads over the contract's years, at most five. REPORTED (CBA Art. 13). */
 export const MAX_PRORATION_YEARS = 5;
 
+/** Void years a restructure may add (the bonus never spreads past `MAX_PRORATION_YEARS`). */
+export const MAX_VOID_YEARS = 4;
+
 /** The cash spending floor: 89% of the cap over four league years. REPORTED (CBA Art. 12; owner's note 2026-10-31). */
 export const CASH_FLOOR = { share: 0.89, seasons: 4 } as const;
 
@@ -22,6 +25,9 @@ export const POST_JUNE_1_DESIGNATIONS = 2;
 
 /** From the new league year to the first game, only the 51 biggest cap numbers count. REPORTED. */
 export const TOP_51 = 51;
+
+/** The least men a club may have in uniform for a game; the most is 48. REPORTED (CBA Art. 25). */
+export const LEAST_DRESSED = 44;
 
 /** A credited season needs this many games on full pay status. REPORTED (CBA Art. 8). */
 export const CREDITED_SEASON_GAMES = 3;

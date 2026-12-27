@@ -11,6 +11,7 @@
  *   `[--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price]`
  *   `[--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--seat-future wide|view] [--seat-cost] [--market-pick-seats]`
  *   `[--gm-durability truth|record] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts]`
+ *   `[--weekly-pay] [--season-room] [--roster-swaps]`
  *   (`--money-rules` is the whole set the AB9 tuning graded
  *   with the aging redesign, with cut-down day's own read and extension read since 2026-12-25 and unspent
  *   cap room's room bids and veteran terms since 2026-12-26)

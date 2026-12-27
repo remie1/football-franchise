@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { teamId, type CalendarStamp, type ContractYear, type DeadMoneyCharge, type PlayerContract, type PlayerId } from "@ff/contracts";
 import { OWN_MOMENTS, capNumber, expireContract, liveIn, releasePlayer, retire, teamCapTotal, type OwnTiming } from "../src/index.js";
+import { designatedIn } from "../src/cap/money.js";
 
 // ADR-087 §12.4.4 (AB8) and the money thread's answer to M1 (§12.11): a man who retires forfeits his
 // salary, guaranteed or not, and every bonus not yet earned; only the proration not yet counted
@@ -104,6 +105,42 @@ describe("retiring: each moment books the right years", () => {
     expect(years(releasePlayer(c, at("SLOW"), { reason: "RETIRED" }).charges)).toEqual([[2027, 2e6]]);
     const bare: PlayerContract = { ...c, years: c.years.map(({ rosterBonus: _r, workoutBonus: _w, ...y }) => y) };
     for (const t of ["IMMEDIATE", "SLOW", "LATE"] as const) expect(releasePlayer(bare, at(t), { reason: "RETIRED" }).charges).toEqual([]);
+  });
+});
+
+// ADR-085 step 15 part 3 (the season's room): a team files a retirement after June 1 when it comes before it.
+describe("a retirement filed after June 1 (filedAfterJune1)", () => {
+  const filed = { reason: "RETIRED", filedAfterJune1: true } as const;
+
+  it("before June 1, this year keeps its own share of his bonus and the next takes the rest", () => {
+    expect(years(releasePlayer(deal(), at("IMMEDIATE"), filed).charges)).toEqual([[2027, 5e6], [2028, 10e6]]);
+    // By SLOW the 2027 roster bonus is earned: it stays with this year's share.
+    expect(years(releasePlayer(deal(), at("SLOW"), filed).charges)).toEqual([[2027, 5e6 + 2e6], [2028, 10e6]]);
+    // The same dollars in all, and no salary in either year.
+    for (const t of ["IMMEDIATE", "SLOW"] as const) {
+      const total = (c: readonly DeadMoneyCharge[]) => c.reduce((n, x) => n + x.amount, 0);
+      expect(total(releasePlayer(deal(), at(t), filed).charges)).toBe(total(releasePlayer(deal(), at(t), { reason: "RETIRED" }).charges));
+    }
+  });
+
+  it("is not one of the team's two post-June-1 cuts, and changes nothing after June 1 or for a man let go", () => {
+    const r = releasePlayer(deal(), at("SLOW"), filed);
+    expect(r.contract.ended).toEqual({ at: at("SLOW"), reason: "RETIRED" });
+    expect(designatedIn(r.contract, 2027)).toBe(false);
+    expect(releasePlayer(deal(), at("LATE"), filed)).toEqual(releasePlayer(deal(), at("LATE"), { reason: "RETIRED" }));
+    expect(releasePlayer(deal(), at("SLOW"), { filedAfterJune1: true })).toEqual(releasePlayer(deal(), at("SLOW")));
+  });
+
+  it("retire() splits every deal he has with the team, and only when it is asked to", () => {
+    const early: PlayerContract = { ...deal(), kind: "EXTENSION", signedAt: stamp(2026, "TRAINING_CAMP"), years: [yr(2027, 5e6, 3e6), yr(2028, 5e6, 3e6)] };
+    const run = (filedAfterJune1?: boolean) => {
+      const dead: DeadMoneyCharge[] = [];
+      retire([deal(), early], dead, p(1), T, at("SLOW"), filedAfterJune1);
+      return [2027, 2028].map((season) => dead.filter((d) => d.season === season).reduce((n, d) => n + d.amount, 0));
+    };
+    expect(run()).toEqual([15e6 + 2e6 + 6e6, 0]);
+    expect(run(false)).toEqual(run());
+    expect(run(true)).toEqual([5e6 + 2e6 + 3e6, 10e6 + 3e6]);
   });
 });
 

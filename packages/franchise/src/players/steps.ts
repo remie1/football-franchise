@@ -33,12 +33,14 @@
 import { lineupHopes } from "../winNow/lineupHopes.js";
 import {
   DEFAULT_LEAGUE_RULES, positionOverall,
-  type CalendarPhase, type FranchiseEvent, type GameParticipation, type LeagueRules, type PlayerId, type PlayerState, type Position, type SeasonState,
+  type CalendarPhase, type DeadMoneyCharge, type FranchiseEvent, type GameParticipation, type LeagueRules, type PlayerId, type PlayerState, type Position, type SeasonState,
   type StaffState, type Team, type TeamId,
 } from "@ff/contracts";
 import { minimumContract, minimumSalary, seasonDealYears } from "../cap/signings.js";
-import { flatCap, release, type CapForSeason } from "../draft/money.js";
+import { forTheWeeksLeft } from "../cap/money.js";
+import { flatCap, release, squadChecks, type CapForSeason } from "../draft/money.js";
 import { WANTED } from "../draft/board.js";
+import { weeklyPayOf } from "../draft/cutdown.js";
 import type { DayStep, DayStepContext, LeaguePeople } from "../season/people.js";
 import { currentJob, seatOf } from "../staff/world.js";
 import { nextDay } from "../calendar/clock.js";
@@ -208,6 +210,16 @@ export interface PlayerStepsConfig extends AgingOptions {
    * minimum down. Absent = none.
    */
   readonly lowestPrice?: LowestPrice;
+  /**
+   * ADR-085 step 15 part 3 (`LeagueYearConfig.weeklyPay`; `runSeason` hands the league year's on): a man signed in the
+   * season counts the paychecks left, one let go in it the checks he has earned. Absent = whole seasons.
+   */
+  readonly weeklyPay?: boolean;
+  /**
+   * ADR-085 step 15 part 3 (`LeagueYearConfig.seasonRoom`; `runSeason` hands the league year's on): a man who retires
+   * before June 1 has his paperwork filed after it, his bonus split over two years. Absent = the date alone.
+   */
+  readonly seasonRoom?: boolean;
 }
 
 /** What a resolver hands back beside a result for these steps: the who-played report (P4). */
@@ -381,13 +393,17 @@ export function emergencySignings(
     readonly lowestPrice?: LowestPrice;
     /** ADR-105 §11: the men serving a suspension (`servingMen`), whom nobody calls up or signs for the next game. */
     readonly serving?: ReadonlySet<string>;
+    /** ADR-085 step 15 part 3 (`LeagueYearConfig.weeklyPay`): a man signed in the season counts the checks left, a called-up man the squad checks he earned. */
+    readonly weeklyPay?: boolean;
   },
 ): { people: LeaguePeople; events: FranchiseEvent[] } {
   const cap = opts.cap ?? flatCap(opts.rules ?? DEFAULT_LEAGUE_RULES);
   const weeks = (opts.rules ?? DEFAULT_LEAGUE_RULES).weeksPerSeason;
+  const checks = opts.weeklyPay === true ? weeks : undefined;
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   let freeAgents = [...people.freeAgents];
   const contracts = people.contracts ? [...people.contracts] : undefined;
+  const squadPay: DeadMoneyCharge[] = [];
   // Step 14's small walk-away: what each man earned last, read from the day's book (switched off, none).
   const willing = takesMinimum(opts.lowestPrice, people.contracts);
   const events: FranchiseEvent[] = [];
@@ -437,19 +453,26 @@ export function emergencySignings(
       const years = seasonDealYears(pick.bio.creditedSeasons ?? 0);
       events.push({ type: "CONTRACT_SIGNED", payload: { player: pick.bio.id, team: t.id, kind: "MINIMUM", years } });
       if (calledUp && contracts) {
-        // His squad deal ends at the call-up (ADR-087 §11): EXPIRED, so no charge (it has no bonus) and no event.
+        // His squad deal ends at the call-up (ADR-087 §11): EXPIRED, so no charge (it has no bonus) and no event; under
+        // weekly pay the squad checks he has earned stay on his team's cap.
         const i = contracts.findIndex((c) =>
           String(c.player) === String(pick.bio.id) && String(c.team) === String(t.id) && c.kind === "PRACTICE_SQUAD" && !c.ended);
-        if (i >= 0) contracts[i] = { ...contracts[i]!, ended: { at, reason: "EXPIRED" } };
+        if (i >= 0) {
+          if (checks !== undefined) squadPay.push(...squadChecks(contracts[i]!, at, checks));
+          contracts[i] = { ...contracts[i]!, ended: { at, reason: "EXPIRED" } };
+        }
       }
-      contracts?.push(minimumContract({
+      contracts?.push(forTheWeeksLeft(minimumContract({
         player: pick.bio.id, team: t.id, season: at.season, signedAt: at, creditedSeasons: pick.bio.creditedSeasons ?? 0, years, capForSeason: cap,
-      }));
+      }), checks));
     }
   });
   if (events.length === 0) return { people, events };
   return {
-    people: { ...people, teams, players: people.players.map((p) => byId.get(String(p.bio.id))!), freeAgents, ...(contracts ? { contracts } : {}) },
+    people: {
+      ...people, teams, players: people.players.map((p) => byId.get(String(p.bio.id))!), freeAgents, ...(contracts ? { contracts } : {}),
+      ...(squadPay.length > 0 ? { deadMoney: [...(people.deadMoney ?? []), ...squadPay] } : {}),
+    },
     events,
   };
 }
@@ -477,13 +500,13 @@ function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, con
       const signed = emergencySignings(people, ctx.day, unfilled, {
         seed: ctx.seed, playing, rules: ctx.rules, serving: servingMen(people, ctx.state), ...(config.cap ? { cap: config.cap } : {}),
         ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
-        ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+        ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}), ...(config.weeklyPay ? { weeklyPay: true } : {}),
       });
       if (signed.events.length === 0) return undefined;
       const signings = signed.events.filter((e) => e.type === "CONTRACT_SIGNED");
       const held = holdRosterLimit(signed.people, {
         teams: new Set(signings.map((e) => String(e.payload.team))), men: new Set(signings.map((e) => String(e.payload.player))),
-      }, ctx, unfilled);
+      }, ctx, unfilled, config.weeklyPay);
       return { people: held.people, events: [...signed.events, ...held.events] };
     },
   };
@@ -502,6 +525,7 @@ function sideCheckStep(unfilled: NonNullable<PlayerStepsConfig["unfilled"]>, con
  */
 function holdRosterLimit(
   people: LeaguePeople, joined: { readonly teams: ReadonlySet<string>; readonly men: ReadonlySet<string> }, ctx: DayStepContext, unfilled: PlayerStepsConfig["unfilled"],
+  weeklyPay?: boolean,
 ): { people: LeaguePeople; events: FranchiseEvent[] } {
   const limit = ctx.rules.rosterLimit;
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
@@ -545,7 +569,7 @@ function holdRosterLimit(
     while (t.roster.length > limit) {
       const out = whoGoes(t);
       if (out === undefined) break;
-      events.push(...release(book, dead, out.bio.id, t.id, ctx.day));
+      events.push(...release(book, dead, out.bio.id, t.id, ctx.day, weeklyPayOf(out, ctx.season, weeklyPay ? ctx.rules.weeksPerSeason : undefined)));
       const { teamId: _gone, ...rest } = out;
       byId.set(String(out.bio.id), rest as PlayerState);
       gone.push(out.bio.id);
@@ -571,7 +595,7 @@ function holdRosterLimit(
  * (`teamsPlayingNextWeek`). A team he puts over the 53 lets a man go (`holdRosterLimit`). With injured reserve on, its
  * own week brings him back instead (`reserveWeek`), whose waivers then run. Undefined when nobody is back.
  */
-function comebackWeek(people: LeaguePeople, ctx: DayStepContext, unfilled: PlayerStepsConfig["unfilled"]): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+function comebackWeek(people: LeaguePeople, ctx: DayStepContext, unfilled: PlayerStepsConfig["unfilled"], weeklyPay?: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
   const playing = teamsPlayingNextWeek(ctx, people.teams);
   const byId = new Map(people.players.map((p) => [String(p.bio.id), p]));
   const joined = { teams: new Set<string>(), men: new Set<string>() };
@@ -585,7 +609,7 @@ function comebackWeek(people: LeaguePeople, ctx: DayStepContext, unfilled: Playe
       return returnDidNotReport(t, p, ctx.day);
     }, team);
   });
-  return joined.men.size === 0 ? undefined : holdRosterLimit({ ...people, teams }, joined, ctx, unfilled);
+  return joined.men.size === 0 ? undefined : holdRosterLimit({ ...people, teams }, joined, ctx, unfilled, weeklyPay);
 }
 
 /**
@@ -725,7 +749,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       // ADR-085 step 15 part 2: the week's moves on and off injured reserve and its signings, before the chart.
       // ADR-105 §4.1: or, without injured reserve, the holdouts back on the 53 (nobody without the camp stances).
       let moved: LeaguePeople = { ...people, players };
-      const r = config.rosterMoves ? config.rosterMoves(moved, ctx) : comebackWeek(moved, ctx, config.unfilled);
+      const r = config.rosterMoves ? config.rosterMoves(moved, ctx) : comebackWeek(moved, ctx, config.unfilled, config.weeklyPay);
       if (r) { moved = r.people; events.push(...r.events); }
       const hopes = config.lineupHopes !== false && moved.coaching && ctx.day.phase === "REGULAR_SEASON"
         ? lineupHopes({
@@ -761,7 +785,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
           seed: ctx.seed, playing: teamsPlayingNextWeek(ctx, next.teams), rules: ctx.rules, serving: servingMen(next, ctx.state),
           ...(config.cap ? { cap: config.cap } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
-          ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
+          ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}), ...(config.weeklyPay ? { weeklyPay: true } : {}),
         });
         next = signed.people; events.push(...signed.events);
       }
@@ -780,7 +804,7 @@ export function playerSteps(config: PlayerStepsConfig): DayStep[] {
       const r = ownRetirements({
         people, at: ctx.day, timing, seed: ctx.seed, rules: ctx.rules, cap: config.cap ?? flatCap(ctx.rules), ...(freeAgentsRetire ? { freeAgents: true } : {}),
         ...(letGoStop ? { letGoStop: true } : {}), ...(hurtRetire ? { hurtRetire: true } : {}), ...(dealRates ? { dealRates: true } : {}),
-        ...(push ? { push } : {}),
+        ...(push ? { push } : {}), ...(config.seasonRoom === true ? { filedAfterJune1: true } : {}),
       });
       return { people: { ...r.people, playerMemory: { ...(r.people.playerMemory ?? emptyMemory()), switches } }, events: r.events };
     },

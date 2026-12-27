@@ -142,8 +142,9 @@ export {
   type NegotiationNeed, type OfferTerms, type MarketWindow, type LowestPrice, type LowestPriceRule, type TeamNeed, type TeamScores,
 } from "./cap/negotiation.js";
 export {
-  leagueYearSteps, countsForComp, adjustedCap, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
+  leagueYearSteps, countsForComp, marketWindow, teamGrade, TAPE_SEASONS, winShareOf, rookieReserve, LEAGUE_YEAR_DAYS, MARKET, type LeagueYearConfig,
 } from "./cap/leagueYear.js";
+export { adjustedCap } from "./cap/seasonRoom.js";
 export { secondDealShape, SECOND_DEAL_SHAPE } from "./cap/secondDeals.js";
 export { marketError, knownMen, springSeasonOf } from "./cap/grades.js";
 export { capForecast } from "./cap/forecast.js";
