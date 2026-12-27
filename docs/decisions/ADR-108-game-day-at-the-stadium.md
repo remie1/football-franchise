@@ -351,3 +351,55 @@ had it over the photo: it never looked grown.
 
 **Implied scope.** The people on the sideline and the stands are still the photo, and soft from close by. The grass does not bend or tear where men run.
 An automatic close replay after a big play comes next. All unruled.
+
+
+## Amendment 4: big plays are shown again up close
+
+- **Date:** 2026-12-27. **Status:** PROPOSED until its pull request is merged. The owner's goal is "we need to get the game graphics to the
+  standards of today's leading games" (2026-12-24 20:24Z). A game of today, and every broadcast, shows its big plays again: close, slowly, with
+  the team's colors coming across the picture. This is the second half of what amendment 3 began.
+- No contracts edit, no change in the host, the engine, the season or the staging. No new pictures and no credits.
+- D5 stands. A replay is one more thing game day does by itself, and every button that leads on ends it at once.
+
+| Claim | Source | Kind |
+|---|---|---|
+| A game has 35 to 52 replays, 398 in nine games. The test league scores far more than the NFL does, so a real score would bring fewer | nine whole games of the test league, planned with the finished code | COMPUTED |
+| A replay lasts 3.9 to 9.2 seconds, 6.3 on average, beside half a second of the band before it; all of a game's last 3.6 to 5.4 minutes | the same | COMPUTED |
+| At the moment itself the man it is about is more than half hidden by others in 109 of 492 looks; 67 of them are at the 115 sacks, where the tackler comes from behind the pile | the same: how much of him the men in front of him cover from the seat | COMPUTED |
+| A look straight from the seat had its place up to 1.2 yards beside the middle of the picture at the near end, .5 at midfield, .3 at the far end | the photo's own sums from field to picture, for 50 places | COMPUTED |
+| Broadcasts of the NFL show a play again close and in slow motion, with the network's or the league's mark coming across the picture before and after | how it is seen on TV every week | GENERAL KNOWLEDGE |
+| How fast time runs, how close the camera goes, how long the band takes, how far the iris opens | looked at on sacks, runs, catches, picks, field goals and stops of the test games | CHOSEN, by eye |
+
+**E1. Which plays, and when.** The big plays of D5 and every sack. A play is shown again once, when it has ended and the game goes on by itself: never
+while it is paused, and not on a look back. The switch "Replays after big plays" is in Settings and in the dressing room, and it is on.
+
+**E2. What is shown.** One or two looks at the moments that made the play, read off the film and the finished staging, never thought up: the tackler and
+his man for a sack, a safety and a stop on fourth down; how the runner came through the line or slipped the last tackler; the catch, the pick or the hand that
+knocked the ball away; the goal line; the kick and the ball on its way to the posts. A runner's moment is the first in which he can be seen
+from our one seat (D1), past the men in front of him. No moment is shown twice. From the seat a ball that went wide can look good once it is past the posts, so
+the camera leaves it there and goes down to the officials behind them, who raise both arms or wave it off.
+
+**E3. Time runs slowly, and slowest in the moment itself:** seven tenths of its usual pace on the way there, a quarter in it, six tenths after it. The stands go
+slowly with it. The camera stays with the man and goes in on him.
+
+**E4. A band comes across the picture** before and after it, slanted, in the colors of the team that did it, with its mark. Under it the picture changes, and it waits
+there when the next play is not ready. Where less motion is asked for, nothing sweeps: the color and the mark fade in and out.
+
+**E5. The camera opens its iris** for a close look into the shade, up to twice the light, as a TV camera does there. White stays white. "Close up" has it too. The wide TV
+picture, the stands and every place in the sun keep the light they had.
+
+**E6. What is told stays as after the play:** the score strip, the light-bulb board, the clock. Of the names over the men only his is there, no trail follows the
+ball, and nothing is painted on the grass. A small tag says that this is a replay.
+
+**E7. Phones.** Held upright, a phone has room above and below and none beside, so the camera goes in closer there. The two officials under the far posts
+both stay in its picture.
+
+**E8. What the camera looks at is in the middle of the picture,** all over the field. It aims at where the photo has a place, and no longer straight from the seat, which
+was up to a yard off at the near end: a fifth of a close picture. The TV camera and "Close up" have it too, so their pictures move by that much there.
+
+**Rejected.** *A camera on the sideline or behind the goal line.* The stadium is a photo from one seat; another place needs new pictures of the stands,
+which is a step of its own. *The whole play again from the snap.* "Run it again" does that, and forty times a game it would be too long. *One slow pace from
+beginning to end.* It is either too slow on the way or too fast in the moment. *A brighter picture everywhere in the shade.* The wide picture lives from its low sun.
+
+**Implied scope.** In a crowd a tackler can still be hidden at the moment itself: the seat is where it is. A line with what the man has done today would need the host to
+send it. Sound is a step of its own. All unruled.

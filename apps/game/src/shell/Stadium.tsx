@@ -24,7 +24,7 @@ const LOOKED = "ff.stadium.looked";
 /** The buttons stay so long after a touch of the mouse or of the picture, in milliseconds. */
 const AWAKE = { mouse: 2600, touch: 3600 } as const;
 
-export function Stadium({ view, word, seen, field, small, leaving, onFinal, onLeave }: {
+export function Stadium({ view, word, seen, field, small, replays = true, calm = false, leaving, onFinal, onLeave }: {
   view: GameView;
   /** What the final score means for you. */
   word: string;
@@ -33,6 +33,10 @@ export function Stadium({ view, word, seen, field, small, leaving, onFinal, onLe
   field: OnField;
   /** Smaller pictures, for a phone or because they were asked for. */
   small: boolean;
+  /** Big plays are shown again. */
+  replays?: boolean;
+  /** Less motion was asked for. */
+  calm?: boolean;
   /** It is going away. */
   leaving: boolean;
   /** The final score is out. */
@@ -56,6 +60,12 @@ export function Stadium({ view, word, seen, field, small, leaving, onFinal, onLe
   const { day, now, come } = useGameDay(picture, view, { on: onField, small, from: told, onLost: fail });
   const { awake, wake, sleep } = useAwake(root);
   const looked = useLooked(now.held);
+  // told to the game as they are, so that a change does not open the field anew
+  useEffect(() => {
+    if (day === undefined) return;
+    day.replays = replays;
+    day.calm = calm;
+  }, [day, replays, calm]);
   useEffect(() => setTold((was) => Math.max(was, now.told)), [now.told]);
   const final = useRef(onFinal);
   final.current = onFinal;
@@ -107,7 +117,7 @@ export function Stadium({ view, word, seen, field, small, leaving, onFinal, onLe
   useKeys({
     escape: () => { if (asks !== null) stay(); else if (onField && page !== null) read(null); else if (now.held) day?.tv(); },
     ...(asks !== null ? {} : { end: leave, g: () => read(page === null ? "PLAYS" : null) }),
-    ...(asks !== null || over && !now.back ? {} : day === undefined ? (onField ? {} : { " ": paper.next, arrowright: paper.next, d: paper.nextDrive }) : dayKeys(day)),
+    ...(asks !== null ? {} : day !== undefined ? dayKeys(day) : onField || over ? {} : { " ": paper.next, arrowright: paper.next, d: paper.nextDrive }),
   });
 
   const play = plays[Math.min(now.n, plays.length - 1)];
@@ -125,6 +135,7 @@ export function Stadium({ view, word, seen, field, small, leaving, onFinal, onLe
               <CallPlate key={`call ${now.n}`} on={now.phase === "BEFORE"} play={play} teller={teller} />
               <ResultPlate key={`result ${now.n}`} on={now.phase === "AFTER"} play={play} teller={teller} home={game.home.team} />
               {!ended && now.phase !== "OPENING" && <Strip game={game} play={play} score={now.score} seconds={now.seconds} over={false} />}
+              {now.phase === "REPLAY" && <p className="replay-tag">Replay</p>}
               {!looked && told === 0 && now.phase === "BEFORE" && <LookHint />}
             </div>
           )}

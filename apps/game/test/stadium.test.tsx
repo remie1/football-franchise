@@ -8,6 +8,8 @@ import { GameDay, type DayNow } from "../src/gameday/GameDay.js";
 import { Teller } from "../src/gameday/tell.js";
 import { GameBook } from "../src/shell/GameBook.js";
 import { Header } from "../src/shell/Header.js";
+import { DEFAULT_SETTINGS } from "../src/shell/settings.js";
+import { SettingsScreen } from "../src/shell/SettingsScreen.js";
 import { Stadium } from "../src/shell/Stadium.js";
 import { Controls, dayKeys, roomFor } from "../src/shell/StadiumControls.js";
 import { CallPlate, FinalPlate, ResultPlate, Strip, gameTitle } from "../src/shell/stadiumTv.js";
@@ -174,6 +176,14 @@ describe("the close-up camera's button", () => {
   });
 });
 
+describe("the keys on game day", () => {
+  it("do what the buttons do until the final score is out, also while the last play is shown again", () => {
+    const keys = (phase: DayNow["phase"]): string[] => Object.keys(dayKeys({ now: { phase } } as GameDay));
+    for (const phase of ["OPENING", "BEFORE", "LIVE", "AFTER", "CUT", "REPLAY"] as const) expect(keys(phase)).toEqual([" ", "r", "s", "c", "n", "b", "d", "arrowright", "arrowleft"]);
+    expect(keys("OVER")).toEqual([]);
+  });
+});
+
 describe("the way to the Stadium in the header", () => {
   const header = (more: { onStadium?: () => void; playing?: boolean }): string =>
     renderToStaticMarkup(createElement(Header, { hub: hub(at(3)), record: "1-1", ahead: "Week 3", place: "office", playing: false, onPlace: nothing, ...more }))
@@ -195,5 +205,16 @@ describe("the words over the play's line", () => {
   it("keep the end and the snap on a short line, and leave out what would run into them", () => {
     expect(roomFor(kick, 240)).toEqual([true, false, true]);
     expect(roomFor([{ at: 0.1, word: "Snap" }, { at: 0.12, word: "Sack" }], 240)).toEqual([false, true]);
+  });
+});
+
+describe("the switch for replays", () => {
+  const screen = (replays: boolean): string => renderToStaticMarkup(createElement(SettingsScreen, { settings: { ...DEFAULT_SETTINGS, replays }, onChange: nothing, onDone: nothing }));
+  const box = (html: string): string => html.match(/<input type="checkbox"([^>]*)\/> Replays after big plays/)![1]!;
+
+  it("is a row under Display in Settings, ticked while they are on", () => {
+    expect(screen(true).split("<h2>Display</h2>")[1]!.split("</section>")[0]).toContain("Replays after big plays");
+    expect(box(screen(true))).toContain("checked");
+    expect(box(screen(false))).not.toContain("checked");
   });
 });

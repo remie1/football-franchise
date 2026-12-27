@@ -17,6 +17,9 @@ const PICTURES = {
 /** What the card is told for one moment with one man in it; `ball` for one with the ball. */
 export function drawn(ball: boolean): Told[] {
   vi.stubGlobal("ImageData", class {});
+  // the canvas the picture of the sun is read from: all of it in the shade
+  const pen = { drawImage: () => {}, getImageData: (_x: number, _y: number, width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }) };
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
   const { gl, told } = card();
   const look = new Look({ getContext: () => gl, width: 1600, height: 900 } as unknown as HTMLCanvasElement, PICTURES);
   const scene: Scene = {

@@ -25,8 +25,8 @@ function Button({ icon, name, keys, pressed, className = "", onClick }: { icon: 
   );
 }
 
-/** What the keys do while a game is on the field; each button's title names its own. */
-export const dayKeys = (day: GameDay): Readonly<Record<string, () => void>> => ({
+/** What the keys do while a game is on the field; each button's title names its own. Once it is over there is nothing to stop or to run again. */
+export const dayKeys = (day: GameDay): Readonly<Record<string, () => void>> => (day.now.phase === "OVER" ? {} : {
   " ": () => day.run(), r: () => day.again(), s: () => day.slower(), c: () => day.closer(), n: () => day.naming(), b: () => day.bigger(), d: () => day.nextDrive(),
   arrowright: () => day.next(), arrowleft: () => (day.atStart ? day.before() : day.again()),
 });

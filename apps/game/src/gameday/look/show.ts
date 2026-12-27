@@ -9,6 +9,7 @@ import type { Moment } from "../play.js";
 import { carry, type Vec } from "../skeleton.js";
 import type { View } from "../staged.js";
 import { ballAt, closeAt, fieldOf, stands, viewAt, type NameNow, type Reel, type ReelMan } from "../reel.js";
+import { across } from "../replay.js";
 import { downWord, lastName, quarterWord } from "../tell.js";
 import { blurs, handLimit, pan, type Aim, type Shown } from "./camera.js";
 import { Bulbs, fits, type Row, type Sign } from "./bulbs.js";
@@ -73,6 +74,8 @@ export class Show {
   /** The close view is wanted; and how far the camera is on its way there, 0 to 1. */
   closeUp = false;
   private near = 0;
+  /** While the play is shown again: where the camera looks. What is told of a play is told as after it, and nothing is painted on the grass. */
+  private again: ((t: number) => View) | undefined;
   /** The last moment drawn. */
   shown: Shown | undefined;
 
@@ -123,6 +126,15 @@ export class Show {
       kit: man.team === this.home.team.team ? this.kits.home : this.kits.away, number: man.number, girth, skin: (man.skinTone - 1) / 9,
       sleeves: man.position === "QB" ? 0 : bare, darkGloves: own % 3 !== 0, darkShoes: own % 2 === 0,
     };
+  }
+
+  /** Shows the play that is on again, looking where `view` says; without it things are as before. The camera leaves the hand. */
+  replay(view?: (t: number) => View): void {
+    this.again = view;
+    this.hand = undefined;
+    // the camera is somewhere else at once, and the final score does not start from where a replay looked last
+    this.aim = undefined;
+    this.near = view !== undefined || this.closeUp ? 1 : 0;
   }
 
   // ---- the stands
@@ -185,7 +197,7 @@ export class Show {
   }
   /** What stands on every scoreboard at a moment of the play. */
   situation(t: number): Situation {
-    return situationAt(this.film!, this.reel!.end, t);
+    return situationAt(this.film!, this.reel!.end, this.again === undefined ? t : Infinity);
   }
   private sayBoard(t: number): void {
     const film = this.film!;
@@ -232,6 +244,10 @@ export class Show {
     const { look: { camera, canvas: { width: w, height: h } }, reel, film } = this;
     const tall = Math.max(1, (h / w) * 1.1);
     const looks = ({ x, y, z, wide }: View): Aim => camera.at(x, y, z, Math.max(wide / tall ** 0.75, Math.min(wide, 14)));
+    if (this.again !== undefined) {
+      const view = this.again(t);
+      return this.steady(camera.at(view.x, view.y, view.z, across(view, tall)), time);
+    }
     let aim = looks(viewAt(reel!, t));
     if (this.near > 0) aim = pan(aim, looks(closeAt(reel!, t)), ease(this.near));
     if (t < reel!.from) {
@@ -292,7 +308,7 @@ export class Show {
   draw(t: number, time: number, dt = 0, fade = 0): Shown | undefined {
     const { reel, film, look, final } = this;
     if (this.hand !== undefined && this.byHand < 1 && (this.byHand -= dt / 0.9) <= 0) this.hand = undefined;
-    this.near = clamp(this.near + (this.closeUp ? dt : -dt) / CLOSES, 0, 1);
+    if (this.again === undefined) this.near = clamp(this.near + (this.closeUp ? dt : -dt) / CLOSES, 0, 1);
     if (final !== undefined) return this.drawFinal(final, t, time, fade);
     if (reel === undefined || film === undefined) return undefined;
     this.sayBoard(t);
@@ -304,9 +320,9 @@ export class Show {
       men, ball: ballAt(reel, t), roar: this.roar(t), blurs: blurs(look.camera, this.aim, look.canvas.width, look.canvas.height, this.hand === undefined ? 0 : ease(this.byHand)),
       lines: {
         scrimmage: down === undefined ? -99 : field([0, 0])[0], first: down === undefined || distance === undefined || distance >= yardsToGo ? -99 : field([distance, 0])[0],
-        shows: 1 - ease((t - reel.end - 0.8) / 0.8),
+        shows: this.again === undefined ? 1 - ease((t - reel.end - 0.8) / 0.8) : 0,
       },
-      call: { drawn: lerp(-0.05, 1.05, ease((t - reel.from - 0.3) / 1.5)), shows: between(t, reel.from + 0.2, -0.15, 0.5) },
+      call: { drawn: lerp(-0.05, 1.05, ease((t - reel.from - 0.3) / 1.5)), shows: this.again === undefined ? between(t, reel.from + 0.2, -0.15, 0.5) : 0 },
     }, this.aim, time, fade);
     return this.shown;
   }

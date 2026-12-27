@@ -6,6 +6,7 @@ import { clamp } from "../math.js";
 import { BODIES, YARD, skeletonsOf, type BodyName, type Rig, type Skeletons, type Vec } from "../skeleton.js";
 import { Camera, inverse, square, times, type Aim, type Shown } from "./camera.js";
 import { compile, type Program } from "../../scenes/gl.js";
+import { SUN_MAP, irisOf, type SunMap } from "./iris.js";
 import type { Kit } from "./kit.js";
 import { digits } from "./paint.js";
 import { PLAYER, PLAYER_AT, measures } from "./player.js";
@@ -116,6 +117,16 @@ interface TextureAsk {
   repeats?: boolean;
 }
 
+/** The picture of where the sun falls, made small enough to read by the patch. */
+function sunMap(picture: ImageBitmap): SunMap {
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, SUN_MAP);
+  const pen = canvas.getContext("2d")!;
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return pen.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 export class Look {
   readonly camera = new Camera(SEAT);
   readonly skeletons: Skeletons;
@@ -127,6 +138,10 @@ export class Look {
   private readonly kinds: readonly Kind[];
   /** How fine the map of shadows is now. */
   private fine = 1;
+  /** Where the sun reaches the field, patch by patch. */
+  private readonly sunny: SunMap;
+  /** How far the iris is open: now, and as the picture held still was taken. */
+  private iris: [now: number, before: number] = [1, 1];
   private paint: WebGLTexture | null = null;
   private marks: WebGLTexture | null = null;
   private names: { sheet: WebGLTexture; count: number } | null = null;
@@ -162,6 +177,7 @@ export class Look {
       turf: this.turf(pictures.turf, pictures.turfHeight), above: this.texture(pictures.above),
       digits: this.texture(digits(), { small: true }), nothing: this.texture(new ImageData(1, 1)), men, shadow,
     };
+    this.sunny = sunMap(pictures.sun);
     this.shadows = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadows);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadow, 0);
@@ -332,6 +348,7 @@ export class Look {
     gl.bindTexture(gl.TEXTURE_2D, canvases.before);
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    this.iris[1] = this.iris[0];
   }
   private dropCanvases(): void {
     const { gl, canvases } = this;
@@ -380,12 +397,7 @@ export class Look {
     let [cx, cy] = [men.reduce((sum, m) => sum + m.x, 0) / count, men.reduce((sum, m) => sum + m.y, 0) / count];
     let reach = clamp(6 + men.reduce((far, m) => Math.max(far, Math.hypot(m.x - cx, m.y - cy)), 8), 14, 46);
     // a closer look has a finer map: only what it sees, and who may throw a shadow into it
-    const seen = times(SEAT.toField, shown.fromPicture);
-    const ground = (x: number, y: number): [number, number] => {
-      const d = seen[6]! * x + seen[7]! * y + seen[8]!;
-      return [(seen[0]! * x + seen[1]! * y + seen[2]!) / d, (seen[3]! * x + seen[4]! * y + seen[5]!) / d];
-    };
-    const [mx, my] = ground(shown.w / 2, shown.h * 0.6);
+    const [mx, my] = shown.grass(0.6);
     const near = 3.4 + (0.62 * shown.w) / (shown.lens / shown.spot(mx, my)[2]);
     if (near < reach) [cx, cy, reach] = [mx + LIGHT.sun[0] * 1.6, my + LIGHT.sun[1] * 1.6, near];
     this.fine = clamp(reach / 30, 0.2, 1);
@@ -538,7 +550,8 @@ export class Look {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
-    use(programs.finish, { uGrain: 0.03, uFade: before === null ? 0 : fade }, { uPicture: picture, uBefore: before });
+    this.iris[0] = irisOf(this.sunny, shown);
+    use(programs.finish, { uGrain: 0.03, uFade: before === null ? 0 : fade, uIris: this.iris }, { uPicture: picture, uBefore: before });
     whole();
     return shown;
   }

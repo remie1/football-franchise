@@ -223,7 +223,7 @@ describe("the dressing room without its pictures", () => {
   it("has the duties at the headsets and the switches at the light", () => {
     expect(read(page({ open: "headsets" }))).toContain(`|${SUBS.headsets}|`);
     const text = read(page({ open: "lights" }));
-    for (const label of ["Pictures", "Reduce motion", "Text size", "Look", "After dark", "Rain"]) expect(text).toContain(label);
+    for (const label of ["Pictures", "Reduce motion", "Replays after big plays", "Text size", "Look", "After dark", "Rain"]) expect(text).toContain(label);
     expect(text).toContain("under Settings");
   });
   it("says what a shut thing will be", () => {

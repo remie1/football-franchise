@@ -34,6 +34,9 @@ export const LookRow = ({ settings, onChange }: Row) => (
 export const PicturesRow = ({ settings, onChange }: Row) => (
   <Choice label="Pictures" value={settings.pictures} options={[["FULL", "Full: rooms with moving pictures"], ["LIGHT", "Light: the same, with smaller films"], ["STILL", "Still: nothing moves"], ["OFF", "Off: plain paper"]]} set={(pictures) => onChange({ ...settings, pictures })} />
 );
+export const ReplaysRow = ({ settings, onChange }: Row) => (
+  <Toggle label="Replays after big plays" on={settings.replays} set={(replays) => onChange({ ...settings, replays })} />
+);
 export const MotionRow = ({ settings, onChange }: Row) => (
   <Toggle label="Reduce motion" on={settings.reducedMotion} set={(reducedMotion) => onChange({ ...settings, reducedMotion })} />
 );

@@ -5,7 +5,7 @@ import { outfitOf, type Colors, type Look, type SpotId } from "../../scenes/you.
 import { aboutYou } from "../city/opinions.js";
 import { whenOf, type CityNews } from "../city/room.js";
 import type { Sky } from "../place.js";
-import { LookRow, MotionRow, PicturesRow, TextSizeRow, Toggle } from "../SettingRows.js";
+import { LookRow, MotionRow, PicturesRow, ReplaysRow, TextSizeRow, Toggle } from "../SettingRows.js";
 import type { Settings } from "../settings.js";
 import { Duties } from "../windows.js";
 import { Faces, Outfits } from "./LookPicker.js";
@@ -88,6 +88,7 @@ export function LightsPaper({ settings, onSettings, sky, onSky }: {
     <div className="switches">
       <PicturesRow settings={settings} onChange={onSettings} />
       <MotionRow settings={settings} onChange={onSettings} />
+      <ReplaysRow settings={settings} onChange={onSettings} />
       <TextSizeRow settings={settings} onChange={onSettings} />
       <LookRow settings={settings} onChange={onSettings} />
       <Toggle label="After dark" on={sky.night} set={(night) => onSky({ ...sky, night })} />

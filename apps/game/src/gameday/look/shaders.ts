@@ -431,11 +431,14 @@ out vec4 color;
 uniform vec2 uSize;
 uniform sampler2D uPicture, uBefore;
 uniform float uTime, uGrain, uFade;
+uniform vec2 uIris;                       // how far the camera's iris is open, now and in the picture before
+/** As a camera takes it with its iris so far open; white stays white. */
+vec3 taken(vec3 c, float open) { return c * open / (1. + (open - 1.) * c); }
 void main() {
   vec2 uv = vec2(vPx.x, uSize.y - vPx.y) / uSize;
-  vec3 c = textureLod(uPicture, uv, 0.).rgb;
-  if (uFade > 0.) c = mix(c, texture(uBefore, uv).rgb, uFade);
-  c += (max(vec3(0.), textureLod(uPicture, uv, 3.).rgb - .70) + max(vec3(0.), textureLod(uPicture, uv, 5.).rgb - .62)) * .5 * .55;
+  vec3 c = taken(textureLod(uPicture, uv, 0.).rgb, uIris.x);
+  if (uFade > 0.) c = mix(c, taken(texture(uBefore, uv).rgb, uIris.y), uFade);
+  c += (max(vec3(0.), taken(textureLod(uPicture, uv, 3.).rgb, uIris.x) - .70) + max(vec3(0.), taken(textureLod(uPicture, uv, 5.).rgb, uIris.x) - .62)) * .5 * .55;
   vec2 d = uv - .5;
   c *= 1. - .26 * smoothstep(.18, 1., dot(d, d) * 2.1);
   float l = dot(c, vec3(.3, .6, .1));
