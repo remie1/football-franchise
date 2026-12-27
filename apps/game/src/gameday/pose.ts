@@ -247,6 +247,12 @@ export function runner({ gaits }: Movement): Run {
   };
 }
 
+/** What a man's body is moved by, out of a movement. */
+export interface Moves {
+  run: Run;
+}
+export const movesOf = (movement: Movement): Moves => ({ run: runner(movement) });
+
 /** Small quick steps under a held pose: a backpedal, a slide, a drive. */
 export function steps(base: Pose, phase: number, size: number): Pose {
   const out = Float32Array.from(base);

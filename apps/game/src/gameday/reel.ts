@@ -8,7 +8,7 @@ import { calledFor, type Called } from "./called.js";
 import { clamp, lerp } from "./math.js";
 import type { Spot } from "./path.js";
 import type { Moment, Named } from "./play.js";
-import type { Run } from "./pose.js";
+import type { Moves } from "./pose.js";
 import type { BodyName, Skeletons } from "./skeleton.js";
 import { FIELD, Staged, type BallNow, type View } from "./staged.js";
 import type { Squads } from "./units.js";
@@ -59,8 +59,8 @@ export interface Reel {
   called: Called | undefined;
 }
 
-export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeletons: Skeletons, run: Run, yours?: TeamId): Reel {
-  const staged = new Staged(film, squads, home, skeletons, run);
+export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeletons: Skeletons, moves: Moves, yours?: TeamId): Reel {
+  const staged = new Staged(film, squads, home, skeletons, moves);
   const { from, to, end, moments, lay, play } = staged;
   const n = Math.ceil((to - from) * HZ) + 1;
   const [ball, views, close] = [new Float32Array(n * 8), new Float32Array(n * 4), new Float32Array(n * 4)];

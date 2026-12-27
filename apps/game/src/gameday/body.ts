@@ -6,7 +6,7 @@
 import { DEG, between, blur, clamp, ease, fraction, lerp, wrap } from "./math.js";
 import {
   ARMS, ARMS_UP, COCK, CROSSED, DOWN, DRAWN_BACK, ENGAGE, FLAT, FOLLOW, HAND_OFF, HANDS_ON_HIPS, HOLD, HOLDER, J, KICKED, KNEEL, PASS_SET, PUNTER, REACH, READY, RELEASE,
-  RIGHT_ARM, SIZE, SPREAD, STAND, STRETCH, SWAT, TUCKED, WRAP, mirror, mix, steps, stride, type Pose, type Run,
+  RIGHT_ARM, SIZE, SPREAD, STAND, STRETCH, SWAT, TUCKED, WRAP, mirror, mix, steps, stride, type Moves, type Pose,
 } from "./pose.js";
 import { YARD, carry, type BodyName, type Skeleton, type Side, type Vec } from "./skeleton.js";
 
@@ -152,7 +152,7 @@ function through(poses: readonly Pose[], k: number): Pose {
   const i = clamp(Math.floor(k), 0, poses.length - 2);
   return mix(poses[i]!, poses[i + 1]!, ease(k - i));
 }
-function shape(run: Run, man: Frame, act: Act, k: number, phase: number, v: number, t: number, starts: number): Pose {
+function shape({ run }: Moves, man: Frame, act: Act, k: number, phase: number, v: number, t: number, starts: number): Pose {
   const { own } = man;
   switch (act) {
     case "stance": return mix(man.set, STAND, 0.1 * (0.5 + 0.5 * Math.sin(t * 1.7 + own)));
@@ -190,7 +190,7 @@ const ON_TOP: Record<Arms, readonly [Pose, readonly number[]]> = {
 const bones = new Float32Array(14 * 12);
 
 /** Everything a man does in a play, as a body. `from` is the time of the first moment. */
-export function embody(man: Frame, track: Track, skeleton: Skeleton, run: Run, lay: Lay, from: number): Figure {
+export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Moves, lay: Lay, from: number): Figure {
   const n = track.length;
   const { act } = track;
   const u = blur(track.u, 3);
@@ -247,7 +247,7 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, run: Run, l
     const [cos, sin] = [Math.cos(facing[i]!), Math.sin(facing[i]!)];
     const gains = pushU[i]! * cos - pushR[i]! * sin;
     const starts = clamp((gains - 1.5) / 3.5, 0, 1) * clamp(speed[i]! / 1.5, 0, 1);
-    const o = Float32Array.from(shape(run, man, does, track.k[i]!, phase[i]!, speed[i]!, from + i / HZ, starts));
+    const o = Float32Array.from(shape(moves, man, does, track.k[i]!, phase[i]!, speed[i]!, from + i / HZ, starts));
     if (!OFF_HIS_FEET.has(does) && does !== "stance" && does !== "lunge" && does !== "pass" && does !== "hold") {
       o[J.pelvisPitch]! += clamp(gains * 0.022 * (1 - 0.7 * starts), -0.2, 0.3);
       o[J.pelvisRoll]! += clamp((pushU[i]! * sin + pushR[i]! * cos) * 0.03, -0.4, 0.4);

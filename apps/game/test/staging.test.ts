@@ -3,7 +3,7 @@ import type { GamePlay, PlayerId, TeamId } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
 import { Camera, handLimit } from "../src/gameday/look/camera.js";
 import { SEAT } from "../src/gameday/look/stadium.js";
-import { SIZE, runner } from "../src/gameday/pose.js";
+import { SIZE, movesOf } from "../src/gameday/pose.js";
 import { ballAt, closeAt, fieldOf, reelOf, type Reel } from "../src/gameday/reel.js";
 import { Reels, type ReelAnswer, type ReelAsk, type ReelPort } from "../src/gameday/reels.js";
 import { skeletonsOf } from "../src/gameday/skeleton.js";
@@ -12,8 +12,8 @@ import { FILM, MOVEMENT, RIGS } from "./film.js";
 
 const squads = new Squads(FILM.men, FILM.plays);
 const skeletons = skeletonsOf(RIGS);
-const run = runner(MOVEMENT);
-const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeletons, run, FILM.yours);
+const moves = movesOf(MOVEMENT);
+const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeletons, moves, FILM.yours);
 const made = new Map<number, Reel>();
 const reel = (n: number): Reel => {
   if (!made.has(n)) made.set(n, fresh(n));

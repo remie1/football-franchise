@@ -11,7 +11,7 @@ import type { Man } from "./man.js";
 import { officiate } from "./officials.js";
 import type { Spot } from "./path.js";
 import { FROM, type Moment, type Named, type Play } from "./play.js";
-import type { Run } from "./pose.js";
+import type { Moves } from "./pose.js";
 import type { Skeletons, Vec } from "./skeleton.js";
 import { stage } from "./stage.js";
 import type { Squads } from "./units.js";
@@ -81,7 +81,7 @@ export class Staged {
   private closeLooks: Float32Array | undefined;
   private readonly bones = new Float32Array(14 * 12);
 
-  constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeletons: Skeletons, private readonly run: Run) {
+  constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeletons: Skeletons, private readonly moves: Moves) {
     this.lay = layOf(film, home);
     // the home team's bench is on the near sideline
     const near = this.lay.right ? 1 : -1;
@@ -101,7 +101,7 @@ export class Staged {
 
   /** His body at every moment, made the first time it is asked for. */
   figureOf(body: Body): Figure {
-    return (body.figure ??= embody(body.frame, body.track, this.skeletons[body.frame.body], this.run, this.lay, FROM));
+    return (body.figure ??= embody(body.frame, body.track, this.skeletons[body.frame.body], this.moves, this.lay, FROM));
   }
 
   now(body: Body, t: number): BodyNow {
