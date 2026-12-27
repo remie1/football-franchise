@@ -102,7 +102,7 @@ describe("X4 and X5 (R113)", () => {
     expect([named.rules, named.tunables]).toEqual(["pocket-1.s9h", rulesTunables("pocket-1.s9h")]);
     expect(buildTimingArm("X5", { readySeconds: READY, harness: true }).rules).toBe("pocket-1.s7");
     expect(() => buildTimingArm("X5", { readySeconds: { ...READY, QUICK: READY.QUICK + 0.1 } })).toThrow(/pocket-1\.s9h's block/);
-    expect(timingPass2Pins()).toBeUndefined();
+    expect((timingPass2Pins() as { stamp: unknown } | undefined)?.stamp).toEqual({ harnessArm: "X5", overlayDigest: "fnv1a:015234ba", tunablesDigest: "fnv1a:fa637efc" });
   });
 
   it("plans eight arm-sets of its own, in a cache and records of its own", () => {
