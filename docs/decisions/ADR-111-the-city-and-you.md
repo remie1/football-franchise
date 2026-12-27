@@ -233,3 +233,71 @@ heard, against one run of the season command without them, and every score, man 
 (`packages/host/test/host.test.ts`). A save from before goes on without them, as it was begun, and says so
 (`packages/host/test/city.test.ts`). With no lead asked for, the news desk writes the paper it wrote, word for word
 (`packages/narrative/test/lead.test.ts`).
+
+## Amendment 1: the paper follows the players
+
+- **Date:** 2026-12-27. **Proposed by:** thread "Plan ongoing storylines across the league", for ADR-100 step 3.
+- **Status:** ratified with the merge of the pull request that brings it in. No contracts edit. One name more for the host to
+  import: `newsCards` from `@ff/calibration/host` (Charter Amendment 19).
+- **Need:** ADR-100's step 3 taught the news desk the players' storylines, and its record left them out of the game's own paper
+  until the host plays an offseason. That is not needed for all of them: injuries, camp and the depth chart are in the game
+  today, and the desk only has to know who is who.
+
+**A1. Who is who.** When the season starts, the host hands the desk a card a man, made as the season command makes them
+(`newsCards`): his name, position, age and seasons, how he came into the league, his team and whether he starts. Never a
+rating. The cards are read off the season's first day at every stop, as the papers are (D3): a save grows by nothing, and a
+franchise begun before this has the stories too. The kinds the host's season can tell today: a man nobody drafted, or drafted
+late, who starts; a top pick who still doesn't; a starter lost for the year, back, or out of a job; a camp battle; a veteran's
+last ride. Contract years, signings, trades and the draft's stories come when the host plays the whole year, and the acts of
+ADR-105 with the players' personality.
+
+**A2. The first paper.** The desk closes a paper for camp's weeks and the preseason's as well, and until now it had nothing to
+print in them. The game has no stop there, so all of it lands in the first paper: tried on four seasons, that paper came out
+under the name "Around the league", with a man in the lineup and out of it again on one page. So the first paper is week 1's by
+its name and its first page, and what came before it has one page, "Before the season": at most six stories, your own team's
+first, the others by how big they are and no more than two of a kind, and of each man only the last word, none if week 1's page
+has him.
+
+**A3. Who he is.** The desk's short headlines have a last name only ("Season over for Greer"). In your city's paper a line under
+such a headline says who he is: "Right tackle Marcus Greer, Carolina Rapids". A headline that has his whole name, his position
+and his team goes without (`Edition.who`, `whoTheyAre` in `packages/narrative`; only with a hometown, so the season command's
+paper and the viewer's are as they were).
+
+**A4. Your own long injuries, all of them.** The desk tells one long injury a team at a time, and only of a man its readers
+know: right for the 31 other teams, too little for yours. A team loses about eight starters for six weeks or more in a season,
+and your city's paper told none of them, or one: once a man was out for the year his story held the place until spring, and a
+young starter was a man nobody had heard of. In the paper of the team it follows (`focus`) every starter is known, and so is the
+man who stands in for a hurt one, and each of their long injuries opens its story. And the loss is your team's own news, as a
+result is, not the week's storyline: it has a place of its own that always runs, with one headline for all of a week's ("Injuries
+cost Baltimore three starters: Mann, Calloway and Ingram", and the three in full under it). A week has one storyline about your
+team at most (ADR-100, Q3 a), and with the losses in that place a season's papers told three of Baltimore's ten: the left tackle
+went down on the center's Sunday, the corner on the day the coach's seat got hot. A return is told as a storyline, when the week
+has room for it.
+
+**A5. Season over, and back.** One correction in every paper. The desk counted a season to the regular season's last week, so a
+starter hurt in December was "lost for the season" and stood in the lineup again for a playoff game; and a man who healed in
+January was "back in the lineup" of a team that had gone home. Now a man is out for the season when he can't be back for its
+end, and that end is the championship for a team that may still be in it (no losing record; once the field is set, a place in
+it). He is back while his team has a game to play; if it has none, his return is told when the games are again, at the next
+opening week, as a man's who heals in the spring is.
+
+**A6. Names.** D4 has the papers name teams, and staff by their jobs. Players are named in their own stories, as ADR-100 has it
+(section 6); staff still are not.
+
+| Claim | Source | Kind |
+|---|---|---|
+| A team loses 7.3 to 7.8 starters for six weeks or more in a season (the first two teams looked at: 8 each); the paper told 0 and 1 of them before A4 | seeds `pat-1` and `iron`, counted from the season's own events | COMPUTED |
+| With A4 it told all 37 men that four teams lost so in a season each, the ones who stood in for a starter among them, in 28 headlines | four seasons played through the host to their end: seeds `host-s1`, `pat-1`, `iron`, `riverside`, a different team each | COMPUTED |
+| 90 papers hold 484 stories, 63 of them the players': 39 on injuries and returns, 20 on late picks and undrafted men who start, 3 on camp battles, 1 on a last ride. 38 are about the team the paper follows, 7 to 13 a season | the same seasons | COMPUTED |
+| 25 of the 63 stand in the first paper, 19 of those on its page "Before the season" | the same seasons | COMPUTED |
+| Six stories on the page, two of a kind | chosen for this | CHOSEN |
+| The playoffs take five weeks, the one before the championship with them | the league calendar the franchise plays (`PHASE_WEEKS`) | COMPUTED |
+
+- **Inertness:** the desk reads and the season does not change: the host's own comparison with the season command, week by week,
+  stands as it was (section 10). With no cards the paper is the one it was, word for word; with them, the season command's and
+  the viewer's differ by A5 alone.
+- **Held by:** `packages/host/test/city.test.ts` (the first paper's page, each man once, each named in full in the headline or
+  under it, the same after a save and a load), `packages/host/test/surface.test.ts`, `browserBundle.test.ts` (`apyOfDeal`, which
+  the cards read a deal's pay by, moved to a file of its own, so that the career check does not travel into the game) and
+  `packages/narrative/test/storylines.players.test.ts` (the line under a headline; every long injury to a starter of the
+  followed team told, a week's together and beside the week's storyline, one a team elsewhere; season over and back).

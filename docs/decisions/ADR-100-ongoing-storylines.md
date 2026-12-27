@@ -492,7 +492,7 @@ nothing here changes a game, a deal or a roster.
   another way (`lead.test.ts` asks for the same stories from then on, and word for word before). The game host hands the
   desk no cards yet, so its paper has no players' storylines until it does: it needs the cards (`NewsInput.players`, made as
   `newsCards.ts` makes them), each draft class by `meet`, and the seasons those stories come from: deals, a draft and the
-  acts of ADR-105.
+  acts of ADR-105. Since ADR-111's amendment 1 it hands over the cards, so its paper has the ones its season can tell.
 - **Not told, and why:** a head coach's falling out with a coordinator (`STAFF_RIFT`) opened once in three seasons of
   the walk, and the leaks already print it (`RIFT`, ADR-084); a man benched to protect the cap (`GUARANTEE_BENCHING`)
   waits for dated guarantees (ADR-105 §12); bad blood between two players (`BAD_BLOOD`) waits for penalties in games

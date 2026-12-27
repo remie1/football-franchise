@@ -15,7 +15,8 @@ import {
   CALENDAR_PHASE_ORDER,
   type CalendarStamp, type FranchiseEvent, type PlayerBio, type PlayerId, type Position, type TeamId,
 } from "@ff/contracts";
-import type { Facts } from "./words.js";
+import type { LeagueIndex, TeamEntry } from "./league.js";
+import { listed, type Facts } from "./words.js";
 
 /** What the desk is told of a player: his biography and his place on the day the desk meets him. */
 export interface PlayerCard {
@@ -47,6 +48,8 @@ export interface Man {
   readonly met: number;
   team?: TeamId;
   starter: boolean;
+  /** He plays for a starter who is hurt, whose place it still is. */
+  standsIn?: boolean;
   pay?: number;
   through?: number;
   /** Hurt: how many weeks he was given, and when. Cleared when he is back in his place. */
@@ -83,6 +86,30 @@ export const positionWord = (p: Position): string => POSITION_WORD[p];
 /** What a headline may say of a man: his name, his position and his age that season. */
 export const playerFacts = (book: Pick<PlayerBook, "ageIn">, man: Man, season: number): Facts =>
   ({ player: man.card.name, lastName: lastNameOf(man.card.name), position: positionWord(man.card.position), age: book.ageIn(man, season) });
+
+/**
+ * The line under a headline that doesn't say who its men are (ADR-111, amendment 1): "Right tackle Marcus Hale, Boston Comets",
+ * "Left guards Marcus Hale and Troy Bragg, Boston Comets". Undefined when the headline has every man's whole name, position and team.
+ * `team`: the story's own, for a man who is on none today.
+ */
+export function whoTheyAre(men: readonly Man[], headline: string, league: Pick<LeagueIndex, "team" | "teams">, team?: TeamId): string | undefined {
+  const known = men.map((man) => {
+    const on = man.team ?? team;
+    return { name: man.card.name, position: positionWord(man.card.position), team: on === undefined ? undefined : league.team(on) };
+  });
+  /** Its nickname, or its city where no other team plays. */
+  const names = (t: TeamEntry) => headline.includes(t.nickname) || (headline.includes(t.city) && [...league.teams.values()].filter((o) => o.city === t.city).length === 1);
+  if (known.every((m) => headline.includes(m.name) && headline.toLowerCase().includes(m.position) && (m.team === undefined || names(m.team)))) return undefined;
+  const teams = [...new Set(known.map((m) => m.team))];
+  const line = teams.map((t) => {
+    const its = known.filter((m) => m.team === t);
+    const who = its.length > 1 && its.every((m) => m.position === its[0]!.position)
+      ? `${its[0]!.position}s ${listed(its.map((m) => m.name))}`
+      : listed(its.map((m) => `${m.position} ${m.name}`));
+    return t === undefined ? who : `${who}, ${t.city} ${t.nickname}`;
+  }).join("; ");
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
 
 /** How a man leaves his team: cut, traded, his deal run out, or retired. */
 export type How = "CUT" | "TRADED" | "EXPIRED" | "RETIRED";
@@ -159,6 +186,7 @@ export function createPlayerBook(cards: readonly PlayerCard[] = [], season = 0, 
     if (m.team === team) return;
     if (team === undefined) delete m.team; else m.team = team;
     m.starter = false;
+    delete m.standsIn;
   }
   const seasonsIn = (m: Man, when: number) => m.card.seasons + Math.max(0, when - m.met);
   const yearsIn = (m: Man, when: number) => (typeof m.card.draft === "object" ? when - m.card.draft.year : seasonsIn(m, when));
@@ -225,8 +253,13 @@ export function createPlayerBook(cards: readonly PlayerCard[] = [], season = 0, 
         case "DEPTH_CHART_CHANGED": {
           const up = known(e.payload.up);
           const down = known(e.payload.down);
+          delete up?.standsIn;
+          delete down?.standsIn;
           // A starter whose place is only covered while he is hurt is still the starter.
-          if (e.payload.situation === "INJURY_COVER") return;
+          if (e.payload.situation === "INJURY_COVER") {
+            if (up !== undefined) up.standsIn = true;
+            return;
+          }
           if (down !== undefined) down.starter = false;
           if (up !== undefined) up.starter = true;
           if (e.payload.situation === "STARTER_RETURNS") delete up?.hurt;
