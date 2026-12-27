@@ -1,5 +1,5 @@
 /** The buttons under the picture on game day, and the line that shows where in the play it is (ADR-108 D5). */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DayNow, GameDay } from "../gameday/GameDay.js";
 import { clamp } from "../gameday/math.js";
 import type { Moment, What } from "../gameday/play.js";
@@ -56,8 +56,24 @@ const WORDS: Record<What, string> = {
 };
 /** How long before a moment the play starts again when that is pressed, in seconds. */
 const before = (what: What): number => (what === "SNAP" || what === "KICK" ? 1.2 : what === "TACKLE" ? 1.6 : 0.9);
-/** Two words closer than this, as a part of the line, would run into each other. */
-const ROOM = 0.1;
+/** About how wide a letter of the words over the line is, and what a word has around it, in pixels. */
+const LETTER = 7.6;
+const AROUND = 10;
+
+/**
+ * Which of the words there is room for on a line `wide` pixels long. How the play ended comes first, then the others from the snap on; a word
+ * that would run into one of them is left out, and its mark on the line stays.
+ */
+export function roomFor(words: readonly { at: number; word: string }[], wide: number): readonly boolean[] {
+  const half = ({ word }: { word: string }): number => (word.length * LETTER + AROUND) / 2;
+  const shown = words.map(() => false);
+  for (const i of [words.length - 1, ...words.keys()]) {
+    const mine = words[i];
+    if (mine === undefined) continue;
+    shown[i] = words.every((other, j) => j === i || !shown[j] || Math.abs(other.at - mine.at) * wide >= half(other) + half(mine));
+  }
+  return shown;
+}
 
 function TimeLine({ day, line }: { day: GameDay; line: DayNow["line"] }) {
   const slide = useRef<HTMLInputElement>(null);
@@ -72,21 +88,24 @@ function TimeLine({ day, line }: { day: GameDay; line: DayNow["line"] }) {
     };
     return () => { day.onTime = undefined; };
   }, [day]);
+  const [wide, setWide] = useState(600);
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const watcher = new ResizeObserver(([entry]) => setWide(entry!.contentRect.width));
+    watcher.observe(row.current!);
+    return () => watcher.disconnect();
+  }, []);
   const { from, to, moments } = line ?? { from: 0, to: 1, moments: [] as readonly Moment[] };
-  let said = -1;
-  const marks: ReactNode[] = moments.map(({ t, what }) => {
-    const at = (t - from) / (to - from);
-    const quiet = at - said < ROOM;
-    if (!quiet) said = at;
-    return (
-      <button key={`${what}${t}`} type="button" className={quiet ? "quiet" : ""} aria-label={`From just before: ${WORDS[what]}`} title={WORDS[what]}
-        style={{ left: `calc(8px + (100% - 16px) * ${at.toFixed(4)})` }} onClick={() => { day.tv(); day.seek(t - before(what), true); }}>{WORDS[what]}</button>
-    );
-  });
+  const words = moments.map(({ t, what }) => ({ at: (t - from) / (to - from), word: WORDS[what] }));
+  const shown = roomFor(words, wide);
+  const marks: ReactNode[] = moments.map(({ t, what }, i) => (
+    <button key={`${what}${t}`} type="button" className={shown[i] ? "" : "quiet"} aria-label={`From just before: ${WORDS[what]}`} title={WORDS[what]}
+      style={{ left: `calc(8px + (100% - 16px) * ${words[i]!.at.toFixed(4)})` }} onClick={() => { day.tv(); day.seek(t - before(what), true); }}>{WORDS[what]}</button>
+  ));
   return (
     <div className="time-line">
       <input ref={slide} type="range" aria-label="Where in the play" min={from} max={to} step={0.01} defaultValue={from} onInput={(e) => day.seek(Number(e.currentTarget.value))} />
-      <div>{marks}</div>
+      <div ref={row}>{marks}</div>
     </div>
   );
 }

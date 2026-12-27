@@ -175,7 +175,8 @@ export class Staged {
       return skeleton.place(local, s.x, s.y, s.turn, s.size, s.lift);
     };
     const right = on(skeleton.bone.foreR, skeleton.palm.R);
-    const both = mix(right, on(skeleton.bone.foreL, skeleton.palm.L), 0.5);
+    const left = on(skeleton.bone.foreL, skeleton.palm.L);
+    const both = mix(right, left, 0.5);
     const facing = (turn: number, up: number): Vec => long([Math.cos(s.turn + turn), Math.sin(s.turn + turn), up]);
     if (carry !== undefined && man === carry.man && t > carry.takes && !(carry.way === -1 && this.film.kind === "PASS" && man.side === "ball")) {
       const tucks = ease((t - carry.takes - 0.04) / 0.26);
@@ -184,9 +185,13 @@ export class Staged {
       const up = carry.scores ? ease((t - carry.end - 0.8) / 0.4) : 0;
       return up > 0 ? { at: mix(held.at, right, up), dir: facing(0.3, 0.35 + up) } : held;
     }
-    const act = this.bodyOf(man).track.act[clamp(Math.round((t - FROM) * HZ), 0, this.bodyOf(man).track.length - 1)]!;
+    const { track } = this.bodyOf(man);
+    const i = clamp(Math.round((t - FROM) * HZ), 0, track.length - 1);
+    const arms = track.arms[i];
+    if (arms === "swat" || arms === "swat left") return { at: arms === "swat" ? right : left, dir: facing(0.9, 0.3) };
+    const act = track.act[i]!;
     if (act === "pass") {
-      const k = this.bodyOf(man).track.k[clamp(Math.round((t - FROM) * HZ), 0, this.bodyOf(man).track.length - 1)]!;
+      const k = track.k[i]!;
       // between his hands as he waits; his right has it by the time it is drawn back, and it leaves from there
       return { at: mix(both, right, ease(k * 1.5)), dir: facing(lerp(1.1, 0.1, ease(k - 1)), 0.45) };
     }

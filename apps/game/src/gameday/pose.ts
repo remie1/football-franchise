@@ -55,8 +55,9 @@ export const HAND_OFF = pose({ pelvisPitch: 20, bellyPitch: 6, chestPitch: 6, he
 
 /** Both hands up for a ball over his head. */
 export const STRETCH = pose({ pelvisPitch: 18, chestPitch: -6, headPitch: -26, armLFlex: 160, armLOut: 8, elbowL: 6, armRFlex: 160, armROut: 8, elbowR: 6 });
-/** One arm up to knock a ball away. */
-export const SWAT = pose({ pelvisPitch: 8, chestPitch: -6, headPitch: -16, armLFlex: 30, armLOut: 30, elbowL: 50, armRFlex: 168, armROut: 6, elbowR: 4 });
+/** His right arm across in front of the man beside him, at the height of his face, to knock a ball away; and his left one. */
+export const SWAT = pose({ armLFlex: 30, armLOut: 30, elbowL: 50, armRFlex: 95, armROut: 78, armRTwist: -40, elbowR: 32 });
+export const SWAT_LEFT = mirror(SWAT);
 export const ARMS_UP = pose({ armLFlex: 172, armLOut: 10, elbowL: 6, armRFlex: 172, armROut: 10, elbowR: 6, thighLOut: 6, thighROut: 6, headPitch: -8 });
 
 /** An official's arms for a pass nobody caught: crossed low in front of him, and spread. */

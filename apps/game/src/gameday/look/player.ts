@@ -122,8 +122,9 @@ void main() {
   vec3 r = vRest, rn = normalize(vRestNormal);
   float number = jersey.a, soft = fwidth(vRest.z) * .7 + .0008;
   bool official = number < 0.;
-  // along his arm from the shoulder; and round his trunk from the middle of his chest or back, further on down his side
-  float down = dot(vec3(abs(r.x), r.y, r.z) - uShoulder, vec3(.61566, 0., -.78801));
+  // along his arm from the shoulder, and out from the arm's middle toward his side; and round his trunk from the middle of his chest or back, further on down his side
+  vec3 off = vec3(abs(r.x), r.y, r.z) - uShoulder;
+  float down = dot(off, vec3(.61566, 0., -.78801)), inward = dot(off, vec3(-.78801, 0., -.61566));
   float round_ = abs(r.x) + max(0., .09 - abs(r.y)) * smoothstep(.10, .15, abs(r.x));
   float downWide = max(fwidth(down), 1e-4), roundWide = max(fwidth(round_), 1e-4);
   vec3 look = texture(uLook, vSpot).rgb * 2., wear = texture(uWear, vSpot).rgb, shape = texture(uShape, vSpot).rgb * 2. - 1.;
@@ -167,8 +168,8 @@ void main() {
     rough = .62;
     sheen = vec3(.05);
   } else if (vPiece == JERSEY && official) {          // a striped shirt, the stripes running round on its short sleeves
-    bool sleeve = abs(r.x) > uShoulder.x + .005 && r.z > 1.2 && down > .045;       // the top of the shoulder goes with the trunk
-    float black = sleeve ? stripes(down - .045, downWide) : stripes(round_ - .025, roundWide);
+    bool sleeve = abs(r.x) > .175 && r.z > 1.2 && inward < .095;                    // it is sewn in where a black stripe of the trunk ends
+    float black = sleeve ? stripes(max(down, -.03) - .045, downWide) : stripes(round_ - .025, roundWide);
     float cuff = sleeve ? smoothstep(.232 - soft, .232 + soft, down) : 0.;
     float collar = smoothstep(.115 + soft, .115 - soft, length(r.xy * vec2(1., .8))) * smoothstep(-soft, soft, r.z - 1.495 + .4 * max(r.y, 0.));
     c = mix(jersey.rgb, trim.rgb, max(black, max(cuff, collar)));

@@ -6,7 +6,7 @@
 import { DEG, between, blur, clamp, ease, fraction, lerp, wrap } from "./math.js";
 import { toward, type Played } from "./acts.js";
 import {
-  ARMS, ARMS_UP, CROSSED, HAND_OFF, HANDS_ON_HIPS, HOLD, HOLDER, J, READY, RIGHT_ARM, SIZE, SPREAD, STAND, STRETCH, SWAT, TUCKED, mix, steps, stride, type Moves, type Pose,
+  ARMS, ARMS_UP, CROSSED, HAND_OFF, HANDS_ON_HIPS, HOLD, HOLDER, J, READY, RIGHT_ARM, SIZE, SPREAD, STAND, STRETCH, SWAT, SWAT_LEFT, TUCKED, mix, steps, stride, type Moves, type Pose,
 } from "./pose.js";
 import { YARD, carry, type BodyName, type Skeleton, type Side, type Vec } from "./skeleton.js";
 
@@ -54,7 +54,7 @@ export type Act =
   | "jump";
 
 /** What his arms do on top of that. */
-export type Arms = "reach" | "stretch" | "tuck" | "swat" | "up";
+export type Arms = "reach" | "stretch" | "tuck" | "swat" | "swat left" | "up";
 /** What of another man he has his hands on: his chest, as blockers do it, or his hips with both arms round them, as a tackler does. */
 export type Hold = "chest" | "hips";
 
@@ -330,6 +330,7 @@ function onTop(moves: Moves, arms: Arms): readonly [Pose, readonly number[]] {
     case "stretch": return [STRETCH, ARMS];
     case "tuck": return [TUCKED, RIGHT_ARM];
     case "swat": return [SWAT, ARMS];
+    case "swat left": return [SWAT_LEFT, ARMS];
     case "up": return [ARMS_UP, ARMS];
   }
 }

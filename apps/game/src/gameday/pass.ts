@@ -2,6 +2,7 @@
 import type { GamePlay, PlayerId } from "@ff/contracts";
 import { climbs } from "./ball.js";
 import { Blocks, SQUARE } from "./blocks.js";
+import type { Arms } from "./body.js";
 import { Carry, fallen, fallsAt, nextTo, type Meeting, type WithBall } from "./carry.js";
 import { Cover, type Runner } from "./cover.js";
 import { between, clamp, ease, lerp } from "./math.js";
@@ -16,6 +17,8 @@ import { snapTakes } from "./run.js";
 const PACE = { BULLET: 25, TOUCH: 20, BACK_SHOULDER: 22 } as const;
 /** Seconds from the throw until he steps out of it. */
 const FOLLOWS = 0.42;
+/** Which arm a man knocks the ball away with: the one next to the man it is thrown to. */
+const swats = ({ side = 0 }: { side?: number }): Arms => (side > 0 ? "swat left" : "swat");
 const KEYS = new Set<string>(["THROW", "SACK", "THROWN_AWAY", "CARRY"]);
 
 /** The league's plays run faster than men do: where the film's seconds lie in the stands' own, before anything has to wait for anybody. */
@@ -251,10 +254,17 @@ export class PassPlay extends Play {
     const picks = this.find(one("PICKED_OFF")?.by);
     const caught = one("CATCH");
     const made = { leaves: key, lands, to: target, spot, past: one("OUT_OF_REACH") !== undefined };
-    const meets = (man: Man, t: number, at: Spot): void => {
-      this.atBall.push({ man, t, spot: at, side: Math.sign(man.home[1] - at[1]) || 1 });
+    const meets = (man: Man, t: number, at: Spot, side = 0): void => {
+      this.atBall.push({ man, t, spot: at, side });
     };
-    if (swats !== undefined) meets(swats, lands, inFront(0.75));
+    if (swats !== undefined) {
+      // next to him, a little nearer to the passer: from there one arm is across in front of him. To the right of a man who
+      // looks at the passer, or to his left, whichever this one comes from
+      const [du, dr] = [(from[0] - spot[0]) / far, (from[1] - spot[1]) / far];
+      const beside = (side: number): Spot => [spot[0] + du * 0.35 - dr * 0.75 * side, spot[1] + dr * 0.35 + du * 0.75 * side];
+      const side = apart(beside(1), swats.home) < apart(beside(-1), swats.home) ? 1 : -1;
+      meets(swats, lands, beside(side), side);
+    }
     const first = swats ?? (picks !== undefined ? picks : made.past ? undefined : target);
     if (picks !== undefined) {
       const t = swats === undefined ? lands : lands + 0.8;
@@ -484,13 +494,13 @@ export class PassPlay extends Play {
   }
 
   /** To the ball, hands up as it comes. */
-  private goesFor(man: Man, ball: { t: number; spot: Spot }): void {
+  private goesFor(man: Man, ball: { t: number; spot: Spot; side?: number }): void {
     const { thrown, t } = this;
     const from = this.passerAt(this.key);
     this.comesTo(man, ball.spot, ball.t, t > (thrown?.leaves ?? 0) ? from : man.spot);
     const left = ball.t - t;
     if (left < 0.45) {
-      man.arms = this.thrown?.has?.man === man ? "reach" : "swat";
+      man.arms = this.thrown?.has?.man === man ? "reach" : swats(ball);
       man.armsOn = ease((0.45 - left) / 0.32);
       man.face(man.toward(from), 8);
     }
@@ -498,7 +508,7 @@ export class PassPlay extends Play {
   /** He got a hand on it, and it is gone. */
   private hasSwatted(man: Man, ball: Meeting): void {
     const since = this.t - ball.t;
-    man.arms = "swat";
+    man.arms = swats(ball);
     man.armsOn = 1 - ease(since / 0.35);
     if (man.own % 3 === 0 && since < 2) {
       man.fell ??= this.t;

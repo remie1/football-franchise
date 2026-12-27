@@ -9,7 +9,7 @@ import { Teller } from "../src/gameday/tell.js";
 import { GameBook } from "../src/shell/GameBook.js";
 import { Header } from "../src/shell/Header.js";
 import { Stadium } from "../src/shell/Stadium.js";
-import { Controls, dayKeys } from "../src/shell/StadiumControls.js";
+import { Controls, dayKeys, roomFor } from "../src/shell/StadiumControls.js";
 import { CallPlate, FinalPlate, ResultPlate, Strip, gameTitle } from "../src/shell/stadiumTv.js";
 import { FILM } from "./film.js";
 import { at, game, hub, team } from "./officeViews.js";
@@ -183,5 +183,17 @@ describe("the way to the Stadium in the header", () => {
     expect(header({})).not.toContain("The Stadium");
     expect(tab(header({ onStadium: nothing }), "The Stadium")).not.toContain("disabled");
     expect(tab(header({ onStadium: nothing, playing: true }), "The Stadium")).toContain("disabled");
+  });
+});
+
+describe("the words over the play's line", () => {
+  const kick = [{ at: 0.42, word: "Snap" }, { at: 0.52, word: "Kick" }, { at: 0.62, word: "Good" }];
+  it("are all there where there is room", () => {
+    expect(roomFor(kick, 600)).toEqual([true, true, true]);
+    expect(roomFor([], 600)).toEqual([]);
+  });
+  it("keep the end and the snap on a short line, and leave out what would run into them", () => {
+    expect(roomFor(kick, 240)).toEqual([true, false, true]);
+    expect(roomFor([{ at: 0.1, word: "Snap" }, { at: 0.12, word: "Sack" }], 240)).toEqual([false, true]);
   });
 });
