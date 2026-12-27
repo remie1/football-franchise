@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--unit-complaints] [--presidents-hand] [--off-field] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts]`
+ * `pnpm --filter @ff/calibration cap-check -- --league <file> [--seed <seed>] [--seasons 5] [--out <file>] [--development] [--injuries] [--personality] [--holdouts] [--trade-requests] [--rehab-plans] [--whole-sheet] [--gm-tolerances] [--unit-complaints] [--presidents-hand] [--off-field] [--market-prices offers] [--tape] [--street-market] [--squad-veterans] [--ahead-seasons] [--ahead-rookie-deals] [--injured-reserve] [--asks-from-bidders] [--medical-read] [--medical-read-contract] [--lowest-price] [--camp-read] [--futures-at-season-end] [--no-trades] [--no-classes-ahead] [--styles-flipped] [--seat-future wide|view] [--seat-cost] [--market-pick-seats] [--gm-durability truth|record] [--resign-bid] [--own-read] [--extension-read] [--second-deals] [--room-bids] [--veteran-terms] [--backup-starts] [--weekly-pay] [--season-room]`
  *
  * Plays the stand-in league for several seasons with the league year and the draft in the walk
  * (ADR-085 §7) and prints each year's money: how full teams are against the cap, dead money, each
@@ -92,6 +92,12 @@
  * (`LeagueYearConfig.veteranTerms`); `--backup-starts` has value
  * for money count each backup seat at the share of games its man would start when the men ahead of him are hurt
  * (`LeagueYearConfig.backupStarts`). All three off by default (unspent cap room's fixes, 2026-12-26).
+ * `--weekly-pay` pays base salaries by the week: a man signed in the season counts the paychecks left, and one let go
+ * in it the checks he has earned, or his whole season when he is a vested veteran who was there when it opened
+ * (`LeagueYearConfig.weeklyPay`); `--season-room` (with `--injured-reserve`) keeps every team under its cap through the
+ * season: its fund for the season's moves grows with the cap, it restructures before it signs a man it has no room for,
+ * or leaves the place open, and what it is over by comes off its next cap (`LeagueYearConfig.seasonRoom`). Both off by
+ * default (money in the season, ADR-085 step 15 part 3, 2026-12-26).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -141,6 +147,8 @@ function parse(argv: readonly string[]) {
   let roomBids = false;
   let veteranTerms = false;
   let backupStarts = false;
+  let weeklyPay = false;
+  let seasonRoom = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const next = (): string => {
@@ -204,11 +212,14 @@ function parse(argv: readonly string[]) {
     else if (arg === "--room-bids") roomBids = true;
     else if (arg === "--veteran-terms") veteranTerms = true;
     else if (arg === "--backup-starts") backupStarts = true;
+    else if (arg === "--weekly-pay") weeklyPay = true;
+    else if (arg === "--season-room") seasonRoom = true;
     else throw new SyntaxError(`unknown argument ${arg}`);
   }
   if (league === undefined) throw new SyntaxError("--league <file> is required (the stand-in league)");
   if (!Number.isInteger(seasons) || seasons < 1) throw new SyntaxError("--seasons must be a whole number, 1 or more");
   if (injuredReserve && !injuries) throw new SyntaxError("--injured-reserve needs --injuries");
+  if (seasonRoom && !injuredReserve) throw new SyntaxError("--season-room needs --injured-reserve (the season's moves read the room)");
   if (asksFromBidders && marketPrices !== "offers") throw new SyntaxError("--asks-from-bidders needs --market-prices offers");
   if (medicalRead && !injuries) throw new SyntaxError("--medical-read needs --injuries");
   if (medicalReadUnderContract && !medicalRead) throw new SyntaxError("--medical-read-contract needs --medical-read");
@@ -233,7 +244,7 @@ function parse(argv: readonly string[]) {
     ...(unitComplaints ? { unitComplaints: true } : {}),
     ...(presidentsHand ? { presidentsHand: true } : {}), ...(offField ? { offField: true } : {}),
   } : undefined;
-  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead, secondDeals, roomBids, veteranTerms, backupStarts };
+  return { seed, seasons, league, out, players, marketPrices, veteranTape, streetMarket, squadVeterans, aheadSeasons, aheadRookieDeals, injuredReserve, asksFromBidders, medicalRead, medicalReadUnderContract, lowestPrice, campRead, futuresAtSeasonEnd, trades, classesAhead, stylesFlipped, seatFuture, seatCost, marketPickSeats, durability, resignBid, ownRead, extensionRead, secondDeals, roomBids, veteranTerms, backupStarts, weeklyPay, seasonRoom };
 }
 
 const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -295,6 +306,7 @@ const market = {
   ...(args.secondDeals ? { secondDeals: true } : {}),
   ...(args.roomBids ? { roomBids: true } : {}), ...(args.veteranTerms ? { veteranTerms: true } : {}),
   ...(args.backupStarts ? { backupStarts: true } : {}),
+  ...(args.weeklyPay ? { weeklyPay: true } : {}), ...(args.seasonRoom ? { seasonRoom: true } : {}),
 };
 const years = runCapCheck({ seed: args.seed, file, seasons: args.seasons, onYear: print, weekOneSplit: true, ...(args.players ? { players: args.players } : {}), ...market });
 if (args.out) {

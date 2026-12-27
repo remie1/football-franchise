@@ -381,14 +381,14 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
   const lowestPrice = input.leagueYear?.lowestPrice;
   // ADR-085 step 15 part 3: one pay rule for every move in the season, the league year's.
   const weeklyPay = input.leagueYear?.weeklyPay === true ? { weeklyPay: true } : {};
+  const seasonRoom = input.leagueYear?.seasonRoom === true ? { seasonRoom: true } : {};
   // ADR-085 step 14: cut-down day reads the seat's future as the league year does, unless the draft brings its own.
   const seatFuture = cutdownSeatOf(input);
   const draftBase = draftIn && {
     ...draftIn, ...(sharedCap ? { cap: sharedCap } : {}), ...(ahead ? { ahead } : {}), ...(priceList ? { priceList } : {}),
     ...(seatFuture ? { seatFuture } : {}),
     ...(medicalRead && !draftIn.medicalRead ? { medicalRead } : {}),
-    ...(lowestPrice && !draftIn.lowestPrice ? { lowestPrice } : {}), ...weeklyPay,
-    ...(input.leagueYear?.seasonRoom === true ? { seasonRoom: true } : {}),
+    ...(lowestPrice && !draftIn.lowestPrice ? { lowestPrice } : {}), ...weeklyPay, ...seasonRoom,
   };
   const playersCapped = input.players && input.players.cap === undefined && sharedCap ? { ...input.players, cap: sharedCap } : input.players;
   const playersRead = playersCapped && medicalRead && !playersCapped.medicalRead ? { ...playersCapped, medicalRead } : playersCapped;
@@ -446,7 +446,7 @@ export function runSeason(input: RunSeasonInput): SeasonRun {
       }, ctx.seed, ctx.state, ctx.dayStart?.staff ?? input.people?.staff),
     } : draftWith) : []),
     // ADR-103 step 3: the coach's GM, with the books as the day left them, before the personality and mood read the day.
-    ...(input.briefings ? capBriefingSteps({ ...input.briefings, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
+    ...(input.briefings ? capBriefingSteps({ ...input.briefings, ...weeklyPay, ...seasonRoom, cap: input.briefings.cap ?? sharedCap ?? flatCap(input.rules ?? DEFAULT_LEAGUE_RULES) }) : []),
     // ADR-105 §4: with the trade market on, a team may shop a man over his camp stance. §7: the retirement watch weighs
     // his money ahead against the cap the players' own steps do.
     ...(input.personality ? personalitySteps({

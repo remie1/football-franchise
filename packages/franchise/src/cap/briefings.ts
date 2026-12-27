@@ -17,7 +17,7 @@ import {
   CALENDAR_PHASE_ORDER, DEFAULT_LEAGUE_RULES, compareStamps,
   type CalendarPhase, type CalendarStamp, type CapMoment, type LeagueRules, type TeamId,
 } from "@ff/contracts";
-import { LEAGUE_YEAR_DAYS, rookieReserve, type CapForSeason } from "./leagueYear.js";
+import { LEAGUE_YEAR_DAYS, rookieReserve, type CapForSeason, type LeagueYearConfig } from "./leagueYear.js";
 import { adjustedCap } from "./seasonRoom.js";
 import { teamCapPlan } from "./leaning.js";
 import { leagueYear, teamCapTotal, transactionYear } from "./money.js";
@@ -66,16 +66,19 @@ export function capMomentOn(day: CalendarStamp, rules: LeagueRules): CapMoment |
  * money; the room carried into the league year the read counts (in February, the coming one: the room the
  * team has now carries over, as the computer teams count on it then); the 53 in the season; each draft
  * class still to come at its picks' estimated first-year cap numbers (`rookieReserve`, the computer
- * teams' yardstick); the team's own cushion (`teamCapPlan`).
+ * teams' yardstick); the team's own cushion (`teamCapPlan`). `play`: how the league plays money in the season
+ * (ADR-085 step 15 part 3): with the season's room, a team over its cap carries what it is over by into the
+ * next year, and its cushion grows with the cap; with weekly pay, a cut in the season owes the checks earned.
  */
-export function briefingInput(team: TeamId, people: LeaguePeople, day: CalendarStamp, rules: LeagueRules, cap: CapForSeason): GmReadInput {
+export function briefingInput(
+  team: TeamId, people: LeaguePeople, day: CalendarStamp, rules: LeagueRules, cap: CapForSeason, play: Pick<LeagueYearConfig, "weeklyPay" | "seasonRoom"> = {},
+): GmReadInput {
   const contracts = people.contracts ?? [];
   const dead = people.deadMoney ?? [];
   const year = transactionYear(day);
   const now = leagueYear(day);
-  const carryover = year > now
-    ? Math.max(0, adjustedCap(team, now, people, cap) - teamCapTotal(team, now, contracts, dead).total)
-    : adjustedCap(team, year, people, cap) - cap(year);
+  const left = () => adjustedCap(team, now, people, cap) - teamCapTotal(team, now, contracts, dead).total;
+  const carryover = year > now ? (play.seasonRoom === true ? left() : Math.max(0, left())) : adjustedCap(team, year, people, cap) - cap(year);
   const roster = people.teams.find((t) => t.id === team)?.roster.length;
   // Draft D is held in season D - 1's calendar (`draftSteps`: draft = season + 1).
   const toCome = (season: number) => compareStamps(day, { season: season - 1, ...DRAFT_DAYS.draft }) < 0;
@@ -84,7 +87,8 @@ export function briefingInput(team: TeamId, people: LeaguePeople, day: CalendarS
     players: new Map(people.players.map((p) => [String(p.bio.id), p])),
     cap, carryover, ...(roster !== undefined ? { roster } : {}),
     draftClass: (season) => (toCome(season) ? rookieReserve(team, season, people, rules, cap) : 0),
-    cushion: teamCapPlan(team, people.staff).cushion, rules,
+    cushion: teamCapPlan(team, people.staff, play.seasonRoom === true ? cap(year) : undefined).cushion, rules,
+    ...(play.weeklyPay === true ? { weeklyPay: true } : {}),
   };
 }
 
@@ -94,6 +98,9 @@ export interface CapBriefingConfig {
   readonly team: TeamId;
   /** The league's cap by season; the season's shared cap (the league year's) when absent. */
   readonly cap?: CapForSeason;
+  /** How the league plays money in the season (ADR-085 step 15 part 3); `runSeason` hands the league year's on. */
+  readonly weeklyPay?: boolean;
+  readonly seasonRoom?: boolean;
 }
 
 /**
@@ -108,7 +115,7 @@ export function capBriefingSteps(config: CapBriefingConfig & { readonly cap: Cap
       if (!moment) return undefined;
       const gm = (people.staff ?? []).find((s) => s.teamId === config.team && s.role === "GM" && s.retiredAfter === undefined);
       if (!gm) return undefined;
-      const o = gmOutlook(briefingInput(config.team, people, ctx.day, ctx.rules, config.cap));
+      const o = gmOutlook(briefingInput(config.team, people, ctx.day, ctx.rules, config.cap, config));
       return {
         people,
         events: [{

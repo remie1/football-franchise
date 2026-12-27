@@ -240,6 +240,14 @@ export interface CapCheckInput {
   readonly veteranTerms?: boolean;
   readonly backupStarts?: boolean;
   /**
+   * ADR-085 step 15 part 3 (2026-12-26), money in the season, each off unless true: `weeklyPay`, a man signed in the
+   * season counts the paychecks left and one let go in it the checks he has earned (`LeagueYearConfig.weeklyPay`);
+   * `seasonRoom`, the season's moves stay under each team's cap, its fund for them growing with the cap, and what it is
+   * over by comes off its next cap (`LeagueYearConfig.seasonRoom`; it needs `injuredReserve`, whose moves read it).
+   */
+  readonly weeklyPay?: boolean;
+  readonly seasonRoom?: boolean;
+  /**
    * ADR-085 step 15 part 2: injured reserve and the season's signings (`DraftStepsConfig.injuredReserve`),
    * with the league file's reserve lists on the teams (`StandInOptions.reserve`). Needs `players.injuries`.
    * Absent or false, as before.
@@ -894,6 +902,8 @@ export function runCapCheck(input: CapCheckInput): CapYear[] {
         ...(input.roomBids === true ? { roomBids: true } : {}),
         ...(input.veteranTerms === true ? { veteranTerms: true } : {}),
         ...(input.backupStarts === true ? { backupStarts: true } : {}),
+        ...(input.weeklyPay === true ? { weeklyPay: true } : {}),
+        ...(input.seasonRoom === true ? { seasonRoom: true } : {}),
       },
       draft: {
         rate, makeClass, cap,

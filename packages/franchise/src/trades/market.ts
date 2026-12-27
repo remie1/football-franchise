@@ -415,10 +415,10 @@ function blockOf(team: Team, c: Ctx): string[] {
  * back, most of them men on the minimum with nothing guaranteed; real teams never did (2016-25). Under weekly pay
  * (part 3) a cut in the season owes the rest of it only to a vested veteran, else the guarantees he has not earned.
  */
-export function savingOverCut(contract: PlayerContract, c: Pick<Ctx, "at" | "rules" | "cap" | "weeklyPay" | "byId">): number {
+export function savingOverCut(contract: PlayerContract, c: Pick<Ctx, "at" | "rules" | "cap"> & Partial<Pick<Ctx, "weeklyPay" | "byId">>): number {
   const year = transactionYear(c.at);
   const inSeason = c.at.phase === "REGULAR_SEASON" || c.at.phase === "PLAYOFFS";
-  const p = c.weeklyPay ? c.byId.get(String(contract.player)) : undefined;
+  const p = c.weeklyPay ? c.byId?.get(String(contract.player)) : undefined;
   const owedAll = p === undefined || seasonsIn(p, year) >= NEWER_PLAYER_SEASONS;
   const dollars = contract.years.reduce((s, y) => {
     if (y.season < year || y.voidYear) return s;

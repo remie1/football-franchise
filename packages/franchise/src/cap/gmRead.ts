@@ -25,11 +25,11 @@ import {
   type CalendarStamp, type DeadMoneyCharge, type LeagueRules, type PlayerContract, type PlayerId, type PlayerState, type TeamId,
 } from "@ff/contracts";
 import {
-  capNumber, designatedIn, guaranteedOf, isAfterJune1, isTop51Window, liveIn, releasePlayer, releaseRest, restructure, teamCapTotal, transactionYear,
+  capNumber, designatedIn, guaranteedOf, isAfterJune1, isTop51Window, liveIn, payLeft, releasePlayer, releaseRest, restructure, teamCapTotal, transactionYear,
 } from "./money.js";
 import { MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, TOP_51 } from "./rules.js";
 import { minimumSalary } from "./signings.js";
-import { seasonsIn } from "../draft/cutdown.js";
+import { seasonsIn, weeklyPayOf } from "../draft/cutdown.js";
 import { tradePlayer } from "../trades/money.js";
 
 /** The read's sizes. Each is CHOSEN (provenance NONE) unless it says otherwise (ADR-103 §3). */
@@ -100,6 +100,12 @@ export interface GmReadInput {
   readonly draftClass?: (season: number) => number;
   /** The team's in-season cushion (its cap plan's); `GM_READ.cushion` when absent. */
   readonly cushion?: number;
+  /**
+   * The league plays weekly pay (ADR-085 step 15 part 3, `LeagueYearConfig.weeklyPay`): a man cut in the season is owed
+   * the checks he has earned, or his whole season when he is a vested veteran, and a restructure in it can turn only pay
+   * still to come into bonus. Absent = whole seasons.
+   */
+  readonly weeklyPay?: boolean;
   readonly rules?: LeagueRules;
   /**
    * The GM's opinion of the man a `SIGN` is for, through his own eye (the owner's 2a): his yearly worth now,
@@ -231,6 +237,16 @@ function known(input: GmReadInput, player: PlayerId): PlayerState {
   return p;
 }
 
+/** The season's paychecks when the league plays weekly pay; undefined when it does not. */
+const checksOf = (input: GmReadInput): number | undefined =>
+  (input.weeklyPay === true ? (input.rules ?? DEFAULT_LEAGUE_RULES).weeksPerSeason : undefined);
+
+/** The share of `season`'s base salaries a restructure can still turn into bonus: under weekly pay, what this season has left to pay. */
+function payToMove(input: GmReadInput, season: number, year: number): number {
+  const checks = checksOf(input);
+  return checks === undefined || season !== year ? 1 : payLeft(input.at, checks);
+}
+
 type Refusal = Pick<GmRead, "refused" | "most" | "season">;
 
 /** The real rule the move breaks before it is played, if any (the cap is checked once it is). */
@@ -243,7 +259,8 @@ function breaks(input: GmReadInput, move: MoneyMove, year: number): Refusal | un
   if (move.kind === "RESTRUCTURE") {
     if (!(move.amount > 0)) throw new Error(`a restructure of ${move.amount} moves nothing`);
     const c = input.contracts[dealIndex(input.contracts, input.team, move.player, year)]!;
-    const most = (c.years.find((y) => y.season === year)?.baseSalary ?? 0) - minimumIn(input, known(input, move.player), year, year);
+    const base = c.years.find((y) => y.season === year)?.baseSalary ?? 0;
+    const most = Math.floor((base - minimumIn(input, known(input, move.player), year, year)) * payToMove(input, year, year));
     if (move.amount > most) return { refused: "BELOW_MINIMUM", most: Math.max(0, most) };
   }
   if (move.kind === "SIGN" && move.contract.kind !== "PRACTICE_SQUAD") {
@@ -277,10 +294,12 @@ function played(input: GmReadInput, move: MoneyMove, year: number): Books {
     }
     case "CUT": {
       const i = dealIndex(contracts, input.team, move.player, year);
-      const r = releasePlayer(contracts[i]!, input.at, move.designatedPostJune1 ? { designatedPostJune1: true } : {});
+      const checks = checksOf(input);
+      const weekly = checks === undefined ? undefined : weeklyPayOf(known(input, move.player), year, checks);
+      const r = releasePlayer(contracts[i]!, input.at, { ...(move.designatedPostJune1 ? { designatedPostJune1: true } : {}), ...(weekly ? { weekly } : {}) });
       contracts[i] = r.contract;
       // Every other deal he holds with the team ends with this one, as a release does.
-      dead.push(...r.charges, ...releaseRest(contracts, i, input.at));
+      dead.push(...r.charges, ...releaseRest(contracts, i, input.at, weekly));
       if (roster !== undefined) roster--;
       break;
     }
@@ -327,7 +346,7 @@ function routineRestructures(input: GmReadInput, books: Books, season: number, y
     const left = c.years.filter((y) => y.season >= season && !y.voidYear).length;
     const p = input.players.get(String(c.player));
     if (left < 2 || !p) continue;
-    const amount = base - minimumIn(input, p, season, year);
+    const amount = Math.floor((base - minimumIn(input, p, season, year)) * payToMove(input, season, year));
     if (amount < GM_READ.restructureLeast) continue;
     // `prorate`: this season keeps the remainder, so the saving is every later share.
     const n = Math.min(MAX_PRORATION_YEARS, c.years.filter((y) => y.season >= season).length);
