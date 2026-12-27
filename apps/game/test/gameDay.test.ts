@@ -213,8 +213,8 @@ describe("the Stadium's pictures", () => {
   const list = JSON.parse(readFileSync(join(__dirname, "../../../assets/scenes/stadium.json"), "utf8")) as { files: { file: string; bytes: number }[] };
 
   it("are the files of their list, and the bar counts what the first of them weigh", () => {
-    const named = Object.values(FILES).flatMap((f) => (typeof f === "string" ? [f] : Object.values(f)));
-    expect(named.sort()).toEqual(list.files.map((f) => f.file).sort());
+    const named = new Set([...firstFiles(false), ...firstFiles(true), FILES.film, FILES.smallFilm]);
+    expect([...named].sort()).toEqual(list.files.map((f) => f.file).sort());
     const bytes = (name: string): number => list.files.find((f) => f.file === name)!.bytes;
     for (const size of ["full", "small"] as const) {
       const first = firstFiles(size === "small").reduce((sum, f) => sum + bytes(f), 0);

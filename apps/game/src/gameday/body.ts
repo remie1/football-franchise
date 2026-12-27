@@ -8,7 +8,7 @@ import {
   ARMS, ARMS_UP, COCK, CROSSED, DOWN, DRAWN_BACK, ENGAGE, FLAT, FOLLOW, HAND_OFF, HANDS_ON_HIPS, HOLD, HOLDER, J, KICKED, KNEEL, PASS_SET, PUNTER, REACH, READY, RELEASE,
   RIGHT_ARM, SIZE, SPREAD, STAND, STRETCH, SWAT, TUCKED, WRAP, mirror, mix, steps, stride, type Pose, type Run,
 } from "./pose.js";
-import { YARD, carry, type Skeleton, type Side, type Vec } from "./skeleton.js";
+import { YARD, carry, type BodyName, type Skeleton, type Side, type Vec } from "./skeleton.js";
 
 /** Moments a second. */
 export const HZ = 60;
@@ -57,7 +57,8 @@ export type Arms = "reach" | "stretch" | "tuck" | "swat" | "up";
 export interface Frame {
   /** How he lines up. */
   set: Pose;
-  /** How large he is next to the usual body, and how much heavier (in the body's own measure). */
+  /** Which body he wears, how large he is next to the usual one, and how much heavier (in the body's own measure). */
+  body: BodyName;
   size: number;
   girth: number;
   /** A number of his own, so that no two men stand or step alike. */

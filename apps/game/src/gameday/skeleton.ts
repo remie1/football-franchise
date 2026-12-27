@@ -13,6 +13,21 @@ export interface Bone {
 }
 export type Vec = [number, number, number];
 export type Side = "L" | "R";
+/** What of a body can touch the grass: the number of a bone, and a point of it on the body as it was modeled. */
+export type Touch = readonly [bone: number, x: number, y: number, z: number];
+/** What moving a body needs of its file. `girth` is how much heavier than the usual man it was modeled, in the meters it is wider by. */
+export interface Rig {
+  bones: readonly Bone[];
+  touches: readonly Touch[];
+  girth: number;
+}
+
+/** The bodies in the picture pack: the two that players wear, and the officials'. */
+export const BODIES = ["lean", "big", "official"] as const;
+export type BodyName = (typeof BODIES)[number];
+export type Rigs = Readonly<Record<BodyName, Rig>>;
+export type Skeletons = Readonly<Record<BodyName, Skeleton>>;
+export const skeletonsOf = (rigs: Rigs): Skeletons => ({ lean: new Skeleton(rigs.lean), big: new Skeleton(rigs.big), official: new Skeleton(rigs.official) });
 
 /** Meters in a yard. */
 export const YARD = 0.9144;
@@ -25,14 +40,8 @@ const BONES = ["pelvis", "belly", "chest", "head", "armL", "foreL", "thighL", "s
 export const BONE_COUNT = BONES.length;
 type BoneName = (typeof BONES)[number];
 const B = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<BoneName, number>;
-/** What can touch the grass, by bone: soles, knees, elbows, hands, chest, hips, helmet. */
-const TOUCHES: readonly (readonly [number, number, number, number])[] = [
-  ...([["L", -1], ["R", 1]] as const).flatMap(([side, s]) => [
-    [B[`foot${side}`], s * 0.158, 0.17, 0], [B[`foot${side}`], s * 0.142, -0.07, 0], [B[`shin${side}`], s * 0.128, 0.05, 0.47],
-    [B[`fore${side}`], s * 0.6, 0, 0.94], [B[`fore${side}`], s * 0.4, -0.04, 1.2],
-  ] as [number, number, number, number][]),
-  [B.chest, 0, 0.13, 1.35], [B.chest, 0, -0.13, 1.35], [B.pelvis, 0, 0.12, 0.95], [B.pelvis, 0, -0.12, 0.95], [B.head, 0, 0.15, 1.7], [B.head, 0, -0.13, 1.72],
-];
+/** From the elbow to the middle of the palm, in meters. */
+const PALM = 0.27;
 
 /** The matrix of bone `i` in a row of them, times a point. */
 export function carry(m: ArrayLike<number>, bone: number, x: number, y: number, z: number): Vec {
@@ -48,16 +57,27 @@ export class Skeleton {
   /** The number of each bone. */
   readonly bone = B;
   readonly count = BONES.length;
+  /** The middle of each palm, on the forearm's bone; and where a ball lies under his right arm, on the chest's. */
+  readonly palm: Readonly<Record<Side, Vec>>;
+  readonly tucked: Vec;
   private readonly at: readonly Vec[];
+  private readonly touches: readonly Touch[];
   private readonly turn = new Float64Array(9);
   private readonly own = new Float32Array(BONES.length * 12);
 
-  constructor(bones: readonly Bone[]) {
+  constructor({ bones, touches, girth }: Rig) {
     this.at = BONES.map((name) => {
       const bone = bones.find((b) => b.name === name);
       if (bone === undefined) throw new Error(`the body has no ${name}`);
       return [...bone.at];
     });
+    this.touches = touches;
+    const palm = (side: Side): Vec => {
+      const [x, y, z] = this.at[B[`fore${side}`]]!;
+      return [x + (side === "L" ? -1 : 1) * SIN_OUT * PALM, y + 0.032, z - COS_OUT * PALM];
+    };
+    this.palm = { L: palm("L"), R: palm("R") };
+    this.tucked = [this.at[B.armR]![0] - 0.015, 0.125 + girth, 1.2];
   }
 
   /** Turns a bone about its joint by `turn`, after its parent. */
@@ -134,7 +154,7 @@ export class Skeleton {
   /** How far a body with these bones has to be raised so that its lowest point rests on the grass. */
   lowest(m: Float32Array): number {
     let low = 9;
-    for (const [bone, x, y, z] of TOUCHES) {
+    for (const [bone, x, y, z] of this.touches) {
       const o = bone * 12 + 8;
       low = Math.min(low, m[o]! * x + m[o + 1]! * y + m[o + 2]! * z + m[o + 3]!);
     }

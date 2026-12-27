@@ -220,8 +220,8 @@ export class Show {
   hangs({ who, x, y, z }: NameNow, t: number): Vec {
     const k = ease(this.near);
     if (k === 0) return [x, y, z];
-    const { skeleton } = this.look;
     const man = this.reel!.men.find((m) => m.who === who)!;
+    const skeleton = this.look.skeletons[man.body];
     const { pose, turn, lift, ...stand } = stands(this.reel!, man, t);
     const head = skeleton.place(carry(skeleton.local(pose), skeleton.bone.head, 0, 0, HELMET), stand.x, stand.y, turn, man.size, lift);
     return [lerp(x, head[0], k), lerp(y, head[1], k), lerp(z, head[2], k)];
@@ -295,7 +295,7 @@ export class Show {
     if (reel === undefined || film === undefined) return undefined;
     this.sayBoard(t);
     this.aim = this.aimAt(t, time);
-    const men: Standing[] = reel.men.map((man) => ({ ...stands(reel, man, t), size: man.size, wears: this.wears.get(man)! }));
+    const men: Standing[] = reel.men.map((man) => ({ ...stands(reel, man, t), body: man.body, size: man.size, wears: this.wears.get(man)! }));
     const { down, distance, yardsToGo } = film.start;
     const field = fieldOf(reel);
     this.shown = look.draw({

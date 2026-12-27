@@ -5,6 +5,7 @@ import { buildOf, isLineman, legsOf } from "./builds.js";
 import { clamp, ownNumber, wrap } from "./math.js";
 import type { Legs, Spot } from "./path.js";
 import { GUN, HANDS_ON_KNEES, READY, SPLIT, THREE_POINT, UNDER_CENTER, mirror, type Pose } from "./pose.js";
+import type { BodyName } from "./skeleton.js";
 
 const DT = 1 / HZ;
 
@@ -44,7 +45,7 @@ export abstract class Mover implements Frame {
   /** He goes straight through whoever is in his way. */
   shoves = false;
 
-  constructor(readonly home: Spot, readonly legs: Legs, readonly size: number, readonly girth: number, readonly own: number) {
+  constructor(readonly home: Spot, readonly legs: Legs, readonly body: BodyName, readonly size: number, readonly girth: number, readonly own: number) {
     [this.u, this.r] = home;
   }
 
@@ -145,8 +146,8 @@ export class Man extends Mover {
   floored = false;
 
   constructor({ who, side, home, down, moving, jobs, set }: Entry) {
-    const { size, girth } = buildOf(who);
-    super(home, legsOf(who.position), size, girth, ownNumber(String(who.player)));
+    const { body, size, girth } = buildOf(who);
+    super(home, legsOf(who.position), body, size, girth, ownNumber(String(who.player)));
     this.id = who.player;
     this.who = who;
     this.side = side;

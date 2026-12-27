@@ -152,22 +152,57 @@ function stroll(phase: number, v: number): Pose {
   return out;
 }
 
-/**
- * A real stride and a real start, as `movement.json` of the picture pack has them: a row for every joint, in the joints'
- * order, with its mean and then the cosine and sine of each of its waves.
- */
+type Rows = readonly (readonly number[])[];
+/** Something a man does once, as a real one did it: 30 poses a second. */
+export interface Take {
+  /** The joints' angles in tenths of a degree, in the joints' order. */
+  poses: Rows;
+  /**
+   * How far his hips have come since the first pose, in millimeters of the usual body, to his right and ahead of the way he faced
+   * then: whatever he lies or pushes himself up on stays where it is.
+   */
+  way: Rows;
+  /** How far he has turned to his left since then, in tenths of a degree. It is not in the poses. */
+  face: readonly number[];
+  /** The numbers of the poses where a part of it ends. */
+  marks: Readonly<Record<string, number>>;
+}
+/** Real movement, as `movement.json` of the picture pack has it. */
 export interface Movement {
   joints: readonly string[];
+  /**
+   * Strides, each with a row for every joint, in the joints' order: its mean and then the cosine and sine of each of its waves.
+   * A run, a start, and the steps of a man who pushes another one.
+   */
   waves: number;
-  gaits: Record<"run" | "drive", readonly (readonly number[])[]>;
+  gaits: Readonly<Record<"run" | "drive" | "push", Rows>>;
+  /**
+   * `stand`: he stands about and looks around. `tackle`: he leaves the ground, lies on his front, gets up (leaves, down, rises, up).
+   * `hit`: somebody runs into him, he goes down on his back and gets up (down, rises, up). `throw`: with the ball at his chest, drawn
+   * back, let go, followed through, upright (held, back, gone, through, up). `catch`: his hands up for it, on it, and in with it (up, has, face, in).
+   */
+  acts: Readonly<Record<"stand" | "tackle" | "hit" | "throw" | "catch", Take>>;
+  /** A pass blocker in his stance, and a man ready to go either way: angles in tenths of a degree. */
+  poses: Readonly<Record<"set" | "ready", readonly number[]>>;
 }
-/** The movement as it was read, or an error when it is not for the joints we have. */
+const MARKS: Readonly<Record<keyof Movement["acts"], readonly string[]>> = {
+  stand: [], tackle: ["leaves", "down", "rises", "up"], hit: ["down", "rises", "up"], throw: ["held", "back", "gone", "through", "up"], catch: ["up", "has", "face", "in"],
+};
+/** The movement as it was read, or an error when it is not for the joints we have or something of it is not there. */
 export function checkMovement(movement: Movement): Movement {
-  const { joints, waves, gaits } = movement;
+  const { joints, waves, gaits, acts, poses } = movement;
   if (joints.join() !== JOINTS.join()) throw new Error(`the movement is for other joints: ${joints.join(", ")}`);
-  for (const rows of [gaits.run, gaits.drive]) {
-    if (rows.length !== SIZE || rows.some((row) => row.length !== 1 + 2 * waves)) throw new Error("the movement does not have a whole row for every joint");
+  for (const gait of ["run", "drive", "push"] as const) {
+    const rows = gaits[gait];
+    if (rows?.length !== SIZE || rows.some((row) => row.length !== 1 + 2 * waves)) throw new Error(`the movement does not have a whole row for every joint of "${gait}"`);
   }
+  for (const [name, marks] of Object.entries(MARKS) as [keyof Movement["acts"], readonly string[]][]) {
+    const act = acts?.[name];
+    const n = act?.poses.length ?? 0;
+    if (act === undefined || n < 2 || act.way.length !== n || act.face.length !== n || act.poses.some((row) => row.length !== SIZE)) throw new Error(`the movement does not have all of "${name}"`);
+    if (marks.some((mark, i) => !(act.marks[mark]! >= (i === 0 ? 0 : act.marks[marks[i - 1]!]!) && act.marks[mark]! < n))) throw new Error(`the marks of "${name}" are not in order`);
+  }
+  for (const name of ["set", "ready"] as const) if (poses?.[name]?.length !== SIZE) throw new Error(`the movement does not have the pose "${name}"`);
   return movement;
 }
 
@@ -175,7 +210,7 @@ export function checkMovement(movement: Movement): Movement {
 const DOWN_THEN = 0.31;
 const LEAN: readonly number[] = [J.pelvisPitch, J.bellyPitch, J.chestPitch, J.headPitch];
 /** A pose out of a real stride: `size` is how large its swings are next to the real ones, `lean` the same for how far he bends over. */
-function strides(rows: Movement["gaits"]["run"], u: number, size: number, lean: number): Pose {
+function strides(rows: Rows, u: number, size: number, lean: number): Pose {
   const out = new Float32Array(SIZE);
   rows.forEach((row, j) => {
     let swings = 0;

@@ -21,7 +21,7 @@ const POSTS: readonly Post[] = ["referee", "umpire", "down judge", "line judge",
 export class Official extends Mover {
   readonly set = STAND;
   constructor(readonly post: Post, home: Spot, nth: number) {
-    super(home, LEGS, 0.955 + ((nth * 5) % 7) * 0.012, -0.012 + ((nth * 3) % 4) * 0.004, 31 + nth * 17);
+    super(home, LEGS, "official", 0.955 + ((nth * 5) % 7) * 0.012, -0.012 + ((nth * 3) % 4) * 0.004, 31 + nth * 17);
   }
 }
 

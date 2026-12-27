@@ -3,20 +3,20 @@ import type { GameView } from "@ff/contracts";
 import { runner, type Run } from "../src/gameday/pose.js";
 import { reelOf, rowsOf } from "../src/gameday/reel.js";
 import type { ReelAnswer, ReelAsk } from "../src/gameday/reels.js";
-import { Skeleton } from "../src/gameday/skeleton.js";
+import { skeletonsOf, type Skeletons } from "../src/gameday/skeleton.js";
 import { Squads } from "../src/gameday/units.js";
 
-let told: (Extract<ReelAsk, { kind: "GAME" }> & { squads: Squads; skeleton: Skeleton; run: Run }) | undefined;
+let told: (Extract<ReelAsk, { kind: "GAME" }> & { squads: Squads; skeletons: Skeletons; run: Run }) | undefined;
 const answer = (a: ReelAnswer, hands: Transferable[] = []): void => (self as unknown as Worker).postMessage(a, hands);
 
 self.onmessage = ({ data: ask }: MessageEvent<ReelAsk>) => {
   if (ask.kind === "GAME") {
-    told = { ...ask, squads: new Squads(ask.men as GameView["men"], ask.plays), skeleton: new Skeleton(ask.bones), run: runner(ask.movement) };
+    told = { ...ask, squads: new Squads(ask.men as GameView["men"], ask.plays), skeletons: skeletonsOf(ask.rigs), run: runner(ask.movement) };
     return;
   }
   const { n } = ask;
   try {
-    const reel = reelOf(told!.plays[n]!, told!.squads, told!.home, told!.skeleton, told!.run, told!.yours);
+    const reel = reelOf(told!.plays[n]!, told!.squads, told!.home, told!.skeletons, told!.run, told!.yours);
     answer({ n, reel }, rowsOf(reel));
   } catch (e) {
     answer({ n, failed: e instanceof Error ? e.message : String(e) });

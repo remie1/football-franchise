@@ -6,14 +6,14 @@ import { SEAT } from "../src/gameday/look/stadium.js";
 import { SIZE, runner } from "../src/gameday/pose.js";
 import { ballAt, closeAt, fieldOf, reelOf, type Reel } from "../src/gameday/reel.js";
 import { Reels, type ReelAnswer, type ReelAsk, type ReelPort } from "../src/gameday/reels.js";
-import { Skeleton } from "../src/gameday/skeleton.js";
+import { skeletonsOf } from "../src/gameday/skeleton.js";
 import { Squads } from "../src/gameday/units.js";
-import { BONES, FILM, MOVEMENT } from "./film.js";
+import { FILM, MOVEMENT, RIGS } from "./film.js";
 
 const squads = new Squads(FILM.men, FILM.plays);
-const skeleton = new Skeleton(BONES);
+const skeletons = skeletonsOf(RIGS);
 const run = runner(MOVEMENT);
-const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeleton, run, FILM.yours);
+const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeletons, run, FILM.yours);
 const made = new Map<number, Reel>();
 const reel = (n: number): Reel => {
   if (!made.has(n)) made.set(n, fresh(n));
@@ -125,11 +125,12 @@ describe("a play on the field", () => {
 
 describe("how the bodies are turned", () => {
   it("is told to the shader as each bone's matrix turns it", () => {
-    const bones = skeleton.count;
+    const bones = skeletons.lean.count;
     const out = new Float32Array(bones * 16);
     let worst = 0;
     for (const n of [2, 13, 42, 146]) {
       for (const man of reel(n).men) {
+        const skeleton = skeletons[man.body];
         for (let i = 0; i < man.length; i += 37) {
           skeleton.bend(man.poses.subarray(i * SIZE, (i + 1) * SIZE), man.x[i]!, man.y[i]!, man.turn[i]!, man.size, man.lift[i]!, out);
           skeleton.turns(out, 0, bones * 12);
@@ -266,7 +267,7 @@ describe("the plays made ahead", () => {
 
   it("tells the worker the game first, and makes a play asked for twice once", async () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
+    const reels = new Reels(worker.port, FILM, RIGS, MOVEMENT);
     expect(worker.asked[0]).toMatchObject({ kind: "GAME", home: FILM.game.home.team, yours: FILM.yours, movement: MOVEMENT });
     const [first, second] = [reels.get(1), reels.get(1)];
     expect(worker.made).toEqual([1]);
@@ -276,7 +277,7 @@ describe("the plays made ahead", () => {
 
   it("keeps six, and makes an older one again when it is asked for", () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
+    const reels = new Reels(worker.port, FILM, RIGS, MOVEMENT);
     for (let n = 0; n < 6; n++) void reels.get(n).catch(() => {});
     void reels.get(0).catch(() => {});
     expect(worker.made).toEqual([0, 1, 2, 3, 4, 5]);
@@ -288,7 +289,7 @@ describe("the plays made ahead", () => {
 
   it("rejects a play that failed, and one it let go before it was made", async () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
+    const reels = new Reels(worker.port, FILM, RIGS, MOVEMENT);
     const failed = reels.get(0);
     worker.reply({ n: 0, failed: "no such man" });
     await expect(failed).rejects.toThrow("no such man");
@@ -299,7 +300,7 @@ describe("the plays made ahead", () => {
 
   it("stops the worker when it is let go", () => {
     const worker = stand();
-    new Reels(worker.port, FILM, BONES, MOVEMENT).free();
+    new Reels(worker.port, FILM, RIGS, MOVEMENT).free();
     expect(worker.stopped()).toBe(true);
     expect(worker.port.onmessage).toBeNull();
   });

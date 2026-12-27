@@ -12,7 +12,7 @@ import { officiate } from "./officials.js";
 import type { Spot } from "./path.js";
 import { FROM, type Moment, type Named, type Play } from "./play.js";
 import type { Run } from "./pose.js";
-import type { Skeleton, Vec } from "./skeleton.js";
+import type { Skeletons, Vec } from "./skeleton.js";
 import { stage } from "./stage.js";
 import type { Squads } from "./units.js";
 
@@ -56,10 +56,6 @@ export interface View {
   wide: number;
 }
 
-/** The hands and the chest of the body, in its own meters. */
-const RIGHT_HAND: Vec = [0.545, 0.02, 1.005];
-const LEFT_HAND: Vec = [-0.545, 0.02, 1.005];
-const TUCKED: Vec = [0.19, 0.135, 1.2];
 /**
  * The close view. How many yards it takes in: with a man who has the ball, with a ball on its way or a loose one, with a man
  * who waits for a high one, and at most while it swings far up the field. A ball that climbs more than `low` yards is let go
@@ -85,7 +81,7 @@ export class Staged {
   private closeLooks: Float32Array | undefined;
   private readonly bones = new Float32Array(14 * 12);
 
-  constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeleton: Skeleton, private readonly run: Run) {
+  constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeletons: Skeletons, private readonly run: Run) {
     this.lay = layOf(film, home);
     // the home team's bench is on the near sideline
     const near = this.lay.right ? 1 : -1;
@@ -105,7 +101,7 @@ export class Staged {
 
   /** His body at every moment, made the first time it is asked for. */
   figureOf(body: Body): Figure {
-    return (body.figure ??= embody(body.frame, body.track, this.skeleton, this.run, this.lay, FROM));
+    return (body.figure ??= embody(body.frame, body.track, this.skeletons[body.frame.body], this.run, this.lay, FROM));
   }
 
   now(body: Body, t: number): BodyNow {
@@ -120,8 +116,8 @@ export class Staged {
 
   /** Where he has the ball at a moment, and which way its nose points: in both hands, in his right, or under his arm. */
   private holds(man: Man, t: number): { at: Vec; dir: Vec } {
-    const { play, skeleton } = this;
-    const { carry } = play;
+    const { carry } = this.play;
+    const skeleton = this.skeletons[man.body];
     const s = this.now(this.bodyOf(man), t);
     const m = skeleton.local(s.pose, this.bones);
     const on = (bone: number, p: Vec): Vec => {
@@ -129,12 +125,12 @@ export class Staged {
       const local: Vec = [0, 1, 2].map((r) => m[o + r * 4]! * p[0] + m[o + r * 4 + 1]! * p[1] + m[o + r * 4 + 2]! * p[2] + m[o + r * 4 + 3]!) as Vec;
       return skeleton.place(local, s.x, s.y, s.turn, s.size, s.lift);
     };
-    const right = on(skeleton.bone.foreR, RIGHT_HAND);
-    const both = mix(right, on(skeleton.bone.foreL, LEFT_HAND), 0.5);
+    const right = on(skeleton.bone.foreR, skeleton.palm.R);
+    const both = mix(right, on(skeleton.bone.foreL, skeleton.palm.L), 0.5);
     const facing = (turn: number, up: number): Vec => long([Math.cos(s.turn + turn), Math.sin(s.turn + turn), up]);
     if (carry !== undefined && man === carry.man && t > carry.takes && !(carry.way === -1 && this.film.kind === "PASS" && man.side === "ball")) {
       const tucks = ease((t - carry.takes - 0.04) / 0.26);
-      const held = { at: mix(both, on(skeleton.bone.chest, TUCKED), tucks), dir: facing(0.1, 0.35) };
+      const held = { at: mix(both, on(skeleton.bone.chest, skeleton.tucked), tucks), dir: facing(0.1, 0.35) };
       // over the goal line he holds it up
       const up = carry.scores ? ease((t - carry.end - 0.8) / 0.4) : 0;
       return up > 0 ? { at: mix(held.at, right, up), dir: facing(0.3, 0.35 + up) } : held;

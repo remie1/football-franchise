@@ -3,21 +3,20 @@ import type { BallNow } from "../staged.js";
 import type { Stance } from "../body.js";
 import type { Movement } from "../pose.js";
 import { clamp } from "../math.js";
-import { Skeleton, YARD, type Bone, type Vec } from "../skeleton.js";
+import { BODIES, YARD, skeletonsOf, type BodyName, type Rig, type Skeletons, type Vec } from "../skeleton.js";
 import { Camera, inverse, square, times, type Aim, type Shown } from "./camera.js";
 import { compile, type Program } from "../../scenes/gl.js";
 import type { Kit } from "./kit.js";
 import { digits } from "./paint.js";
 import { PLAYER, PLAYER_AT } from "./player.js";
-import { AT, BALL, BALL_AT, BALL_CORNERS, FINISH, FRONT, GROUND, MAN, MAN_AT, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
+import { AT, BALL, BALL_AT, BALL_CORNERS, FINISH, FRONT, GROUND, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
 import { BOARD, LIGHT, NEAR_POSTS, PEOPLE, PEOPLE_PICTURE, POSTS_AT, SEAT } from "./stadium.js";
 
-/** A body as its file in the picture pack has it. The players' has more to each point than the officials'. */
-export interface Body {
+/** A body as its file in the picture pack has it. */
+export interface Body extends Rig {
   points: number;
   triangles: number;
-  bones: Bone[];
-  /** Base64: a row for each thing a point has (`PLAIN_POINT`, `SKINNED_POINT`), and then the corners of the triangles. */
+  /** Base64: a row for each thing a point has (`POINT`), and then the corners of the triangles. */
   data: string;
 }
 /** A body and the three pictures of its skin. */
@@ -35,10 +34,9 @@ export interface Pictures {
   front: ImageBitmap;
   /** A tile of grass as it stands before the seat in the top row, next to its own mean: the root of a third of it. */
   turf: ImageBitmap;
-  /** How the men run; the worker that moves them needs it. */
+  /** How the men move; the worker that moves them needs it. */
   movement: Movement;
-  official: Body;
-  lean: Skin;
+  bodies: Readonly<Record<BodyName, Skin>>;
 }
 /** What a man wears that is his own. */
 export interface Wears {
@@ -56,6 +54,7 @@ export interface Wears {
   name?: number;
 }
 export interface Standing extends Stance {
+  body: BodyName;
   size: number;
   wears: Wears;
 }
@@ -87,20 +86,15 @@ const LIT = { uSunTo: LIGHT.sun, uSunColor: LIGHT.sunColor, uSky: LIGHT.sky, uGr
 
 /** What each point of a body has, in the file's order: how many numbers, what they are, and whether they are read as 0 to 1. */
 type Part = readonly [count: number, type: "FLOAT" | "UNSIGNED_SHORT" | "UNSIGNED_BYTE", as?: "PART" | "WHOLE"];
-/** Its place, which way it faces, two bones, and how hidden from the sky it is. */
-const PLAIN_POINT: readonly Part[] = [[3, "FLOAT"], [3, "FLOAT"], [4, "UNSIGNED_BYTE", "WHOLE"], [1, "UNSIGNED_BYTE", "PART"]];
 /** Its place, which way it faces, what it turns about, its spot in the pictures, four bones and their shares, and what it is made of. */
-const SKINNED_POINT: readonly Part[] = [
+const POINT: readonly Part[] = [
   [3, "FLOAT"], [3, "FLOAT"], [3, "FLOAT"], [2, "UNSIGNED_SHORT", "PART"], [4, "UNSIGNED_BYTE", "WHOLE"], [4, "UNSIGNED_BYTE", "PART"], [1, "UNSIGNED_BYTE", "WHOLE"],
 ];
 const BYTES = { FLOAT: 4, UNSIGNED_SHORT: 2, UNSIGNED_BYTE: 1 } as const;
 
-/** One kind of body on the card: who wears it, the programs that draw it, and the pictures of its skin. */
+/** One of the bodies on the card, with the pictures of its skin. */
 interface Kind {
-  worn: (man: Standing) => boolean;
-  seen: Program;
-  /** The same as the sun sees it. */
-  sun: Program;
+  name: BodyName;
   array: WebGLVertexArrayObject;
   buffers: readonly WebGLBuffer[];
   corners: number;
@@ -116,12 +110,12 @@ interface TextureAsk {
 
 export class Look {
   readonly camera = new Camera(SEAT);
-  readonly skeleton: Skeleton;
+  readonly skeletons: Skeletons;
   private readonly gl: WebGL2RenderingContext;
   private readonly slant: { ext: EXT_texture_filter_anisotropic; most: number } | null;
-  private readonly programs: Record<"ground" | "man" | "manInSun" | "player" | "playerInSun" | "patch" | "ball" | "ballInSun" | "front" | "finish", Program>;
+  private readonly programs: Record<"ground" | "man" | "manInSun" | "patch" | "ball" | "ballInSun" | "front" | "finish", Program>;
   private readonly textures: Record<"photo" | "sun" | "crowd" | "front" | "turf" | "digits" | "nothing" | "men" | "shadow", WebGLTexture>;
-  /** The bodies, in the order they are drawn: the players', then the officials'. */
+  /** The bodies, in the order they are drawn. */
   private readonly kinds: readonly Kind[];
   /** How fine the map of shadows is now. */
   private fine = 1;
@@ -145,7 +139,7 @@ export class Look {
     const ext = gl.getExtension("EXT_texture_filter_anisotropic");
     this.slant = ext === null ? null : { ext, most: Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) };
     this.programs = {
-      ground: compile(gl, WHOLE, GROUND), man: compile(gl, MAN_AT, MAN), manInSun: compile(gl, MAN_AT, NOTHING), player: compile(gl, PLAYER_AT, PLAYER), playerInSun: compile(gl, PLAYER_AT, NOTHING), patch: compile(gl, PATCH_AT, PATCH),
+      ground: compile(gl, WHOLE, GROUND), man: compile(gl, PLAYER_AT, PLAYER), manInSun: compile(gl, PLAYER_AT, NOTHING), patch: compile(gl, PATCH_AT, PATCH),
       ball: compile(gl, BALL_AT, BALL), ballInSun: compile(gl, BALL_AT, NOTHING), front: compile(gl, WHOLE, FRONT), finish: compile(gl, WHOLE, FINISH),
     };
     const men = this.blank(gl.NEAREST, gl.NEAREST);
@@ -164,13 +158,13 @@ export class Look {
     gl.drawBuffers([gl.NONE]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-    this.skeleton = new Skeleton(pictures.lean.body.bones);
-    const { lean, official } = pictures;
-    const [shape, look, wear] = [lean.shape, lean.look, lean.wear].map((picture) => this.texture(picture, { small: true, slant: true })) as [WebGLTexture, WebGLTexture, WebGLTexture];
-    this.kinds = [
-      { worn: (man) => man.wears.number >= 0, seen: this.programs.player, sun: this.programs.playerInSun, ...this.upload(lean.body, SKINNED_POINT), skin: { uShape: shape, uLook: look, uWear: wear } },
-      { worn: (man) => man.wears.number < 0, seen: this.programs.man, sun: this.programs.manInSun, ...this.upload(official, PLAIN_POINT), skin: {} },
-    ];
+    const { bodies } = pictures;
+    this.skeletons = skeletonsOf({ lean: bodies.lean.body, big: bodies.big.body, official: bodies.official.body });
+    this.kinds = BODIES.map((name) => {
+      const { body, shape, look, wear } = bodies[name];
+      const [uShape, uLook, uWear] = [shape, look, wear].map((picture) => this.texture(picture, { small: true, slant: true })) as [WebGLTexture, WebGLTexture, WebGLTexture];
+      return { name, ...this.upload(body), skin: { uShape, uLook, uWear } };
+    });
     this.none = gl.createVertexArray()!;
     this.patches = { array: gl.createVertexArray()!, buffer: gl.createBuffer()! };
     gl.bindVertexArray(this.patches.array);
@@ -184,7 +178,7 @@ export class Look {
   }
 
   /** A body's points and triangles, on the card. */
-  private upload({ points, triangles, data }: Body, parts: readonly Part[]): Pick<Kind, "array" | "buffers" | "corners"> {
+  private upload({ points, triangles, data }: Body): Pick<Kind, "array" | "buffers" | "corners"> {
     const { gl } = this;
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const array = gl.createVertexArray()!;
@@ -194,7 +188,7 @@ export class Look {
     gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STATIC_DRAW);
     // each part lies in a row of its own, one row after the other
     let from = 0;
-    parts.forEach(([count, type, as], at) => {
+    POINT.forEach(([count, type, as], at) => {
       gl.enableVertexAttribArray(at);
       if (as === "WHOLE") gl.vertexAttribIPointer(at, count, gl[type], 0, from);
       else gl.vertexAttribPointer(at, count, gl[type], as === "PART", 0, from);
@@ -312,11 +306,12 @@ export class Look {
 
   /** Bones and clothes of everybody, for the card; and where the grass is darker under them. */
   private laid(men: readonly Standing[]): Float32Array {
-    const { gl, skeleton } = this;
+    const { gl, skeletons } = this;
     const size = AT.columns * 4 * Math.max(1, men.length);
     if (this.men.length !== size) this.men = new Float32Array(size);
     const patches = new Float32Array(men.length * 3 * 5);
     men.forEach((man, i) => {
+      const skeleton = skeletons[man.body];
       const { kit, number, girth, skin, sleeves, darkGloves, darkShoes } = man.wears;
       const o = i * AT.columns * 4;
       skeleton.bend(man.pose, man.x, man.y, man.turn, man.size, man.lift, this.men, o);
@@ -369,7 +364,7 @@ export class Look {
    */
   draw({ men: all, ball, roar, lines, call }: Scene, aim: Aim, time: number, fade = 0): Shown {
     // those who wear the same body stand together in the men's table, and are drawn together
-    const worn = this.kinds.map((kind) => all.filter(kind.worn));
+    const worn = this.kinds.map((kind) => all.filter((man) => man.body === kind.name));
     const men = worn.flat();
     const { gl, programs, textures } = this;
     const { width: w, height: h } = this.canvas;
@@ -412,7 +407,7 @@ export class Look {
       this.kinds.forEach((kind, i) => {
         const count = worn[i]!.length;
         if (count === 0) return;
-        const at = use(fromSun ? kind.sun : kind.seen, numbers, fromSun ? pictures : { ...pictures, ...kind.skin });
+        const at = use(fromSun ? programs.manInSun : programs.man, numbers, fromSun ? pictures : { ...pictures, ...kind.skin });
         gl.uniform1i(at["uFirst"] ?? null, first);
         gl.bindVertexArray(kind.array);
         gl.drawElementsInstanced(gl.TRIANGLES, kind.corners, gl.UNSIGNED_SHORT, 0, count);
