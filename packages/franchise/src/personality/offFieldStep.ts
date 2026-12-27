@@ -26,6 +26,7 @@ import { DAYS_PER_WEEK, phaseWeeks } from "../calendar/clock.js";
 import { decisionSeason, gmOf } from "../cap/ahead.js";
 import { STARTERS } from "../draft/board.js";
 import { readAccuracyOf, scoutsError } from "../draft/character.js";
+import { weeklyPayOf } from "../draft/cutdown.js";
 import { release } from "../draft/money.js";
 import { cutdownStamp } from "../draft/reserve.js";
 import { emptyMemory } from "../players/types.js";
@@ -53,12 +54,12 @@ const yearWeeks = (rules: LeagueRules): number => CALENDAR_PHASE_ORDER.reduce((n
 const isServing = (d: CalendarStamp, rules: LeagueRules): boolean =>
   d.phase === "REGULAR_SEASON" || d.phase === "PLAYOFFS" || (d.phase === "PRESEASON" && compareStamps(d, cutdownStamp(d.season, rules)) >= 0);
 
-/** The off-field marks' day step (§11); see the file's head. */
-export function offFieldStep(): DayStep {
-  return { id: "personality:off-field", run: offFieldDay };
+/** The off-field marks' day step (§11); see the file's head. `weeklyPay`: ADR-085 step 15 part 3's, for a man let go in the season. */
+export function offFieldStep(weeklyPay = false): DayStep {
+  return { id: "personality:off-field", run: (people, ctx) => offFieldDay(people, ctx, weeklyPay) };
 }
 
-function offFieldDay(before: LeaguePeople, ctx: DayStepContext): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
+function offFieldDay(before: LeaguePeople, ctx: DayStepContext, weeklyPay: boolean): { people: LeaguePeople; events: FranchiseEvent[] } | undefined {
   const held = before.playerMemory?.personality;
   if (held === undefined) return undefined; // the weekly step starts the memory on its first day
   const people = holdOffFieldTolerances(before, ctx.seed); // a new GM's, from his first day in the job
@@ -207,7 +208,7 @@ function offFieldDay(before: LeaguePeople, ctx: DayStepContext): { people: Leagu
 
   function letGo(id: string, team: Team): void {
     const p = now(id);
-    events.push(...release(contracts, dead, p.bio.id, team.id, day));
+    events.push(...release(contracts, dead, p.bio.id, team.id, day, weeklyPayOf(p, ctx.season, weeklyPay ? rules.weeksPerSeason : undefined)));
     const without = (list: Team["roster"] | undefined) => (list ?? []).filter((x) => String(x) !== id);
     const depthChart = Object.fromEntries(Object.entries(team.depthChart).map(([pos, list]) => [pos, without(list)])) as Partial<Record<Position, Team["roster"]>>;
     teams.set(String(team.id), {

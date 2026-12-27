@@ -117,6 +117,16 @@ export interface DraftStepsConfig {
    */
   lowestPrice?: LowestPrice;
   /**
+   * ADR-085 step 15 part 3 (`LeagueYearConfig.weeklyPay`; `runSeason` hands the league year's on): the season's
+   * signings count the paychecks left, its cuts the checks earned. Absent = whole seasons.
+   */
+  weeklyPay?: boolean;
+  /**
+   * ADR-085 step 15 part 3 (`LeagueYearConfig.seasonRoom`; `runSeason` hands the league year's on), with
+   * `injuredReserve`: the season's moves stay under each team's cap. Absent = none reads it.
+   */
+  seasonRoom?: boolean;
+  /**
    * ADR-085 step 14's camp read (`./campRead.ts`; default absent): from camp on, cut-down day and the
    * season's moves see each man as the team's scouts last graded him (its draft board's draw for a man
    * drafted this season, its spring's grade for the rest) on top of the view ahead, instead of his true
@@ -350,7 +360,8 @@ export function reserveMoves(
       ...(config.streetMarket ? { streetMarket: true } : {}), ...(unfilled ? { unfilled } : {}),
       ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
       ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
-      ...(config.uncuttable === false ? { uncuttable: false } : {}),
+      ...(config.uncuttable === false ? { uncuttable: false } : {}), ...(config.weeklyPay ? { weeklyPay: true } : {}),
+      ...(config.seasonRoom ? { seasonRoom: true } : {}),
     });
   };
 }

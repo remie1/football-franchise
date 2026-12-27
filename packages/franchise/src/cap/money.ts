@@ -9,6 +9,7 @@ import type {
   CalendarStamp, CalendarPhase, ContractYear, PlayerContract, DeadMoneyCharge, DeadMoneyReason,
   TeamId, FranchiseEvent,
 } from "@ff/contracts";
+import { DAYS_PER_WEEK } from "../calendar/clock.js";
 import { MAX_PRORATION_YEARS, TOP_51 } from "./rules.js";
 
 /** Offseason phases that belong to the next season's league year. */
@@ -41,6 +42,49 @@ export const proration = (y: ContractYear): number => y.signingBonusProration + 
 export function capNumber(y: ContractYear): number {
   return y.baseSalary + proration(y) + (y.rosterBonus ?? 0) + (y.workoutBonus ?? 0)
     + (y.perGameRosterBonus ?? 0) + (y.incentives?.likely ?? 0);
+}
+
+/**
+ * The share of a season's paychecks still to come at `at`, of its `weeks` (ADR-085 step 15 part 3): 1 before the
+ * season, 0 in the playoffs. A real base salary is paid in equal weekly checks, the bye's included. A week's check
+ * is earned by the week's last day, when its games are over: a man signed that day is paid from the next week on.
+ */
+export function payLeft(at: CalendarStamp, weeks: number): number {
+  if (at.phase === "PLAYOFFS") return 0;
+  if (at.phase !== "REGULAR_SEASON") return 1;
+  const paid = at.day >= DAYS_PER_WEEK ? at.week : at.week - 1;
+  return Math.max(0, weeks - Math.max(0, paid)) / weeks;
+}
+
+/** Did his team add him in `season` itself, its regular season or playoffs (off the street or a squad, or on waivers)? An extension is a deal with a man already there. */
+export const addedInSeason = (c: PlayerContract, season: number): boolean =>
+  c.signedAt.season === season && IN_SEASON.has(c.signedAt.phase) && c.kind !== "EXTENSION";
+
+/** The part of a year's cap number earned week by week: his salary, per-game bonuses and likely incentives. */
+const weekByWeek = (y: ContractYear): number => y.baseSalary + (y.perGameRosterBonus ?? 0) + (y.incentives?.likely ?? 0);
+
+/**
+ * What a deal counts on its team's cap in its year `y`: its cap number, or, for a man added in that season itself,
+ * what his deal says it counts (`capHit`), his paychecks left when he signed under weekly pay (`forTheWeeksLeft`),
+ * his whole year without it.
+ */
+export function capCount(c: PlayerContract, y: ContractYear): number {
+  const whole = capNumber(y);
+  return addedInSeason(c, y.season) ? Math.min(whole, y.capHit) : whole;
+}
+
+/**
+ * Weekly pay (ADR-085 step 15 part 3, `LeagueYearConfig.weeklyPay`): a deal just signed in the season counts only
+ * the paychecks left of its `weeks` that year. The deal keeps its salary a season as written, as a real one does.
+ * Any other deal, and every deal with `weeks` absent (weekly pay off), is returned as it is.
+ */
+export function forTheWeeksLeft(c: PlayerContract, weeks: number | undefined): PlayerContract {
+  if (weeks === undefined || !addedInSeason(c, c.signedAt.season)) return c;
+  const gone = 1 - payLeft(c.signedAt, weeks);
+  return {
+    ...c,
+    years: c.years.map((y) => (y.season === c.signedAt.season ? { ...y, capHit: capNumber(y) - Math.round(weekByWeek(y) * gone) } : y)),
+  };
 }
 
 /** The part of a year's base salary owed even if he is cut. Injury-only guarantees count only for an injured player. */
@@ -86,6 +130,35 @@ export interface ReleaseOptions {
   /** An injured player's injury-only guarantees are owed. */
   injured?: boolean;
   reason?: Extract<DeadMoneyReason, "RELEASED" | "RETIRED">;
+  /**
+   * Weekly pay (ADR-085 step 15 part 3): a man cut in the season is owed the paychecks he has earned, not his whole
+   * season. Absent = his whole season (weekly pay off). Outside the season it changes nothing.
+   */
+  weekly?: WeeklyPay;
+}
+
+/** Weekly pay for one man let go in the season. */
+export interface WeeklyPay {
+  /** The season's paychecks (`LeagueRules.weeksPerSeason`). */
+  readonly weeks: number;
+  /** A vested veteran (four or more credited seasons): on a 53 when the season opens, he is owed the whole of it (termination pay). */
+  readonly vested: boolean;
+}
+
+/**
+ * What a man cut in the season leaves on this year's cap under weekly pay: the year's bonuses, and of what is paid
+ * week by week the checks he has earned since the season opened, or since his team added him in it; at least what is
+ * guaranteed; his whole year when he is a vested veteran who was there when the season opened (REPORTED: the CBA's
+ * termination pay). Never more than he counted. Simplifications: a man brought in a trade this season counts his
+ * checks from the season's first week, on a salary already cut to the weeks left when he came (`tradePlayer`); one
+ * whose deal was restructured in it, on the salary left after that.
+ */
+function owedInSeason(c: PlayerContract, y: ContractYear, at: CalendarStamp, weekly: WeeklyPay, injured?: boolean): number {
+  const added = addedInSeason(c, y.season);
+  if (!added && weekly.vested && c.kind !== "PRACTICE_SQUAD") return capCount(c, y);
+  const earned = Math.max(0, (added ? payLeft(c.signedAt, weekly.weeks) : 1) - payLeft(at, weekly.weeks));
+  const pay = weekByWeek(y);
+  return Math.min(capCount(c, y), capNumber(y) - pay + Math.max(Math.round(pay * earned), guaranteedOf(y, injured)));
 }
 
 export interface ReleaseResult {
@@ -109,7 +182,7 @@ export interface ReleaseResult {
  * `PLAYER_RELEASED`.
  *
  * Simplification (ADR-085 §2): a player cut in season costs his whole season's cap number; the real
- * league pays non-vested players only for weeks already played.
+ * league pays non-vested players only for weeks already played, which `weekly` does (`owedInSeason`).
  */
 export function releasePlayer(c: PlayerContract, at: CalendarStamp, opts: ReleaseOptions = {}): ReleaseResult {
   if (c.ended) throw new Error(`contract for ${c.player} already ended`);
@@ -121,7 +194,7 @@ export function releasePlayer(c: PlayerContract, at: CalendarStamp, opts: Releas
   let now = 0;
   if (thisYear) {
     if (IN_SEASON.has(at.phase)) {
-      now += capNumber(thisYear);
+      now += opts.weekly ? owedInSeason(c, thisYear, at, opts.weekly, opts.injured) : capCount(c, thisYear);
     } else {
       now += proration(thisYear) + guaranteedOf(thisYear, opts.injured);
       if (at.phase !== "OFF_EVAL") now += thisYear.rosterBonus ?? 0;
@@ -153,16 +226,16 @@ export function releasePlayer(c: PlayerContract, at: CalendarStamp, opts: Releas
  *   release would book them;
  * - a second deal for the same season.
  * Each ends as a plain release at `at` (a post-June-1 designation, two a team a year counted by deal,
- * stays on the deal released). No event: the release's own `PLAYER_RELEASED` tells it. Deals with
- * other teams, and deals already over, are left as they are.
+ * stays on the deal released), under the same pay rule (`weekly`). No event: the release's own
+ * `PLAYER_RELEASED` tells it. Deals with other teams, and deals already over, are left as they are.
  */
-export function releaseRest(book: PlayerContract[], i: number, at: CalendarStamp): DeadMoneyCharge[] {
+export function releaseRest(book: PlayerContract[], i: number, at: CalendarStamp, weekly?: WeeklyPay): DeadMoneyCharge[] {
   const released = book[i]!;
   const charges: DeadMoneyCharge[] = [];
   for (let j = 0; j < book.length; j++) {
     const c = book[j]!;
     if (j === i || c.ended || String(c.player) !== String(released.player) || c.team !== released.team) continue;
-    const r = releasePlayer(c, at);
+    const r = releasePlayer(c, at, weekly ? { weekly } : {});
     book[j] = r.contract;
     charges.push(...r.charges);
   }
@@ -253,8 +326,11 @@ export function restructure(c: PlayerContract, season: number, amount: number, o
   const remaining = years.filter((y) => y.season >= season).length;
   const shares = prorate(amount, remaining);
   shares.forEach((s, i) => { years[idx + i]!.signingBonusProration += s; });
+  // A man added in a season keeps the checks he was not there for off that year's count (`forTheWeeksLeft`).
+  const notPaid = new Map(c.years.filter((y) => addedInSeason(c, y.season)).map((y) => [y.season, capNumber(y) - capCount(c, y)]));
+  const whole = withCapHits({ ...c, years, signingBonus: (c.signingBonus ?? 0) + amount });
   return {
-    contract: withCapHits({ ...c, years, signingBonus: (c.signingBonus ?? 0) + amount }),
+    contract: { ...whole, years: whole.years.map((y) => (notPaid.get(y.season) ? { ...y, capHit: y.capHit - notPaid.get(y.season)! } : y)) },
     events: [{ type: "CONTRACT_RESTRUCTURED", payload: { player: c.player } }],
   };
 }
@@ -280,7 +356,7 @@ export function teamCapTotal(
   opts: { top51?: boolean; at?: CalendarStamp } = {},
 ): CapTotal {
   let numbers = contracts.filter((c) => c.team === team && liveIn(c, season))
-    .map((c) => capNumber(c.years.find((y) => y.season === season)!))
+    .map((c) => capCount(c, c.years.find((y) => y.season === season)!))
     .sort((a, b) => b - a);
   if (opts.top51) numbers = numbers.slice(0, TOP_51);
   const live = numbers.reduce((s, n) => s + n, 0);

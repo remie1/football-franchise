@@ -33,7 +33,7 @@ import {
 import type { LeaguePeople } from "../season/people.js";
 import { WANTED, type Rate } from "./board.js";
 import { claimedDeal, creditedSeasons, flatCap, liveContract, release, signSquad, signStreetVeteran, type CapForSeason } from "./money.js";
-import { capNumber, releasePlayer, transactionYear } from "../cap/money.js";
+import { capCount, capNumber, payLeft, releasePlayer, transactionYear, type WeeklyPay } from "../cap/money.js";
 import { TAG_GROUP } from "../cap/rules.js";
 import { marketCurves, pointPrice, type PriceList } from "../cap/value.js";
 import type { AheadView } from "../cap/ahead.js";
@@ -140,17 +140,27 @@ export function pointPrices(
 }
 
 /**
- * What cutting him at `at` would save his team this season, in dollars: his cap number less the dead money
- * the cut leaves this season (none or less when it leaves as much or more). 0 when he has no deal with
- * the team for this season.
+ * ADR-085 step 15 part 3 (`LeagueYearConfig.weeklyPay`): what a man let go in the season is owed under weekly pay,
+ * the season's paychecks and whether he is vested (`NEWER_PLAYER_SEASONS` or more behind him). Undefined with
+ * weekly pay off (`weeks` absent): his whole season, as `releasePlayer` charges without it.
  */
-export function cutSavesThisSeason(contracts: readonly PlayerContract[], p: PlayerState, team: TeamId, at: CalendarStamp): number {
+export const weeklyPayOf = (p: PlayerState, season: number, weeks: number | undefined): WeeklyPay | undefined =>
+  (weeks === undefined ? undefined : { weeks, vested: !isNewer(p, season) });
+
+/**
+ * What cutting him at `at` would save his team this season, in dollars: what he counts less the dead money
+ * the cut leaves this season (none or less when it leaves as much or more). 0 when he has no deal with
+ * the team for this season. `weeks`: the season's paychecks under weekly pay, which leaves a man cut in the
+ * season owed only what he has earned.
+ */
+export function cutSavesThisSeason(contracts: readonly PlayerContract[], p: PlayerState, team: TeamId, at: CalendarStamp, weeks?: number): number {
   const c = liveContract(contracts, p.bio.id, at);
   if (!c || c.team !== team) return 0;
   const year = transactionYear(at);
   const now = c.years.find((y) => y.season === year);
   if (!now) return 0;
-  return capNumber(now) - releasePlayer(c, at).charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
+  const weekly = weeklyPayOf(p, year, weeks);
+  return capCount(c, now) - releasePlayer(c, at, weekly ? { weekly } : {}).charges.filter((x) => x.season === year).reduce((s, x) => s + x.amount, 0);
 }
 
 /**
@@ -175,13 +185,15 @@ export const UNCUTTABLE_MOST = 30;
  * §3.2: what cutting him at `at` would save his team this season, in rating points at his market's price
  * of a point, up to `SAVING_MOST`. With habit B (`uncuttable`), what the cut adds to next season's cap
  * counts against it, and a cut that costs more than it saves weighs for keeping him, up to `UNCUTTABLE_MOST`.
+ * Under weekly pay (`weeks`), a cut in the season saves only the checks he has not earned, over the price of a
+ * point for the weeks they cover (one at the least), so a man's pay weighs as it did on cut-down day.
  */
 export function cutSaving(
-  contracts: readonly PlayerContract[], prices: PointPrices, p: PlayerState, team: TeamId, at: CalendarStamp, uncuttable = true,
+  contracts: readonly PlayerContract[], prices: PointPrices, p: PlayerState, team: TeamId, at: CalendarStamp, uncuttable = true, weeks?: number,
 ): number {
-  const price = prices.get(TAG_GROUP[p.bio.position]) ?? 0;
+  const price = (prices.get(TAG_GROUP[p.bio.position]) ?? 0) * (weeks === undefined ? 1 : Math.max(payLeft(at, weeks), 1 / weeks));
   if (price <= 0) return 0;
-  const saves = Math.max(0, cutSavesThisSeason(contracts, p, team, at));
+  const saves = Math.max(0, cutSavesThisSeason(contracts, p, team, at, weeks));
   if (!uncuttable) return Math.min(SAVING_MOST, saves / price);
   return Math.max(-UNCUTTABLE_MOST, Math.min(SAVING_MOST, (saves - cutAddsNextSeason(contracts, p, team, at)) / price));
 }

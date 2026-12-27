@@ -17,7 +17,8 @@ import {
   CALENDAR_PHASE_ORDER, DEFAULT_LEAGUE_RULES, compareStamps,
   type CalendarPhase, type CalendarStamp, type CapMoment, type LeagueRules, type TeamId,
 } from "@ff/contracts";
-import { adjustedCap, LEAGUE_YEAR_DAYS, rookieReserve, type CapForSeason } from "./leagueYear.js";
+import { LEAGUE_YEAR_DAYS, rookieReserve, type CapForSeason } from "./leagueYear.js";
+import { adjustedCap } from "./seasonRoom.js";
 import { teamCapPlan } from "./leaning.js";
 import { leagueYear, teamCapTotal, transactionYear } from "./money.js";
 import { gmOutlook, type GmReadInput } from "./gmRead.js";

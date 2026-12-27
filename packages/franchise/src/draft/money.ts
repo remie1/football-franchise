@@ -5,7 +5,7 @@
  * (`cap/signings.ts`); this file only decides who signs what, when.
  */
 import type { CalendarStamp, DeadMoneyCharge, FranchiseEvent, LeagueRules, PlayerContract, PlayerId, PlayerState, TeamId } from "@ff/contracts";
-import { isAfterJune1, releasePlayer, releaseRest, transactionYear, withCapHits } from "../cap/money.js";
+import { forTheWeeksLeft, isAfterJune1, releasePlayer, releaseRest, transactionYear, withCapHits, type WeeklyPay } from "../cap/money.js";
 import { minimumContract, rookieContract, seasonDealYears, signPracticeSquad } from "../cap/signings.js";
 
 /** The cap in a season. Default: flat at the rules' cap (pass ADR-085's forecast to grow it). */
@@ -37,9 +37,12 @@ export function signFuture(p: PlayerState, team: TeamId, season: number, at: Cal
  * ADR-085 step 15: a man signed onto a 53 in the season (off the street on cut-down day, or off the
  * street or a practice squad in the season's weeks), on a minimum deal that runs through next season
  * when his team would hold his rights then (`seasonDealYears`), otherwise for the rest of this season.
+ * `weeks`: the season's paychecks under weekly pay (part 3): signed in the season, he counts the checks left.
  */
-export function signStreetVeteran(p: PlayerState, team: TeamId, season: number, at: CalendarStamp, cap: CapForSeason): { contract: PlayerContract; event: FranchiseEvent } {
-  const contract = minimumContract({ player: p.bio.id, team, season, signedAt: at, creditedSeasons: creditedSeasons(p), years: seasonDealYears(creditedSeasons(p)), capForSeason: cap });
+export function signStreetVeteran(p: PlayerState, team: TeamId, season: number, at: CalendarStamp, cap: CapForSeason, weeks?: number): { contract: PlayerContract; event: FranchiseEvent } {
+  const contract = forTheWeeksLeft(minimumContract({
+    player: p.bio.id, team, season, signedAt: at, creditedSeasons: creditedSeasons(p), years: seasonDealYears(creditedSeasons(p)), capForSeason: cap,
+  }), weeks);
   return { contract, event: signedEvent(contract) };
 }
 
@@ -72,10 +75,23 @@ function liveIndex(book: readonly PlayerContract[], player: PlayerId, at?: Calen
   return book.findIndex(open);
 }
 
-/** End a player's live practice-squad deal (it simply stops: no bonus, no charge). */
-export function endSquadDeal(book: PlayerContract[], player: PlayerId, at: CalendarStamp): void {
+/**
+ * End a player's live practice-squad deal: it simply stops, with no bonus and no charge; but in the season, under
+ * weekly pay (`weeks`, the season's paychecks), the squad checks he has earned stay on his team's cap
+ * (`squadChecks`), returned for its book.
+ */
+export function endSquadDeal(book: PlayerContract[], player: PlayerId, at: CalendarStamp, weeks?: number): DeadMoneyCharge[] {
   const i = book.findIndex((c) => String(c.player) === String(player) && !c.ended && c.kind === "PRACTICE_SQUAD");
-  if (i >= 0) book[i] = { ...book[i]!, ended: { at, reason: "EXPIRED" } };
+  if (i < 0) return [];
+  const c = book[i]!;
+  book[i] = { ...c, ended: { at, reason: "EXPIRED" } };
+  return weeks === undefined ? [] : squadChecks(c, at, weeks);
+}
+
+/** Weekly pay: the checks a man has earned on a practice-squad deal ending at `at`, in the season; none outside it. */
+export function squadChecks(deal: PlayerContract, at: CalendarStamp, weeks: number): DeadMoneyCharge[] {
+  if (at.phase !== "REGULAR_SEASON" && at.phase !== "PLAYOFFS") return [];
+  return releasePlayer(deal, at, { weekly: { weeks, vested: false } }).charges.filter((x) => x.season === at.season);
 }
 
 /**
@@ -83,14 +99,14 @@ export function endSquadDeal(book: PlayerContract[], player: PlayerId, at: Calen
  * money (ADR-085 K3), and so does every other deal he holds with it (`releaseRest`: an extension not
  * started yet, the old deal a camp extension took over): a cut man carries no deal with the team that
  * let him go. The deal is the team's own, never another team's. A player with no deal with the team on
- * the book costs nothing.
+ * the book costs nothing. `weekly`: under weekly pay, a man cut in the season is owed the checks he has earned.
  */
-export function release(book: PlayerContract[], dead: DeadMoneyCharge[], player: PlayerId, team: TeamId, at: CalendarStamp): FranchiseEvent[] {
+export function release(book: PlayerContract[], dead: DeadMoneyCharge[], player: PlayerId, team: TeamId, at: CalendarStamp, weekly?: WeeklyPay): FranchiseEvent[] {
   const i = liveIndex(book, player, at, team);
   if (i < 0) return [{ type: "PLAYER_RELEASED", payload: { player, team, postJune1: isAfterJune1(at) } }];
-  const r = releasePlayer(book[i]!, at);
+  const r = releasePlayer(book[i]!, at, weekly ? { weekly } : {});
   book[i] = r.contract;
-  dead.push(...r.charges, ...releaseRest(book, i, at));
+  dead.push(...r.charges, ...releaseRest(book, i, at, weekly));
   return r.events;
 }
 
@@ -131,13 +147,14 @@ export function retire(
 
 /**
  * A waiver claim: the claiming team takes on what is left of the deal's salaries (the old team kept
- * the bonus as dead money when it let him go), from this league year on.
+ * the bonus as dead money when it let him go), from this league year on; in the season, under weekly pay (`weeks`),
+ * this year's for the checks left.
  */
-export function claimedDeal(old: PlayerContract | undefined, team: TeamId, at: CalendarStamp): PlayerContract | undefined {
+export function claimedDeal(old: PlayerContract | undefined, team: TeamId, at: CalendarStamp, weeks?: number): PlayerContract | undefined {
   if (!old) return undefined;
   const year = transactionYear(at);
   const years = old.years.filter((y) => y.season >= year && !y.voidYear).map((y) => ({ ...y, signingBonusProration: 0, optionBonusProration: 0 }));
   if (years.length === 0) return undefined;
   const { signingBonus: _bonus, ended: _ended, ...rest } = old;
-  return withCapHits({ ...rest, team, signedAt: at, years });
+  return forTheWeeksLeft(withCapHits({ ...rest, team, signedAt: at, years }), weeks);
 }

@@ -9,7 +9,7 @@
  */
 import { createRng, type DeadMoneyCharge, type PlayerContract, type StaffState, type TeamId } from "@ff/contracts";
 import { teamCapTotal } from "./money.js";
-import { CASH_FLOOR } from "./rules.js";
+import { BASE_CAP, CASH_FLOOR } from "./rules.js";
 
 /** The president's rating that holds it (an open key on his ratings, so no contracts edit). */
 export const CAP_LEANING = "capLeaning";
@@ -48,9 +48,15 @@ export function capPlan(leaning: number = 50): CapPlan {
   };
 }
 
-export function teamCapPlan(team: TeamId, staff: readonly StaffState[] | undefined): CapPlan {
+/**
+ * `cap`, when given, is the season's: the cushion then keeps the share of the cap it is in 2026 (1.7% to 3.3%), as
+ * real teams' in-season money has grown with theirs (ADR-085 step 15 part 3, `LeagueYearConfig.seasonRoom`). Without
+ * it the cushion stays in 2026's dollars, under 1% of the cap by the 2040s.
+ */
+export function teamCapPlan(team: TeamId, staff: readonly StaffState[] | undefined, cap?: number): CapPlan {
   const p = presidentOf(team, staff);
-  return capPlan(p ? capLeaning(p) : 50);
+  const plan = capPlan(p ? capLeaning(p) : 50);
+  return cap === undefined ? plan : { ...plan, cushion: Math.round(plan.cushion * cap / BASE_CAP) };
 }
 
 /**
