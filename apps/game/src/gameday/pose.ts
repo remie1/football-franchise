@@ -197,17 +197,21 @@ export function checkMovement(movement: Movement): Movement {
 /** How much of a stride a foot is down in the run as it was taken. */
 const DOWN_THEN = 0.31;
 const LEAN: readonly number[] = [J.pelvisPitch, J.bellyPitch, J.chestPitch, J.headPitch];
-/** A pose out of a real stride: `size` is how large its swings are next to the real ones, `lean` the same for how far he bends over. */
-function strides(rows: Rows, u: number, size: number, lean: number): Pose {
+/** The pose at `u` in a real stride: `size` is how large its swings are next to the real ones, `lean` the same for how far he bends over. */
+function strideAt(rows: Rows, u: number, size: number, lean: number): Pose {
+  /** The cosine and the sine of each wave there, in the order of a row. */
+  const waves = rows[0]!.slice(1).map((_, i) => (i % 2 === 0 ? Math.cos : Math.sin)(2 * Math.PI * (1 + (i >> 1)) * u));
   const out = new Float32Array(SIZE);
   rows.forEach((row, j) => {
     let swings = 0;
-    for (let at = 1; at < row.length; at += 2) {
-      const angle = 2 * Math.PI * ((at + 1) / 2) * u;
-      swings += row[at]! * Math.cos(angle) + row[at + 1]! * Math.sin(angle);
-    }
+    for (let i = 0; i < waves.length; i++) swings += row[i + 1]! * waves[i]!;
     out[j] = row[0]! * (LEAN.includes(j) ? lean : 1) + swings * size;
   });
+  return out;
+}
+/** The same for a run. */
+function strides(rows: Rows, u: number, size: number, lean: number): Pose {
+  const out = strideAt(rows, u, size, lean);
   // the push off his toes
   for (const [j, at] of [[J.footL, 0.35], [J.footR, 0.85]] as const) {
     const d = u - at - Math.round(u - at);
@@ -243,15 +247,7 @@ export function runner({ gaits }: Movement): Run {
 export type Push = (phase: number, lean: number) => Pose;
 export function pusher({ gaits }: Movement): Push {
   return (phase, lean) => {
-    const out = new Float32Array(SIZE);
-    gaits.push.forEach((row, j) => {
-      let swings = 0;
-      for (let at = 1; at < row.length; at += 2) {
-        const angle = 2 * Math.PI * ((at + 1) / 2) * phase;
-        swings += row[at]! * Math.cos(angle) + row[at + 1]! * Math.sin(angle);
-      }
-      out[j] = row[0]! * (LEAN.includes(j) ? lean : 1) + swings * 0.6;
-    });
+    const out = strideAt(gaits.push, phase, 0.6, lean);
     const off = gaits.push[J.pelvisPitch]![0]! * (1 - lean);
     out[J.thighLFlex]! -= off;
     out[J.thighRFlex]! -= off;

@@ -10,8 +10,9 @@ export const ease = (t: number): number => {
   const k = clamp(t, 0, 1);
   return k * k * (3 - 2 * k);
 };
+const ROUND = 2 * Math.PI;
 /** The same angle, between -180 and 180 degrees. */
-export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+export const wrap = (a: number): number => (Math.abs(a) <= Math.PI ? a : a - ROUND * Math.round(a / ROUND));
 export const fraction = (x: number): number => x - Math.floor(x);
 /** The 0 to 1 a moment has in a window that opens at `from` and closes at `to`, softly at both ends. */
 export const between = (t: number, from: number, to: number, soft = 0.3): number =>
@@ -20,23 +21,22 @@ export const between = (t: number, from: number, to: number, soft = 0.3): number
 /**
  * A row of numbers smoothed over time by about `s` frames each way. `wide` numbers belong to one frame.
  */
-export function blur(row: ArrayLike<number>, s: number, wide = 1): Float32Array {
+export function blur(numbers: ArrayLike<number>, s: number, wide = 1): Float32Array {
+  const row = numbers instanceof Float32Array ? numbers : Float32Array.from(numbers);
+  const { length } = row;
   const reach = Math.ceil(s * 3);
-  const weights: number[] = [];
-  let sum = 0;
-  for (let i = -reach; i <= reach; i++) {
-    const w = Math.exp(-(i * i) / (2 * s * s));
-    weights.push(w);
-    sum += w;
-  }
-  const frames = row.length / wide;
-  const out = new Float32Array(row.length);
-  for (let i = 0; i < frames; i++) {
-    for (let j = -reach; j <= reach; j++) {
-      const from = clamp(i + j, 0, frames - 1) * wide;
-      const w = weights[j + reach]! / sum;
-      for (let e = 0; e < wide; e++) out[i * wide + e]! += w * row[from + e]!;
-    }
+  const weights = Array.from({ length: 2 * reach + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * s * s)));
+  const sum = weights.reduce((all, w) => all + w, 0);
+  const out = new Float32Array(length);
+  for (let j = -reach; j <= reach; j++) {
+    const w = weights[j + reach]! / sum;
+    const off = j * wide;
+    // a frame that would look past an end of the row takes the one there
+    const from = clamp(-off, 0, length);
+    const to = clamp(length - off, from, length);
+    for (let i = 0; i < from; i++) out[i]! += w * row[i % wide]!;
+    for (let i = from; i < to; i++) out[i]! += w * row[i + off]!;
+    for (let i = to; i < length; i++) out[i]! += w * row[length - wide + (i % wide)]!;
   }
   return out;
 }

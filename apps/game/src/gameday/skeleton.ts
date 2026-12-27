@@ -40,6 +40,16 @@ const BONES = ["pelvis", "belly", "chest", "head", "armL", "foreL", "thighL", "s
 export const BONE_COUNT = BONES.length;
 type BoneName = (typeof BONES)[number];
 const B = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<BoneName, number>;
+/** The bones and the joints of one side; `s` is 1 to his right and -1 to his left. */
+const sideOf = (side: Side) => ({
+  s: side === "L" ? -1 : 1,
+  arm: B[`arm${side}`], fore: B[`fore${side}`], thigh: B[`thigh${side}`], shin: B[`shin${side}`], foot: B[`foot${side}`],
+  turns: {
+    armFlex: J[`arm${side}Flex`], armOut: J[`arm${side}Out`], armTwist: J[`arm${side}Twist`], elbow: J[`elbow${side}`],
+    thighFlex: J[`thigh${side}Flex`], thighOut: J[`thigh${side}Out`], thighTwist: J[`thigh${side}Twist`], knee: J[`knee${side}`], foot: J[`foot${side}`],
+  },
+});
+const SIDES = { L: sideOf("L"), R: sideOf("R") } as const;
 /** From the elbow to the middle of the palm, in meters. */
 const PALM = 0.27;
 /** From the elbow to where a hand takes hold, along the forearm; and an arm is never quite straight. */
@@ -66,7 +76,8 @@ export class Skeleton {
   /** How much heavier than the usual man it was modeled, in the meters it is wider by. */
   readonly girth: number;
   private readonly at: readonly Vec[];
-  private readonly touches: readonly Touch[];
+  /** What of it can touch the grass, four numbers a point. */
+  private readonly touches: Float64Array;
   private readonly turn = new Float64Array(9);
   private readonly own = new Float32Array(BONES.length * 12);
 
@@ -76,7 +87,7 @@ export class Skeleton {
       if (bone === undefined) throw new Error(`the body has no ${name}`);
       return [...bone.at];
     });
-    this.touches = touches;
+    this.touches = Float64Array.from(touches.flat());
     this.girth = girth;
     const palm = (side: Side): Vec => {
       const [x, y, z] = this.at[B[`fore${side}`]]!;
@@ -142,27 +153,28 @@ export class Skeleton {
     this.joint(out, B.chest, B.belly);
     this.spine(a[J.headYaw]!, -a[J.headPitch]!, 0);
     this.joint(out, B.head, B.chest);
-    for (const side of ["L", "R"] as const) {
-      const s = side === "L" ? -1 : 1;
-      this.limb(a[J[`arm${side}Flex`]]!, -s * a[J[`arm${side}Twist`]]!, s * (ARMS_OUT - a[J[`arm${side}Out`]]!));
-      this.joint(out, B[`arm${side}`], B.chest);
-      this.hinge(COS_OUT, s * SIN_OUT, a[J[`elbow${side}`]]!);
-      this.joint(out, B[`fore${side}`], B[`arm${side}`]);
-      this.limb(a[J[`thigh${side}Flex`]]!, -s * a[J[`thigh${side}Twist`]]!, -s * a[J[`thigh${side}Out`]]!);
-      this.joint(out, B[`thigh${side}`], B.pelvis);
-      this.hinge(1, 0, -a[J[`knee${side}`]]!);
-      this.joint(out, B[`shin${side}`], B[`thigh${side}`]);
-      this.hinge(1, 0, a[J[`foot${side}`]]!);
-      this.joint(out, B[`foot${side}`], B[`shin${side}`]);
+    for (const { s, arm, fore, thigh, shin, foot, turns } of [SIDES.L, SIDES.R]) {
+      this.limb(a[turns.armFlex]!, -s * a[turns.armTwist]!, s * (ARMS_OUT - a[turns.armOut]!));
+      this.joint(out, arm, B.chest);
+      this.hinge(COS_OUT, s * SIN_OUT, a[turns.elbow]!);
+      this.joint(out, fore, arm);
+      this.limb(a[turns.thighFlex]!, -s * a[turns.thighTwist]!, -s * a[turns.thighOut]!);
+      this.joint(out, thigh, B.pelvis);
+      this.hinge(1, 0, -a[turns.knee]!);
+      this.joint(out, shin, thigh);
+      this.hinge(1, 0, a[turns.foot]!);
+      this.joint(out, foot, shin);
     }
     return out;
   }
   /** How far a body with these bones has to be raised so that its lowest point rests on the grass. */
   lowest(m: Float32Array): number {
+    const { touches } = this;
     let low = 9;
-    for (const [bone, x, y, z] of this.touches) {
-      const o = bone * 12 + 8;
-      low = Math.min(low, m[o]! * x + m[o + 1]! * y + m[o + 2]! * z + m[o + 3]!);
+    for (let i = 0; i < touches.length; i += 4) {
+      const o = touches[i]! * 12 + 8;
+      const high = m[o]! * touches[i + 1]! + m[o + 1]! * touches[i + 2]! + m[o + 2]! * touches[i + 3]! + m[o + 3]!;
+      if (high < low) low = high;
     }
     return -low;
   }
@@ -211,14 +223,13 @@ export class Skeleton {
    * matrix there); the sole keeps its slant.
    */
   plant(a: Pose, hips: Float32Array, side: Side, to: Vec): void {
-    const s = side === "L" ? -1 : 1;
-    const H = this.at[B[`thigh${side}`]]!;
-    const K0 = this.at[B[`shin${side}`]]!;
-    const A0 = this.at[B[`foot${side}`]]!;
+    const { s, thigh, shin, foot, turns } = SIDES[side];
+    const [H, K0, A0] = [this.at[thigh]!, this.at[shin]!, this.at[foot]!];
     const K: Vec = [K0[0] - H[0], K0[1] - H[1], K0[2] - H[2]];
     const A: Vec = [A0[0] - K0[0], A0[1] - K0[1], A0[2] - K0[2]];
     const d: Vec = [to[0] - hips[3]!, to[1] - hips[7]!, to[2] - hips[11]!];
-    const v = [0, 1, 2].map((c) => hips[c]! * d[0] + hips[4 + c]! * d[1] + hips[8 + c]! * d[2] - H[c]!) as Vec;
+    const back = (c: 0 | 1 | 2): number => hips[c]! * d[0] + hips[4 + c]! * d[1] + hips[8 + c]! * d[2] - H[c];
+    const v: Vec = [back(0), back(1), back(2)];
     const c0 = K[1] * A[1] + K[2] * A[2];
     const s0 = K[1] * A[2] - K[2] * A[1];
     const square = (p: Vec): number => p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
@@ -231,13 +242,12 @@ export class Skeleton {
     const z1 = -w[0] * Math.sin(spread) + w[2] * Math.cos(spread);
     const f = Math.atan2(v[2], v[1]) - Math.atan2(z1, w[1]);
     const flex = Math.atan2(Math.sin(f), Math.cos(f));
-    const [F, N, T] = [J[`thigh${side}Flex`], J[`knee${side}`], J[`foot${side}`]];
-    const slant = a[F]! - a[N]! + a[T]!;
-    a[F] = flex;
-    a[N] = knee;
-    a[J[`thigh${side}Out`]] = -s * spread;
-    a[J[`thigh${side}Twist`]] = 0;
-    a[T] = clamp(slant - flex + knee, -0.9, 0.8);
+    const slant = a[turns.thighFlex]! - a[turns.knee]! + a[turns.foot]!;
+    a[turns.thighFlex] = flex;
+    a[turns.knee] = knee;
+    a[turns.thighOut] = -s * spread;
+    a[turns.thighTwist] = 0;
+    a[turns.foot] = clamp(slant - flex + knee, -0.9, 0.8);
   }
   /** Where a hand of the body as it was modeled takes hold, on the forearm's bone. */
   gripOf(side: Side): Vec {
@@ -254,12 +264,12 @@ export class Skeleton {
    * own frame; `chest` is its chest's matrix there). The meters the point is farther off than the arm is long.
    */
   reach(a: Pose, chest: Float32Array, side: Side, to: Vec, pole: Vec): number {
-    const s = side === "L" ? -1 : 1;
+    const { s, turns, ...bones } = SIDES[side];
     const o = B.chest * 12;
     /** Out of his chest's frame into his own, and back. */
     const out = (v: Vec): Vec => [0, 1, 2].map((r) => chest[o + r * 4]! * v[0] + chest[o + r * 4 + 1]! * v[1] + chest[o + r * 4 + 2]! * v[2]) as Vec;
     const back = (v: Vec): Vec => [0, 1, 2].map((c) => chest[o + c]! * v[0] + chest[o + 4 + c]! * v[1] + chest[o + 8 + c]! * v[2]) as Vec;
-    const [arm, fore] = [this.at[B[`arm${side}`]]!, this.at[B[`fore${side}`]]!];
+    const [arm, fore] = [this.at[bones.arm]!, this.at[bones.fore]!];
     const shoulder = carry(chest, B.chest, ...arm);
     const upper = Math.hypot(fore[0] - arm[0], fore[1] - arm[1], fore[2] - arm[2]);
     const want: Vec = [to[0] - shoulder[0], to[1] - shoulder[1], to[2] - shoulder[2]];
@@ -286,10 +296,10 @@ export class Skeleton {
     const flex = Math.atan2(m(2, 1), m(1, 1));
     const twist = Math.asin(clamp(-m(0, 1), -1, 1));
     const spread = Math.atan2(m(0, 2), m(0, 0));
-    a[J[`arm${side}Flex`]] = flex;
-    a[J[`arm${side}Twist`]] = -s * twist;
-    a[J[`arm${side}Out`]] = ARMS_OUT - s * spread;
-    a[J[`elbow${side}`]] = bent;
+    a[turns.armFlex] = flex;
+    a[turns.armTwist] = -s * twist;
+    a[turns.armOut] = ARMS_OUT - s * spread;
+    a[turns.elbow] = bent;
     return far - (upper + GRIP);
   }
 }

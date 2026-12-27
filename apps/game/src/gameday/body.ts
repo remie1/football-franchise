@@ -211,7 +211,7 @@ function underWay({ run }: Moves, act: Act, o: Pose, phase: number, v: number, t
   const fast = inARun(act, v);
   if (fast <= 0) return o;
   const runs = run(phase, v);
-  const legs = Float32Array.from(o);
+  const legs = o.slice();
   for (const j of LEG_JOINTS) legs[j] = runs[j]!;
   legs[J.pelvisPitch] = runs[J.pelvisPitch]!;
   legs[J.pelvisRoll] = runs[J.pelvisRoll]!;
@@ -237,7 +237,7 @@ function passer(moves: Moves, k: number, phase: number, v: number, turn: number,
   if (moving <= 0) return o;
   const fast = k <= 0 ? ease((v - RUNS) / 1) : 0;
   const run = moves.run(phase, v);
-  const legs = Float32Array.from(o);
+  const legs = o.slice();
   for (const j of LEG_JOINTS) legs[j] = run[j]!;
   if (onRun) {
     // hips and legs run on; trunk and arms throw
@@ -484,7 +484,7 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
     const gains = pushU[i]! * cos - pushR[i]! * sin;
     const starts = clamp((gains - 1.5) / 3.5, 0, 1) * clamp(speed[i]! / 1.5, 0, 1);
     const k = track.k[i]!;
-    const o = Float32Array.from(shape(moves, man, does, k, phase[i]!, speed[i]!, from + i / HZ, starts, hipsAt.turn[i]!, onRun[i] === 1));
+    const o = shape(moves, man, does, k, phase[i]!, speed[i]!, from + i / HZ, starts, hipsAt.turn[i]!, onRun[i] === 1).slice();
     if (!OFF_HIS_FEET.has(does) && does !== "stance" && does !== "pass" && does !== "hold") {
       o[J.pelvisPitch]! += clamp(gains * 0.022 * (1 - 0.7 * starts), -0.2, 0.3);
       o[J.pelvisRoll]! += clamp((pushU[i]! * sin + pushR[i]! * cos) * 0.03, -0.4, 0.4);
@@ -632,7 +632,7 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
       const c = Math.cos(about[i]!) / scale;
       const s = Math.sin(about[i]!) / scale;
       const pose = smooth.subarray(i * SIZE, (i + 1) * SIZE);
-      const legs = Float32Array.from(pose);
+      const legs = pose.slice();
       for (const j of LEG_JOINTS) legs[j] = wrap(legs[j]!);
       for (const e of [0, 1] as const) {
         let dx = nudge[e][i * 2]! * hold;

@@ -130,11 +130,11 @@ export interface NameNow {
 }
 /** Names over the men who matter now, each once, with where to put it. */
 export function namesAt(reel: Reel, t: number): NameNow[] {
-  const i = clamp(Math.round((t - reel.from) * HZ), 0, reel.ball.length / 8 - 1);
+  const moment = (t - reel.from) * HZ;
+  const one = (row: Float32Array): number => at(row, 1, moment)[0]!;
   return reel.names.flatMap(({ who, shows, z, note }) => {
-    if (shows[i]! <= 0.01) return [];
+    if (one(shows) <= 0.01) return [];
     const man = reel.men.find((m) => m.who === who)!;
-    const j = Math.min(i, man.length - 1);
-    return [{ who, shows: shows[i]!, note: NOTES[note[i]!], x: man.x[j]!, y: man.y[j]!, z: z[i]! }];
+    return [{ who, shows: one(shows), note: NOTES[note[Math.round(clamp(moment, 0, note.length - 1))]!], x: one(man.x), y: one(man.y), z: one(z) }];
   });
 }

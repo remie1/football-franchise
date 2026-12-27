@@ -181,7 +181,7 @@ The host watches the games it already plays (`onGame`); the same seed gives the 
 
 ## Amendment 1: real players
 
-- **Date:** 2026-12-26. **Status:** the look is RULED, this amendment is PROPOSED until its pull request is merged. The owner's
+- **Date:** 2026-12-26. **Status:** RULED, and merged on 2026-12-27 (pull request 197, the owner's card). The owner's
   goal is "we need to get the game graphics to the standards of today's leading games" (2026-12-24 20:24Z), and they said yes
   to real players step by step (card, 2026-12-26 19:21Z): one man first, a film of him in a real play, the other men and
   movements only after they like him. They saw the film: "The 13-second film looks great!" (2026-12-26 21:02Z), and said yes to
@@ -239,3 +239,61 @@ another speed or another way to go. *Hand-made players from a shop,* about $30 t
 
 **Implied scope.** Blocks, tackles, falls, throws, catches and stances are still the poses we made by hand, so two men pass
 through each other a little when they meet. Everybody has one face. An automatic close replay after a big play. All unruled.
+
+## Amendment 2: real men who block, tackle, kick and officiate
+
+- **Date:** 2026-12-27. **Status:** the owner said yes to the plan (card, 2026-12-26 21:05Z: "the big linemen, the officials and
+  about 13 more movements, blocks and tackles first", never more than 10,000 credits in all). This amendment is PROPOSED until
+  its pull request is merged. Eight movements were enough, and 5,910 credits are spent in all. It takes up what amendment 1 left open:
+  A2's other bodies, and "blocks, tackles, falls, throws, catches and stances are still the poses we made by hand".
+- No contracts edit, no change in the host, the engine or the season. What decides a play is told by the film (H9) as before; only
+  how the men do it changes.
+
+| Claim | Source | Kind |
+|---|---|---|
+| A player has 14,000 triangles and an official 9,000; on a phone 5,200 and 4,000 | the files in `assets/scenes/stadium.json` | COMPUTED |
+| Before the first play 11,175,993 bytes come in, 7,832,055 until now; on a phone 4,430,678, until now 3,233,058 | the same list | COMPUTED |
+| Of 4,085 times a hand holds another man, 20 are off their place by more than the test allows | `test/contact.test.ts` | COMPUTED |
+| While two men push each other their helmets are in each other in 12 of 2,627 moments | the same test | COMPUTED |
+| A kicker's foot comes to 11 to 15 cm from the middle of the ball as he strikes it: it touches it | every kick of a saved game, on the bought movement | COMPUTED |
+| Next to his hips no hand goes faster than 13 meters a second, no foot faster than 12, no elbow or knee faster than 10.1 | `test/body.test.ts`, twelve plays | COMPUTED |
+| Making a play takes about .45 seconds, .8 before this amendment's last step made the sums faster | 16 plays on the build machine | COMPUTED |
+| From 263 pounds at 6 feet 2 on a man wears the big body | `builds.ts` | CHOSEN, by eye |
+| How low a blocker bends, how far apart two men stand while they push, how long a man lies before he gets up | seen on the test game's plays | CHOSEN, by eye |
+
+**B1. Three bodies.** `lean` and `big` for the players, by a man's own weight and height and never by his position, and `official`. Each
+is a real 3D model made light and bound to the same 14 bones. The officials' striped shirt, their caps (the referee's is white) and the stripe
+down their trousers are painted on by code, as the teams' colors are. Our own hand-made body is gone.
+
+**B2. Eight movements, as parts and not as films.** `movement.json` now holds three strides (a sprint, a start, the steps of a man who pushes),
+seven acts (standing about, a tackle with the way up again, a man run into who falls on his back and gets up, a throw, a catch, a kick off the
+ground, a punt) and two stances. An act also says how far the man moves over the grass in it, so nobody slides while he falls or gets up. Which
+act a man does, when, and where he is stays with the staging (D12): it is told where in the act he is, never how his joints turn. The
+change from one act to another takes the longer the farther the joints have to go.
+
+**B3. Hands on the other man.** The staging says who has hold of whom: a blocker's hands go to the chest, a tackler's arms round the hips. When both
+bodies are worked out, the arms alone are turned so that the hands are there. A hand that cannot reach lets go; an arm is never made longer.
+
+**B4. A tackle is made by two.** The tackler comes in from where the film has him, takes hold and goes down with the man. They come to lie
+beside each other and not in each other, they get up one after the other, and those who come late stop before the pile.
+
+**B5. Helmets go past each other.** Two men who push drive with their heads down. Where two helmets would meet in one place both men bend aside
+a little at the waist, each to his own left or each to his own right, whichever is less for the whole push.
+
+**B6. The kick is the clip's own way.** Where the kicker is next to the ball at every moment of a kick is the real man's, and his run is laid so that he comes
+to it on the right foot. The ball leaves at the moment the foot meets it.
+
+**B7. A pass knocked away** meets the hand of a man beside the receiver, not a point in front of both of them.
+
+**B8. Phones** get lighter bodies here too. The words over the play's line are left out where they would run into the snap or the end of the
+play; names glide with their men in slow motion.
+
+**B9. Bought work stays out of this repository** (A7): the pack is `stadium-3.tar`. The tests play with small movements of their own, so they
+need none of it.
+
+**Rejected.** *Letting physics throw the men about.* It would decide for itself where a runner is brought down, and that is the film's to say; and
+it is not the same on every machine. *Clips of two men together.* They fit one size of man and one angle, and every tackle comes from another.
+*Moving the men until no two bodies touch.* It makes them tremble, and in football they do touch.
+
+**Implied scope.** Everybody has one face, and every passer and kicker is right-handed. While men get up, an arm or a leg still
+goes through another man now and then (in 4 of 100 moments of getting up). An automatic close replay after a big play. All unruled.

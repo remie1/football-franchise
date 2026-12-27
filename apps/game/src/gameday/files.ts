@@ -18,7 +18,7 @@ export const firstFiles = (small: boolean): string[] => [
   ...Object.values(small ? FILES.smallBodies : FILES.bodies).flatMap((files) => Object.values(files)),
 ];
 /** What those weigh, for the bar. */
-export const FIRST_BYTES = { full: 11_165_000, small: 4_419_000 } as const;
+export const FIRST_BYTES = { full: 11_176_000, small: 4_431_000 } as const;
 type Heard = (bytes: number) => void;
 
 /** A file on its way, for whoever comes to ask for it. */

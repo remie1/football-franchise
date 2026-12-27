@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Camera, handLimit } from "../src/gameday/look/camera.js";
 import { SEAT } from "../src/gameday/look/stadium.js";
 import { SIZE, movesOf } from "../src/gameday/pose.js";
-import { ballAt, closeAt, fieldOf, reelOf, type Reel } from "../src/gameday/reel.js";
+import { ballAt, closeAt, fieldOf, namesAt, reelOf, stands, type Reel } from "../src/gameday/reel.js";
 import { Reels, type ReelAnswer, type ReelAsk, type ReelPort } from "../src/gameday/reels.js";
 import { skeletonsOf } from "../src/gameday/skeleton.js";
 import { Squads } from "../src/gameday/units.js";
@@ -95,6 +95,19 @@ describe("a play on the field", () => {
       expect(reel(n).names.map((x) => x.who).sort(), `play ${n}`).toEqual([...league].sort());
     }
   }, SLOW);
+
+  it("lets a name glide with its man between two moments, as slow motion shows it", () => {
+    const r = reel(13);
+    let seen = 0;
+    for (let t = -1; t < r.end + 1; t += 0.0437) {
+      for (const { who, x, y } of namesAt(r, t)) {
+        const at = stands(r, r.men.find((m) => m.who === who)!, t);
+        expect(Math.hypot(at.x - x, at.y - y), `${who} ${t}`).toBeLessThan(1e-4);
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
 
   it("says a man made the tackle or the sack only when the film says it was he", () => {
     for (const n of PLAYS) {
