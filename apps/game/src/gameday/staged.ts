@@ -5,12 +5,13 @@
 import type { GameMan, GamePlay, TeamId } from "@ff/contracts";
 import { LIES, bounces, flightAt, isPlace, placeOn, rolls, under, type Flight, type Point } from "./ball.js";
 import { HZ, embody, stanceAt, type Figure, type Frame, type Lay, type Stance, type Track } from "./body.js";
+import { grip } from "./grip.js";
 import { PlaceKick } from "./kick.js";
 import { blur, clamp, ease, lerp } from "./math.js";
 import type { Man } from "./man.js";
 import { officiate } from "./officials.js";
 import type { Spot } from "./path.js";
-import { FROM, type Moment, type Named, type Play } from "./play.js";
+import { FROM, GETS_UP, type Moment, type Named, type Play } from "./play.js";
 import type { Moves } from "./pose.js";
 import type { Skeletons, Vec } from "./skeleton.js";
 import { stage } from "./stage.js";
@@ -38,6 +39,8 @@ export interface Body {
   frame: Frame;
   track: Track;
   figure: Figure | undefined;
+  /** His hands have been brought to whoever he has them on. */
+  gripped?: boolean;
 }
 export interface BodyNow extends Stance {
   body: Body;
@@ -99,8 +102,22 @@ export class Staged {
   }
   private readonly place = (man: Man, t: number): Spot => placeOn(this.play.tracks[this.play.men.indexOf(man)]!, FROM, t);
 
-  /** His body at every moment, made the first time it is asked for. */
+  /**
+   * His body at every moment, made the first time it is asked for. Each is worked out without knowing of the others, so
+   * his hands are brought to whoever he has them on afterwards; only their trunk and hips are asked for, so no order matters.
+   */
   figureOf(body: Body): Figure {
+    const figure = this.alone(body);
+    if (body.gripped !== true) {
+      body.gripped = true;
+      grip(body.track, figure, this.skeletons[body.frame.body], (nth) => {
+        const other = this.bodies[nth]!;
+        return { track: other.track, figure: this.alone(other), skeleton: this.skeletons[other.frame.body] };
+      });
+    }
+    return figure;
+  }
+  private alone(body: Body): Figure {
     return (body.figure ??= embody(body.frame, body.track, this.skeletons[body.frame.body], this.moves, this.lay, FROM));
   }
 
@@ -194,10 +211,10 @@ export class Staged {
       return { at: this.point(rests), dir: this.film.kind === "KICKOFF" ? long([-0.2 * ahead, 0, 1]) : [ahead, 0, 0.05], spin: 0.6 };
     }
     const now = this.onFlight(flight, nth, t);
-    if (flight.kind !== "held" || carry?.scores === true || over < 1.75) return now;
+    if (flight.kind !== "held" || carry?.scores === true || over < GETS_UP.carrier) return now;
     // he drops it where he was brought down, on his way up
-    const from = this.onFlight(flight, nth, this.end + 1.75).at;
-    const fell = clamp((over - 1.75) / 0.4, 0, 1);
+    const from = this.onFlight(flight, nth, this.end + GETS_UP.carrier).at;
+    const fell = clamp((over - GETS_UP.carrier) / 0.4, 0, 1);
     return over > 3.6 ? undefined : { at: [from[0], from[1], Math.max(LIES, lerp(from[2], LIES, fell * fell))], dir: now.dir[2] > 0.9 ? [1, 0, 0] : [now.dir[0], now.dir[1], 0.1], spin: 0.6 };
   }
 

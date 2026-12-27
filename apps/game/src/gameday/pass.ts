@@ -1,8 +1,8 @@
 /** A pass play: the pocket, the routes and the coverage, and then whatever became of it: a throw, a sack, a run by the quarterback. */
 import type { GamePlay, PlayerId } from "@ff/contracts";
 import { climbs } from "./ball.js";
-import { Blocks } from "./blocks.js";
-import { Carry, type Meeting, type WithBall } from "./carry.js";
+import { Blocks, SQUARE } from "./blocks.js";
+import { AHEAD, BESIDE, Carry, fallen, fallsAt, type Meeting, type WithBall } from "./carry.js";
 import { Cover, type Runner } from "./cover.js";
 import { between, clamp, ease, lerp } from "./math.js";
 import type { Man } from "./man.js";
@@ -46,16 +46,21 @@ class Sacked implements WithBall {
   readonly scores = false;
   readonly tries: readonly Meeting[] = [];
   readonly end: number;
+  readonly falls: number;
+  readonly floored: boolean;
   readonly last: Meeting | undefined;
   private readonly downAt: Spot;
 
   constructor(readonly man: Man, readonly takes: number, readonly hit: number, private readonly before: (t: number) => Spot, yards: number, by: Man | undefined) {
     const [u, r] = before(hit);
     this.end = hit + 0.55;
+    this.falls = fallsAt(hit, this.end);
     this.downAt = [yards, r + 0.15];
+    // a man from inside comes at him from the front, up the field
+    this.floored = by !== undefined && Math.abs(by.home[1]) <= 4;
     if (by === undefined) return;
     const side = Math.sign(by.home[1] - r) || 1;
-    this.last = { man: by, t: hit, spot: [u + (Math.abs(by.home[1]) > 4 ? 0.1 : 0.5), r + side * 0.4], side };
+    this.last = { man: by, t: hit, spot: this.floored ? [u + BESIDE, r] : [u + AHEAD, r + side * BESIDE], side };
   }
   at(t: number): Spot {
     if (t <= this.hit) return this.before(t);
@@ -66,7 +71,7 @@ class Sacked implements WithBall {
     return Math.PI;
   }
   fallen(t: number): number {
-    return ease((t - this.hit) / 0.5);
+    return fallen(t - this.falls);
   }
 }
 
@@ -441,17 +446,32 @@ export class PassPlay extends Play {
     }
     if (carry !== undefined && !this.pocket.rushes(man) && t > key + 0.15 - this.early(man) && this.meets(man)) return;
     if (this.pocket.rushes(man)) {
-      if (t < key + 0.12) this.pocket.rush(man, t, (m) => this.onTheGrass(m));
-      else if (man.fell !== undefined) this.onTheGrass(man);
-      else if (this.hurt.includes(man.id)) {
+      // the man who sacks him takes the last steps to him as any tackler does
+      if (carry?.way === -1 && thrown === undefined && man === carry.last?.man && t > key - 0.45) {
+        man.shoves = true;
+        this.meets(man);
+      } else if (t < key + 0.12) this.pocket.rush(man, t, (m) => this.onTheGrass(m));
+      else if (man.fell !== undefined && this.onTheGrass(man)) return;
+      else if (man.fell === undefined && this.hurt.includes(man.id)) {
         man.fell = t;
         this.onTheGrass(man);
       } else this.watches(man);
       return;
     }
+    const jam = this.beats("JAMMED").find((b) => b.by === man.id);
+    if (jam !== undefined && t > 0.1 && t < 0.75 && this.jams(man, this.find(jam.receiver))) return;
     if (thrown === undefined || t < key + 0.22 + (man.own % 4) * 0.04) this.cover.play(man, t);
     else if (t < thrown.lands) this.cover.breaks(man, t, thrown.spot, thrown.lands, this.roomAt());
     else this.watches(man);
+  }
+  /** He gets his hands on his man as he leaves the line; false when he is nowhere near him. */
+  private jams(man: Man, on: Man | undefined): boolean {
+    if (on === undefined || man.from(on.spot) > 2.4) return false;
+    man.steer([on.u + 1.05, on.r + (man.r > on.r ? 0.2 : -0.2)], 4.5, { arrive: 0.2, push: 12 });
+    man.face(man.toward(on.spot) + SQUARE, 8);
+    man.eyes = man.toward(on.spot);
+    man.does(man.from(on.spot) < 1.5 ? "engage" : "charge");
+    return true;
   }
   private roomAt(): number {
     const target = this.thrown?.to;
@@ -478,8 +498,7 @@ export class PassPlay extends Play {
     man.armsOn = 1 - ease(since / 0.35);
     if (man.own % 3 === 0 && since < 2) {
       man.fell ??= this.t;
-      this.onTheGrass(man, 0.8);
-      return;
+      if (this.onTheGrass(man, 0.8)) return;
     }
     man.coast(0.94);
     man.does("run");
@@ -490,15 +509,15 @@ export class PassPlay extends Play {
     if (carry !== undefined && carry.man === man && t >= key) return this.runs(man, carry);
     const look = [...this.looks].reverse().find((l) => l.t <= t && l.t > 0.6)?.at;
     const target = thrown?.to;
-    const throwing = thrown !== undefined && t > key - 0.5;
+    const throwing = thrown !== undefined && t > key - 0.8;
     const eyes: Spot = throwing ? thrown.spot : look !== undefined ? (this.routes.get(look)?.at(t) ?? look.spot) : [16, man.r + Math.sin(t * 1.9 + man.own) * 7];
-    if (t < key + 0.12 || thrown === undefined) {
+    if (t < key || thrown === undefined) {
       man.put(passerAt(Math.min(t, key)));
       man.eyes = man.toward(eyes);
       const onTheMove = man.speed > 3.4 && t > got + 0.9;
       man.face(onTheMove && !throwing ? man.going : clamp(man.toward(eyes), -1.1, 1.1), 7);
       if (t < got) man.does("stance");
-      else man.does("pass", throwing ? clamp((t - key + 0.42) / 0.26, 0, 1) + clamp((t - key + 0.16) / 0.16, 0, 1) + clamp((t - key) / 0.2, 0, 1) : 0);
+      else man.does("pass", thrown === undefined ? 0 : this.throwAt(t));
       return;
     }
     if (this.hurt.length > 0) {
@@ -506,19 +525,31 @@ export class PassPlay extends Play {
       man.floored = true;
       man.fell ??= t;
       man.u -= 0.9 * Math.max(0, 0.4 - (t - key)) * 0.1;
-      return this.onTheGrass(man, 1.3);
+      if (this.onTheGrass(man, 1.3)) return;
     }
     const now = carry !== undefined && t > carry.takes ? carry.at(t) : (thrown.spot ?? man.spot);
     man.eyes = man.toward(now);
     man.face(clamp(man.toward(now), -1.4, 1.4), 4);
-    if (t < key + 0.75) {
-      man.coast(0.9);
-      man.does("pass", 2 + clamp((t - key) / 0.2, 0, 1) + clamp((t - key - 0.2) / 0.5, 0, 1));
+    const turns = carry !== undefined && carry.man.side === "other";
+    // he follows through where he is
+    if (t < key + (turns ? 0.75 : 1.4)) {
+      man.coast(0.85);
+      man.does("pass", this.throwAt(t));
       return;
     }
-    if (carry !== undefined && carry.man.side === "other" && t > carry.takes) return this.downTheField(man, carry, this.blocks);
+    if (turns && t > carry.takes) return this.downTheField(man, carry, this.blocks);
     man.steer([man.u + 1.5, man.r], target === undefined ? 1 : 2.2);
     man.does("stand");
+  }
+  /** How far through the throw he is: 0 to 1 the ball drawn back, to 2 let go, to 3 followed through, to 4 upright again. */
+  private throwAt(t: number): number {
+    const { key, got } = this;
+    // not before he has the ball: what comes before the release is squeezed then
+    const [from, back] = key - 0.75 >= got ? [key - 0.75, key - 0.25] : [got, got + ((key - got) * 2) / 3];
+    if (t < back) return clamp((t - from) / (back - from), 0, 1);
+    if (t < key) return 1 + (t - back) / (key - back);
+    if (t < key + 0.27) return 2 + (t - key) / 0.27;
+    return 3 + clamp((t - key - 0.27) / 1.13, 0, 1);
   }
 
   private runsRoute(man: Man, route: Route): void {

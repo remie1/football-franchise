@@ -3,7 +3,7 @@
  * who brings him down are the film's; across the field, where nobody says, he goes where those men can meet him.
  */
 import type { PlayBeat } from "@ff/contracts";
-import { clamp, ease, lerp } from "./math.js";
+import { clamp, lerp } from "./math.js";
 import type { Man } from "./man.js";
 import { Line, midway, reaches, runs, type Going, type Spot } from "./path.js";
 
@@ -27,13 +27,17 @@ export interface WithBall {
   /** When he is hit for the last time, and when he is down (or over the goal line). */
   readonly hit: number;
   readonly end: number;
+  /** When he starts to fall: at the hit, or at the end of being dragged on. */
+  readonly falls: number;
+  /** He goes down on his back: driven back, or hit from the front. */
+  readonly floored: boolean;
   /** The men who get to him and miss, in order, and the one who does not. */
   readonly tries: readonly Meeting[];
   readonly last: Meeting | undefined;
   at(t: number): Spot;
   /** Which way he goes, measured as `Track.turn`. */
   heading(t: number): number;
-  /** How far he has fallen: 0 on his feet, 1 on the grass. */
+  /** How far he has fallen: 0 on his feet, 1 on the grass, 2 at rest. */
   fallen(t: number): number;
 }
 export interface CarryAsk {
@@ -64,6 +68,19 @@ export interface CarryAsk {
 
 const WIDE = 22.5;
 
+/** A tackler who has him is this far to his side, and this far ahead of him; from the front this far straight ahead. */
+export const BESIDE = 0.95;
+export const AHEAD = 0.15;
+/** A man comes at him from the front within this angle of the way he goes (radians), and no farther off his line than this. */
+const FRONT = (50 * Math.PI) / 180;
+const OFF_LINE = 4;
+/** He is down this long after he starts to fall, at rest 0.4 seconds later; he starts no later than this before the whistle. */
+export const DOWN_IN = 0.6;
+const BY_END = 0.5;
+export const fallsAt = (hit: number, end: number): number => Math.max(hit, end - BY_END);
+/** How far a man has fallen `since` seconds after he began, evenly: 0 to 1 (down) to 2 (at rest). */
+export const fallen = (since: number): number => (since < DOWN_IN ? Math.max(0, since / DOWN_IN) : 1 + Math.min(1, (since - DOWN_IN) / 0.4));
+
 export class Carry implements WithBall {
   readonly man: Man;
   readonly from: number;
@@ -72,6 +89,8 @@ export class Carry implements WithBall {
   readonly scores: boolean;
   readonly hit: number;
   readonly end: number;
+  readonly falls: number;
+  readonly floored: boolean;
   readonly tries: readonly Meeting[];
   readonly last: Meeting | undefined;
   private readonly line: Line;
@@ -171,8 +190,23 @@ export class Carry implements WithBall {
       const [u, r] = this.line.at(this.go(latest - this.from));
       return { ...m, t: latest, spot: [u, r + m.side * 1.15] };
     });
-    const side = tackler === undefined ? 1 : Math.sign(tackler.r + pull - this.hitAt[1]) || 1;
-    this.last = tackler === undefined || this.scores ? undefined : { man: tackler, t: this.hit, spot: [this.hitAt[0] + 0.45 * way, this.hitAt[1] + side * 0.35], side };
+    this.falls = fallsAt(this.hit, this.end);
+    if (tackler === undefined || this.scores) {
+      this.last = undefined;
+      this.floored = false;
+      return;
+    }
+    // from the front, or when the film has him driven back, he takes him head on; else from the side he comes from
+    const h = this.line.heading(done);
+    const [ahead, right]: [Spot, Spot] = [[Math.cos(h), -Math.sin(h)], [Math.sin(h), Math.cos(h)]];
+    const to: Spot = [tackler.home[0] - this.hitAt[0], tackler.home[1] - this.hitAt[1]];
+    const on = to[0] * ahead[0] + to[1] * ahead[1];
+    const off = to[0] * right[0] + to[1] * right[1];
+    const front = on > 0 && Math.abs(off) < Math.min(OFF_LINE, on * Math.tan(FRONT));
+    this.floored = drags < 0 || front;
+    const side = Math.sign(off + pull * right[1]) || 1;
+    const [a, b] = this.floored ? [BESIDE, 0] : [AHEAD, BESIDE * side];
+    this.last = { man: tackler, t: this.hit, spot: [this.hitAt[0] + ahead[0] * a + right[0] * b, this.hitAt[1] + ahead[1] * a + right[1] * b], side };
   }
 
   at(t: number): Spot {
@@ -188,6 +222,6 @@ export class Carry implements WithBall {
     return (this.go(at + 0.03) - this.go(at - 0.03)) / 0.06;
   }
   fallen(t: number): number {
-    return this.scores ? 0 : ease((t - this.hit) / Math.max(0.42, this.end - this.hit));
+    return this.scores ? 0 : fallen(t - this.falls);
   }
 }

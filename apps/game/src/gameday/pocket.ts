@@ -1,5 +1,6 @@
 /** The rush and the men who stop it: who has whom, when he gets loose, and where the two of them are until then. */
 import type { PlayerId } from "@ff/contracts";
+import { SQUARE } from "./blocks.js";
 import { clamp, ease, lerp } from "./math.js";
 import type { Man } from "./man.js";
 import { apart, glide, type Knot, type Spot } from "./path.js";
@@ -34,8 +35,11 @@ export interface PocketAsk {
   early: (man: Man) => number;
 }
 
-/** From one man to the other while they fight. */
-const ARM = 0.92;
+/** From one man to the other while they fight, and how far the blocker stands to the side of the line between them. */
+const ARM = 1.15;
+const ASIDE = 0.2;
+/** Near enough to go at each other. */
+const NEAR = 1.7;
 
 export class Pocket {
   private readonly rushers: Rusher[];
@@ -88,21 +92,26 @@ export class Pocket {
     return this.rushers.find((r) => r.man === man)?.there ?? Infinity;
   }
 
-  /** A moment of a rusher, up to the throw. */
-  rush(man: Man, t: number, touch: (man: Man) => void): void {
+  /** A moment of a rusher, up to the throw. `falls`: he is on the grass; false once he is up again. */
+  rush(man: Man, t: number, falls: (man: Man) => boolean): void {
     const r = this.rushers.find((q) => q.man === man)!;
     const { passerAt } = this.ask;
     const now = passerAt(t);
     man.eyes = man.toward(now);
+    man.pushes = "rushes";
     if (t > r.shaken) {
       man.fell ??= t;
-      return touch(man);
+      if (falls(man)) return;
+      // up again, and after him as well as he can
+      man.steer(now, man.legs.top * 0.8);
+      man.faceOn(now, 8);
+      return man.does("run");
     }
     if (t < r.loose) {
-      const near = r.blockers.filter((b) => b.from(man.spot) < 1.5);
+      const near = r.blockers.filter((b) => b.from(man.spot) < NEAR);
       const [u, across] = r.held(t);
       man.steer([u + Math.sin(t * 3.1 + man.own) * 0.12, across + Math.sin(t * 2.3 + man.own * 2) * 0.18], r.edge ? 5 : 3.4, { arrive: 0.35, push: 9 });
-      man.face(near.length > 0 ? man.toward(near[0]!.spot) : man.toward(now), 8);
+      man.face(near.length > 0 ? man.toward(near[0]!.spot) + SQUARE : man.toward(now), 8);
       man.does(near.length > 0 ? "engage" : man.speed > 3.2 ? "run" : "charge");
       return;
     }
@@ -120,8 +129,8 @@ export class Pocket {
     const stops = 0.4;
     man.steer(aim, clamp((far - stops) / left, 0.7, man.legs.top * 1.05), { arrive: 0.12, push: left < 0.6 ? 14 : 10 });
     man.face(man.speed > 2.6 ? man.going : man.toward(now), 9);
-    const last = left < 0.26 && due < Infinity;
-    man.does(last ? "lunge" : man.speed < 2.2 ? "charge" : "run", last ? ease(1 - left / 0.26) : 0);
+    const last = left < 0.3 && due < Infinity;
+    man.does(last ? "lunge" : man.speed < 2.2 ? "charge" : "run", last ? 1 - left / 0.3 : 0);
   }
 
   /** A moment of a man who protects, up to the throw. */
@@ -140,13 +149,15 @@ export class Pocket {
     // two on one man stand side by side; a beaten man is left at his hip
     const beside = beaten ? Math.sign(r - foe.r || 1) * 1.3 : blockers.length > 1 ? (blockers.indexOf(man) - (blockers.length - 1) / 2) * 0.95 : 0;
     const a = Math.atan2(now[1] - foe.r, now[0] - foe.u) + beside;
-    const between: Spot = [Math.min(foe.u + Math.cos(a) * ARM, u - 0.2), foe.r + Math.sin(a) * ARM];
+    const between: Spot = [Math.min(foe.u + Math.cos(a) * ARM + Math.sin(a) * ASIDE, u - 0.2), foe.r + Math.sin(a) * ARM - Math.cos(a) * ASIDE];
     const closes = ease((2.6 - Math.hypot(foe.u - place[0], foe.r - place[1])) / 1.4);
     const aim: Spot = t < 0.38 ? place : [lerp(place[0], between[0], closes), lerp(place[1], between[1], closes)];
     const holds: Spot = wide ? aim : [aim[0], clamp(aim[1], r - 1, r + 1)];
     man.steer(holds, beaten ? 2.6 : 5.4, { arrive: 0.25, push: beaten ? 5 : 10 });
-    man.face(man.toward(foe.spot), 7);
-    man.does(man.from(foe.spot) < 1.5 && !beaten ? "engage" : "set");
+    const has = man.from(foe.spot) < NEAR && !beaten;
+    man.face(man.toward(foe.spot) + (has ? SQUARE : 0), 7);
+    man.pushes = "keeps";
+    man.does(has ? "engage" : "set");
     if (foe.from(passer.spot) < 1.2) man.eyes = man.toward(now);
   }
   /** Nobody is his: he helps where he is needed. */
@@ -167,6 +178,7 @@ export class Pocket {
     const facing = near === undefined ? 0 : man.toward(near.spot);
     man.face(facing, 6);
     if (near !== undefined) man.eyes = facing;
-    man.does(near !== undefined && man.from(near.spot) < 1.35 ? "engage" : "set");
+    man.pushes = "keeps";
+    man.does(near !== undefined && man.from(near.spot) < 1.45 ? "engage" : "set");
   }
 }

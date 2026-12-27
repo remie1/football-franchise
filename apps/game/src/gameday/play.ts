@@ -4,11 +4,11 @@
  * the line, go after the man with the ball, bring him down, and get up again.
  */
 import type { GamePlay, PlayBeat, PlayerId } from "@ff/contracts";
-import { HZ, Track } from "./body.js";
+import { HZ, Track, type Act } from "./body.js";
 import type { Blocks } from "./blocks.js";
 import type { Meeting, WithBall } from "./carry.js";
 import { between, clamp, ease, lerp } from "./math.js";
-import type { Man, SideOfBall } from "./man.js";
+import { HANDS_REACH, type Man, type SideOfBall } from "./man.js";
 import { apart, midway, type Spot } from "./path.js";
 import type { Flight } from "./ball.js";
 
@@ -53,6 +53,22 @@ export const FROM = -5.4;
 export const AFTER = 4.4;
 /** The most a man is moved aside in a sixtieth of a second, in yards. */
 const MOST_ASIDE = 0.04;
+/** A man on the grass: down this long after he left his feet, at rest a little after that, and up again this long after he fell. */
+const DOWN_IN = 0.6;
+const RESTS_IN = 0.4;
+const LIES_FOR = 1.1;
+/** How long getting up takes, while the play is on and after it. */
+const UP_IN = { on: 1.5, over: 2 } as const;
+/** After the whistle the man who has had the ball starts to get up, and the one who brought him down. */
+export const GETS_UP = { carrier: 1.3, tackler: 1.2 } as const;
+/** A tackler is down this long after the runner starts to fall. */
+const TACKLE_DOWN_IN = 0.62;
+/** How far through a fall a man is, `since` seconds after it began: 1 down, 2 at rest. */
+export const fallAt = (since: number, down = DOWN_IN): number => (since < down ? Math.max(0, since / down) : 1 + Math.min(1, (since - down) / RESTS_IN));
+/** What a man does who is on the grass, or getting up from it. */
+const GRASS: ReadonlySet<Act> = new Set<Act>(["fall", "tumble", "floored", "rise", "sit up"]);
+/** How far apart two men who push each other stand best, in yards. */
+const PUSHES = 1.1;
 /** Where a team gathers: this far behind the ball, or in front of it. */
 const HUDDLE = { ball: -7.4, other: 5.2 } as const;
 
@@ -129,8 +145,35 @@ export abstract class Play {
         else if (this.t > this.end + 0.12) this.whistle(man);
         else this.act(man);
       }
-      if (this.t > 0) this.keepApart();
+      if (this.t > 0) {
+        this.keepApart();
+        this.pushing();
+      }
       this.men.forEach((man, m) => man.record(this.tracks[m]!, i));
+    }
+  }
+
+  /** Men who push each other bend into each other, and once they have met have their hands on each other's chests. */
+  private pushing(): void {
+    const push = (m: Man): boolean => m.act === "engage" || m.act === "charge";
+    for (const man of this.men) {
+      if (!push(man)) continue;
+      // whoever he has already, as long as he is near; else the nearest man of the other side who pushes back
+      let other = man.held as Man | null;
+      if (other === null || !push(other) || man.from(other.spot) > HANDS_REACH.chest[1]) {
+        other = null;
+        for (const o of this.men) if (o.side !== man.side && push(o) && (other === null || man.from(o.spot) < man.from(other.spot))) other = o;
+      }
+      if (other === null) continue;
+      const far = man.from(other.spot);
+      // whoever lags squeezes the two together: they draw back toward where they stand best
+      if (far < PUSHES && far > 1e-3 && !man.placed) {
+        const give = Math.min((PUSHES - far) * 0.12, 0.012) / far;
+        man.u += (man.u - other.u) * give;
+        man.r += (man.r - other.r) * give;
+      }
+      man.bends(far);
+      if (man.on === null && man.act === "engage" && far <= HANDS_REACH.chest[man.held === other ? 1 : 0]) man.grips(other, "chest");
     }
   }
 
@@ -212,12 +255,12 @@ export abstract class Play {
     man.eyes = man.toward(eyes);
     man.does(man.speed < 2.6 && left < 1.4 ? "ready" : "run");
   }
-  /** Goes to the meeting the film gives him; false when he has none yet. */
+  /** Goes to the meeting the film gives him; false when he has none yet, or has had it and is up again. */
   protected meets(man: Man): boolean {
     const due = this.due(man);
     if (due === undefined || this.carry === undefined) return false;
-    if (due.last) this.bringDown(man, this.carry, due.meeting);
-    else this.dive(man, this.carry, due.meeting);
+    if (!due.last) return this.dive(man, this.carry, due.meeting);
+    this.bringDown(man, this.carry, due.meeting);
     return true;
   }
   /** Runs after him with the others, and does not get there: that is for the man the film names. */
@@ -242,43 +285,81 @@ export abstract class Play {
     man.faceOn(now, 8);
     man.does("run");
   }
-  /** His chance at the man with the ball, and his miss. */
-  protected dive(man: Man, carry: WithBall, miss: Meeting): void {
+  /** His chance at the man with the ball, and his miss; false once he is up again. */
+  protected dive(man: Man, carry: WithBall, miss: Meeting): boolean {
     const late = this.t - miss.t;
     if (late < 0) {
+      // still getting up from the one before
+      if (man.fell !== undefined && man.fell < miss.t - 1 && this.onTheGrass(man)) return true;
       const wait = clamp(-late / 0.8, 0, 1);
       const aim: Spot = [miss.spot[0] + 0.7 * carry.way * wait, miss.spot[1] + miss.side * 0.5 * wait];
       man.steer(aim, clamp(man.from(aim) / Math.max(0.06, -late), 1.2, man.legs.top * 1.12), { arrive: 0.08, push: 15 });
       man.face(man.speed > 2.4 ? man.going : man.toward(carry.at(this.t)), 9);
       man.eyes = man.toward(carry.at(this.t));
-      man.does(late > -0.28 ? "lunge" : "run", ease((late + 0.28) / 0.28));
-      return;
+      man.does(late > -0.3 ? "lunge" : "run", clamp((late + 0.3) / 0.3, 0, 1));
+      man.fell = undefined;
+      return true;
     }
     man.fell ??= this.t;
-    this.onTheGrass(man);
+    return this.onTheGrass(man);
   }
-  /** Goes down where he is, and gets up again. */
-  protected onTheGrass(man: Man, stays = 1.15): void {
-    const since = this.t - (man.fell ?? this.t);
-    man.coast(since < 0.5 ? 0.93 : 0.8);
-    if (since < stays) man.does(man.floored ? "floored" : "fall", clamp(since / 0.42, 0, 1));
-    else if (since < stays + 1) man.does(man.floored ? "sit up" : "rise", since - stays);
-    else man.does("stand");
+  /** Goes down where he is, lies, and gets up again; false once he is up, and he is free to do something else. */
+  protected onTheGrass(man: Man, lies = LIES_FOR): boolean {
+    const fell = man.fell ?? this.t;
+    const since = this.t - fell;
+    const takes = fell + lies < this.end ? UP_IN.on : UP_IN.over;
+    if (since >= lies + takes) return false;
+    // he slides on with the speed he had, and is at rest well before he gets up: then nothing moves him
+    if (since < lies - 0.1) man.coast(since < 0.5 ? 0.93 : 0.8);
+    else {
+      [man.vu, man.vr] = [0, 0];
+      man.placed = true;
+    }
+    if (since < lies) man.does(man.floored ? "floored" : "fall", fallAt(since));
+    else man.does(man.floored ? "sit up" : "rise", (since - lies) / takes);
+    return true;
   }
+  /** Where the man who brings him down is, next to him: from the hit on he moves with him. */
+  private offOf(carry: WithBall, last: Meeting): Spot {
+    const at = carry.at(last.t);
+    return [last.spot[0] - at[0], last.spot[1] - at[1]];
+  }
+  /** How far from that place he was at the hit; he closes it over a quarter of a second. */
+  private caught: Spot = [0, 0];
   /** Runs him down: there when the film says so, and down with him. */
   protected bringDown(man: Man, carry: WithBall, last: Meeting): void {
     const left = last.t - this.t;
-    const now = carry.at(this.t);
     if (left > 0) {
-      this.comesTo(man, last.spot, last.t, now);
-      if (left < 0.24) man.does("lunge", ease(1 - left / 0.24));
+      this.comesTo(man, last.spot, last.t, carry.at(this.t));
+      if (left < 0.3) man.does("lunge", 1 - left / 0.3);
+      if (left < 0.12) man.grips(carry.man, "hips");
+      man.fell = undefined;
       return;
     }
-    man.fell ??= this.t;
+    if (man.fell === undefined) {
+      const [at, [du, dr]] = [carry.at(this.t), this.offOf(carry, last)];
+      man.fell = this.t;
+      this.caught = [man.u + man.vu / HZ - at[0] - du, man.r + man.vr / HZ - at[1] - dr];
+    }
+    this.tackled(man, carry, last);
+  }
+  /** Has him round the hips and goes down with him, lies, and gets up. */
+  private tackled(man: Man, carry: WithBall, last: Meeting): void {
     const at = carry.at(this.t);
-    if (this.t < carry.end) man.steer([at[0] + 0.35 * carry.way, at[1] + last.side * 0.3], 5, { arrive: 0.2, push: 16 });
-    else man.coast(0.9);
-    man.does("fall", clamp(-left / 0.45, 0, 1));
+    const [du, dr] = this.offOf(carry, last);
+    const left = 1 - ease((this.t - last.t) / 0.25);
+    man.put([at[0] + du + this.caught[0] * left, at[1] + dr + this.caught[1] * left]);
+    const over = this.t - this.end;
+    // while he is dragged along he hangs on; he goes down when the runner does
+    const since = this.t - carry.falls;
+    const down = fallAt(since, TACKLE_DOWN_IN);
+    const h = carry.heading(this.t);
+    if (down < 1) man.face(man.toward([at[0] + Math.cos(h) * 0.2, at[1] - Math.sin(h) * 0.2]), 9);
+    if (over < GETS_UP.tackler) {
+      if (since < 0) man.does("lunge", 1);
+      else man.does("fall", down);
+      man.grips(carry.man, "hips");
+    } else man.does("rise", (over - GETS_UP.tackler) / UP_IN.over);
   }
   /** Everybody else, once there is a man to run down: his own side blocks for him, the other side comes. */
   protected downTheField(man: Man, carry: WithBall, blocks: Blocks): void {
@@ -289,7 +370,7 @@ export abstract class Play {
       return;
     }
     if (this.meets(man)) return blocks.loose(man);
-    if (man.fell !== undefined) return this.onTheGrass(man);
+    if (man.fell !== undefined && this.onTheGrass(man)) return;
     const block = blocks.against(man);
     if (block === undefined) this.pursue(man, carry, man.lineman ? 0.8 : 0.94);
     else blocks.resist(man, block, this.t, carry);
@@ -313,8 +394,9 @@ export abstract class Play {
     man.put([u + this.off.by[0] * left, r + this.off.by[1] * left]);
     if (man.speed > 1 && t < carry.hit) man.face(man.going, 11);
     const fallen = carry.fallen(t);
-    if (fallen > 0) man.does("tumble", fallen);
-    else man.does("run");
+    if (fallen > 0) man.does(carry.floored ? "floored" : "tumble", fallen);
+    // driven back before he goes down, he is still on his feet
+    else man.does(carry.floored && t > carry.hit ? "back" : "run");
     man.arms = "tuck";
     man.armsOn = ease((t - carry.takes) / 0.22);
   }
@@ -327,24 +409,19 @@ export abstract class Play {
     const down = this.dead();
     if (carry !== undefined && man === carry.man && !carry.scores) {
       man.put(down);
-      const up = 1.55;
-      man.does(over < up ? "tumble" : over < up + 1 ? "rise" : "stand", over < up ? 1 : over - up);
+      if (over < GETS_UP.carrier) man.does(carry.floored ? "floored" : "tumble", carry.fallen(t));
+      else if (over < GETS_UP.carrier + UP_IN.over) man.does(carry.floored ? "sit up" : "rise", (over - GETS_UP.carrier) / UP_IN.over);
+      else man.does("stand");
       man.arms = "tuck";
-      man.armsOn = 1 - ease((over - 1.8) / 0.4);
+      man.armsOn = 1 - ease((over - GETS_UP.carrier) / 0.4);
       return;
     }
-    if (carry !== undefined && man === carry.last?.man) {
-      if (over < 1.2) {
-        man.coast(0.9);
-        man.does("fall", 1);
-      } else if (over < 2.2) man.does("rise", over - 1.2);
-      else this.wander(man);
+    if (carry?.last !== undefined && man === carry.last.man) {
+      if (over >= GETS_UP.tackler + UP_IN.over) this.wander(man);
+      else this.tackled(man, carry, carry.last);
       return;
     }
-    if (man.fell !== undefined && t < man.fell + 2.15) {
-      this.onTheGrass(man);
-      return;
-    }
+    if (man.fell !== undefined && this.onTheGrass(man)) return;
     if (carry?.scores === true && carry.way === 1 && this.celebrates(man, carry, over)) return;
     if (over < 1.1 + (man.own % 9) * 0.16) {
       // his friends come to him, the others pull up
@@ -400,7 +477,7 @@ export abstract class Play {
         const [du, dr] = [b.u - a.u, b.r - a.r];
         const far = Math.hypot(du, dr);
         // two who line up closer than that (the center and a passer under him) get no farther apart than they were
-        const least = Math.min(a.act === "engage" || b.act === "engage" ? 0.8 : 1, t < 0.7 ? apart(a.home, b.home) : 9);
+        const least = Math.min(1, t < 0.7 ? apart(a.home, b.home) : 9);
         if (far >= least || far < 1e-3 || this.touching(a, b)) continue;
         const [fa, fb] = [a.placed || (a.shoves && !b.shoves) ? 0 : 1, b.placed || (b.shoves && !a.shoves) ? 0 : 1];
         if (fa + fb === 0) continue;
@@ -480,14 +557,18 @@ export abstract class Play {
       const last = carry?.last?.man === man && carry.last.t === t ? carry.last : undefined;
       const short = (i: number): number => {
         const [u, r] = carry!.at(FROM + i / HZ);
-        return Math.hypot(was.u[i]! - u - 0.35 * carry!.way, was.r[i]! - r - last!.side * 0.3);
+        const [du, dr] = this.offOf(carry!, last!);
+        return Math.hypot(was.u[i]! - u - du, was.r[i]! - r - dr);
       };
+      // how long he has been on his feet since: a man on the grass is not slid anywhere
+      let up = 0;
       // how much of it is left afterwards: none once he has hold of the man he brings down, or runs with the ball
       const left = (i: number): number => {
         const since = (i - there) / HZ;
         if (since <= 0) return ease(1 + since / takes);
         if (man === carry?.man) return 1 - ease(since / 0.7);
-        if (last === undefined) return 1 - ease((since - 1.2) / 2.5);
+        if (i > there && !GRASS.has(track.act[i]!)) up += 1 / HZ;
+        if (last === undefined) return 1 - ease((up - 1.2) / 2.5);
         return clamp(short(Math.min(i, nth(carry!.end))) / Math.max(0.1, short(there)), 0, 1);
       };
       for (let i = nth(t - takes); i < track.length; i++) {

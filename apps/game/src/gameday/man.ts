@@ -9,6 +9,12 @@ import type { BodyName } from "./skeleton.js";
 
 const DT = 1 / HZ;
 
+/** As far apart as two men get a hand on each other, and as far as they still hold on, in yards. */
+export const HANDS_REACH = { chest: [1.35, 1.45], hips: [1.6, 2] } as const;
+/** Hands come up over this long, and let go over this long. */
+const UP = 0.15;
+const OFF = 0.2;
+
 /** With the ball when the play starts, or without it. */
 export type SideOfBall = "ball" | "other";
 export type Job<K extends PlayJob["kind"]> = Extract<PlayJob, { kind: K }>;
@@ -40,10 +46,18 @@ export abstract class Mover implements Frame {
   arms: Arms | null = null;
   armsOn = 0;
   hop = 0;
-  /** The man he has his hands on, what of him, and how much of his arms goes into it. */
+  /** The man he wants his hands on this moment, what of him, and how much of his arms goes into it. */
   on: Mover | null = null;
   hold: Hold | null = null;
   holdOn = 0;
+  /** Whom he really has them on: hands that are no longer asked for stay on their man while they fade. */
+  held: Mover | null = null;
+  private heldHold: Hold | null = null;
+  private heldOn = 0;
+  /** How he pushes: as a man who keeps another off the passer, or one who wants past him; "" as anybody. */
+  pushes: "" | "keeps" | "rushes" = "";
+  /** How far he bends into the man he pushes (0 to 1), eased from moment to moment. */
+  private lean = 0.5;
   /** His number in the play's row of men. */
   nth = -1;
   /** He is where the film has him this moment: whoever stands there makes room. */
@@ -112,6 +126,12 @@ export abstract class Mover implements Frame {
     this.face(this.speed > from ? this.going : this.toward(spot), rate);
   }
 
+  /** Bends into the man he pushes, who is `far` yards off: the farther, the lower. */
+  bends(far: number): void {
+    const to = this.pushes === "keeps" ? 0.3 : this.pushes === "rushes" ? clamp(0.7 + (far - 1.1) * 1.2, 0.5, 0.9) : clamp(0.5 + (far - 1.1) * 1.5, 0.3, 0.8);
+    this.lean += (to - this.lean) * 6 * DT;
+    this.k = this.lean;
+  }
   does(act: Act, k = 0): void {
     this.act = act;
     this.k = k;
@@ -129,6 +149,17 @@ export abstract class Mover implements Frame {
     [this.on, this.hold, this.holdOn] = [null, null, 0];
     this.placed = false;
     this.shoves = false;
+    this.pushes = "";
+  }
+  /** His hands come up, or let go, toward what is asked of them. */
+  private handsOn(): void {
+    const { on, hold } = this;
+    const asks = on !== null && hold !== null && this.from(on.spot) <= HANDS_REACH[hold][1];
+    if (asks && (this.heldOn === 0 || (this.held === on && this.heldHold === hold))) {
+      [this.held, this.heldHold] = [on, hold];
+      this.heldOn = this.heldOn < this.holdOn ? Math.min(this.holdOn, this.heldOn + DT / UP) : Math.max(this.holdOn, this.heldOn - DT / OFF);
+    } else this.heldOn = Math.max(0, this.heldOn - DT / OFF);
+    if (this.heldOn < 1e-3) [this.held, this.heldHold, this.heldOn] = [null, null, 0];
   }
   record(track: Track, i: number): void {
     track.u[i] = this.u;
@@ -140,9 +171,10 @@ export abstract class Mover implements Frame {
     track.arms[i] = this.arms;
     track.armsOn[i] = this.armsOn;
     track.hop[i] = this.hop;
-    track.on[i] = this.on?.nth ?? -1;
-    track.hold[i] = this.hold;
-    track.holdOn[i] = this.holdOn;
+    this.handsOn();
+    track.on[i] = this.held?.nth ?? -1;
+    track.hold[i] = this.heldHold;
+    track.holdOn[i] = this.heldOn;
   }
 }
 
@@ -155,7 +187,7 @@ export class Man extends Mover {
   readonly lineman: boolean;
   readonly set: Pose;
   readonly jobs: readonly PlayJob[];
-  /** When he went down, and whether on his back. */
+  /** When he went down (or left his feet for good), and whether on his back. */
   fell: number | undefined;
   floored = false;
 

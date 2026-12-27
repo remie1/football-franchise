@@ -42,6 +42,9 @@ type BoneName = (typeof BONES)[number];
 const B = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<BoneName, number>;
 /** From the elbow to the middle of the palm, in meters. */
 const PALM = 0.27;
+/** From the elbow to where a hand takes hold, along the forearm; and an arm is never quite straight. */
+const GRIP = 0.322;
+const STRAIGHT = 0.985;
 
 /** The matrix of bone `i` in a row of them, times a point. */
 export function carry(m: ArrayLike<number>, bone: number, x: number, y: number, z: number): Vec {
@@ -60,6 +63,8 @@ export class Skeleton {
   /** The middle of each palm, on the forearm's bone; and where a ball lies under his right arm, on the chest's. */
   readonly palm: Readonly<Record<Side, Vec>>;
   readonly tucked: Vec;
+  /** How much heavier than the usual man it was modeled, in the meters it is wider by. */
+  readonly girth: number;
   private readonly at: readonly Vec[];
   private readonly touches: readonly Touch[];
   private readonly turn = new Float64Array(9);
@@ -72,6 +77,7 @@ export class Skeleton {
       return [...bone.at];
     });
     this.touches = touches;
+    this.girth = girth;
     const palm = (side: Side): Vec => {
       const [x, y, z] = this.at[B[`fore${side}`]]!;
       return [x + (side === "L" ? -1 : 1) * SIN_OUT * PALM, y + 0.032, z - COS_OUT * PALM];
@@ -233,4 +239,58 @@ export class Skeleton {
     a[J[`thigh${side}Twist`]] = 0;
     a[T] = clamp(slant - flex + knee, -0.9, 0.8);
   }
+  /** Where a hand of the body as it was modeled takes hold, on the forearm's bone. */
+  gripOf(side: Side): Vec {
+    const [x, y, z] = this.at[B[`fore${side}`]]!;
+    return [x + (side === "L" ? -1 : 1) * SIN_OUT * GRIP, y, z - COS_OUT * GRIP];
+  }
+  /**
+   * Turns shoulder and elbow in the pose `a` so that the hand takes hold at `to`, the elbow toward `pole` (both in the body's
+   * own frame; `chest` is its chest's matrix there). The meters the point is farther off than the arm is long.
+   */
+  reach(a: Pose, chest: Float32Array, side: Side, to: Vec, pole: Vec): number {
+    const s = side === "L" ? -1 : 1;
+    const o = B.chest * 12;
+    /** Out of his chest's frame into his own, and back. */
+    const out = (v: Vec): Vec => [0, 1, 2].map((r) => chest[o + r * 4]! * v[0] + chest[o + r * 4 + 1]! * v[1] + chest[o + r * 4 + 2]! * v[2]) as Vec;
+    const back = (v: Vec): Vec => [0, 1, 2].map((c) => chest[o + c]! * v[0] + chest[o + 4 + c]! * v[1] + chest[o + 8 + c]! * v[2]) as Vec;
+    const [arm, fore] = [this.at[B[`arm${side}`]]!, this.at[B[`fore${side}`]]!];
+    const shoulder = carry(chest, B.chest, ...arm);
+    const upper = Math.hypot(fore[0] - arm[0], fore[1] - arm[1], fore[2] - arm[2]);
+    const want: Vec = [to[0] - shoulder[0], to[1] - shoulder[1], to[2] - shoulder[2]];
+    const far = Math.hypot(...want) || 1e-6;
+    const reach = clamp(far, Math.abs(upper - GRIP) + 0.01, (upper + GRIP) * STRAIGHT);
+    const v = scale(want, 1 / far);
+    // the elbow lies where the two lengths meet, out to the side asked for
+    const along = (upper * upper - GRIP * GRIP + reach * reach) / (2 * reach);
+    const high = Math.sqrt(Math.max(0, upper * upper - along * along));
+    const off = unit(add(pole, v, -dot(pole, v)));
+    const elbow = add(add(shoulder, v, along), off, high);
+    const hand = add(shoulder, v, reach);
+    const u = unit(back(add(elbow, shoulder, -1)));
+    const f = unit(back(add(hand, elbow, -1)));
+    const bent = Math.acos(clamp(dot(u, f), -1, 1));
+    const axis = bent > 0.02 ? unit(cross(u, f)) : unit(cross(u, back(off)));
+    const d0: Vec = [s * SIN_OUT, 0, -COS_OUT];
+    const e0: Vec = [COS_OUT, 0, s * SIN_OUT];
+    const across = unit(add(axis, u, -dot(axis, u)));
+    // what turns the arm as it was modeled into this one
+    const from = [e0, cross(d0, e0), d0];
+    const into = [across, cross(u, across), u];
+    const m = (r: number, c: number): number => into[0]![r]! * from[0]![c]! + into[1]![r]! * from[1]![c]! + into[2]![r]! * from[2]![c]!;
+    const flex = Math.atan2(m(2, 1), m(1, 1));
+    const twist = Math.asin(clamp(-m(0, 1), -1, 1));
+    const spread = Math.atan2(m(0, 2), m(0, 0));
+    a[J[`arm${side}Flex`]] = flex;
+    a[J[`arm${side}Twist`]] = -s * twist;
+    a[J[`arm${side}Out`]] = ARMS_OUT - s * spread;
+    a[J[`elbow${side}`]] = bent;
+    return far - (upper + GRIP);
+  }
 }
+
+const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const scale = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: Vec): Vec => scale(a, 1 / (Math.hypot(...a) || 1));
+const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
