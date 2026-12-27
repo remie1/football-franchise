@@ -24,7 +24,7 @@ const PKG_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export const TIMING_ARM_IDS = Object.freeze(["X0", "X1", "X2", "X3"] as const);
 export type TimingArmId = (typeof TIMING_ARM_IDS)[number];
-/** The name R102 gives X3. Not in `ENGINE_RULES` yet. */
+/** The name R102 gives X3. */
 export const TIMING_RULES = "pocket-1.s9t";
 /** The owner's choice (M.33 R96): both parts. */
 export const TIMING_NAMED_ARM: TimingArmId = "X3";
@@ -152,7 +152,7 @@ export function buildTimingArm(id: TimingArmId, o: TimingArmOptions = {}): Timin
     if (ready === undefined) throw new Error(TIMING_NO_FIT_REFUSAL);
     const block = timingBlockOf(id, ready)!;
     if (id === TIMING_NAMED_ARM && o.harness !== true && timingNamed()) {
-      rules = TIMING_RULES as StampedRules;
+      rules = TIMING_RULES;
       tunables = rulesTunables(rules);
       if (stableDigest(tunables.pocket.timing) !== stableDigest(block)) {
         throw new Error(`the timing arms: ${TIMING_RULES}'s block ${JSON.stringify(tunables.pocket.timing)} is not ${id}'s ${JSON.stringify(block)}`);

@@ -14,7 +14,7 @@ import { stableDigest } from "../src/harness/digest.js";
 import { CLAUSES, TIMING_CLAUSES } from "../src/pocket/bands.js";
 import { judgmentMetrics } from "../src/pocket/judgmentGrade.js";
 import { POCKET_1_S9W_PINS } from "../src/pocket/namedPins.js";
-import { checkStamp, ENGINE_RULES, overlayDigestOf, rulesTunables, timingBundle } from "../src/pocket/rules.js";
+import { checkStamp, ENGINE_RULES, overlayDigestOf, POCKET_1_S9T_TIMING, rulesTunables, timingBundle } from "../src/pocket/rules.js";
 import { releaseInPacedWindow, s4Problems } from "../src/pocket/s4Stream.js";
 import { sanitize } from "../src/pocket/step0.js";
 import {
@@ -41,7 +41,8 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 const CORPUS = { flatFirst: 4, genThroughWeek: 1 };
 const SETS = [1, 2] as const;
 const LEAGUES = ["flat", "gen"] as const;
-const READY: ReadySeconds = { QUICK: 1.7, SHORT: 1.9, INTERMEDIATE: 2.2, DEEP: 2.65 };
+/** The route times the plays use: `pocket-1.s9t`'s, the fit's kept ones, which the named arm alone may play. */
+const READY: ReadySeconds = POCKET_1_S9T_TIMING.pace.readySeconds;
 
 /** A fit record as the fit would write it, at stand-in times. */
 function standInFit(overlayDigest: string): TimingFitRecord {
@@ -102,24 +103,27 @@ describe("the arms (R102)", () => {
     expect(x0.tunables).toBe(rulesTunables("pocket-1.s9w"));
     for (const id of ["X1", "X2", "X3"] as const) {
       const arm = buildTimingArm(id, { readySeconds: READY });
-      expect(arm.rules).toBe("pocket-1.s7");
+      expect(arm.rules).toBe(id === "X3" ? "pocket-1.s9t" : "pocket-1.s7");
       expect(arm.tunables.engineRules?.overlayDigest).toBe(overlayDigestOf(arm.tunables));
       const { engineRules: _a, ...mine } = arm.tunables;
       const { engineRules: _b, ...base } = x0.tunables;
       const { timing, ...pocket } = mine.pocket;
       expect(stableDigest({ ...mine, pocket })).toBe(stableDigest(base));
       expect(timing).toEqual({ pace: { on: TIMING_PARTS[id]!.pace, readySeconds: READY, lookSeconds: 0.6, spreadSeconds: 0.1, ratingSd: 10.9 }, hurry: { on: TIMING_PARTS[id]!.hurry } });
-      expect(checkStamp(arm.tunables, "pocket-1.s7")).toBe(arm.tunables);
+      expect(checkStamp(arm.tunables, arm.rules)).toBe(arm.tunables);
     }
     expect(timingBlockOf("X0", READY)).toBeUndefined();
     expect(stableDigest(buildTimingArm("X1", { readySeconds: READY }).tunables.pocket.timing?.pace.readySeconds)).toBe(stableDigest(READY));
   });
 
-  it("is not yet named, and X is no other lane's arm letter", () => {
-    expect(timingNamed()).toBe(false);
-    expect(ENGINE_RULES as readonly string[]).not.toContain("pocket-1.s9t");
+  it("names X3 pocket-1.s9t, the named bundle at the fit's route times, and X is no other lane's arm letter", () => {
+    expect([TIMING_NAMED_ARM, timingNamed(), (ENGINE_RULES as readonly string[]).includes("pocket-1.s9t")]).toEqual(["X3", true, true]);
+    const kept = readTimingFit()!.kept.readySeconds;
+    const named = buildTimingArm("X3", { readySeconds: kept });
+    expect([named.rules, named.tunables]).toEqual(["pocket-1.s9t", rulesTunables("pocket-1.s9t")]);
+    expect(buildTimingArm("X3", { readySeconds: kept, harness: true }).rules).toBe("pocket-1.s7");
+    expect(() => buildTimingArm("X3", { readySeconds: { ...kept, QUICK: kept.QUICK + 0.1 } })).toThrow(/pocket-1\.s9t's block/);
     expect(timingPins()).toBeUndefined();
-    expect(TIMING_NAMED_ARM).toBe("X3");
   });
 
   it("refuses the timing block under a name that is not the harness's, and with a leaf wrong", () => {
@@ -141,8 +145,10 @@ describe("the arms (R102)", () => {
     expect(() => readTimingFit(bad)).toThrow(/not this build's/);
   });
 
-  it("refuses a plays' arm whose dials moved since the fit", () => {
-    expect(() => timingArmsAt(preflight, standInFit("fnv1a:00000000"))("X3")).toThrow(/the dials moved since the fit/);
+  it("refuses a fit whose route times are not the named build's", () => {
+    const moved = standInFit("fnv1a:00000000");
+    const other = { ...moved, kept: { ...moved.kept, readySeconds: { ...READY, DEEP: READY.DEEP + 0.1 } } };
+    expect(() => timingArmsAt(preflight, other)("X3")).toThrow(/pocket-1\.s9t's block/);
   });
 });
 
@@ -177,7 +183,7 @@ describe("the route fit (R100)", () => {
 
   it("refuses a dirty tree or a written record, caches each play, and writes the record once", () => {
     const out = join(tmp, "fit.json");
-    const fakeArm = (at: ReadySeconds) => buildTimingArm("X3", { readySeconds: at, feel: preflight.pre.feel, outs: preflight.pre.step6Answers });
+    const fakeArm = (at: ReadySeconds) => buildTimingArm("X3", { readySeconds: at, feel: preflight.pre.feel, outs: preflight.pre.step6Answers, harness: true });
     const fold = (): TimingFold => {
       const f = emptyTimingFold();
       for (const c of ["QUICK", "SHORT", "INTERMEDIATE", "DEEP"] as const) f.classes[c] = { n: 1, sum: 2, target: 2.25 };
