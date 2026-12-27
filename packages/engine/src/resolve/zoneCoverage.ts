@@ -263,12 +263,14 @@ export function settledOpennessAt(
   readySeconds: number,
   tick: number,
   contest: ContestPosition,
+  // ADR-089 M.34: as `opennessAt`'s; left out, the doc's.
+  decayStartsAtSeconds: number = tunables.route.decayStartsAtSeconds,
 ): number {
   const r = tunables.route;
   const step = tunables.clock.tickStepSeconds;
-  const growthEnd = Math.min(tick, r.decayStartsAtSeconds);
+  const growthEnd = Math.min(tick, decayStartsAtSeconds);
   const gainSteps = Math.max(0, (growthEnd - readySeconds) / step);
-  const decaySteps = Math.max(0, (tick - r.decayStartsAtSeconds) / step);
+  const decaySteps = Math.max(0, (tick - decayStartsAtSeconds) / step);
   const raw =
     baseOpenness +
     opennessGainOverSteps(tunables, contest, gainSteps) -

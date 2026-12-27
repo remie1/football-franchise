@@ -139,6 +139,7 @@ import type {
   HemmedDrill,
   JudgmentTerms,
   JudgmentTunables,
+  TimingTunables,
   LateBlockTunables,
   LatePenaltyTunables,
   LookCloseness,
@@ -329,6 +330,11 @@ export interface TodaysLinePlusContact {
  */
 export interface PocketJudgmentRules {
   readonly judgment?: JudgmentTunables;
+  /**
+   * ADR-089 M.34 (`pocket.timing`): the passer's timing step, shape L only. Written ONLY when a part of it is
+   * on, so every other rule set reads none.
+   */
+  readonly timing?: TimingTunables;
 }
 
 /**
@@ -1673,6 +1679,58 @@ function assertWindow(tunables: Tunables): void {
   }
 }
 
+const TIMING_BLOCK = "the timing block (pocket.timing)";
+const DEPTH_CLASSES = ["QUICK", "SHORT", "INTERMEDIATE", "DEEP"] as const;
+
+/**
+ * ADR-089 M.34: the passer's timing block is a `pocket-1` rule on the gradual clock, built on step 5a's
+ * clean-pocket block (its count, floor and expiry bar), so it is refused without any of them, without the rules
+ * stamp, or with a leaf missing, unknown or of the wrong value. `pace` also needs the throwing motion: its
+ * in-tick release is published on `THROW.releaseSeconds`.
+ */
+function assertTiming(tunables: Tunables): void {
+  const block: unknown = tunables.pocket.timing;
+  if (block === undefined) return;
+  const label = "pocket.timing";
+  if (!isObject(block)) throw new PocketRulesError(`${TIMING_BLOCK} must be an object { pace, hurry }, got ${String(block)}`);
+  closedKeys(block, ["pace", "hurry"], label, "the timing block");
+  const part = (value: unknown, name: string, keys: readonly string[]): Readonly<Record<string, unknown>> => {
+    if (!isObject(value)) throw new PocketRulesError(`${name} must be an object { ${keys.join(", ")} }, got ${String(value)}`);
+    closedKeys(value, keys, name, `the timing block's ${name}`);
+    return value;
+  };
+  const pace = part(block.pace, `${label}.pace`, ["on", "readySeconds", "lookSeconds", "spreadSeconds", "ratingSd"]);
+  isBoolean(pace.on, `${label}.pace.on`);
+  const ready = part(pace.readySeconds, `${label}.pace.readySeconds`, DEPTH_CLASSES);
+  for (const c of DEPTH_CLASSES) positive(ready[c], `${label}.pace.readySeconds.${c}`);
+  positive(pace.lookSeconds, `${label}.pace.lookSeconds`);
+  finite(pace.spreadSeconds, `${label}.pace.spreadSeconds`);
+  if ((pace.spreadSeconds as number) < 0) {
+    throw new PocketRulesError(`${label}.pace.spreadSeconds must be 0 or more, got ${String(pace.spreadSeconds)}`);
+  }
+  positive(pace.ratingSd, `${label}.pace.ratingSd`);
+  const hurry = part(block.hurry, `${label}.hurry`, ["on"]);
+  isBoolean(hurry.on, `${label}.hurry.on`);
+  if (tunables.passRush.repClock === undefined) {
+    throw new PocketRulesError(`${TIMING_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
+  }
+  if (tunables.engineRules === undefined) {
+    throw new PocketRulesError(`${TIMING_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  }
+  if (tunables.pocket.cleanPocket === undefined) {
+    throw new PocketRulesError(`${TIMING_BLOCK} without ${CLEAN_POCKET_BLOCK}: it reads that block's count, floor and expiry bar`);
+  }
+  if (pace.on === true && tunables.throwExec.motion === undefined) {
+    throw new PocketRulesError(`${label}.pace without ${MOTION_BLOCK}: the release inside a tick is published on THROW.releaseSeconds`);
+  }
+}
+
+/** The block as the play reads it: `undefined` when absent or with both parts off, so no new line runs. */
+function timingOf(tunables: Tunables): TimingTunables | undefined {
+  const block = tunables.pocket.timing;
+  return block === undefined || (!block.pace.on && !block.hurry.on) ? undefined : block;
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1824,6 +1882,7 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.situation === undefined &&
     tunables.pocket.protection === undefined &&
     tunables.pocket.window === undefined &&
+    tunables.pocket.timing === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1865,6 +1924,7 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.situation === undefined &&
     tunables.pocket.protection === undefined &&
     tunables.pocket.window === undefined &&
+    tunables.pocket.timing === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1890,6 +1950,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   assertSituationTerm(tunables);
   assertProtection(tunables);
   assertWindow(tunables);
+  assertTiming(tunables);
   const stamp = tunables.engineRules;
   const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;
@@ -2110,6 +2171,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   const step7: PocketStep7Rules = { sight, feel };
 
   if (repClock === undefined) throw new PocketRulesError("unreachable: no block clock");
+  const timing = timingOf(tunables);
   positive(repClock.fullExpressionSeconds, "passRush.repClock.fullExpressionSeconds");
   // Shape L reads the step-7 blocks only when STEP7_ON_L is granted (else refused above, so both are undefined here).
   return Object.freeze({
@@ -2125,6 +2187,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
     ...step7,
     ...(places === undefined ? {} : { places }),
     ...(judgment === undefined ? {} : { judgment }),
+    ...(timing === undefined ? {} : { timing }),
   });
 }
 

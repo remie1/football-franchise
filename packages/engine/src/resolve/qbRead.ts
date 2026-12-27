@@ -211,11 +211,14 @@ export function readCapacityPerTick(
   qb: PlayerState,
   system: ReadSystem,
   capacityDelta: number,
+  // ADR-089 M.34: false under the timing block's look clock, which credits decisionMaking in seconds.
+  options: { readonly extraReads?: boolean } = {},
 ): number {
   const t = tunables.qb;
-  const extra = Math.floor(
-    (getAttr(qb.attributes.values, ATTR.decisionMaking) - t.extraReads.baseline) / t.extraReads.divisor,
-  );
+  const extra =
+    options.extraReads === false
+      ? 0
+      : Math.floor((getAttr(qb.attributes.values, ATTR.decisionMaking) - t.extraReads.baseline) / t.extraReads.divisor);
   const systemRate = t.readSystem[system].readsPerTick;
   const floor = Math.min(systemRate, t.minReadsPerTick);
   const base = systemRate + Math.max(0, extra);

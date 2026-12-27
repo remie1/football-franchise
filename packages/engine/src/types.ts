@@ -381,6 +381,16 @@ export interface ThrowingWindowPayload {
   readonly sticks?: { readonly lineToGain: number; readonly perYard: number; readonly cap: number };
 }
 
+/** `PLAY_START.offense.timing` (ADR-089 M.34): the timing block's parts as this play ran them. */
+export interface TimingPayload {
+  readonly pace: boolean;
+  readonly hurry: boolean;
+  /** These three are present iff `pace`: the count as set at the snap, a clean look's seconds, the routes' ready times. */
+  readonly countEndSeconds?: number;
+  readonly lookSeconds?: number;
+  readonly readySeconds?: Readonly<Record<RouteDepthClass, number>>;
+}
+
 /**
  * PLAY_START payload. `MatchEvent["PLAY_START"].payload` is typed `unknown` in
  * contracts — a deliberately open slot. This is the engine's shape for it, and
@@ -490,6 +500,8 @@ export interface PassPlayStartPayload extends PlayStartSnap {
      * snap needs (the goal line's on goal-to-go), which the sticks' discount is measured from.
      */
     readonly window?: ThrowingWindowPayload;
+    /** ADR-089 M.34, the last key: present exactly under the timing block with a part on. */
+    readonly timing?: TimingPayload;
   };
   readonly defense: {
     readonly team: TeamId;

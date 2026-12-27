@@ -147,6 +147,17 @@ import {
 import { assignHelp, helpApplies, helpedRepMargin, isLineman } from "./help.js";
 import type { Help } from "./help.js";
 import { situationSeconds } from "./situation.js";
+import {
+  advanceLook,
+  countShift,
+  feltClosing,
+  freshLook,
+  leadHalfTicks,
+  lookSecondsFor,
+  readyShift,
+  toMillisecondSeconds,
+} from "./timing.js";
+import type { LookState } from "./timing.js";
 import type { SituationFacts } from "./situation.js";
 import type { AlarmDue, ContactResponse, SightReadings, SightReads, SightResponse, SightResponseAppeal } from "./sight.js";
 import { arrivedInGridOrder, liveAtTick, onFreeRunClockAtContact, onFreeRunClockAtSnap, rebuiltTick, shedDelaySecondsOf } from "./contactTick.js";
@@ -547,6 +558,11 @@ interface ReceiverTrack {
    * pattern): it never touches `contestPosition`. The escape drill's gain stays on `scrambleBaseOpenness`.
    */
   drillBump?: number;
+  /**
+   * ADR-089 M.34 (`pocket.timing`'s `pace`): the seconds its ready time moved from `route.readySeconds`, so its
+   * openness decay starts as much later. Never set without `pace`, nor on a screen.
+   */
+  readyShift?: number;
 }
 
 /** ADR-089 step 8b: the term's facts off the play state. The game loop fills them under `game.situationFixes`; none is invented. */
@@ -1024,6 +1040,24 @@ export function simulatePassPlayWith(
     made.has("PROTECTION_ADJUST") ? new Set([...made].filter((d) => d !== "PROTECTION_ADJUST")) : made,
   );
 
+  // ADR-089 M.34 (`pocket.timing`; `sim/timing.ts`): each part behind its own `on`; `undefined` and false under
+  // every other rule set, so nothing below runs there. Under `pace` each route that is not a screen comes ready at
+  // the block's time, its openness decay moving with it, and his count grows by what the step made longer: his
+  // first read's route, and each later look of his system's progression. No die.
+  const timing = rules.kind === "L" ? rules.timing : undefined;
+  const pace = timing?.pace.on === true ? timing.pace : undefined;
+  const hurry = timing?.hurry.on === true;
+  if (pace !== undefined) {
+    for (const track of tracks) {
+      const shift = readyShift(tunables, pace, track.assignment.depthClass, isScreen(track.assignment));
+      if (shift === 0) continue;
+      track.readyShift = shift;
+      track.readySeconds = toMillisecondSeconds(track.readySeconds + shift);
+    }
+    const first = tracks.find((t) => t.assignment.receiver === readOrder[0]);
+    budgetSeconds = toMillisecondSeconds(budgetSeconds + countShift(tunables, pace, system, first?.readyShift ?? 0));
+  }
+
   const startPayload: PassPlayStartPayload = {
     kind: "PASS_PLAY_V1",
     offense: {
@@ -1054,6 +1088,22 @@ export function simulatePassPlayWith(
       ...(help === undefined ? {} : { help }),
       // ADR-089 M.25 R74, the last key: present exactly under the throwing-window block.
       ...(tunables.pocket.window === undefined ? {} : { window: windowPayload(tunables.pocket.window, lineToGain) }),
+      // ADR-089 M.34, the last key: present exactly under the timing block with a part on.
+      ...(timing === undefined
+        ? {}
+        : {
+            timing: {
+              pace: pace !== undefined,
+              hurry,
+              ...(pace === undefined
+                ? {}
+                : {
+                    countEndSeconds: budgetSeconds,
+                    lookSeconds: lookSecondsFor(tunables, pace, qb, system, 0),
+                    readySeconds: { ...pace.readySeconds },
+                  }),
+            },
+          }),
     },
     defense: {
       team: state.defenseTeam,
@@ -1145,6 +1195,12 @@ export function simulatePassPlayWith(
   /** §8.1 "max reads before checkdown" — progression steps actually completed. */
   let readsUsed = 0;
   let readAccumulator = 0;
+  // ADR-089 M.34, `pace`'s look clock in the pocket (the accumulator above stays the scramble drill's).
+  let look: LookState = freshLook(0);
+  /** The play's first look costs nothing: he is on it through the drop. */
+  let firstLookTaken = false;
+  /** The outlet look at a count running short, once a play. */
+  let shortCheckdownTaken = false;
   /**
    * Monotonic across the whole play so no two reads can share a PRNG fork label
    * — a QB with reads to spare may look at the same (only readable) receiver
@@ -2546,6 +2602,7 @@ export function simulatePassPlayWith(
         log.check(release.check);
         track.jamDelaySeconds = release.delaySeconds;
         track.readySeconds = routeReadySeconds(tunables, track.assignment.depthClass, release.delaySeconds);
+        if (track.readyShift !== undefined) track.readySeconds = toMillisecondSeconds(track.readySeconds + track.readyShift);
         track.releaseReceiverMod = release.receiverCoverageModifier;
         track.releaseDefenderMod = release.defenderCoverageModifier;
       }
@@ -2560,7 +2617,7 @@ export function simulatePassPlayWith(
       const phase: RoutePhase =
         scramble !== undefined && track.scrambleBaseOpenness !== undefined
           ? "SCRAMBLE_DRILL"
-          : routePhaseAt(tunables, tick, track.readySeconds, track.jamDelaySeconds, track.settled);
+          : routePhaseAt(tunables, tick, track.readySeconds, track.jamDelaySeconds, track.settled, decayStartOf(tunables, track));
       const openness = currentOpenness(tunables, track, tick, scramble);
       if (phase !== track.lastPhase || openness !== track.lastOpenness) {
         log.routeStatus(track.receiver.bio.id, track.assignment.routeName, phase, openness);
@@ -2629,58 +2686,38 @@ export function simulatePassPlayWith(
         : sightReads === undefined
           ? readCapacityDeltaFor(tunables, pocket)
           : readCapacityDeltaFor(tunables, sightReads.readStatus) + sightReads.lateDelta;
-    readAccumulator += readCapacityPerTick(tunables, qb, system, capacityDelta);
-    let reads = Math.floor(readAccumulator);
-    readAccumulator -= reads;
-    while (reads > 0 && readsUsed < maxReads) {
-      // Out of structure the progression is off (§8.8's scramble drill): he is
-      // not working a read list any more, he is looking for anyone.
-      const step =
-        scramble === undefined
-          ? progressionStep(tracks, readOrder, readPointer)
-          : nextReadable(tracks, readOrder, readPointer);
-      if (step === undefined) break;
+    /**
+     * §8.1: he is on this read and the route has not declared. He turns it loose on timing (true, the break
+     * resolved) or he waits. Under `pace` a lead off the half-second grid costs the half-tick it starts.
+     */
+    const anticipates = (step: ProgressionStep): boolean => {
       const target = step.track;
-
-      // §8.1 — he is ON this read and the route has not declared. He turns it
-      // loose on timing or he waits; he does NOT jump to the next man because
-      // the next man happens to be ready. That skip is what made every reading
-      // system produce the same quarterback (CALIBRATION-BACKLOG 2b).
-      if (target.baseOpenness === undefined) {
-        const lead = Number((target.readySeconds - tick).toFixed(1));
-        // Too early even to consider: no die, so no CHECK (ADR-005).
-        if (!anticipationAvailable(tunables, lead)) break;
-        anticipationIndex += 1;
-        const antic = resolveAnticipation({
-          tunables,
-          qb,
-          system,
-          leadSeconds: lead,
-          depthClass: target.assignment.depthClass,
-          firstRead: step.progressionIndex === 0,
-          // ADR-008 — the pair term. Absent table ⇒ neutral ⇒ unchanged.
-          receiver: target.assignment.receiver,
-          chemistry: state.chemistry,
-          anticipationRng: qbReadRng.fork(
-            `t${tick.toFixed(1)}:a${anticipationIndex}:${String(target.receiver.bio.id)}:anticipation`,
-          ),
-        });
-        log.check(antic.check);
-        if (!antic.anticipated) break;
-        // He is throwing to the spot: the break resolves now, and the window he
-        // reads is the window that will exist when the ball gets there.
-        resolveBreakPoint(target);
-      }
-
-      readIndex += 1;
-      takeRead(target, `r${readIndex}`);
-      target.reachedInProgression = true;
-      readPointer = step.nextPointer;
-      readsUsed += 1;
-      reads -= 1;
-    }
-
-    // ---- §8.5/§8.7 decision -------------------------------------------------
+      const lead = Number((target.readySeconds - tick).toFixed(pace === undefined ? 1 : 3));
+      // Too early even to consider: no die, so no CHECK (ADR-005).
+      if (!anticipationAvailable(tunables, lead)) return false;
+      anticipationIndex += 1;
+      const antic = resolveAnticipation({
+        tunables,
+        qb,
+        system,
+        leadSeconds: lead,
+        ...(pace === undefined ? {} : { leadHalfTicks: leadHalfTicks(tunables, lead) }),
+        depthClass: target.assignment.depthClass,
+        firstRead: step.progressionIndex === 0,
+        // ADR-008 — the pair term. Absent table ⇒ neutral ⇒ unchanged.
+        receiver: target.assignment.receiver,
+        chemistry: state.chemistry,
+        anticipationRng: qbReadRng.fork(
+          `t${tick.toFixed(1)}:a${anticipationIndex}:${String(target.receiver.bio.id)}:anticipation`,
+        ),
+      });
+      log.check(antic.check);
+      if (!antic.anticipated) return false;
+      // He is throwing to the spot: the break resolves now, and the window he
+      // reads is the window that will exist when the ball gets there.
+      resolveBreakPoint(target);
+      return true;
+    };
     const readCandidates = (): TargetCandidate[] =>
       tracks
         .filter((t) => t.lastRead !== undefined)
@@ -2688,6 +2725,95 @@ export function simulatePassPlayWith(
     const bestOf = (list: readonly TargetCandidate[]): number =>
       list.reduce((max, c) => Math.max(max, c.effectiveOpenness), Number.NEGATIVE_INFINITY);
 
+    /** ADR-089 M.34, `pace`: the throw a look caused this tick, decided when that look ended (never before the floor). */
+    let lookThrow: { readonly at: number; readonly outlet?: PlayerId } | undefined;
+    if (pace === undefined || scramble !== undefined) {
+      readAccumulator += readCapacityPerTick(tunables, qb, system, capacityDelta);
+      let reads = Math.floor(readAccumulator);
+      readAccumulator -= reads;
+      while (reads > 0 && readsUsed < maxReads) {
+        // Out of structure the progression is off (§8.8's scramble drill): he is
+        // not working a read list any more, he is looking for anyone.
+        const step =
+          scramble === undefined
+            ? progressionStep(tracks, readOrder, readPointer)
+            : nextReadable(tracks, readOrder, readPointer);
+        if (step === undefined) break;
+        const target = step.track;
+
+        // §8.1 — he is ON this read and the route has not declared. He turns it
+        // loose on timing or he waits; he does NOT jump to the next man because
+        // the next man happens to be ready. That skip is what made every reading
+        // system produce the same quarterback (CALIBRATION-BACKLOG 2b).
+        if (target.baseOpenness === undefined && !anticipates(step)) break;
+
+        readIndex += 1;
+        takeRead(target, `r${readIndex}`);
+        target.reachedInProgression = true;
+        readPointer = step.nextPointer;
+        readsUsed += 1;
+        reads -= 1;
+      }
+    } else {
+      // THE LOOK CLOCK (ADR-089 M.34; `sim/timing.ts`): one look at a time, each ending inside a tick.
+      const lookSeconds = lookSecondsFor(tunables, pace, qb, system, capacityDelta);
+      while (readsUsed < maxReads) {
+        const step = progressionStep(tracks, readOrder, readPointer);
+        if (step === undefined) break;
+        const target = step.track;
+        if (firstLookTaken) {
+          look = advanceLook(look, tick, lookSeconds);
+          if (look.workDoneAt === undefined) break;
+        }
+        let at: number;
+        if (target.baseOpenness === undefined) {
+          if (!anticipates(step)) break;
+          at = tick;
+        } else if (firstLookTaken) {
+          const work = look.workDoneAt as number;
+          at = target.readySeconds <= tick ? Math.max(work, target.readySeconds) : work;
+        } else {
+          at = Math.min(target.readySeconds, tick);
+        }
+
+        readIndex += 1;
+        takeRead(target, `r${readIndex}`);
+        target.reachedInProgression = true;
+        readPointer = step.nextPointer;
+        readsUsed += 1;
+        firstLookTaken = true;
+        look = freshLook(at);
+
+        // No aimed pocket throw before the drop floor; he reads on.
+        if (tick < floorSeconds) continue;
+        const decided = Math.max(at, floorSeconds);
+        // THE NORMAL BAR, tested after each look: two can end in one tick.
+        if (bestOf(readCandidates()) >= throwThreshold) {
+          lookThrow = { at: decided };
+          break;
+        }
+        // THE COUNT RUNS SHORT: he cannot finish his next read before it, so he looks at his outlet now, at
+        // no look cost, and throws it if it is open enough to throw to at all.
+        if (shortCheckdownTaken || readsUsed >= maxReads) continue;
+        const following = progressionStep(tracks, readOrder, readPointer)?.track;
+        if (following === undefined) continue;
+        const soonest = at + lookSeconds;
+        const nextAt =
+          following.baseOpenness !== undefined && following.readySeconds > tick ? soonest : Math.max(soonest, following.readySeconds);
+        if (toMillisecondSeconds(nextAt) <= budgetSeconds) continue;
+        const outlet = checkdownTrack(tracks, readOrder);
+        if (outlet === undefined || outlet.reachedInProgression) continue;
+        shortCheckdownTaken = true;
+        takeRead(outlet, "checkdown-short");
+        outlet.reachedInProgression = true;
+        if ((outlet.lastRead?.openBeforeSticks ?? 0) >= tunables.qb.checkdown.threshold) {
+          lookThrow = { at: decided, outlet: outlet.receiver.bio.id };
+          break;
+        }
+      }
+    }
+
+    // ---- §8.5/§8.7 decision -------------------------------------------------
     let candidates = readCandidates();
     // The nearest live threat's time to arrival, from the tick's own `threats` (the list the
     // status's arrival floor read above, so the threat part and the published `POCKET_STATUS`
@@ -2771,6 +2897,13 @@ export function simulatePassPlayWith(
       accuracyPenalty = accuracyPenaltyForPocket(tunables, pocket);
     };
 
+    /** When he decided this tick's throw: the look that caused it under `pace` (ADR-089 M.34), else the tick. */
+    const decisionAt = lookThrow?.at ?? tick;
+    /**
+     * A decision inside the tick: who has reached him is read against it in place of the grid (ADR-089 M.34). Only
+     * a look under `pace` ends off the tick, so every other throw keeps the grid's rule.
+     */
+    const decidedEarly = decisionAt < tick;
     const throwTo = (selection: ReturnType<typeof selectTarget>, outletId: PlayerId | undefined): PlayOutcome => {
       const track = tracks.find((t) => t.receiver.bio.id === selection.selected.receiver);
       if (track === undefined) throw new Error("@ff/engine: selected target has no route track");
@@ -2795,14 +2928,18 @@ export function simulatePassPlayWith(
       let throwPenalty = accuracyPenalty;
       let releaseAt: number | undefined;
       if (book !== undefined) {
-        const arrivedNow = arrivedInGridOrder(threats, tick, tunables);
+        const arrivedNow = arrivedInGridOrder(
+          decidedEarly ? threats.filter((t) => toMilliseconds(book.contactSeconds(t.rusher)) <= toMilliseconds(decisionAt)) : threats,
+          tick,
+          tunables,
+        );
         const first = arrivedNow[0];
         if (first !== undefined) log.qbHit(qbHitOf(first, "ARRIVAL"));
         // No motion after an escape (AM-7 item 6; plan §3.2 item 10): a throw on the run leaves at
         // its tick, with no releaseSeconds and no THROWING race.
         if (motion !== undefined && scramble === undefined) {
           const r = rho(getAttr(qb.attributes.values, ATTR.release), motion);
-          releaseAt = toMilliseconds(tick + r) / 1000;
+          releaseAt = toMilliseconds(decisionAt + r) / 1000;
           const arrivedIds = new Set(arrivedNow.map((t) => String(t.rusher)));
           const entrants = activeThreats(matchups, scramble).map((t) => ({
             threat: t,
@@ -2810,14 +2947,14 @@ export function simulatePassPlayWith(
             alignment: t.alignment,
             etaTick: t.etaTick,
             contactSeconds: book.contactSeconds(t.rusher),
-            arrived: t.etaTick <= tick || arrivedIds.has(String(t.rusher)),
+            arrived: (!decidedEarly && t.etaTick <= tick) || arrivedIds.has(String(t.rusher)),
           }));
           // ADR-089 step 7 (the race's bound, behind the sizing leaf; ruling D): under the step-up
           // sized by the drop (`stepUpRules`) a man the walk moved off the half-second grid can have
           // his contact at or before this tick, compared in seconds, while the grid has not ARRIVED
           // him; he races no throw on it. The release stays in whole milliseconds. Without the leaf
           // the race is step 4's, line for line.
-          const hit = throwingHit(entrants, tick, r, tunables.arrival.simultaneousArrivalPriority, stepUpRules === undefined ? {} : { afterTick: true });
+          const hit = throwingHit(entrants, decisionAt, r, tunables.arrival.simultaneousArrivalPriority, stepUpRules === undefined ? {} : { afterTick: true });
           if (hit !== undefined) {
             log.qbHit(qbHitOf(hit.threat, "THROWING"));
             throwPenalty = accuracyPenaltyForPocket(tunables, "IMMEDIATE");
@@ -2865,6 +3002,22 @@ export function simulatePassPlayWith(
         break;
       }
       rebuildAfterShed();
+    }
+
+    // ADR-089 M.34: the outlet he came to because his count ran short, and likes. Today's selection die over that
+    // one man.
+    if (lookThrow?.outlet !== undefined) {
+      const short = lookThrow.outlet;
+      outcome = throwTo(
+        selectTarget(
+          tunables,
+          qb,
+          candidates.filter((c) => c.receiver === short),
+          qbReadRng.fork(`t${tick.toFixed(1)}:decision`),
+        ),
+        short,
+      );
+      break;
     }
 
     if (!beforeFloor && candidates.length > 0 && bestOf(candidates) >= throwThreshold) {
@@ -3110,6 +3263,53 @@ export function simulatePassPlayWith(
       return "SHED";
     };
 
+    /**
+     * ADR-089 M.34, THE HURRIED THROW (`pocket.timing`'s `hurry`): in the pocket, at or past the drop floor and with
+     * nobody arrived, he feels a closing rusher when an alarm is due this tick or a man he has registered or felt,
+     * free or in his block, is within `arrival.pressureWithinSeconds`. Then, after today's throw checks: a look at
+     * his outlet (unless the expiry's was taken), and anyone at the clean expiry's bar gets the ball now. With
+     * nobody there, today's alarm or must-act pick runs, on a tick neither would have come as well (`hurryPick`).
+     */
+    let hurryPick = false;
+    if (
+      hurry &&
+      pocket !== undefined &&
+      cleanPocket !== undefined &&
+      !beforeFloor &&
+      (minTta === undefined || minTta > 0)
+    ) {
+      const registered = markBehind(readBook === undefined ? threats : readBook.registeredOf(threats));
+      const due = alarmRules !== undefined && sightBook !== undefined ? sightBook.alarmsDue(tick, threats) : [];
+      const felt =
+        due.length > 0 ||
+        feltClosing<RushThreat | FeltClock>(tunables, [...registered, ...feltNow], tick, guessRule) !== undefined;
+      if (felt) {
+        if (!mustDecide) {
+          const outlet = checkdownTrack(tracks, readOrder);
+          if (outlet !== undefined && !outlet.reachedInProgression) {
+            takeRead(outlet, "hurry:checkdown");
+            if ((outlet.lastRead?.openBeforeSticks ?? 0) >= tunables.qb.checkdown.threshold) {
+              outletId = outlet.receiver.bio.id;
+              candidates = readCandidates();
+            } else {
+              candidates = readCandidates().filter((c) => c.receiver !== outlet.receiver.bio.id);
+            }
+          }
+        }
+        const pool = d23Pool(candidates, cleanPocket.expiryBar);
+        if (pool.length > 0) {
+          // The alarms due fold into the throw.
+          for (const a of due) sightBook?.fold(a.rusher);
+          // He is hurrying: a throw on a CLEAN tick is charged the PRESSURE row.
+          if (pocket === "CLEAN") accuracyPenalty = accuracyPenaltyForPocket(tunables, "PRESSURE");
+          outcome = throwTo(selectTarget(tunables, qb, pool, qbReadRng.fork(`t${tick.toFixed(1)}:hurry:decision`)), outletId);
+          break;
+        }
+        // An alarm due is picked by the alarms below; a forced tick by must act. Otherwise he picks here.
+        hurryPick = !forced && due.length === 0;
+      }
+    }
+
     // §7.2 SACK — "rusher reaches QB before ball released". That is a PHYSICAL
     // EVENT (a rusher's distance has closed to zero), not the `IMMEDIATE`
     // label — `hasArrived` tests `minTta <= tunables.arrival.immediateWithinSeconds`,
@@ -3235,6 +3435,8 @@ export function simulatePassPlayWith(
       readPointer = after.readPointer;
       readsUsed = after.readsUsed;
       budgetSeconds = after.budgetSeconds;
+      // ADR-089 M.34: the restarted first read is a new look, so it takes a look's time.
+      if (pace !== undefined) look = freshLook(tick);
       if (cleanPocket.bump) {
         for (const id of readOrder) {
           const track = tracks.find((t) => t.assignment.receiver === id);
@@ -3842,6 +4044,7 @@ export function simulatePassPlayWith(
     let cleanPick: PocketMovementOutcome<SightResponse> | undefined;
     if (
       !forced &&
+      !hurryPick &&
       cleanPocket !== undefined &&
       (cleanPocket.move || cleanPocket.breakOut) &&
       cleanExpiry({ mustDecide, forced, scrambling: scramble !== undefined, publishedStatus, contested: contestedThisTick })
@@ -3918,13 +4121,19 @@ export function simulatePassPlayWith(
         }
       }
     }
-    if (forced || cleanPick !== undefined) {
+    if (forced || hurryPick || cleanPick !== undefined) {
       // ADR-089 step 7 (plan §2.3, §2.4, §2.5): the man who set must act, under the alarm (his table),
       // the sidestep (a SIDESTEP in must act's list is against him) or the slide (a SLIDE_POCKET in it is
       // off him); never read at a clean pick.
       const nearestSetter =
         cleanPick === undefined && (alarmRules !== undefined || sidestepRules !== undefined || slideRules !== undefined || giveGroundRules !== undefined)
-          ? mustActSetter<RushThreat | FeltClock>(tunables, [...pickThreats, ...feltNow], tick, guessRule)
+          ? // ADR-089 M.34: on the hurried pick the man he feels sets it, from the warning's distance.
+            (hurryPick ? feltClosing<RushThreat | FeltClock> : mustActSetter<RushThreat | FeltClock>)(
+              tunables,
+              [...pickThreats, ...feltNow],
+              tick,
+              guessRule,
+            )
           : undefined;
       const setter = threatSetterOf(nearestSetter);
       const table = cleanPick === undefined ? mustActTable(setter) : undefined;
@@ -4535,8 +4744,13 @@ function decayedOpenness(tunables: Tunables, track: ReceiverTrack, tick: number)
   // the same assignment as `baseOpenness` at every one of the three break-point
   // sites, so a track with a base always has the rep that produced it.
   return track.settled
-    ? settledOpennessAt(tunables, base, track.readySeconds, tick, track.contestPosition)
-    : opennessAt(tunables, base, track.readySeconds, tick, track.contestPosition);
+    ? settledOpennessAt(tunables, base, track.readySeconds, tick, track.contestPosition, decayStartOf(tunables, track))
+    : opennessAt(tunables, base, track.readySeconds, tick, track.contestPosition, decayStartOf(tunables, track));
+}
+
+/** When coverage starts closing on this route: the doc's time, moved as far as `pace` moved the route (ADR-089 M.34). */
+function decayStartOf(tunables: Tunables, track: ReceiverTrack): number {
+  return tunables.route.decayStartsAtSeconds + (track.readyShift ?? 0);
 }
 
 /**

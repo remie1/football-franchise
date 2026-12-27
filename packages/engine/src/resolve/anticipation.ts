@@ -49,6 +49,8 @@ export interface AnticipationArgs {
   readonly system: ReadSystem;
   /** Seconds between the release and the break. Must be > 0 and ≤ maxLeadSeconds. */
   readonly leadSeconds: number;
+  /** ADR-089 M.34: the half-ticks ahead, when the caller counts them (a lead off the grid). Left out, `leadSteps`. */
+  readonly leadHalfTicks?: number;
   readonly depthClass: RouteDepthClass;
   /** True on progression index 0 — the concept read's pre-snap key. */
   readonly firstRead: boolean;
@@ -95,7 +97,7 @@ export function resolveAnticipation(args: AnticipationArgs): AnticipationOutcome
     actorAttrModifier(args.qb, "Football IQ (anticipation)", ATTR.footballIQ, t.terms[1]?.divisor ?? 5),
     flatModifier(
       `Throwing ${args.leadSeconds.toFixed(1)}s before the break`,
-      t.perHalfTickAheadPenalty * leadSteps(tunables, args.leadSeconds),
+      t.perHalfTickAheadPenalty * (args.leadHalfTicks ?? leadSteps(tunables, args.leadSeconds)),
     ),
     flatModifier(`${args.depthClass} route declares`, t.depthModifier[args.depthClass]),
     flatModifier(`${args.system} timing`, system.anticipationModifier),

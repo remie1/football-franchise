@@ -23,7 +23,7 @@
  *    resolver that reads it (R9).
  */
 import type { CheckKind, CoverageDisguise } from "@ff/contracts";
-import type { ByPocketStatus, PocketStatus } from "./types.js";
+import type { RouteDepthClass, ByPocketStatus, PocketStatus } from "./types.js";
 
 const NEG_INF = Number.NEGATIVE_INFINITY;
 /**
@@ -4184,6 +4184,37 @@ export interface WindowTunables {
 }
 
 /**
+ * ADR-089 M.34, the passer's timing step (`pocket.timing`; `pocket-1` only, absent from DEFAULT_TUNABLES and
+ * every named build). Two parts, each switched on its own `on`; every leaf is stated, and
+ * `sim/pocketRules.ts` refuses the block anywhere else. With both off the play is as without the block.
+ *
+ * `pace`: routes come open at the ready times below (fitted once by calibration to the real first-read time
+ * to throw, `route.readySeconds` in the defaults stays the doc's), each later look takes real time
+ * (`lookSeconds` over the system's reads a tick, less `spreadSeconds / ratingSd` seconds a point of
+ * decisionMaking above `qb.extraReads.baseline`), a read he cannot finish before his count sends him to his
+ * outlet, and the ball leaves when the look ends, not on the half-second tick.
+ *
+ * `hurry`: a quarterback who feels a closing rusher throws now to anyone at the clean expiry's bar, and
+ * otherwise picks among today's responses.
+ */
+export interface TimingTunables {
+  readonly pace: TimingPaceTunables;
+  readonly hurry: { readonly on: boolean };
+}
+
+export interface TimingPaceTunables {
+  readonly on: boolean;
+  /** Seconds from the snap a route of each depth class is ready (before any jam delay). A screen keeps `route.readySeconds`. */
+  readonly readySeconds: Readonly<Record<RouteDepthClass, number>>;
+  /** MEASURED: the real depth-matched gap between a first-read and a second-read throw (one read a tick). */
+  readonly lookSeconds: number;
+  /** MEASURED: the real true sd of that gap across starting passers. */
+  readonly spreadSeconds: number;
+  /** MEASURED: the sd of the league's 32 starters' decisionMaking. */
+  readonly ratingSd: number;
+}
+
+/**
  * ADR-089 steps 1 to 7: the build's tunables, widened by the `pocket-1` overlay's optional blocks
  * (`engineRules`, `passRush.repClock`, `passRush.approach`, from step 2
  * `pocket.forcing`, from step 3 `blitzPickup.freeRun`, `blitzPickup.lateBlock` and
@@ -4220,6 +4251,8 @@ export type Tunables = typeof TUNABLES & {
     readonly protection?: ProtectionTunables;
     /** ADR-089 M.25 R74: the throwing-window block (absent from every named bundle). */
     readonly window?: WindowTunables;
+    /** ADR-089 M.34: the passer's timing block (absent from every named bundle). */
+    readonly timing?: TimingTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
   /** ADR-089 step 8a: the two situation fixes (absent from every earlier bundle). */
