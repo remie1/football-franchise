@@ -244,6 +244,11 @@ export class Skeleton {
     const [x, y, z] = this.at[B[`fore${side}`]]!;
     return [x + (side === "L" ? -1 : 1) * SIN_OUT * GRIP, y, z - COS_OUT * GRIP];
   }
+  /** From his shoulder to where his hand takes hold, with a straight arm. */
+  armLong(side: Side): number {
+    const [arm, fore] = [this.at[B[`arm${side}`]]!, this.at[B[`fore${side}`]]!];
+    return Math.hypot(fore[0] - arm[0], fore[1] - arm[1], fore[2] - arm[2]) + GRIP;
+  }
   /**
    * Turns shoulder and elbow in the pose `a` so that the hand takes hold at `to`, the elbow toward `pole` (both in the body's
    * own frame; `chest` is its chest's matrix there). The meters the point is farther off than the arm is long.
@@ -291,6 +296,6 @@ export class Skeleton {
 
 const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const scale = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a: Vec): Vec => scale(a, 1 / (Math.hypot(...a) || 1));
-const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const unit = (a: Vec): Vec => scale(a, 1 / (Math.hypot(...a) || 1));
+export const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

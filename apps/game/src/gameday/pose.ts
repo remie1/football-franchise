@@ -65,11 +65,6 @@ export const SPREAD = pose({ armLFlex: 8, armLOut: 82, elbowL: 6, armRFlex: 8, a
 
 /** The holder of a place kick: one knee down, a hand for the ball. */
 export const HOLDER = pose({ pelvisPitch: 34, bellyPitch: 16, chestPitch: 10, headPitch: -24, armLFlex: 74, armLOut: 10, elbowL: 8, armRFlex: 60, armROut: 8, elbowR: 40, thighLFlex: 108, thighLOut: 16, kneeL: 92, footL: 14, thighRFlex: 34, thighROut: 12, kneeR: 112, footR: -26 });
-/** A kick with the right foot: the leg drawn back, and swung through. */
-export const DRAWN_BACK = pose({ pelvisPitch: 12, pelvisYaw: -18, chestYaw: 24, chestPitch: 4, headPitch: -18, armLFlex: 40, armLOut: 74, elbowL: 16, armRFlex: -30, armROut: 24, elbowR: 24, thighLFlex: 26, thighLOut: 4, kneeL: 22, footL: 6, thighRFlex: -34, thighROut: 14, kneeR: 92, footR: -34 });
-export const KICKED = pose({ pelvisPitch: -14, pelvisYaw: 26, chestYaw: -22, chestPitch: 16, headPitch: -6, armLFlex: 52, armLOut: 40, elbowL: 20, armRFlex: -18, armROut: 52, elbowR: 14, thighLFlex: -4, thighLOut: 2, kneeL: 10, footL: -26, thighRFlex: 104, thighROut: 2, kneeR: 10, footR: -34 });
-/** The ball held out over his right foot. */
-export const PUNTER = pose({ pelvisPitch: 12, bellyPitch: 4, chestPitch: 4, headPitch: -20, armLFlex: 48, armLOut: 4, elbowL: 34, armRFlex: 62, armROut: 4, elbowR: 10, thighLFlex: 22, thighLOut: 5, kneeL: 20, footL: 4, thighRFlex: 12, thighROut: 5, kneeR: 22, footR: 0 });
 
 /** The arms of a man with the ball under his right arm; and what "arms" means. */
 export const TUCKED = pose({ armRFlex: 14, armROut: 8, elbowR: 112 });
@@ -153,7 +148,7 @@ export interface Take {
   way: Rows;
   /** How far he has turned to his left since then, in tenths of a degree. It is not in the poses. */
   face: readonly number[];
-  /** The numbers of the poses where a part of it ends. */
+  /** The numbers of the poses where a part of it ends; one may lie between two poses. */
   marks: Readonly<Record<string, number>>;
 }
 /** Real movement, as `movement.json` of the picture pack has it. */
@@ -169,13 +164,16 @@ export interface Movement {
    * `stand`: he stands about and looks around. `tackle`: he leaves the ground, lies on his front, gets up (leaves, down, rises, up).
    * `hit`: somebody runs into him, he goes down on his back and gets up (down, rises, up). `throw`: with the ball at his chest, drawn
    * back, let go, followed through, upright (held, back, gone, through, up). `catch`: his hands up for it, on it, and in with it (up, has, face, in).
+   * `kick`: with his right foot, a ball that stands on the grass, from his last stride on. `punt`: the ball held in front of him, two steps and
+   * his leg up to his face. Of both: struck, his leg at its highest, upright (struck, through, up).
    */
-  acts: Readonly<Record<"stand" | "tackle" | "hit" | "throw" | "catch", Take>>;
+  acts: Readonly<Record<"stand" | "tackle" | "hit" | "throw" | "catch" | "kick" | "punt", Take>>;
   /** A pass blocker in his stance, and a man ready to go either way: angles in tenths of a degree. */
   poses: Readonly<Record<"set" | "ready", readonly number[]>>;
 }
 const MARKS: Readonly<Record<keyof Movement["acts"], readonly string[]>> = {
   stand: [], tackle: ["leaves", "down", "rises", "up"], hit: ["down", "rises", "up"], throw: ["held", "back", "gone", "through", "up"], catch: ["up", "has", "face", "in"],
+  kick: ["struck", "through", "up"], punt: ["struck", "through", "up"],
 };
 /** The movement as it was read, or an error when it is not for the joints we have or something of it is not there. */
 export function checkMovement(movement: Movement): Movement {

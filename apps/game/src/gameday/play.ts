@@ -58,9 +58,9 @@ const DOWN_IN = 0.6;
 const RESTS_IN = 0.4;
 const LIES_FOR = 1.1;
 /** How long getting up takes, while the play is on and after it. */
-const UP_IN = { on: 1.5, over: 2 } as const;
-/** After the whistle the man who has had the ball starts to get up, and the one who brought him down. */
-export const GETS_UP = { carrier: 1.3, tackler: 1.2 } as const;
+const UP_IN = { on: 1.5, over: 1.8 } as const;
+/** So long after the whistle the man who brought him down starts to get up, and then the one who has had the ball. */
+export const GETS_UP = { tackler: 0.6, carrier: 1.9 } as const;
 /** A tackler is down this long after the runner starts to fall. */
 const TACKLE_DOWN_IN = 0.62;
 /** How far through a fall a man is, `since` seconds after it began: 1 down, 2 at rest. */
@@ -69,6 +69,25 @@ export const fallAt = (since: number, down = DOWN_IN): number => (since < down ?
 const GRASS: ReadonlySet<Act> = new Set<Act>(["fall", "tumble", "floored", "rise", "sit up"]);
 /** How far apart two men who push each other stand best, in yards. */
 const PUSHES = 1.1;
+/** A man on the grass is this long either way from his hips, and others keep this far from him, in yards. */
+const LONG = { half: 0.9, off: 0.75 } as const;
+/** How far apart men stand on their feet, in yards: while the play is on, and when it is over and nobody has to be anywhere. */
+const ROOM = { on: 1, over: 1.4 } as const;
+/**
+ * The way from the camera to the men who went down stays open while they lie: this long, and this wide either way past the
+ * outermost of them, in yards, and until this long after the whistle.
+ */
+const OPEN = { long: 7, wide: 1.6, until: 3.4 } as const;
+/** So many of his teammates come to a man who was brought down, and as near as this. */
+const FRIENDS = { many: 2, near: 1.9 } as const;
+/** Whether he is on the grass: most of the way down, and not yet halfway up. */
+const isDown = ({ act, k }: Man): boolean => (act === "fall" || act === "tumble" || act === "floored" ? k > 0.6 : (act === "rise" || act === "sit up") && k < 0.5);
+/** What of a man on the grass is nearest to a place: he lies along the way he faces. */
+function nearestOf(man: Man, [u, r]: Spot): Spot {
+  const [du, dr] = [Math.cos(man.turn), -Math.sin(man.turn)];
+  const along = clamp((u - man.u) * du + (r - man.r) * dr, -LONG.half, LONG.half);
+  return [man.u + du * along, man.r + dr * along];
+}
 /** Where a team gathers: this far behind the ball, or in front of it. */
 const HUDDLE = { ball: -7.4, other: 5.2 } as const;
 
@@ -95,6 +114,8 @@ export abstract class Play {
   }
   /** Which sideline a man's team has: 1 to the offense's right. */
   benches: Record<SideOfBall, 1 | -1> = { ball: 1, other: -1 };
+  /** Where the camera sits, on the play's own measure. */
+  seen: Spot | undefined;
   protected benchOf(man: Man): Spot {
     return [man.u + (man.own % 7) - 3, 26 * this.benches[man.side]];
   }
@@ -104,7 +125,7 @@ export abstract class Play {
     if (end.points !== undefined || end.lost !== undefined) return this.benchOf(man);
     const team = this.team(man.side);
     const a = (2 * Math.PI * (team.indexOf(man) + 0.35)) / team.length;
-    return [(end.yards ?? 0) + HUDDLE[man.side] + Math.cos(a) * 2, Math.sin(a) * 2];
+    return [(end.yards ?? 0) + HUDDLE[man.side] + Math.cos(a) * 2.5, Math.sin(a) * 2.5];
   }
 
   get to(): number {
@@ -164,15 +185,15 @@ export abstract class Play {
         other = null;
         for (const o of this.men) if (o.side !== man.side && push(o) && (other === null || man.from(o.spot) < man.from(other.spot))) other = o;
       }
+      const far = other === null ? PUSHES : man.from(other.spot);
+      man.bends(far);
       if (other === null) continue;
-      const far = man.from(other.spot);
       // whoever lags squeezes the two together: they draw back toward where they stand best
       if (far < PUSHES && far > 1e-3 && !man.placed) {
         const give = Math.min((PUSHES - far) * 0.12, 0.012) / far;
         man.u += (man.u - other.u) * give;
         man.r += (man.r - other.r) * give;
       }
-      man.bends(far);
       if (man.on === null && man.act === "engage" && far <= HANDS_REACH.chest[man.held === other ? 1 : 0]) man.grips(other, "chest");
     }
   }
@@ -204,8 +225,7 @@ export abstract class Play {
       const far = man.from(place);
       const leave = far > 8 ? 0 : 0.15 + (man.own % 5) * 0.09;
       if (t - FROM >= leave) man.steer(place, clamp(far / Math.max(0.3, set - 0.25 - t), 1.3, 6.4), { arrive: 0.45, push: 5 });
-      const ahead = man.side === "ball" ? 0 : Math.PI;
-      man.face(far > 0.9 && man.speed > 0.8 ? man.going : ahead, 6);
+      man.face(far > 0.9 && man.speed > 0.8 ? man.going : man.waits, 6);
       man.does(man.speed > 0.35 || far > 0.5 ? "run" : "stand");
       return;
     }
@@ -218,7 +238,7 @@ export abstract class Play {
     const near = ease((t - set) / 0.35);
     const drift = man.side === "other" && man.position !== "DT" && man.set[0]! < 0.6 ? ease(-t / 0.6) * ease((t - set) / 0.8) : 0;
     man.put([lerp(man.u, place[0], near) + Math.sin(t * 1.3 + man.own) * 0.1 * drift, lerp(man.r, place[1], near) + Math.cos(t * 0.9 + man.own * 2) * 0.08 * drift]);
-    man.face(man.side === "ball" ? 0 : Math.PI, 6);
+    man.face(man.waits, 6);
     man.does("stance");
     if (!man.lineman) man.eyes = man.toward([0, 0]);
   }
@@ -319,10 +339,11 @@ export abstract class Play {
     else man.does(man.floored ? "sit up" : "rise", (since - lies) / takes);
     return true;
   }
-  /** Where the man who brings him down is, next to him: from the hit on he moves with him. */
-  private offOf(carry: WithBall, last: Meeting): Spot {
+  /** Where the man who brings him down is, next to him: from the hit on he moves with him, and slips off him as both go down. */
+  private offOf(carry: WithBall, last: Meeting, t: number): Spot {
     const at = carry.at(last.t);
-    return [last.spot[0] - at[0], last.spot[1] - at[1]];
+    const hit: Spot = [last.spot[0] - at[0], last.spot[1] - at[1]];
+    return midway(hit, last.lies ?? hit, ease(carry.fallen(t)));
   }
   /** How far from that place he was at the hit; he closes it over a quarter of a second. */
   private caught: Spot = [0, 0];
@@ -332,12 +353,12 @@ export abstract class Play {
     if (left > 0) {
       this.comesTo(man, last.spot, last.t, carry.at(this.t));
       if (left < 0.3) man.does("lunge", 1 - left / 0.3);
-      if (left < 0.12) man.grips(carry.man, "hips");
+      if (left < 0.2) man.grips(carry.man, "hips");
       man.fell = undefined;
       return;
     }
     if (man.fell === undefined) {
-      const [at, [du, dr]] = [carry.at(this.t), this.offOf(carry, last)];
+      const [at, [du, dr]] = [carry.at(this.t), this.offOf(carry, last, this.t)];
       man.fell = this.t;
       this.caught = [man.u + man.vu / HZ - at[0] - du, man.r + man.vr / HZ - at[1] - dr];
     }
@@ -346,7 +367,7 @@ export abstract class Play {
   /** Has him round the hips and goes down with him, lies, and gets up. */
   private tackled(man: Man, carry: WithBall, last: Meeting): void {
     const at = carry.at(this.t);
-    const [du, dr] = this.offOf(carry, last);
+    const [du, dr] = this.offOf(carry, last, this.t);
     const left = 1 - ease((this.t - last.t) / 0.25);
     man.put([at[0] + du + this.caught[0] * left, at[1] + dr + this.caught[1] * left]);
     const over = this.t - this.end;
@@ -424,19 +445,41 @@ export abstract class Play {
     if (man.fell !== undefined && this.onTheGrass(man)) return;
     if (carry?.scores === true && carry.way === 1 && this.celebrates(man, carry, over)) return;
     if (over < 1.1 + (man.own % 9) * 0.16) {
-      // his friends come to him, the others pull up
-      const friend = carry !== undefined && man.side === carry.man.side && !man.lineman && man.from(down) < 22;
-      const ring = 1.7 + (man.own % 3) * 0.5;
-      if (friend && man.from(down) > ring) {
-        const a = Math.atan2(man.r - down[1], man.u - down[0]);
-        man.steer([down[0] + Math.cos(a) * ring, down[1] + Math.sin(a) * ring], 4.4, { arrive: 1.4 });
-      } else man.coast();
+      // the nearest of his friends come to him, the others pull up
+      const friend = this.friends(down).includes(man);
+      const a = Math.atan2(man.r - down[1], man.u - down[0]);
+      const place = this.leavesOpen(friend && man.from(down) > FRIENDS.near ? [down[0] + Math.cos(a) * FRIENDS.near, down[1] + Math.sin(a) * FRIENDS.near] : man.spot, man);
+      if (man.from(place) > 0.1) man.steer(place, friend ? 4.4 : 2.6, { arrive: friend ? 1.4 : 0.5 });
+      else man.coast();
       man.faceOn(down, 5, 1.6);
       man.eyes = man.toward(down);
       man.does("stand");
       return;
     }
     this.wander(man);
+  }
+  /** Who comes to the man who was brought down at `down`: settled as the whistle goes. */
+  private friends(down: Spot): readonly Man[] {
+    const { carry } = this;
+    if (carry === undefined) return [];
+    return (this.helpers ??= this.team(carry.man.side).filter((m) => m !== carry.man && m.fell === undefined && m.from(down) < 22).sort((a, b) => a.from(down) - b.from(down)).slice(0, FRIENDS.many));
+  }
+  private helpers: readonly Man[] | undefined;
+  /** The place he wants, or the nearest beside the camera's way to the men who went down. */
+  private leavesOpen(place: Spot, man: Man): Spot {
+    const { seen, carry, end, t } = this;
+    if (seen === undefined || carry === undefined || t > end + OPEN.until) return place;
+    const down = this.dead();
+    const other = carry.last?.man.spot ?? down;
+    const middle = midway(down, other, 0.5);
+    const far = apart(seen, middle);
+    const [eu, er] = [(seen[0] - middle[0]) / far, (seen[1] - middle[1]) / far];
+    const [u, r] = [place[0] - middle[0], place[1] - middle[1]];
+    const [toward, off] = [u * eu + r * er, r * eu - u * er];
+    const wide = OPEN.wide + Math.min(1, Math.abs((other[1] - down[1]) * eu - (other[0] - down[0]) * er) / 2);
+    if (toward < 0 || toward > OPEN.long || Math.abs(off) >= wide) return place;
+    const to = wide * (Math.sign(off) || (man.own % 2 === 0 ? 1 : -1)) - off;
+    return [place[0] - er * to, place[1] + eu * to];
   }
   /** He scored: he slows down in the end zone and throws his arms up, and his teammates run to him. */
   private celebrates(man: Man, carry: WithBall, over: number): boolean {
@@ -451,7 +494,8 @@ export abstract class Play {
     if (man.side !== carry.man.side || man.from(at) > 45) return false;
     const a = Math.atan2(man.r - at[1], man.u - at[0]);
     const ring = 1.3 + (man.own % 4) * 0.35;
-    if (man.from(at) > ring + 0.2) man.steer([at[0] + Math.cos(a) * ring, at[1] + Math.sin(a) * ring], 5.6 + (man.own % 5) * 0.3, { arrive: 1.2 });
+    const place = this.leavesOpen(man.from(at) > ring + 0.2 ? [at[0] + Math.cos(a) * ring, at[1] + Math.sin(a) * ring] : man.spot, man);
+    if (man.from(place) > 0.1) man.steer(place, 5.6 + (man.own % 5) * 0.3, { arrive: 1.2 });
     else man.coast(0.9);
     man.faceOn(at, 6, 1.2);
     man.does(man.from(at) < 4 && man.own % 3 !== 0 ? "cheer" : "run", ease((over - 1) / 0.5));
@@ -459,7 +503,9 @@ export abstract class Play {
   }
   /** Off to where the next play starts. */
   protected wander(man: Man): void {
-    const spot = this.goes(man);
+    const here = this.leavesOpen(man.spot, man);
+    // out of the camera's way first, then on to where he is going
+    const spot = man.from(here) > 0.1 ? here : this.leavesOpen(this.goes(man), man);
     const far = man.from(spot);
     man.steer(spot, lerp(1.75 + (man.own % 5) * 0.13, 4 + (man.own % 6) * 0.2, ease((far - 7) / 9)), { arrive: 0.9, push: 4.2 });
     man.face(far > 1 && man.speed > 0.5 ? man.going : man.toward([spot[0], 0]), 3.4);
@@ -474,10 +520,14 @@ export abstract class Play {
     for (let i = 0; i < men.length; i++) {
       for (let j = i + 1; j < men.length; j++) {
         const [a, b] = [men[i]!, men[j]!];
-        const [du, dr] = [b.u - a.u, b.r - a.r];
+        if (Math.abs(a.u - b.u) > 2 || Math.abs(a.r - b.r) > 2) continue;
+        // a man on his feet keeps off all of one who lies, not off his hips alone
+        const [lowA, lowB] = [isDown(a), isDown(b)];
+        const [from, to] = [lowA && !lowB ? nearestOf(a, b.spot) : a.spot, lowB && !lowA ? nearestOf(b, a.spot) : b.spot];
+        const [du, dr] = [to[0] - from[0], to[1] - from[1]];
         const far = Math.hypot(du, dr);
         // two who line up closer than that (the center and a passer under him) get no farther apart than they were
-        const least = Math.min(1, t < 0.7 ? apart(a.home, b.home) : 9);
+        const least = lowA !== lowB ? LONG.off : t < 0.7 ? Math.min(ROOM.on, apart(a.home, b.home)) : lerp(ROOM.on, ROOM.over, ease((t - this.end - 0.3) / 0.8));
         if (far >= least || far < 1e-3 || this.touching(a, b)) continue;
         const [fa, fb] = [a.placed || (a.shoves && !b.shoves) ? 0 : 1, b.placed || (b.shoves && !a.shoves) ? 0 : 1];
         if (fa + fb === 0) continue;
@@ -557,7 +607,7 @@ export abstract class Play {
       const last = carry?.last?.man === man && carry.last.t === t ? carry.last : undefined;
       const short = (i: number): number => {
         const [u, r] = carry!.at(FROM + i / HZ);
-        const [du, dr] = this.offOf(carry!, last!);
+        const [du, dr] = this.offOf(carry!, last!, FROM + i / HZ);
         return Math.hypot(was.u[i]! - u - du, was.r[i]! - r - dr);
       };
       // how long he has been on his feet since: a man on the grass is not slid anywhere

@@ -2,7 +2,7 @@
 import type { GamePlay, PlayerId } from "@ff/contracts";
 import { climbs } from "./ball.js";
 import { Blocks, SQUARE } from "./blocks.js";
-import { AHEAD, BESIDE, Carry, fallen, fallsAt, type Meeting, type WithBall } from "./carry.js";
+import { Carry, fallen, fallsAt, nextTo, type Meeting, type WithBall } from "./carry.js";
 import { Cover, type Runner } from "./cover.js";
 import { between, clamp, ease, lerp } from "./math.js";
 import type { Man } from "./man.js";
@@ -14,6 +14,8 @@ import { snapTakes } from "./run.js";
 
 /** How fast each kind of throw goes, in yards a second. */
 const PACE = { BULLET: 25, TOUCH: 20, BACK_SHOULDER: 22 } as const;
+/** Seconds from the throw until he steps out of it. */
+const FOLLOWS = 0.42;
 const KEYS = new Set<string>(["THROW", "SACK", "THROWN_AWAY", "CARRY"]);
 
 /** The league's plays run faster than men do: where the film's seconds lie in the stands' own, before anything has to wait for anybody. */
@@ -60,7 +62,9 @@ class Sacked implements WithBall {
     this.floored = by !== undefined && Math.abs(by.home[1]) <= 4;
     if (by === undefined) return;
     const side = Math.sign(by.home[1] - r) || 1;
-    this.last = { man: by, t: hit, spot: this.floored ? [u + BESIDE, r] : [u + AHEAD, r + side * BESIDE], side };
+    // he looks up the field, whichever way he is going
+    const places = nextTo(0, this.floored, side);
+    this.last = { man: by, t: hit, spot: [u + places.hit[0], r + places.hit[1]], side, lies: places.lies };
   }
   at(t: number): Spot {
     if (t <= this.hit) return this.before(t);
@@ -531,15 +535,15 @@ export class PassPlay extends Play {
     man.eyes = man.toward(now);
     man.face(clamp(man.toward(now), -1.4, 1.4), 4);
     const turns = carry !== undefined && carry.man.side === "other";
-    // he follows through where he is
-    if (t < key + (turns ? 0.75 : 1.4)) {
+    // he follows through where he is, and steps out of it
+    if (t < key + FOLLOWS) {
       man.coast(0.85);
       man.does("pass", this.throwAt(t));
       return;
     }
     if (turns && t > carry.takes) return this.downTheField(man, carry, this.blocks);
-    man.steer([man.u + 1.5, man.r], target === undefined ? 1 : 2.2);
-    man.does("stand");
+    man.steer([man.u + 1.5, man.r], target === undefined ? 1 : 2.2, { push: 4 });
+    man.does("run");
   }
   /** How far through the throw he is: 0 to 1 the ball drawn back, to 2 let go, to 3 followed through, to 4 upright again. */
   private throwAt(t: number): number {
@@ -548,8 +552,7 @@ export class PassPlay extends Play {
     const [from, back] = key - 0.75 >= got ? [key - 0.75, key - 0.25] : [got, got + ((key - got) * 2) / 3];
     if (t < back) return clamp((t - from) / (back - from), 0, 1);
     if (t < key) return 1 + (t - back) / (key - back);
-    if (t < key + 0.27) return 2 + (t - key) / 0.27;
-    return 3 + clamp((t - key - 0.27) / 1.13, 0, 1);
+    return 2 + Math.min(1, (t - key) / 0.27) + clamp((t - key - 0.27) / 1.13, 0, 1);
   }
 
   private runsRoute(man: Man, route: Route): void {

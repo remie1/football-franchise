@@ -5,9 +5,11 @@
 import type { GameMan, GamePlay, TeamId } from "@ff/contracts";
 import { LIES, bounces, flightAt, isPlace, placeOn, rolls, under, type Flight, type Point } from "./ball.js";
 import { HZ, embody, stanceAt, type Figure, type Frame, type Lay, type Stance, type Track } from "./body.js";
-import { grip } from "./grip.js";
+import { grip, type Gripped } from "./grip.js";
+import { asked, lean, passing } from "./heads.js";
 import { PlaceKick } from "./kick.js";
 import { blur, clamp, ease, lerp } from "./math.js";
+import { SEAT } from "./look/stadium.js";
 import type { Man } from "./man.js";
 import { officiate } from "./officials.js";
 import type { Spot } from "./path.js";
@@ -39,6 +41,8 @@ export interface Body {
   frame: Frame;
   track: Track;
   figure: Figure | undefined;
+  /** He bends aside where his helmet would go into another man's. */
+  leans?: boolean;
   /** His hands have been brought to whoever he has them on. */
   gripped?: boolean;
 }
@@ -83,13 +87,17 @@ export class Staged {
   private readonly looks: Float32Array;
   private closeLooks: Float32Array | undefined;
   private readonly bones = new Float32Array(14 * 12);
+  private readonly passed = new Map<Body, Map<Body, Float32Array>>();
 
   constructor(readonly film: GamePlay, squads: Squads, home: TeamId, private readonly skeletons: Skeletons, private readonly moves: Moves) {
     this.lay = layOf(film, home);
     // the home team's bench is on the near sideline
     const near = this.lay.right ? 1 : -1;
     const ball = film.start.ball === home ? near : -near;
-    this.play = stage(film, squads, { ball: ball as 1 | -1, other: -ball as 1 | -1 });
+    const { lay } = this;
+    // both of the play's axes run along the field's, one way or the other
+    const seen: Spot = [(SEAT.at[0] - lay.x(0)) * (lay.x(1) - lay.x(0)), (SEAT.at[1] - lay.y(0)) * (lay.y(1) - lay.y(0))];
+    this.play = stage(film, squads, { ball: ball as 1 | -1, other: -ball as 1 | -1 }, seen);
     this.end = this.play.end;
     this.to = this.play.to;
     this.moments = this.play.moments();
@@ -103,22 +111,46 @@ export class Staged {
   private readonly place = (man: Man, t: number): Spot => placeOn(this.play.tracks[this.play.men.indexOf(man)]!, FROM, t);
 
   /**
-   * His body at every moment, made the first time it is asked for. Each is worked out without knowing of the others, so
-   * his hands are brought to whoever he has them on afterwards; only their trunk and hips are asked for, so no order matters.
+   * His body at every moment, made the first time it is asked for. Each is worked out without knowing of the others.
+   * Afterwards he bends aside for the helmets of the men he pushes, and then his hands are brought to whoever he has them
+   * on. Each of these steps looks only at what the one before it left of the other man, so no order of asking matters.
    */
   figureOf(body: Body): Figure {
-    const figure = this.alone(body);
+    const { figure } = this.leaning(body);
     if (body.gripped !== true) {
       body.gripped = true;
-      grip(body.track, figure, this.skeletons[body.frame.body], (nth) => {
-        const other = this.bodies[nth]!;
-        return { track: other.track, figure: this.alone(other), skeleton: this.skeletons[other.frame.body] };
-      });
+      grip(body.track, figure, this.skeletons[body.frame.body], (nth) => this.leaning(this.bodies[nth]!));
     }
     return figure;
   }
-  private alone(body: Body): Figure {
-    return (body.figure ??= embody(body.frame, body.track, this.skeletons[body.frame.body], this.moves, this.lay, FROM));
+  private alone(body: Body): Gripped {
+    const skeleton = this.skeletons[body.frame.body];
+    return { track: body.track, figure: (body.figure ??= embody(body.frame, body.track, skeleton, this.moves, this.lay, FROM)), skeleton };
+  }
+  private leaning(body: Body): Gripped {
+    const me = this.alone(body);
+    if (body.leans !== true) {
+      body.leans = true;
+      const mine = this.passes(body);
+      lean(me, asked([...mine.values()], [...mine.keys()].map((other) => [...this.passes(other).values()]), me.figure.length));
+    }
+    return me;
+  }
+  /**
+   * How he and every man he pushes get out of the way of each other's helmet. Both of a pair have the same one, and it is
+   * worked out before either of them bends.
+   */
+  private passes(body: Body): Map<Body, Float32Array> {
+    const had = this.passed.get(body);
+    if (had !== undefined) return had;
+    const nth = this.bodies.indexOf(body);
+    const pushes = (track: Track, o: number): boolean => track.hold.some((hold, i) => hold === "chest" && track.on[i] === o);
+    const all = new Map<Body, Float32Array>();
+    this.bodies.forEach((other, o) => {
+      if (o !== nth && (pushes(body.track, o) || pushes(other.track, nth))) all.set(other, this.passed.get(other)?.get(body) ?? passing(this.alone(body), this.alone(other)));
+    });
+    this.passed.set(body, all);
+    return all;
   }
 
   now(body: Body, t: number): BodyNow {

@@ -186,6 +186,8 @@ export class Man extends Mover {
   readonly moving: Spot | undefined;
   readonly lineman: boolean;
   readonly set: Pose;
+  /** Which way he faces while he waits for the ball to be put in play. */
+  waits: number;
   readonly jobs: readonly PlayJob[];
   /** When he went down (or left his feet for good), and whether on his back. */
   fell: number | undefined;
@@ -201,7 +203,8 @@ export class Man extends Mover {
     this.moving = moving;
     this.lineman = isLineman(who.position);
     this.jobs = jobs;
-    this.turn = side === "ball" ? 0 : Math.PI;
+    this.waits = side === "ball" ? 0 : Math.PI;
+    this.turn = this.waits;
     this.set = set ?? this.lineUp(down);
   }
 

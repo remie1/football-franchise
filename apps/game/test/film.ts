@@ -68,8 +68,8 @@ function rows(waves: Waves): number[][] {
 }
 /** A man who pushes another one: bent over, his hands up, short steps. */
 const PUSH: Waves = {
-  pelvisPitch: [30, 0, 0, 1, 0], bellyPitch: [14, 0, 0, 0, 0], headPitch: [-36, 0, 0, 0, 0], pelvisRoll: [0, 0, 3, 0, 0], armLFlex: [66, -4, 0, 0, 0], armLOut: [12, 0, 0, 0, 0], elbowL: [52, 3, 0, 0, 0],
-  thighLFlex: [48, 8, -26, 2, 2], thighLOut: [8, 0, 0, 0, 0], kneeL: [58, -18, -20, -4, 4], footL: [6, 4, -8, 0, 0],
+  pelvisPitch: [36, 0, 0, 1, 0], bellyPitch: [24, 0, 0, 0, 0], chestPitch: [26, 0, 0, 0, 0], headPitch: [-40, 0, 0, 0, 0], pelvisRoll: [0, 0, 3, 0, 0], armLFlex: [44, -4, 0, 0, 0], armLOut: [40, 0, 0, 0, 0], elbowL: [80, 3, 0, 0, 0],
+  thighLFlex: [58, 8, -26, 2, 2], thighLOut: [8, 0, 0, 0, 0], kneeL: [58, -18, -20, -4, 4], footL: [6, 4, -8, 0, 0],
 };
 
 /** The poses that an act of our own goes through, each with the number it has: the angles that are not zero, in degrees. */
@@ -93,6 +93,10 @@ const FRONT = { pelvisPitch: 84, headPitch: -20, armLFlex: 110, armLOut: 34, elb
 const BACK = { pelvisPitch: -84, headPitch: 14, armLFlex: 30, armLOut: 50, elbowL: 40, armRFlex: 40, armROut: 46, elbowR: 60, thighLFlex: 40, kneeL: 60, kneeR: 24 };
 const KNEE = { pelvisPitch: 34, bellyPitch: 10, headPitch: -26, armLFlex: 58, elbowL: 30, armRFlex: 40, elbowR: 40, thighLFlex: 104, kneeL: 84, thighRFlex: 26, kneeR: 96 };
 const HELD = { pelvisPitch: 10, pelvisYaw: -80, headYaw: 60, armLFlex: 48, elbowL: 100, armRFlex: 44, armROut: 12, elbowR: 118, thighLFlex: 30, kneeL: 26, thighRFlex: 18, kneeR: 28 };
+/** Beside the ball on his left foot, leaning away from it, his right leg swung out to it; and that leg up in front of him. */
+const STRUCK = { pelvisPitch: -14, pelvisRoll: -22, bellyPitch: 24, chestPitch: 12, armLFlex: 40, armLOut: 70, armROut: 40, thighLFlex: 26, thighLOut: 20, kneeL: 66, footL: 28, thighRFlex: 28, thighROut: 14, kneeR: 40 };
+const SWUNG = { pelvisPitch: -12, bellyPitch: 20, armLFlex: 50, armLOut: 60, armROut: 60, thighLFlex: -4, kneeL: 12, thighRFlex: 92, kneeR: 24 };
+const DRAWN = { pelvisPitch: 6, pelvisRoll: -14, armLFlex: 60, armLOut: 70, armROut: 30, thighLFlex: 60, thighLOut: 20, kneeL: 56, thighRFlex: -26, thighROut: 20, kneeR: 76 };
 const BENT = { bellyPitch: 40, headPitch: -40, armLOut: 45, elbowL: 100, armROut: 45, elbowR: 100, thighLFlex: 58, thighLOut: 26, kneeL: 80, footL: 30, thighRFlex: 50, thighROut: 28, kneeR: 78, footR: 28 };
 export const MOVEMENT: Movement = {
   joints: Object.keys(J), waves: 2, gaits: { run: rows(RUN), drive: rows(DRIVE), push: rows(PUSH) },
@@ -104,6 +108,8 @@ export const MOVEMENT: Movement = {
       { held: 22, back: 39, gone: 47, through: 56, up: 96 }, [30, 1000], 30),
     catch: take([[0, UP], [8, { ...UP, armLFlex: 100, armRFlex: 100, elbowL: 40, elbowR: 40 }], [32, { ...UP, armLFlex: 120, armRFlex: 120, elbowL: 30, elbowR: 30, headPitch: -10 }], [78, { ...UP, armLFlex: 40, armRFlex: 30, elbowL: 90, elbowR: 100 }]],
       { up: 8, has: 32, face: 60, in: 75 }),
+    kick: take([[0, { ...UP, thighLFlex: 40, kneeL: 90 }], [12, DRAWN], [17, STRUCK], [24, SWUNG], [40, UP]], { struck: 17, through: 24, up: 38 }, [-900, 900], 50),
+    punt: take([[0, { ...UP, armLFlex: 40, armRFlex: 40, elbowL: 30, elbowR: 30 }], [28, { ...DRAWN, pelvisRoll: 0, armRFlex: 40 }], [33, { ...STRUCK, pelvisRoll: -8, thighRFlex: 60, kneeR: 20 }], [38, SWUNG], [46, UP]], { struck: 33, through: 38, up: 44 }, [0, 1750]),
   },
   poses: { set: tenths(BENT), ready: tenths({ ...BENT, pelvisPitch: 14 }) },
 };

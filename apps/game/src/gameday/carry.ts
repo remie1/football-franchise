@@ -13,6 +13,8 @@ export interface Meeting {
   t: number;
   spot: Spot;
   side: number;
+  /** For the one who brings him down: where he comes to lie, next to him. */
+  lies?: Spot;
 }
 /** A man with the ball, from when he has it to where he is down: what everybody else goes by. */
 export interface WithBall {
@@ -68,12 +70,26 @@ export interface CarryAsk {
 
 const WIDE = 22.5;
 
-/** A tackler who has him is this far to his side, and this far ahead of him; from the front this far straight ahead. */
-export const BESIDE = 0.95;
-export const AHEAD = 0.15;
+/**
+ * Where the man who brings him down is, next to him: yards ahead of him and to the side he comes from. As he hits him, from
+ * the side or straight from the front; and as they lie on the grass, where they still touch and neither is inside the other.
+ */
+const NEXT_TO = {
+  side: { hit: [0.15, 0.95], lies: [0.15, 1.4] },
+  front: { hit: [0.95, 0], lies: [1.15, 0.25] },
+} as const;
+/** Both places for a man with the ball who goes `heading`, on the field's measure. */
+export function nextTo(heading: number, front: boolean, side: number): { hit: Spot; lies: Spot } {
+  const [c, s] = [Math.cos(heading), Math.sin(heading)];
+  const at = ([ahead, aside]: readonly [number, number]): Spot => [c * ahead + s * aside * side, -s * ahead + c * aside * side];
+  const { hit, lies } = NEXT_TO[front ? "front" : "side"];
+  return { hit: at(hit), lies: at(lies) };
+}
 /** A man comes at him from the front within this angle of the way he goes (radians), and no farther off his line than this. */
 const FRONT = (50 * Math.PI) / 180;
 const OFF_LINE = 4;
+/** A hit from the front puts him on his back when the other man is this much heavier; else he still falls forward, past him. */
+const HEAVIER = 1.12;
 /** He is down this long after he starts to fall, at rest 0.4 seconds later; he starts no later than this before the whistle. */
 export const DOWN_IN = 0.6;
 const BY_END = 0.5;
@@ -196,17 +212,18 @@ export class Carry implements WithBall {
       this.floored = false;
       return;
     }
-    // from the front, or when the film has him driven back, he takes him head on; else from the side he comes from
+    // when the film has him driven back, or a heavier man meets him from the front, he goes down on his back; else he falls
+    // forward, with the other man at the side he comes from
     const h = this.line.heading(done);
     const [ahead, right]: [Spot, Spot] = [[Math.cos(h), -Math.sin(h)], [Math.sin(h), Math.cos(h)]];
     const to: Spot = [tackler.home[0] - this.hitAt[0], tackler.home[1] - this.hitAt[1]];
     const on = to[0] * ahead[0] + to[1] * ahead[1];
     const off = to[0] * right[0] + to[1] * right[1];
     const front = on > 0 && Math.abs(off) < Math.min(OFF_LINE, on * Math.tan(FRONT));
-    this.floored = drags < 0 || front;
+    this.floored = drags < 0 || (front && tackler.who.weightLb > man.who.weightLb * HEAVIER);
     const side = Math.sign(off + pull * right[1]) || 1;
-    const [a, b] = this.floored ? [BESIDE, 0] : [AHEAD, BESIDE * side];
-    this.last = { man: tackler, t: this.hit, spot: [this.hitAt[0] + ahead[0] * a + right[0] * b, this.hitAt[1] + ahead[1] * a + right[1] * b], side };
+    const { hit, lies } = nextTo(h, this.floored, side);
+    this.last = { man: tackler, t: this.hit, spot: [this.hitAt[0] + hit[0], this.hitAt[1] + hit[1]], side, lies };
   }
 
   at(t: number): Spot {

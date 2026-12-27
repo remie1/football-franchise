@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 import { readAct } from "../src/gameday/acts.js";
 import { HZ, Track, embody, type Act, type Figure, type Frame, type Lay } from "../src/gameday/body.js";
 import { DEG, wrap } from "../src/gameday/math.js";
-import { J, SIZE, STAND, mirror, movesOf, type Take } from "../src/gameday/pose.js";
+import { ARMS, J, SIZE, STAND, mirror, movesOf, type Take } from "../src/gameday/pose.js";
 import { YARD, skeletonsOf } from "../src/gameday/skeleton.js";
 import { Staged } from "../src/gameday/staged.js";
 import { Squads } from "../src/gameday/units.js";
 import { FILM, MOVEMENT, RIGS } from "./film.js";
+import { limbs, type Limb } from "./limbs.js";
 
 const moves = movesOf(MOVEMENT);
 const skeletons = skeletonsOf(RIGS);
@@ -142,27 +143,38 @@ const squads = new Squads(FILM.men, FILM.plays);
 const PLAYS = [0, 2, 4, 8, 13, 35, 42, 69, 90, 104, 146, 221];
 const staged = (n: number): Staged => new Staged(FILM.plays[n] as GamePlay, squads, FILM.game.home.team, skeletons, moves);
 const made = PLAYS.map(staged);
+/** Meters a second, next to his hips: a kicking foot comes to about 15. */
+const MOST = 18;
 
 describe("the men of real plays", () => {
-  it("move no joint too fast, and no man jumps", () => {
+  it("move no limb faster than a man can, have none out of place between two moments, and no man jumps", () => {
+    const fastest: Partial<Record<Limb, { by: number; what: string }>> = {};
     let turned = { by: 0, what: "" };
+    let between = { by: 0, what: "" };
     let moved = { by: 0, what: "" };
     made.forEach((play, p) => {
       for (const [who, body] of play.bodies.entries()) {
         const f = play.figureOf(body);
+        const at = (i: number): string => `play ${PLAYS[p]} man ${who} at ${(play.from + i / HZ).toFixed(2)} ${body.track.act[i - 1]} to ${body.track.act[i]}`;
+        for (const { limb, at: i, by, off } of limbs(f, skeletons[body.frame.body])) {
+          if (by * HZ > (fastest[limb]?.by ?? 0)) fastest[limb] = { by: by * HZ, what: `${limb} ${at(i)}` };
+          if (off > between.by) between = { by: off, what: `${limb} ${at(i)}` };
+        }
         for (let i = 1; i < f.length; i++) {
-          const what = `play ${PLAYS[p]} man ${who} at ${(play.from + i / HZ).toFixed(2)} ${body.track.act[i - 1]} to ${body.track.act[i]}`;
           const step = Math.hypot(f.x[i]! - f.x[i - 1]!, f.y[i]! - f.y[i - 1]!);
-          if (step > moved.by) moved = { by: step, what };
+          if (step > moved.by) moved = { by: step, what: at(i) };
+          // the arms' angles are left out: an arm that hardly moves can go through a place where two of them do the same
           for (let j = 0; j < SIZE; j++) {
+            if (ARMS.includes(j)) continue;
             const by = Math.abs(f.poses[i * SIZE + j]! - f.poses[(i - 1) * SIZE + j]!) / DEG;
-            if (by > turned.by) turned = { by, what: `${what}, joint ${j}` };
+            if (by > turned.by) turned = { by, what: `${at(i)}, joint ${j}` };
           }
         }
       }
     });
-    console.log(`fastest joint ${turned.by.toFixed(1)} degrees (${turned.what}); longest step ${moved.by.toFixed(3)} yards (${moved.what})`);
+    for (const { by, what } of Object.values(fastest)) expect(by, what).toBeLessThan(MOST);
     expect(turned.by, turned.what).toBeLessThan(32);
+    expect(between.by, between.what).toBeLessThan(0.06);
     expect(moved.by, moved.what).toBeLessThan(0.35);
   }, 60_000);
 

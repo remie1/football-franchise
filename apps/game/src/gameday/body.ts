@@ -6,8 +6,7 @@
 import { DEG, between, blur, clamp, ease, fraction, lerp, wrap } from "./math.js";
 import { toward, type Played } from "./acts.js";
 import {
-  ARMS, ARMS_UP, CROSSED, DRAWN_BACK, HAND_OFF, HANDS_ON_HIPS, HOLD, HOLDER, J, KICKED, PUNTER,
-  READY, RIGHT_ARM, SIZE, SPREAD, STAND, STRETCH, SWAT, TUCKED, mix, steps, stride, type Moves, type Pose,
+  ARMS, ARMS_UP, CROSSED, HAND_OFF, HANDS_ON_HIPS, HOLD, HOLDER, J, READY, RIGHT_ARM, SIZE, SPREAD, STAND, STRETCH, SWAT, TUCKED, mix, steps, stride, type Moves, type Pose,
 } from "./pose.js";
 import { YARD, carry, type BodyName, type Skeleton, type Side, type Vec } from "./skeleton.js";
 
@@ -20,8 +19,9 @@ export type Act =
   /** On his way, at whatever speed: from a walk to a sprint. */
   | "run"
   | "stand"
+  /** Knees bent, to go either way; `k` is how far he has straightened up from the lowest, 0 to 1. */
   | "ready"
-  /** Going backward or sideways with his eyes on the ball. */
+  /** Going backward or sideways with his eyes on the ball; `k` as for "ready". */
   | "back"
   /** On his way into another man, bent over; `k` as for "engage". */
   | "charge"
@@ -47,7 +47,7 @@ export type Act =
   | "cheer"
   /** An official: no catch, no good. His arms cross low in front of him and swing out wide, `k` 0 to 1 the whole of it. */
   | "waves"
-  /** The kick: `k` 0 to 1 the leg drawn back, to 2 swung through, to 3 down again. */
+  /** A kick: `k` 0 to 1 his last steps to the ball, which he strikes at 1, to 2 his leg up to its highest, to 3 upright again. */
   | "kick"
   | "punt"
   | "hold"
@@ -124,6 +124,8 @@ export interface Lay {
 const STEPPING: ReadonlySet<Act> = new Set<Act>(["engage", "set", "back", "pass", "charge", "hand"]);
 /** Acts in which the pose says where his feet are, and nothing holds them. */
 const OFF_HIS_FEET: ReadonlySet<Act> = new Set<Act>(["lunge", "fall", "tumble", "floored", "rise", "sit up", "kick", "punt", "jump"]);
+/** Of those, the steps made by hand, which begin with the right foot down: they are taken half a stride on, so that a man's feet go on as they were when he starts to run. */
+const HAND_MADE: ReadonlySet<Act> = new Set<Act>(["set", "back", "pass", "hand"]);
 const PLANTED: ReadonlySet<Act> = new Set<Act>(["stance", "hold"]);
 /** Acts that bring his head down, and those among them in which he looks at nothing. */
 const GOES_DOWN: ReadonlySet<Act> = new Set<Act>(["lunge", "fall", "tumble", "floored", "rise", "sit up"]);
@@ -134,10 +136,9 @@ const share = (v: number): number => (v < 1.5 ? 0.6 : v < 4.5 ? lerp(0.6, 0.33, 
 function planted(act: Act, phase: number, v: number, runs: boolean): [boolean, boolean] {
   if (!runs && (PLANTED.has(act) || (!STEPPING.has(act) && v < 0.2))) return [true, true];
   const f = fraction(phase);
-  // the real pushing stride begins with the left foot coming down
-  if (act === "engage" || act === "charge") return [f < 0.55, fraction(phase + 0.5) < 0.55];
-  if (!runs && STEPPING.has(act)) return [f >= 0.5 || f < 0.03, f < 0.53];
-  return [f < share(v), fraction(phase + 0.5) < share(v)];
+  const half = fraction(phase + 0.5);
+  if (runs || !STEPPING.has(act)) return [f < share(v), half < share(v)];
+  return HAND_MADE.has(act) ? [half >= 0.5 || half < 0.03, half < 0.53] : [f < 0.55, half < 0.55];
 }
 
 // ---- the passer
@@ -149,25 +150,75 @@ const RUNS = 3.5;
 const ON_THE_RUN = 2.5;
 /**
  * His hips while he moves with the ball, `way` being where he goes next to where he faces: how far they turn, and whether
- * his legs go backward. Slowly, he stays open to his right, side-on; running, he turns the way he goes.
+ * his legs go backward (`was`: as they do already, which he does not change at every step). Slowly, he stays open to his
+ * right, side-on; running, he turns the way he goes.
  */
-function pelvisWay(way: number, v: number, onRun: boolean): [turn: number, back: boolean] {
+function passersHips(way: number, v: number, onRun: boolean, was: boolean): [turn: number, back: boolean] {
   if (onRun || v > RUNS + 0.5) {
-    const back = Math.abs(way) > 100 * DEG;
+    const back = Math.abs(way) > (was ? 90 : 105) * DEG;
     return [clamp(back ? wrap(way - Math.PI) : way, -90 * DEG, 90 * DEG), back];
   }
   const from = wrap(way + 90 * DEG);
   // to his left he goes backward, or he would have to turn his back on the throw
-  if (Math.abs(from) > 135 * DEG) return [-90 * DEG, true];
+  if (Math.abs(from) > (was ? 120 : 140) * DEG) return [-90 * DEG, true];
   return [-90 * DEG + clamp(from, -45 * DEG, 50 * DEG), false];
 }
-const LEG_JOINTS: readonly number[] = [J.thighLFlex, J.thighLOut, J.thighLTwist, J.kneeL, J.footL, J.thighRFlex, J.thighROut, J.thighRTwist, J.kneeR, J.footR];
-/** His trunk turned `all` of the way round with his hips at `turn`: the rest is in his back. */
-function twisted(o: Pose, turn: number, all: number): void {
-  o[J.pelvisYaw] = turn;
-  o[J.bellyYaw] = o[J.chestYaw] = wrap(all - turn) / 2;
+
+// ---- hips that go one way, a chest that faces another
+
+/** From small steps under him to a run, by speed: a man who pushes, slides or backs up does not whirl his feet. */
+const STEPS = { to: 2.2, runs: 3.6 } as const;
+const UNDER_WAY: ReadonlySet<Act> = new Set<Act>(["engage", "charge", "set", "back"]);
+const inARun = (act: Act, v: number): number => (UNDER_WAY.has(act) ? ease((v - STEPS.to) / (STEPS.runs - STEPS.to)) : 0);
+/** Anybody else's hips: the way he goes, as far as they turn under a chest that stays where it is. */
+function anyHips(way: number, was: boolean): [turn: number, back: boolean] {
+  const back = Math.abs(way) > (was ? 95 : 115) * DEG;
+  return [clamp(back ? wrap(way - Math.PI) : way, -75 * DEG, 75 * DEG), back];
 }
-const trunk = (o: Pose): number => o[J.pelvisYaw]! + o[J.bellyYaw]! + o[J.chestYaw]!;
+/** The most hips turn from one moment to the next. */
+const HIPS_TURN = 6 * DEG;
+/** Where everybody's hips point next to where he faces, and whether his legs go backward, at every moment of a play. */
+function hipsOf({ act, length }: Track, speed: Float32Array, way: Float32Array, onRun: Uint8Array): { turn: Float32Array; back: Uint8Array } {
+  const turn = new Float32Array(length);
+  const back = new Uint8Array(length);
+  let [now, goes] = [0, false];
+  for (let i = 0; i < length; i++) {
+    const passes = act[i] === "pass";
+    if (!passes && !UNDER_WAY.has(act[i]!)) {
+      [now, goes] = [0, false];
+      continue;
+    }
+    let to = passes ? -90 * DEG : 0;
+    if (speed[i]! > LEGS) [to, goes] = passes ? passersHips(way[i]!, speed[i]!, onRun[i] === 1, goes) : anyHips(way[i]!, goes);
+    now += clamp(to - now, -HIPS_TURN, HIPS_TURN);
+    turn[i] = now;
+    back[i] = goes ? 1 : 0;
+  }
+  return { turn, back };
+}
+const LEG_JOINTS: readonly number[] = [J.thighLFlex, J.thighLOut, J.thighLTwist, J.kneeL, J.footL, J.thighRFlex, J.thighROut, J.thighRTwist, J.kneeR, J.footR];
+/** As far as shoulders turn against the hips. */
+const TWIST = 80 * DEG;
+/** His shoulders turned `all` of the way round over hips at `turn`, or as near to it as his back lets him: the rest is in his back. */
+function twisted(o: Pose, turn: number, all: number): void {
+  o[J.pelvisYaw] = clamp(turn, all - TWIST, all + TWIST);
+  o[J.bellyYaw] = o[J.chestYaw] = (all - o[J.pelvisYaw]!) / 2;
+}
+const trunk = (o: Pose): number => wrap(o[J.pelvisYaw]! + o[J.bellyYaw]! + o[J.chestYaw]!);
+
+/** Into a run under the same trunk, the faster the more: his hips turn to where he goes, and his legs run that way. */
+function underWay({ run }: Moves, act: Act, o: Pose, phase: number, v: number, turn: number): Pose {
+  const fast = inARun(act, v);
+  if (fast <= 0) return o;
+  const runs = run(phase, v);
+  const legs = Float32Array.from(o);
+  for (const j of LEG_JOINTS) legs[j] = runs[j]!;
+  legs[J.pelvisPitch] = runs[J.pelvisPitch]!;
+  legs[J.pelvisRoll] = runs[J.pelvisRoll]!;
+  legs[J.bellyPitch]! += clamp(wrap(o[J.pelvisPitch]! - runs[J.pelvisPitch]!), -0.3, 0.4);
+  twisted(legs, turn, trunk(o));
+  return toward(o, legs, fast);
+}
 
 /** The row of the throw at `k`: held, drawn back, let go, followed through, upright. */
 function throwRow({ marks }: Played, k: number): number {
@@ -175,18 +226,17 @@ function throwRow({ marks }: Played, k: number): number {
   const i = clamp(Math.floor(k), 0, 3);
   return lerp(rows[i]!, rows[i + 1]!, clamp(k - i, 0, 1));
 }
-function passer(moves: Moves, k: number, phase: number, v: number, way: number, onRun: boolean): Pose {
+function passer(moves: Moves, k: number, phase: number, v: number, turn: number, onRun: boolean): Pose {
   const act = moves.acts.throw;
   const held = act.pose(act.marks.held!);
   let o = k > 0 ? act.pose(throwRow(act, k)) : held;
   const waits = 1 - ease(k * 2);
-  if (!onRun && waits > 0) o = toward(o, steps(o, phase, 0.35 + clamp(v / 2, 0, 0.9)), waits);
+  if (!onRun && waits > 0) o = toward(o, steps(o, phase + 0.5, 0.35 + clamp(v / 2, 0, 0.9)), waits);
   // how much of him is moving: a man who throws from the pocket has stopped
   const moving = ease((v - LEGS) / 0.6) * (onRun || k <= 0 ? 1 : 1 - ease(k));
   if (moving <= 0) return o;
   const fast = k <= 0 ? ease((v - RUNS) / 1) : 0;
   const run = moves.run(phase, v);
-  const [turn] = pelvisWay(way, v, onRun);
   const legs = Float32Array.from(o);
   for (const j of LEG_JOINTS) legs[j] = run[j]!;
   if (onRun) {
@@ -206,10 +256,16 @@ function passer(moves: Moves, k: number, phase: number, v: number, way: number, 
 
 // ---- what a body does
 
-/** Through a row of poses: at 0 the first, at 1 the second, and so on. */
-function through(poses: readonly Pose[], k: number): Pose {
-  const i = clamp(Math.floor(k), 0, poses.length - 2);
-  return mix(poses[i]!, poses[i + 1]!, ease(k - i));
+/**
+ * Where a man is in his stride as he comes to a kick from his run, on his right foot with the left one going forward; and where
+ * he goes on from: after a punt his right foot comes down, after a kick off the ground he has come down on it, or stands.
+ */
+const KICKS = { comes: 0.7, punted: 0.4, hopped: 0.55, stood: 0.97 } as const;
+/** The row of a kick at `k`: his last steps, struck, his leg at its highest, upright. */
+function kickRow({ marks }: Played, k: number): number {
+  const rows = [0, marks.struck!, marks.through!, marks.up!];
+  const i = clamp(Math.floor(k), 0, 2);
+  return lerp(rows[i]!, rows[i + 1]!, clamp(k - i, 0, 1));
 }
 /** Half of the men do their falls and get up the other way round. */
 const otherWay = (own: number): boolean => own % 2 === 1;
@@ -238,7 +294,7 @@ function standing({ acts }: Moves, own: number, t: number): Pose {
   if (own % 3 === 0) for (const j of ARMS) o[j] = HANDS_ON_HIPS[j]!;
   return o;
 }
-function shape(moves: Moves, man: Frame, act: Act, k: number, phase: number, v: number, t: number, starts: number, way: number, onRun: boolean): Pose {
+function shape(moves: Moves, man: Frame, act: Act, k: number, phase: number, v: number, t: number, starts: number, turn: number, onRun: boolean): Pose {
   const { run } = moves;
   const { own } = man;
   const down = downRow(moves, act, k);
@@ -250,18 +306,18 @@ function shape(moves: Moves, man: Frame, act: Act, k: number, phase: number, v: 
   switch (act) {
     case "stance": return mix(man.set, STAND, 0.1 * (0.5 + 0.5 * Math.sin(t * 1.7 + own)));
     case "stand": return v > 0.4 ? run(phase, v) : standing(moves, own, t);
-    case "ready": return v > 0.5 ? toward(run(phase, v), moves.ready, 0.35 * clamp(1.6 - v, 0, 1)) : toward(STAND, moves.ready, 0.7);
-    case "back": return steps(moves.ready, phase, clamp(v / 2.4, 0.4, 1.7));
-    case "set": return steps(moves.set, phase, clamp(v / 2.2, 0.35, 1.1));
+    case "ready": return v > 0.5 ? toward(run(phase, v), moves.ready, 0.35 * clamp(1.6 - v, 0, 1)) : toward(STAND, moves.ready, 0.7 * (1 - k));
+    case "back": return underWay(moves, act, steps(toward(moves.ready, STAND, k), phase + 0.5, clamp(v / 2.4, 0.4, 1.5)), phase, v, turn);
+    case "set": return underWay(moves, act, steps(moves.set, phase + 0.5, clamp(v / 2.2, 0.35, 1.1)), phase, v, turn);
     case "charge":
-    case "engage": return moves.push(phase, clamp(k, 0, 1));
-    case "pass": return passer(moves, k, phase, v, way, onRun);
-    case "hand": return mix(v > 1 ? run(phase, v) : steps(HOLD, phase, 0.4), HAND_OFF, ease(k));
+    case "engage": return underWay(moves, act, moves.push(phase, clamp(k, 0, 1)), phase, v, turn);
+    case "pass": return passer(moves, k, phase, v, turn, onRun);
+    case "hand": return mix(v > 1 ? run(phase, v) : steps(HOLD, phase + 0.5, 0.4), HAND_OFF, ease(k));
     case "lunge": return moves.acts.tackle.pose(clamp(k, 0, 1) * moves.acts.tackle.marks.leaves!, otherWay(own));
     case "cheer": return mix(v > 0.4 ? run(phase, v) : STAND, ARMS_UP, k);
     case "waves": return mix(STAND, mix(CROSSED, SPREAD, 0.5 - 0.5 * Math.cos(k * 6 * Math.PI)), between(k, 0, 1, 0.14));
-    case "kick": return k < 1 ? mix(run(phase, Math.max(v, 2)), DRAWN_BACK, ease(k)) : through([DRAWN_BACK, KICKED, STAND], k - 1);
-    case "punt": return k < 0 ? mix(v > 0.5 ? run(phase, v) : STAND, PUNTER, ease(k + 1)) : through([PUNTER, DRAWN_BACK, KICKED, STAND], k);
+    case "kick":
+    case "punt": return moves.acts[act].pose(kickRow(moves.acts[act], k));
     case "hold": return mix(HOLDER, STAND, ease(k));
     case "jump": return mix(READY, STRETCH, ease(k));
     default: return v < 0.4 ? STAND : run(phase, v, starts);
@@ -327,6 +383,13 @@ function covered(moves: Moves, man: Frame, track: Track, u: Float32Array, r: Flo
   return out;
 }
 
+/** Where the swing of an arm is cut: straight behind his back. From one pose to another it goes in front of him, never round behind. */
+const BEHIND = -100 * DEG;
+const SWINGS: readonly number[] = [J.armLFlex, J.armRFlex];
+const swing = (a: number): number => wrap(a - BEHIND - Math.PI) + BEHIND + Math.PI;
+/** A change of what he does takes this long, in seconds: a joint that has far to go longer than one that hardly moves. */
+const CHANGES = { least: 0.22, most: 0.42, far: 1.8 } as const;
+
 /** The most a planted foot turns a thigh out or in from where the pose has it. */
 const SPLAY = 30 * DEG;
 /** The bodies' own space for sums, so that nothing is made anew for every moment. */
@@ -360,7 +423,8 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
   }
   /** Where he goes, next to where he faces. */
   const way = vu.map((v, i) => wrap(Math.atan2(-vr[i]!, v) - facing[i]!));
-  const runsUnder = (i: number): boolean => act[i] === "pass" && speed[i]! > LEGS && (track.k[i]! <= 0 || onRun[i] === 1);
+  const hipsAt = hipsOf(track, speed, way, onRun);
+  const runsUnder = (i: number): boolean => (act[i] === "pass" ? speed[i]! > LEGS && (track.k[i]! <= 0 || onRun[i] === 1) : inARun(act[i]!, speed[i]!) > 0.5);
 
   // steps that fit the ground he covers
   const phase = new Float32Array(n);
@@ -368,11 +432,21 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
   for (let i = 0; i < n; i++) {
     const does = act[i]!;
     const v = speed[i]!;
-    const backward = vu[i]! * Math.cos(facing[i]!) - vr[i]! * Math.sin(facing[i]!) < -0.3;
-    if (runsUnder(i)) strides += ((pelvisWay(way[i]!, v, onRun[i] === 1)[1] ? -1 : 1) * v) / stride(v) / HZ;
+    const did = i > 0 ? act[i - 1]! : does;
+    const had = i > 0 ? track.k[i - 1]! : 0;
+    // out of a throw his weight is on the left foot, and the right one comes round
+    if (did === "pass" && does !== "pass" && had > 2 && onRun[i - 1] === 0) strides = Math.ceil(strides) + 0.1;
+    if ((did === "kick" || did === "punt") && does !== did) strides = Math.ceil(strides) + (did === "punt" ? KICKS.punted : had < 2.8 ? KICKS.hopped : KICKS.stood);
+    if (does === "kick" && did !== "kick") {
+      // his steps to the ball are measured, so that he comes to it on the right foot
+      const off = fraction(KICKS.comes - strides + 0.5) - 0.5;
+      for (let j = 0; j < i; j++) phase[j]! += off;
+      strides += off;
+    }
+    if (does === "pass" && runsUnder(i)) strides += ((hipsAt.back[i] === 1 ? -1 : 1) * v) / stride(v) / HZ;
     else if (STEPPING.has(does)) {
       const least = v > 0.35 || does === "engage" || does === "charge" ? 1.45 : does === "pass" ? 1 : 0;
-      strides += ((backward ? -1 : 1) * Math.max(v / 1.15, least)) / HZ;
+      strides += ((hipsAt.back[i] === 1 ? -1 : 1) * lerp(Math.max(v / 1.15, least), v / stride(v), inARun(does, v))) / HZ;
     } else if (!PLANTED.has(does) && v > 0.2) strides += v / stride(v) / HZ;
     phase[i] = strides;
   }
@@ -388,7 +462,9 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
     const at = track.eyes[i]!;
     if (Number.isNaN(at) || lies(act[i]!, track.k[i]!) || (act[i] === "pass" && track.k[i]! > 0)) eyes[i] = i > 0 ? eyes[i - 1]! * 0.94 : 0;
     else {
-      eyes[i] = clamp(wrap(at - facing[i]! - gained[i * 3 + 2]!), -78 * DEG, 78 * DEG);
+      // a man who pushes another keeps his face in front of him
+      const most = (act[i] === "engage" || act[i] === "charge" ? 40 : 78) * DEG;
+      eyes[i] = clamp(wrap(at - facing[i]! - gained[i * 3 + 2]!), -most, most);
       looks[i] = 1;
     }
   }
@@ -400,13 +476,14 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
   let before: Pose | null = null;
   let left: Pose | null = null;
   let age = 1;
+  let takes: number = CHANGES.least;
   for (let i = 0; i < n; i++) {
     const does = act[i]!;
     const [cos, sin] = [Math.cos(facing[i]!), Math.sin(facing[i]!)];
     const gains = pushU[i]! * cos - pushR[i]! * sin;
     const starts = clamp((gains - 1.5) / 3.5, 0, 1) * clamp(speed[i]! / 1.5, 0, 1);
     const k = track.k[i]!;
-    const o = Float32Array.from(shape(moves, man, does, k, phase[i]!, speed[i]!, from + i / HZ, starts, way[i]!, onRun[i] === 1));
+    const o = Float32Array.from(shape(moves, man, does, k, phase[i]!, speed[i]!, from + i / HZ, starts, hipsAt.turn[i]!, onRun[i] === 1));
     if (!OFF_HIS_FEET.has(does) && does !== "stance" && does !== "pass" && does !== "hold") {
       o[J.pelvisPitch]! += clamp(gains * 0.022 * (1 - 0.7 * starts), -0.2, 0.3);
       o[J.pelvisRoll]! += clamp((pushU[i]! * sin + pushR[i]! * cos) * 0.03, -0.4, 0.4);
@@ -424,14 +501,18 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
       const [pose, joints] = onTop(moves, arms);
       for (const j of joints) o[j]! += wrap(pose[j]! - o[j]!) * track.armsOn[i]!;
     }
+    for (const j of SWINGS) o[j] = swing(o[j]!);
     if (before !== null) {
       let jump = 0;
       for (let j = 0; j < SIZE; j++) jump = Math.max(jump, Math.abs(wrap(o[j]! - before[j]!)));
       // the rows of a real act follow each other as he did them, however fast
-      const real = downRow(moves, does, k) !== null || does === "lunge" || (does === "pass" && k > 0);
+      const real = downRow(moves, does, k) !== null || does === "lunge" || does === "kick" || does === "punt" || (does === "pass" && k > 0 && track.k[i - 1]! > 0);
       if (does !== act[i - 1] || (jump > 0.42 && !real)) {
+        const was = poses.subarray((i - 1) * SIZE, i * SIZE);
         left = new Float32Array(SIZE);
-        for (let j = 0; j < SIZE; j++) left[j] = wrap(poses[(i - 1) * SIZE + j]! - o[j]!);
+        for (let j = 0; j < SIZE; j++) left[j] = wrap(was[j]! - o[j]!);
+        for (const j of SWINGS) left[j] = swing(was[j]!) - o[j]!;
+        takes = lerp(CHANGES.least, CHANGES.most, clamp(left.reduce((far, a) => Math.max(far, Math.abs(a)), 0) / CHANGES.far, 0, 1));
         age = 0;
       }
     }
@@ -440,7 +521,7 @@ export function embody(man: Frame, track: Track, skeleton: Skeleton, moves: Move
       const x = 1 - age;
       const w = x * x * x * (1 + 3 * age + 6 * age * age);
       for (let j = 0; j < SIZE; j++) poses[i * SIZE + j] = o[j]! + left[j]! * w;
-      age += 1 / HZ / 0.24;
+      age += 1 / HZ / takes;
     } else poses.set(o, i * SIZE);
     // no joint jumps a whole turn from one moment to the next: they are smoothed and mixed as plain numbers
     if (i > 0) for (let j = i * SIZE; j < (i + 1) * SIZE; j++) poses[j] = poses[j - SIZE]! + wrap(poses[j]! - poses[j - SIZE]!);

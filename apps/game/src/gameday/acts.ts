@@ -58,5 +58,5 @@ export function readAct(take: Take): Played {
 
 export type Acts = Readonly<Record<keyof Movement["acts"], Played>>;
 export const readActs = ({ acts }: Movement): Acts => ({
-  stand: readAct(acts.stand), tackle: readAct(acts.tackle), hit: readAct(acts.hit), throw: readAct(acts.throw), catch: readAct(acts.catch),
+  stand: readAct(acts.stand), tackle: readAct(acts.tackle), hit: readAct(acts.hit), throw: readAct(acts.throw), catch: readAct(acts.catch), kick: readAct(acts.kick), punt: readAct(acts.punt),
 });

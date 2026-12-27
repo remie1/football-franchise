@@ -3,6 +3,7 @@ import type { GamePlay } from "@ff/contracts";
 import { Kickoff, PlaceKick, Punt } from "./kick.js";
 import { Man, type Entry } from "./man.js";
 import { PassPlay } from "./pass.js";
+import type { Spot } from "./path.js";
 import type { Learned, Play } from "./play.js";
 import { RunPlay } from "./run.js";
 import { onTheField, type Squads } from "./units.js";
@@ -23,13 +24,14 @@ function atTheSnap(film: GamePlay, squads: Squads): Entry[] {
 }
 const KINDS = { RUN: RunPlay, PASS: PassPlay, KICKOFF: Kickoff, PUNT: Punt, FIELD_GOAL: PlaceKick, EXTRA_POINT: PlaceKick } as const;
 
-/** `benches`: on which side each team has its bench, 1 to the offense's right. */
-export function stage(film: GamePlay, squads: Squads, benches: Play["benches"] = { ball: 1, other: -1 }): Play {
+/** `benches`: on which side each team has its bench, 1 to the offense's right; `seen`: where the camera sits. */
+export function stage(film: GamePlay, squads: Squads, benches: Play["benches"] = { ball: 1, other: -1 }, seen?: Spot): Play {
   const learned: Learned = { over: new Map(), early: new Map(), slower: 1 };
   const entries = film.snap === undefined ? onTheField(film, squads) : atTheSnap(film, squads);
   for (let tries = 1; ; tries++) {
     const play: Play = new KINDS[film.kind](film, entries.map((e) => new Man(e)), learned);
     play.benches = benches;
+    play.seen = seen;
     play.run();
     play.tries = tries;
     if (play.learn() && tries < TRIES) continue;

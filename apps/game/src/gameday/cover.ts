@@ -141,7 +141,9 @@ export class Cover {
     const now = passerAt(t);
     const mine = this.has.get(man);
     const watches = man.job("MAN") !== undefined && mine !== undefined ? mine.man.spot : now;
-    const backward = man.vu > 0.5 && man.speed < 5.2 && man.u < 26;
+    // he backs up while his place is behind him, and does not change his mind about it at every step
+    const does = man.act === "back";
+    const backward = man.vu > (does ? 0.2 : 0.6) && spot[0] - man.u > (does ? 0.1 : 0.6) && man.speed < (does ? 5.6 : 5) && man.u < 26;
     man.face(backward ? man.toward(now) : man.speed > 1.4 ? man.going : man.toward(now), 7);
     man.eyes = man.toward(watches);
     man.does(backward ? "back" : man.speed > 0.9 ? "run" : "ready");

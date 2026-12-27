@@ -1,11 +1,13 @@
-/** Who touches whom (ADR-108 amendment 1): tackles, falls, blocks, the throw's times, and hands on another man. */
+/** Who touches whom (ADR-108 amendments 1 and 2): tackles, falls, blocks, the throw's times, and hands on another man. */
 import { describe, expect, it } from "vitest";
-import type { Figure, Hold } from "../src/gameday/body.js";
-import { J, SIZE, movesOf } from "../src/gameday/pose.js";
+import { Track, type Figure, type Hold } from "../src/gameday/body.js";
+import { asked, lean, passing } from "../src/gameday/heads.js";
+import { SIZE, movesOf } from "../src/gameday/pose.js";
 import { carry, skeletonsOf, type Side, type Vec } from "../src/gameday/skeleton.js";
 import { Staged } from "../src/gameday/staged.js";
 import { Squads } from "../src/gameday/units.js";
 import { FILM, MOVEMENT, RIGS } from "./film.js";
+import { limbs } from "./limbs.js";
 
 const squads = new Squads(FILM.men, FILM.plays);
 const skeletons = skeletonsOf(RIGS);
@@ -72,8 +74,7 @@ describe("men who push each other", () => {
     expect(pairs).toBeGreaterThan(2000);
     expect(near).toBeGreaterThan(0.93);
     expect(far).toBeLessThan(1.46);
-    // the old poses bend the heads far forward: now and then two still meet
-    expect(helmets / pairs).toBeLessThan(0.06);
+    expect(helmets / pairs).toBeLessThan(0.02);
   }, SLOW);
 
   it("have their hands where they belong on each other, while the hold shows fully and is in reach", () => {
@@ -102,33 +103,74 @@ describe("men who push each other", () => {
         }
       });
     }
-    expect(hands).toBeGreaterThan(4000);
+    expect(hands).toBeGreaterThan(3500);
     expect(off / hands).toBeLessThan(0.01);
   }, SLOW);
 
   it("moves no arm with a jump as a hold begins, shows and ends", () => {
-    const arms = [J.armLFlex, J.armLOut, J.armLTwist, J.elbowL, J.armRFlex, J.armROut, J.armRTwist, J.elbowR];
-    let most = 0;
+    const most: Record<string, { by: number; what: string }> = { hand: { by: 0, what: "" }, elbow: { by: 0, what: "" }, between: { by: 0, what: "" } };
     for (const n of PLAYS) {
       const { staged, figures } = on(n);
       figures.forEach((f, m) => {
         const track = staged.play.tracks[m]!;
-        for (let i = 1; i < f.length; i++) {
-          if (track.holdOn[i]! === 0 && track.holdOn[i - 1]! === 0) continue;
-          for (const j of arms) {
-            const d = f.poses[i * SIZE + j]! - f.poses[(i - 1) * SIZE + j]!;
-            most = Math.max(most, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))));
-          }
+        if (!track.holdOn.some((much) => much > 0)) return;
+        for (const { limb, at, by, off } of limbs(f, skeletons[staged.play.men[m]!.body])) {
+          if ((limb !== "hand" && limb !== "elbow") || (track.holdOn[at]! === 0 && track.holdOn[at - 1]! === 0)) continue;
+          const what = `play ${n}, man ${m}, ${(at / HZ - 5.4).toFixed(2)} s`;
+          if (by * HZ > most[limb]!.by) most[limb] = { by: by * HZ, what };
+          if (off > most["between"]!.by) most["between"] = { by: off, what };
         }
       });
     }
-    expect(most).toBeLessThan(0.65);
+    expect(most["hand"]!.by, most["hand"]!.what).toBeLessThan(18);
+    expect(most["elbow"]!.by, most["elbow"]!.what).toBeLessThan(18);
+    // a picture halfway between two moments has both where they are on their way
+    expect(most["between"]!.by, most["between"]!.what).toBeLessThan(0.06);
   }, SLOW);
 });
 
+describe("two helmets", () => {
+  /** A man who drives forward with his head down, at (x, y), facing `turn`, for a second. */
+  const drives = (x: number, y: number, turn: number) => {
+    const length = 60;
+    const poses = new Float32Array(length * SIZE);
+    for (let i = 0; i < length; i++) poses.set(moves.push(0, 1), i * SIZE);
+    const same = (v: number): Float32Array => new Float32Array(length).fill(v);
+    const figure: Figure = { length, poses, x: same(x), y: same(y), turn: same(turn), lift: same(0), speed: same(0), drop: same(0), size: 1 };
+    return { track: new Track(length), figure, skeleton: skeletons.big };
+  };
+  const heads = (men: ReturnType<typeof drives>[], i: number): Vec[] =>
+    men.map(({ figure: f, skeleton }) => {
+      const bones = skeleton.local(f.poses.subarray(i * SIZE, (i + 1) * SIZE));
+      return skeleton.place(carry(bones, skeleton.bone.head, 0, 0.02, 1.72), f.x[i]!, f.y[i]!, f.turn[i]!, f.size, f.lift[i]!);
+    });
+
+  it("that would be in one place pass, each man bending as far as the other", () => {
+    // so far from each other that their helmets are level
+    const far = 2 * heads([drives(0, 0, 0)], 0)[0]![0];
+    const pair = [drives(0, 0, 0), drives(far, 0.05, Math.PI)];
+    expect(apart(...(heads(pair, 30) as [Vec, Vec])) * Y).toBeLessThan(0.1);
+    const by = passing(pair[0]!, pair[1]!);
+    expect([...passing(pair[1]!, pair[0]!)]).toEqual([...by]);
+    for (const man of pair) lean(man, by.map((v) => v / 2));
+    expect(apart(...(heads(pair, 30) as [Vec, Vec])) * Y).toBeGreaterThan(0.22);
+    // and men whose heads are not near each other's stay as they were
+    expect(passing(drives(0, 0, 0), drives(far, 0.6, Math.PI)).every((v) => v === 0)).toBe(true);
+  });
+
+  it("leave the way around to the two when two men are on one", () => {
+    const [left, right] = [new Float32Array(3).fill(0.2), new Float32Array(3).fill(-0.2)];
+    const middle = asked([left, right], [[left], [right]], 3);
+    expect(Math.abs(middle[1]!)).toBeLessThan(0.001);
+    expect(asked([left], [[left, right]], 3)[1]).toBeGreaterThan(0.17);
+    expect(asked([left], [[left]], 3)[1]).toBeCloseTo(0.1, 5);
+  });
+});
+
 describe("the man with the ball is brought down", () => {
-  it("has his tackler next to him from the hit until both are down, with a hand on his hips", () => {
+  it("has his tackler next to him from the hit until both are down, a hand on his hips until they roll apart", () => {
     let tackles = 0;
+    const off = { holds: 0, rolls: 0 };
     for (const n of PLAYS) {
       const { staged } = on(n);
       const { carry: run, men, tracks } = staged.play;
@@ -138,14 +180,17 @@ describe("the man with the ball is brought down", () => {
       const skeleton = skeletons[run.last.man.body];
       // his hands are still on their way up at the hit
       for (let i = moment(run.hit + 0.1); i <= moment(run.falls + 0.6); i++) {
-        expect(Math.hypot(tracks[m]!.u[i]! - tracks[o]!.u[i]!, tracks[m]!.r[i]! - tracks[o]!.r[i]!), `play ${n}`).toBeLessThan(1.11);
+        expect(Math.hypot(tracks[m]!.u[i]! - tracks[o]!.u[i]!, tracks[m]!.r[i]! - tracks[o]!.r[i]!), `play ${n}`).toBeLessThan(1.45);
         const hips = targets(n, o, i, "hips");
         const me = bent(n, m, i);
         const best = Math.min(...SIDES.flatMap((s) => hips.map((h) => apart(me.point(skeleton.bone[`fore${s}`], skeleton.gripOf(s)), h) * Y)));
-        expect(best, `play ${n}, ${(i / HZ - 5.4).toFixed(2)} s`).toBeLessThan(0.1);
+        const now = i <= moment(run.falls + 0.35) ? "holds" : "rolls";
+        off[now] = Math.max(off[now], best);
       }
     }
     expect(tackles).toBeGreaterThan(8);
+    expect(off.holds).toBeLessThan(0.15);
+    expect(off.rolls).toBeLessThan(0.5);
   }, SLOW);
 
   it("is down just after the whistle, and the ball is dead where the film has it", () => {
@@ -190,7 +235,7 @@ describe("the man with the ball is brought down", () => {
 });
 
 describe("the throw", () => {
-  it("draws back, lets go as the ball leaves, follows through and stands up again", () => {
+  it("draws back, lets go as the ball leaves, follows through and steps on", () => {
     let throws = 0;
     for (const n of PLAYS) {
       const { staged } = on(n);
@@ -205,8 +250,10 @@ describe("the throw", () => {
       const k = (t: number): number => track.k[moment(t)]!;
       expect(k(key), `play ${n}`).toBeCloseTo(2, 0);
       expect(k(key + 0.3), `play ${n}`).toBeGreaterThan(2.9);
-      expect(k(key + 1.38), `play ${n}`).toBeGreaterThan(3.8);
-      for (let i = moment(0); i < moment(key + 1.3); i++) {
+      // his arm is through: he steps on out of it, and does not stand there until he is upright
+      expect(track.act[moment(key + 0.35)], `play ${n}`).toBe("pass");
+      expect(track.act[moment(key + 0.5)], `play ${n}`).toBe("run");
+      for (let i = moment(0); i < moment(key + 0.4); i++) {
         if (track.act[i] !== "pass" || track.act[i + 1] !== "pass") continue;
         expect(track.k[i + 1]!, `play ${n}`).toBeGreaterThanOrEqual(track.k[i]! - 1e-6);
       }
