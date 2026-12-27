@@ -6,19 +6,22 @@ import { checkMovement, type Movement } from "./pose.js";
 /** The four files of a body that comes by name: its points and bones, and three pictures of its skin. */
 const bodyFiles = (name: string) => ({ body: `${name}.json`, shape: `${name}-shape.webp`, look: `${name}-look.webp`, wear: `${name}-wear.webp` });
 export const FILES = {
-  photo: "top-row.jpg", smallPhoto: "top-row-small.jpg", sun: "sun.png", crowd: "crowd.png", front: "near-posts.png", turf: "turf.webp",
+  photo: "top-row.jpg", smallPhoto: "top-row-small.jpg", sun: "sun.png", crowd: "crowd.png", front: "near-posts.png",
+  // the ground of a close look: the blades' light, their height, and the ground seen from above
+  turf: "turf.webp", smallTurf: "turf-small.webp", turfHeight: "turf-height.webp", smallTurfHeight: "turf-height-small.webp", above: "ground.webp",
   movement: "movement.json",
   bodies: { lean: bodyFiles("lean"), big: bodyFiles("big"), official: bodyFiles("official") },
   smallBodies: { lean: bodyFiles("lean-small"), big: bodyFiles("big-small"), official: bodyFiles("official-small") },
   film: "people.mp4", smallFilm: "people-small.mp4",
 } as const;
-/** What has to be here before the first play; `small` takes the lighter photo and bodies. */
+/** What has to be here before the first play; `small` takes the lighter photo, turf and bodies. */
 export const firstFiles = (small: boolean): string[] => [
-  small ? FILES.smallPhoto : FILES.photo, FILES.sun, FILES.crowd, FILES.front, FILES.turf, FILES.movement,
+  ...(small ? [FILES.smallPhoto, FILES.smallTurf, FILES.smallTurfHeight] : [FILES.photo, FILES.turf, FILES.turfHeight]),
+  FILES.sun, FILES.crowd, FILES.front, FILES.above, FILES.movement,
   ...Object.values(small ? FILES.smallBodies : FILES.bodies).flatMap((files) => Object.values(files)),
 ];
 /** What those weigh, for the bar. */
-export const FIRST_BYTES = { full: 11_176_000, small: 4_431_000 } as const;
+export const FIRST_BYTES = { full: 12_930_000, small: 4_689_000 } as const;
 type Heard = (bytes: number) => void;
 
 /** A file on its way, for whoever comes to ask for it. */
@@ -64,12 +67,13 @@ async function openSkin(folder: string, files: ReturnType<typeof bodyFiles>, hea
 /** Everything a game is drawn with. `folder` ends in a slash; `small` for a phone, or for "lighter pictures". */
 export async function openPictures(folder: string, small: boolean, heard: Heard): Promise<Pictures> {
   const bodies = small ? FILES.smallBodies : FILES.bodies;
-  const [photo, sun, crowd, front, turf, movement, lean, big, official] = await Promise.all([
-    picture(folder + (small ? FILES.smallPhoto : FILES.photo), heard), picture(folder + FILES.sun, heard), picture(folder + FILES.crowd, heard), picture(folder + FILES.front, heard),
-    picture(folder + FILES.turf, heard), read<Movement>(folder + FILES.movement, heard).then(checkMovement),
+  const load = (file: string): Promise<ImageBitmap> => picture(folder + file, heard);
+  const [photo, turf, turfHeight, sun, crowd, front, above, movement, lean, big, official] = await Promise.all([
+    load(small ? FILES.smallPhoto : FILES.photo), load(small ? FILES.smallTurf : FILES.turf), load(small ? FILES.smallTurfHeight : FILES.turfHeight),
+    load(FILES.sun), load(FILES.crowd), load(FILES.front), load(FILES.above), read<Movement>(folder + FILES.movement, heard).then(checkMovement),
     openSkin(folder, bodies.lean, heard), openSkin(folder, bodies.big, heard), openSkin(folder, bodies.official, heard),
   ]);
-  return { photo, sun, crowd, front, turf, movement, bodies: { lean, big, official } };
+  return { photo, sun, crowd, front, turf, turfHeight, above, movement, bodies: { lean, big, official } };
 }
 /** The people in front, who move while the camera is wide. */
 export const openPeople = (folder: string, small: boolean): Promise<HTMLVideoElement> =>

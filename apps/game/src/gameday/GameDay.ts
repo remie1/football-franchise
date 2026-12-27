@@ -130,11 +130,11 @@ export class GameDay {
     if (this.gone) return;
     this.size();
     this.look = new Look(this.canvas, pictures);
-    const { photo, sun, crowd, front, turf, bodies, movement } = pictures;
+    const { photo, sun, crowd, front, turf, turfHeight, above, bodies, movement } = pictures;
     const rig = ({ bones, touches, girth }: Rig): Rig => ({ bones, touches, girth });
     this.moves = { rigs: { lean: rig(bodies.lean.body), big: rig(bodies.big.body), official: rig(bodies.official.body) }, movement };
     // the card has them now
-    for (const picture of [photo, sun, crowd, front, turf, ...Object.values(bodies).flatMap(({ shape, look, wear }) => [shape, look, wear])]) picture.close();
+    for (const picture of [photo, sun, crowd, front, turf, turfHeight, above, ...Object.values(bodies).flatMap(({ shape, look, wear }) => [shape, look, wear])]) picture.close();
     openPeople(this.folder, this.options.small).then((film) => this.walks(film), () => {});   // without it the people in front stand still
   }
   /** What the worker needs to move the men: the bones of their bodies and how they move. */

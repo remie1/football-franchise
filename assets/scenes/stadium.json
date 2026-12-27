@@ -3,9 +3,9 @@
   "guideVersion": "STYLE_GUIDE v1",
   "id": "stadium",
   "class": "scene",
-  "pack": "stadium-3.tar",
+  "pack": "stadium-4.tar",
   "reviewStatus": "approved",
-  "note": "The Stadium on game day, seen from the top row; picked by the owner on 2026-12-25 and seen with a play on it on 2026-12-26. Made with Magnific (Nano Banana 3, Kling 2.5) from our own prompts, enlarged with Topaz Photo AI. The painted field was taken out of the photo: the game paints its own. The bodies of the players and the officials and their movements (2026-12-26 and 2026-12-27, ADR-108 amendments 1 and 2) were made with Magnific too (Nano Banana 3, Tripo v3.1, Meshy) from our own picture sheets, then made light and bound to our bones by our own scripts.",
+  "note": "The Stadium on game day, seen from the top row; picked by the owner on 2026-12-25 and seen with a play on it on 2026-12-26. Made with Magnific (Nano Banana 3, Kling 2.5) from our own prompts, enlarged with Topaz Photo AI. The painted field was taken out of the photo: the game paints its own. The bodies of the players and the officials and their movements (2026-12-26 and 2026-12-27, ADR-108 amendments 1 and 2) were made with Magnific too (Nano Banana 3, Tripo v3.1, Meshy) from our own picture sheets, then made light and bound to our bones by our own scripts. The turf of a close look (2026-12-27, amendment 3) was grown by our own program, and the ground's colors were taken from the photo.",
   "files": [
     {"file": "big-look.webp", "what": "his own shades: skin, cloth, leather, metal; the colors he wears come from the game", "dimensions": [2048, 2048], "bytes": 452964, "sha256": "a93d361917c887a23f5f927a79079601230d72bf523ae649961c189ff3676cda"},
     {"file": "big-shape.webp", "what": "which way his skin faces, point by point: folds, pads, laces, his face", "dimensions": [2048, 2048], "bytes": 649326, "sha256": "0422a45967bbbf780a82afc2541cce7b4ee8ed01325f381f59e65b372a66785e"},
@@ -16,6 +16,7 @@
     {"file": "big-wear.webp", "what": "how open each spot lies to the sky, and what keeps its own color", "dimensions": [2048, 2048], "bytes": 379650, "sha256": "cf195fd52eff265db3a55b5fd09b0b4e0f955944d74107425821992922294345"},
     {"file": "big.json", "what": "the body of the heaviest players, made the same way", "bytes": 1008652, "sha256": "7f9d7c3084c69d3e9cf08ad55de2bbd666da471e69bef5699c7725e2d39acb2c"},
     {"file": "crowd.png", "what": "where the crowd sits and how far each seat is, so that it can move", "dimensions": [1324, 568], "bytes": 246294, "sha256": "c21317b78ffd26ead61baa1bbac66073d9af5f72c30f907151eb7564d0367a73"},
+    {"file": "ground.webp", "what": "the ground from straight above in the photo's own colors, without paint, posts or people; under it where the white border is, who stands in the way, and where the photo may not shine through", "dimensions": [1440, 1560], "bytes": 110588, "sha256": "c1d98eeb81dc8ae19254c3e753df46c90e06f7b9fea0b62ceee98ccf06d213dc"},
     {"file": "lean-look.webp", "what": "his own shades: skin, cloth, leather, metal; the colors he wears come from the game", "dimensions": [2048, 2048], "bytes": 442300, "sha256": "77315993603efc34a5d9eca21189cd094dcf46496fd0ff8192723ce71c75bd29"},
     {"file": "lean-shape.webp", "what": "which way his skin faces, point by point: folds, pads, laces, his face", "dimensions": [2048, 2048], "bytes": 652616, "sha256": "69be9d04b38798e575f86e4e82565f2aa0fdc5d91eb3b7a003d5228f14558446"},
     {"file": "lean-small-look.webp", "what": "his own shades: skin, cloth, leather, metal; the colors he wears come from the game (small)", "dimensions": [1024, 1024], "bytes": 174108, "sha256": "70579ebb781608f18885adf84aa80e6dd046e155521cceb43204ddb3c68182b1"},
@@ -36,9 +37,12 @@
     {"file": "official.json", "what": "the officials' body, made the same way", "bytes": 609136, "sha256": "175819ae9dd0cecd77b593c209f5ce14826a05c6a04a9d9a3da21872f4634dd1"},
     {"file": "people-small.mp4", "what": "the people in the row in front, moving (small)", "dimensions": [1920, 1026], "codec": "h264", "seconds": 5.04, "bytes": 365159, "sha256": "1e21d45dd66afcd190ce365d14a507448fa2a4830712c2a39d75443bc74bf09a"},
     {"file": "people.mp4", "what": "the people in the row in front, moving", "dimensions": [3072, 1642], "codec": "av1", "seconds": 5.04, "bytes": 520214, "sha256": "c2ee76866fabc475449b8c903386f5490b49a2e78d4adda0ecb3087a8ba38b1e"},
-    {"file": "sun.png", "what": "where on the field the sun falls and where the stands' shadow lies", "dimensions": [960, 426], "bytes": 25330, "sha256": "e71f4428488a3241d90e5444546356462ce729e07cc91ca6568f77db5345b27c"},
+    {"file": "sun.png", "what": "where on the field the sun falls and where the stands' shadow lies", "dimensions": [960, 426], "bytes": 20111, "sha256": "1e123a372abb7bd00fdf8ee8e2a43caa91462d92435ab4cb6632c444bede2fb4"},
     {"file": "top-row-small.jpg", "what": "the stadium from the top row on a sunny evening, the field without lines (small)", "dimensions": [2648, 1135], "bytes": 1301495, "sha256": "fef7458b5175dcd8ca34ed74a4a5479f0fcc4dd5ed2b366f17ad43e3c3451eb5"},
     {"file": "top-row.jpg", "what": "the stadium from the top row on a sunny evening, the field without lines", "dimensions": [5296, 2270], "bytes": 4404116, "sha256": "f578076b9e1f292e04c18acb6f3fe4b53166cf03c17b76521414ab635bb9da21"},
-    {"file": "turf.webp", "what": "blades of grass as they stand before the seat, for a close look", "dimensions": [1024, 1024], "bytes": 300256, "sha256": "361f957845cf66740abfe93c6b24a76157769a36f69df8eccd65a5d0785c97e2"}
+    {"file": "turf-height-small.webp", "what": "how high the blade stands that is seen at each point of that patch (small)", "dimensions": [512, 512], "bytes": 78496, "sha256": "dbbe57258a567bcc775df9a4aa1cdc094fc906ea09df43dae1094d7195bdb15c"},
+    {"file": "turf-height.webp", "what": "how high the blade stands that is seen at each point of that patch", "dimensions": [1024, 1024], "bytes": 348710, "sha256": "39e9e28f977488b68fc7c6f19edca4f6d9e9d9692b180be1ab71e68ed91304ac"},
+    {"file": "turf-small.webp", "what": "a patch of turf grown blade by blade, as it stands before the seat: the light on each blade next to the mean (small)", "dimensions": [1024, 1024], "bytes": 374306, "sha256": "535ec15069a38507139c304d60fd62fc0cc695c32a459e9659090a2aeae0c18d"},
+    {"file": "turf.webp", "what": "a patch of turf grown blade by blade, as it stands before the seat: the light on each blade next to the mean", "dimensions": [2048, 2048], "bytes": 1600016, "sha256": "725b69f6d507cc30df079da86d069efff4be5e95a00ae19cc40ce1a3611eec72"}
   ]
 }

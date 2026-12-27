@@ -55,6 +55,10 @@ export const FAR_POSTS: readonly { from: readonly [number, number]; to: readonly
 ];
 /** Where the far and the near posts are along the field, in yards from the far end line. */
 export const POSTS_AT = [-0.6, 120.6] as const;
+/** Where the orange markers stand, in yards: at the corners of both end zones, and behind them in line with the hash marks. */
+export const PYLONS = [
+  [-0.95, 53.95], [9.6, 54.06], [110.3, 53.55], [120.12, 53.4], [-0.1, -0.45], [10, -0.27], [110, -0.02], [120.02, 0.02], [-1.22, 23.58], [-1.3, 29.75], [120.02, 23.58], [120.02, 29.75],
+] as const;
 /** Where the film of the people in front lies in the photo (left, top, width and height, in parts of it), and how much of its height is picture; the rest says where the people are. */
 export const PEOPLE = [592 / 3061, 468 / 1312, 1968 / 3061, 842 / 1312] as const;
 export const PEOPLE_PICTURE = 0.80024;

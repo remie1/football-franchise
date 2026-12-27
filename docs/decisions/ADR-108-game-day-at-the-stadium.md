@@ -242,9 +242,9 @@ through each other a little when they meet. Everybody has one face. An automatic
 
 ## Amendment 2: real men who block, tackle, kick and officiate
 
-- **Date:** 2026-12-27. **Status:** the owner said yes to the plan (card, 2026-12-26 21:05Z: "the big linemen, the officials and
-  about 13 more movements, blocks and tackles first", never more than 10,000 credits in all). This amendment is PROPOSED until
-  its pull request is merged. Eight movements were enough, and 5,910 credits are spent in all. It takes up what amendment 1 left open:
+- **Date:** 2026-12-27. **Status:** RULED, and merged on 2026-12-27 (pull request 200, the owner's card of 13:53Z). The owner had said yes to the
+  plan (card, 2026-12-26 21:05Z: "the big linemen, the officials and about 13 more movements, blocks and tackles first", never more than
+  10,000 credits in all). Eight movements were enough, and 5,910 credits are spent in all. It takes up what amendment 1 left open:
   A2's other bodies, and "blocks, tackles, falls, throws, catches and stances are still the poses we made by hand".
 - No contracts edit, no change in the host, the engine or the season. What decides a play is told by the film (H9) as before; only
   how the men do it changes.
@@ -304,3 +304,50 @@ it is not the same on every machine. *Clips of two men together.* They fit one s
 
 **Implied scope.** Everybody has one face, and every passer and kicker is right-handed. While men get up, an arm or a leg still
 goes through another man now and then (in 4 of 100 moments of getting up). An automatic close replay after a big play. All unruled.
+
+## Amendment 3: sharp grass up close
+
+- **Date:** 2026-12-27. **Status:** PROPOSED until its pull request is merged. The owner's goal is "we need to get the game graphics to the
+  standards of today's leading games" (2026-12-24 20:24Z). Amendment 2 brought the camera close to real men who stood on a blurry enlargement of
+  a photo. This is the first half of what a card of 2026-12-27 recommends as the next step for game day: sharp grass, then close replays.
+- No contracts edit, no change in the host, the engine, the season or the staging. Only the picture changes. No credits were spent.
+- It takes the place of A4's "blades of grass, laid over the photo's grass".
+
+| Claim | Source | Kind |
+|---|---|---|
+| Close to a man one point of the photo is 3 to 13 pixels wide on a full HD screen | amendment 2, B9 | COMPUTED |
+| The patch of turf is 2.2 meters square, with 744,947 blades; the middle eight tenths of those that are seen stand 13 to 30 mm high | our own program that grows it, the picture it made | COMPUTED |
+| Before the first play 12,929,832 bytes come in, 11,175,993 until now; on a phone 4,688,593, until now 4,430,678 | the list `assets/scenes/stadium.json` | COMPUTED |
+| A close picture takes 1.03 to 1.06 seconds to draw without a graphics card, 1.15 to 1.23 until now; another one .88 to 1.02, .97 to 1.0 until now | two plays at 1920 by 1080, five pictures each, on the build machine | COMPUTED |
+| While the camera drifts, a place on the grass changes by 1.3 of 255 shades, the enlarged photo by .9: it does not shimmer | 24 pictures, seen through a blur of .8 pixels | COMPUTED |
+| From which zoom on the ground is drawn (1.3 to 2.8 times the seat's lens), how much of the photo's own lumps stays, how worn the paint is | seen on the test games' plays | CHOSEN, by eye |
+
+**C1. Close up the ground is drawn, not enlarged.** From 2.8 times the seat's own lens on, all of the grass is ours; wider, it is the photo, and between
+the two one turns into the other. Its colors stay the photo's: sun and shade, stripes, worn places. A picture of the ground from straight above
+(`ground.webp`) holds them, without paint, posts or people.
+
+**C2. A real patch of turf.** Our own program grew it blade by blade, with this evening's low sun on it, and looked at it from the seat's own low
+angle. Two pictures hold it: the light on the blade that is seen at each point, and how high that blade stands. The patch is laid like a
+honeycomb, moved its own way in every cell and in two sizes, so nobody sees it repeat. It lies fixed on the photo, because the camera never
+leaves its seat, so nothing swims when the camera turns or zooms.
+
+**C3. Everything lies on blades.** Paint and shadows are looked up where the blade stands that is seen, so their edges break up on the grass, and worn paint
+is on the tall blades and not on the low ones. Shoes, hands, the ball and the markers sink in: the blades in front of them hide them.
+
+**C4. The white border, the markers, the ball.** The border round the field is drawn as wide as the photo has it. The 12 orange markers of the end zones are
+small boxes that stand in the light, where the photo has its five and where the NFL has the others. The ball has its leather, seams and laces.
+
+**C5. Who stands on the sideline stays the photo's.** `ground.webp` also says where somebody stands; round his edge the photo itself is asked whether a
+point is still him or the ground behind him.
+
+**C6. The map of the sun without the goal posts.** `sun.png` took the yellow of the near crossbar for sunlight, and the letters under it were lit as by a
+lamp. They no longer are.
+
+**C7. The pack** is `stadium-4.tar`. A phone gets the patch in a quarter of its size.
+
+**Rejected.** *A larger photo.* No enlargement shows blades that the photo does not have. *Millions of real blades in every picture.* A phone could not draw
+them, and the camera sees them from one place only, so a picture of them does the same. *Grass made up by noise in the shader*, as amendment 1
+had it over the photo: it never looked grown.
+
+**Implied scope.** The people on the sideline and the stands are still the photo, and soft from close by. The grass does not bend or tear where men run.
+An automatic close replay after a big play comes next. All unruled.

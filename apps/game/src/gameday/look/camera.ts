@@ -18,8 +18,6 @@ export interface Shown {
   lens: number;
   fromPicture: Mat3;
   field: readonly number[];
-  /** The way that goes from left to right in the picture, on the field. */
-  across: readonly number[];
   /** Where a place on the field is in the picture, in its pixels, and how far away. */
   spot(x: number, y: number, z?: number): [number, number, number];
 }
@@ -144,7 +142,7 @@ export class Camera {
     const field: number[] = [];
     for (let r = 0; r < 3; r++) for (let j = 0; j < 4; j++) field.push(photo[r * 3]! * toPhoto[j]! + photo[r * 3 + 1]! * toPhoto[4 + j]! + photo[r * 3 + 2]! * toPhoto[8 + j]!);
     return {
-      w, h, lens, field, across: right, fromPicture: inverse(photo),
+      w, h, lens, field, fromPicture: inverse(photo),
       spot(x, y, z = 0) {
         const [a, b, d] = [0, 4, 8].map((r) => field[r]! * x + field[r + 1]! * y + field[r + 2]! * z + field[r + 3]!) as [number, number, number];
         return [a / d, b / d, d];
