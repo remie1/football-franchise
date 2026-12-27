@@ -138,7 +138,8 @@ export class Staged {
     const act = this.bodyOf(man).track.act[clamp(Math.round((t - FROM) * HZ), 0, this.bodyOf(man).track.length - 1)]!;
     if (act === "pass") {
       const k = this.bodyOf(man).track.k[clamp(Math.round((t - FROM) * HZ), 0, this.bodyOf(man).track.length - 1)]!;
-      return { at: mix(both, right, ease(k * 2.5)), dir: facing(lerp(1.1, 0.1, ease(k - 1)), 0.45) };
+      // between his hands as he waits; his right has it by the time it is drawn back, and it leaves from there
+      return { at: mix(both, right, ease(k * 1.5)), dir: facing(lerp(1.1, 0.1, ease(k - 1)), 0.45) };
     }
     if (act === "hand") return { at: right, dir: facing(1.2, 0.1) };
     return { at: both, dir: facing(0.9, 0.3) };
@@ -303,9 +304,9 @@ export class Staged {
     return [...out.values()].map((n) => {
       const body = this.bodyOf(n.man);
       const { x, y, size } = this.now(body, t);
-      const act = body.track.act[clamp(Math.round((t - FROM) * HZ), 0, body.track.length - 1)]!;
-      const low = act === "fall" || act === "tumble" || act === "floored";
-      return { ...n, x, y, z: 2.24 * size - (low ? 0.9 : 0) };
+      // a little over the top of his head, also while he goes down, lies and gets up
+      const { drop, length } = this.figureOf(body);
+      return { ...n, x, y, z: 2.24 * size - drop[clamp(Math.round((t - FROM) * HZ), 0, length - 1)]! };
     });
   }
 }

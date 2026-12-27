@@ -2,6 +2,7 @@
  * How a player holds himself: a pose is a short row of joint angles, and poses are mixed into each other.
  * Angles in radians. "Flex" swings a limb forward, "Out" away from the body.
  */
+import { readActs, type Acts } from "./acts.js";
 import { DEG, clamp } from "./math.js";
 
 const JOINTS = [
@@ -49,25 +50,13 @@ export const UNDER_CENTER = pose({ pelvisPitch: 34, bellyPitch: 8, chestPitch: 4
 
 /** The ball at his chest, turned side-on to throw. */
 export const HOLD = pose({ pelvisPitch: 9, pelvisYaw: -34, bellyYaw: -14, chestYaw: -10, chestPitch: 4, headYaw: 52, headPitch: -4, armLFlex: 48, armLOut: 6, elbowL: 100, armRFlex: 44, armROut: 12, elbowR: 118, thighLFlex: 30, thighLOut: 10, kneeL: 26, footL: 6, thighRFlex: 18, thighROut: 12, kneeR: 28, footR: 10 });
-export const COCK = pose({ pelvisPitch: 4, pelvisYaw: -52, bellyYaw: -20, chestYaw: -16, chestPitch: -6, headYaw: 78, headPitch: -4, armLFlex: 78, armLOut: 34, elbowL: 40, armRFlex: 60, armROut: 84, armRTwist: -70, elbowR: 100, thighLFlex: 40, thighLOut: 12, kneeL: 22, footL: 0, thighRFlex: 10, thighROut: 14, kneeR: 34, footR: 8 });
-export const RELEASE = pose({ pelvisPitch: 14, pelvisYaw: 16, bellyYaw: 8, chestYaw: 8, chestPitch: 10, headYaw: -24, headPitch: -10, armLFlex: 12, armLOut: 14, elbowL: 92, armRFlex: 158, armROut: 22, elbowR: 16, thighLFlex: 44, thighLOut: 6, kneeL: 30, footL: 6, thighRFlex: -14, thighROut: 8, kneeR: 22, footR: -18 });
-export const FOLLOW = pose({ pelvisPitch: 24, pelvisYaw: 40, bellyYaw: 14, chestYaw: 12, chestPitch: 16, headYaw: -52, headPitch: -22, armLFlex: -8, armLOut: 16, elbowL: 80, armRFlex: 66, armROut: -26, elbowR: 20, thighLFlex: 48, thighLOut: 4, kneeL: 34, footL: 6, thighRFlex: 4, thighROut: 6, kneeR: 58, footR: -10 });
 /** Holding the ball out for a runner to take. */
 export const HAND_OFF = pose({ pelvisPitch: 20, bellyPitch: 6, chestPitch: 6, headPitch: -16, armLFlex: 34, armLOut: 6, elbowL: 84, armRFlex: 66, armROut: 10, elbowR: 24, thighLFlex: 40, thighLOut: 10, kneeL: 34, footL: 8, thighRFlex: 26, thighROut: 10, kneeR: 34, footR: 8 });
 
-/** Hands inside another man's shoulders, legs driving. */
-export const ENGAGE = pose({ pelvisPitch: 26, bellyPitch: 6, chestPitch: 2, headPitch: -24, armLFlex: 74, armLOut: 6, elbowL: 34, armRFlex: 74, armROut: 6, elbowR: 34, thighLFlex: 60, thighLOut: 14, kneeL: 48, footL: 14, thighRFlex: 44, thighROut: 14, kneeR: 50, footR: 12 });
-export const PASS_SET = pose({ pelvisPitch: 14, bellyPitch: 3, headPitch: -10, armLFlex: 52, armLOut: 8, elbowL: 78, armRFlex: 52, armROut: 8, elbowR: 78, thighLFlex: 56, thighLOut: 18, kneeL: 58, footL: 18, thighRFlex: 56, thighROut: 18, kneeR: 58, footR: 18 });
-/** Both hands up for a ball at his face, or low in front of him. */
-export const REACH = pose({ pelvisPitch: 6, chestPitch: -4, headPitch: -8, armLFlex: 112, armLOut: 4, elbowL: 30, armRFlex: 112, armROut: 4, elbowR: 30 });
+/** Both hands up for a ball over his head. */
 export const STRETCH = pose({ pelvisPitch: 18, chestPitch: -6, headPitch: -26, armLFlex: 160, armLOut: 8, elbowL: 6, armRFlex: 160, armROut: 8, elbowR: 6 });
 /** One arm up to knock a ball away. */
 export const SWAT = pose({ pelvisPitch: 8, chestPitch: -6, headPitch: -16, armLFlex: 30, armLOut: 30, elbowL: 50, armRFlex: 168, armROut: 6, elbowR: 4 });
-export const WRAP = pose({ pelvisPitch: 46, bellyPitch: 14, chestPitch: 6, headPitch: -42, armLFlex: 92, armLOut: 40, elbowL: 40, armRFlex: 92, armROut: 40, elbowR: 40, thighLFlex: 66, thighLOut: 10, kneeL: 40, footL: 6, thighRFlex: -6, thighROut: 8, kneeR: 40, footR: -20 });
-export const DOWN = pose({ pelvisPitch: 84, bellyPitch: 6, chestPitch: 2, headPitch: -14, armLFlex: 120, armLOut: 34, elbowL: 60, armRFlex: 40, armROut: 24, elbowR: 96, thighLFlex: 34, thighLOut: 14, kneeL: 62, footL: -20, thighRFlex: 6, thighROut: 10, kneeR: 28, footR: -30 });
-/** On his back. */
-export const FLAT = pose({ pelvisPitch: -84, bellyPitch: 4, chestPitch: 6, headPitch: 14, armLFlex: 30, armLOut: 52, elbowL: 40, armRFlex: 44, armROut: 46, elbowR: 60, thighLFlex: 40, thighLOut: 12, kneeL: 66, footL: 10, thighRFlex: 14, thighROut: 14, kneeR: 24, footR: 0 });
-export const KNEEL = pose({ pelvisPitch: 34, bellyPitch: 10, headPitch: -26, armLFlex: 58, armLOut: 12, elbowL: 30, armRFlex: 40, armROut: 14, elbowR: 40, thighLFlex: 104, thighLOut: 10, kneeL: 84, footL: 14, thighRFlex: 26, thighROut: 8, kneeR: 96, footR: -26 });
 export const ARMS_UP = pose({ armLFlex: 172, armLOut: 10, elbowL: 6, armRFlex: 172, armROut: 10, elbowR: 6, thighLOut: 6, thighROut: 6, headPitch: -8 });
 
 /** An official's arms for a pass nobody caught: crossed low in front of him, and spread. */
@@ -247,11 +236,43 @@ export function runner({ gaits }: Movement): Run {
   };
 }
 
+/**
+ * The steps of a man who pushes another one, at .6 of the size of the real ones. `lean` is how far he bends into him, 0
+ * upright to 1 as low as the real man did; what comes off the tip of his hips comes off his thighs too, so his legs stay
+ * under him. His left foot comes down at 0 and is down for a little over half of the stride.
+ */
+export type Push = (phase: number, lean: number) => Pose;
+export function pusher({ gaits }: Movement): Push {
+  return (phase, lean) => {
+    const out = new Float32Array(SIZE);
+    gaits.push.forEach((row, j) => {
+      let swings = 0;
+      for (let at = 1; at < row.length; at += 2) {
+        const angle = 2 * Math.PI * ((at + 1) / 2) * phase;
+        swings += row[at]! * Math.cos(angle) + row[at + 1]! * Math.sin(angle);
+      }
+      out[j] = row[0]! * (LEAN.includes(j) ? lean : 1) + swings * 0.6;
+    });
+    const off = gaits.push[J.pelvisPitch]![0]! * (1 - lean);
+    out[J.thighLFlex]! -= off;
+    out[J.thighRFlex]! -= off;
+    return out;
+  };
+}
+
 /** What a man's body is moved by, out of a movement. */
 export interface Moves {
   run: Run;
+  push: Push;
+  acts: Acts;
+  /** A pass blocker in his stance, and a man ready to go either way, as real ones stood. */
+  set: Pose;
+  ready: Pose;
 }
-export const movesOf = (movement: Movement): Moves => ({ run: runner(movement) });
+const stood = (tenths: readonly number[]): Pose => Float32Array.from(tenths, (v) => (v / 10) * DEG);
+export const movesOf = (movement: Movement): Moves => ({
+  run: runner(movement), push: pusher(movement), acts: readActs(movement), set: stood(movement.poses.set), ready: stood(movement.poses.ready),
+});
 
 /** Small quick steps under a held pose: a backpedal, a slide, a drive. */
 export function steps(base: Pose, phase: number, size: number): Pose {
