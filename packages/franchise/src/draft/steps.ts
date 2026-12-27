@@ -330,7 +330,7 @@ export function draftSteps(config: DraftStepsConfig): DayStep[] {
           ...(config.streetMarket ? { streetMarket: true } : {}), ...(config.squadVeterans ? { squadVeterans: true } : {}),
           ...(config.medicalRead ? { medicalRead: config.medicalRead } : {}),
           ...(config.lowestPrice ? { lowestPrice: config.lowestPrice } : {}),
-          ...(config.uncuttable === false ? { uncuttable: false } : {}),
+          ...(config.uncuttable === false ? { uncuttable: false } : {}), ...(config.seasonRoom ? { seasonRoom: true } : {}),
         });
         return placed ? { people: cut.people, events: [...placed.events, ...cut.events] } : cut;
       },

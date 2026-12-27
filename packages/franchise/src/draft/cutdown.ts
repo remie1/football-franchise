@@ -19,7 +19,9 @@
  * - Veterans on practice squads (`squadVeterans`): up to six of a squad's places for men of any
  *   experience.
  * Money (ADR-085): a cut ends the player's deal and leaves its bonus and guarantees as dead money; a
- * claiming team takes on the rest of his salaries; a practice-squad player signs a squad deal.
+ * claiming team takes on the rest of his salaries; a practice-squad player signs a squad deal. With the
+ * season's room (`seasonRoom`, step 15 part 3) a claim and a street signing are made within the room the
+ * team has with every deal counted, as they will be when the season opens.
  *
  * ADR-085 step 14's medical read for men under contract (`MedicalRead.underContract`, switched off): a
  * man his team's doctors did not clear (`outAtCamp`) cannot win a place on its 53, so the cut lets him go
@@ -39,6 +41,7 @@ import { marketCurves, pointPrice, type PriceList } from "../cap/value.js";
 import type { AheadView } from "../cap/ahead.js";
 import { seatFuture, type SeatDoubt } from "../cap/seatFuture.js";
 import { minimumSalary } from "../cap/signings.js";
+import { seasonRooms } from "../cap/seasonRoom.js";
 import { barredAt, outAtCamp, type MedicalRead } from "../cap/medicalRead.js";
 import { takesMinimum, type LowestPrice } from "../cap/negotiation.js";
 
@@ -119,6 +122,8 @@ export interface CutdownInput {
    * against what it saves this season (`cutSaving`). On by default; `false` turns it off.
    */
   uncuttable?: boolean;
+  /** ADR-085 step 15 part 3 (`LeagueYearConfig.seasonRoom`, handed on by the draft's steps; absent by default): claims and street signings within each team's room. */
+  seasonRoom?: boolean;
 }
 
 /** Seasons in the league: credited seasons (ADR-085 K5) when kept, else read from the draft line. */
@@ -223,7 +228,15 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
   const cap = input.cap ?? flatCap(rules);
   const contracts = [...(people.contracts ?? [])];
   const deadMoney = [...(people.deadMoney ?? [])];
-  const cut = (player: PlayerId, team: TeamId) => events.push(...release(contracts, deadMoney, player, team, at));
+  /** Each team's room with every deal counted (the season's room); undefined without it. */
+  const rooms = input.seasonRoom === true ? seasonRooms({ at, season, weeks: rules.weeksPerSeason, cap, book: { contracts, dead: deadMoney, events }, people, byId }) : undefined;
+  /** Can the team take a man on at `pay` this season for `out`, whom it lets go? */
+  const affords = (team: TeamId, pay: number, out: PlayerState) =>
+    !rooms || pay - cutSavesThisSeason(contracts, out, team, at) <= Math.max(0, rooms.left(team));
+  const cut = (player: PlayerId, team: TeamId) => {
+    events.push(...release(contracts, deadMoney, player, team, at));
+    rooms?.changed(team);
+  };
   // §3.2: what each cut would save this season, in rating points at his market's price of a point.
   const prices = pointPrices(contracts, people.players, season, rate, cap, input.priceList);
   const savingPoints = (p: PlayerState, team: TeamId): number => cutSaving(contracts, prices, p, team, at, input.uncuttable !== false);
@@ -319,12 +332,14 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
       const here = roster.filter((q) => q.bio.position === p.bio.position).sort((a, b) => hold(a) - hold(b));
       const weakest = here[0];
       if (!weakest || judged(p) < hold(weakest) + CLAIM_MARGIN) continue;
-      kept.set(team, [...roster.filter((q) => q !== weakest), p]);
-      claimed.add(String(p.bio.id));
-      events.push({ type: "WAIVER_CLAIMED", payload: { player: p.bio.id, from: cutFrom.get(String(p.bio.id))!, to: team } });
       // The deal his old team just ended for him (release marks it ended at this day).
       const old = [...contracts].reverse().find((c) => String(c.player) === String(p.bio.id) && c.ended !== undefined && compareStamps(c.ended.at, at) === 0);
       const deal = claimedDeal(old, team, at);
+      const thisYear = deal?.years.find((y) => y.season === season);
+      if (thisYear && !affords(team, capNumber(thisYear), weakest)) continue;
+      kept.set(team, [...roster.filter((q) => q !== weakest), p]);
+      claimed.add(String(p.bio.id));
+      events.push({ type: "WAIVER_CLAIMED", payload: { player: p.bio.id, from: cutFrom.get(String(p.bio.id))!, to: team } });
       if (deal) contracts.push(deal);
       cutFrom.set(String(weakest.bio.id), team);
       claimed.delete(String(weakest.bio.id));
@@ -396,7 +411,8 @@ export function runCutdown(people: LeaguePeople, input: CutdownInput): { people:
           const out = weakest.get(vet.bio.position);
           if (!out) continue;
           const gain = s.street(vet) - s.kept(out);
-          if (gain > STREET_MARGIN && (!best || gain > best.gain || (gain === best.gain && String(vet.bio.id) < String(best.vet.bio.id)))) {
+          if (gain > STREET_MARGIN && (!best || gain > best.gain || (gain === best.gain && String(vet.bio.id) < String(best.vet.bio.id)))
+            && affords(team, minimumSalary(season, creditedSeasons(vet), cap), out)) {
             best = { vet, out, gain };
           }
         }

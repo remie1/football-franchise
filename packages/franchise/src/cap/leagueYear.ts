@@ -1480,10 +1480,11 @@ function getUnderCap(
    * a team over the cap after the draft cut man after man outside the 51 with no room gained, 35 in one
    * walk (ADR-085, "Fix: offseason cuts count what they save under the top-51 count").
    */
-  const cutSavings = (): ((c: PlayerContract, i: number, r: ReturnType<typeof releasePlayer>, p: PlayerState) => number) => {
+  const cutSavings = (goingYoung = false): ((c: PlayerContract, i: number, r: ReturnType<typeof releasePlayer>, p: PlayerState) => number) => {
     // Habit A: the place a cut opens is filled like for like, by a man at the cut man's own minimum, so a
     // man paid his minimum saves nothing (the empty places themselves are priced at a rookie's, `fill`).
-    const likeForLike = (p: PlayerState) => Math.max(0, minimumSalary(year, seasonsIn(p, year), config.cap) - fillEach);
+    // `goingYoung`: by a rookie, so a veteran on the minimum saves the difference.
+    const likeForLike = (p: PlayerState) => (goingYoung ? 0 : Math.max(0, minimumSalary(year, seasonsIn(p, year), config.cap) - fillEach));
     if (!top51) {
       // A man on the roster leaves a place a minimum man must fill (habit A), once the roster is not above its limit.
       const refill = fill(roster.length - 1) - fill(roster.length);
@@ -1538,11 +1539,13 @@ function getUnderCap(
   const reach = config.seasonRoom === true && !top51 ? "WORTH_IT" : undefined;
   restructureFor(t.id, year, () => target - room(), book, byId, config.cap, newYear?.plan.voidYears !== false, undefined, 1, reach);
   // Then cuts, only as far as the cap itself (with room to field a full roster, habit A): any deal on the
-  // books may go, but never a position's last men.
+  // books may go, but never a position's last men. With the season's room, a team over its cap with nothing else to
+  // save goes young: veterans on the minimum make way for rookies on theirs, as cap-strapped real teams fill their bench.
   let over = -room();
+  let goingYoung = false;
   while (over > 0) {
     const at = countAt();
-    const saves = cutSavings();
+    const saves = cutSavings(goingYoung);
     const candidates = live().map(({ c, i }) => ({ c, i, p: byId.get(String(c.player)) }))
       .filter((x): x is { c: PlayerContract; i: number; p: PlayerState } => x.p !== undefined && spare(x.p, at))
       .map(({ c, i, p }) => {
@@ -1550,7 +1553,11 @@ function getUnderCap(
         return { i, p, r, saves: saves(c, i, r, p), worth: Math.max(1, grade(p) - 40) * CUT_WORTH[p.bio.position] };
       }).filter((x) => x.saves > 0).sort((a, b) => b.saves / b.worth - a.saves / a.worth);
     const cut = candidates[0];
-    if (!cut) break;
+    if (!cut) {
+      if (reach === undefined || goingYoung) break;
+      goingYoung = true;
+      continue;
+    }
     release(cut.i, cut.p, cut.r);
     over = -room();
   }
@@ -1600,13 +1607,53 @@ function complianceCheck(
     const taken = new Set<string>();
     // Step 14's small walk-away: a man whose least is above his minimum turns these minimum deals down.
     const willing = takesMinimum(config.lowestPrice, people.contracts);
+    const minimumOf = (p: PlayerState) => minimumSalary(year, seasonsIn(p, year), config.cap);
+    const roomLeft = (team: TeamId) => adjustedCap(team, year, people, config.cap) - teamCapTotal(team, year, book.contracts, book.dead).total;
+    // Step 14's medical read: a man no team's doctors cleared is not signed to fill a roster either.
+    // With the season's room, nor a man this team let go today off his minimum, for one who counts less (`getUnderCap`).
+    const street = (team: TeamId) => {
+      const madeWay = new Set(!rooms ? [] : book.contracts.filter((c) => c.team === team && c.ended !== undefined && compareStamps(c.ended.at, ctx.day) === 0).flatMap((c) => {
+        const p = byId.get(String(c.player));
+        return p && (c.years.find((y) => y.season === year)?.baseSalary ?? 0) <= minimumOf(p) ? [String(c.player)] : [];
+      }));
+      return freeAgents.map((id) => byId.get(String(id))).filter((p): p is PlayerState => !!p && !taken.has(String(p.bio.id)) && !madeWay.has(String(p.bio.id))
+        && !barredAt(p, people.playerMemory, config.medicalRead, ctx.day, book.contracts, ctx.rules.weeksPerSeason) && willing(p, minimumOf(p)));
+    };
+    const signMinimum = (team: TeamId, roster: PlayerState["bio"]["id"][], pick: PlayerState) => {
+      const c = minimumContract({ player: pick.bio.id, team, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
+      book.contracts.push(c);
+      book.events.push(signedEvent(c));
+      taken.add(String(pick.bio.id));
+      roster.push(pick.bio.id);
+    };
+    /** With the season's room: the most a team of `men` can pay the next one, a rookie's minimum kept for each place open after his. */
+    const canPay = (team: TeamId, men: number) => roomLeft(team) - Math.max(0, fillTo - men - 1) * minimumSalary(year, 0, config.cap);
+    /**
+     * The best free agents a team can pay, until its 53 is full. With the season's room it keeps enough for the places
+     * still open (`canPay`), reworks whatever pay it can when nobody is within its room, and with nothing left signs the
+     * men a club must dress even so.
+     */
+    const fillUp = (t: Team, roster: PlayerState["bio"]["id"][], pool: readonly PlayerState[], judge: Rate) => {
+      while (roster.length < fillTo) {
+        const here = playersOf({ ...t, roster }, byId);
+        const open = pool.filter((p) => !taken.has(String(p.bio.id)));
+        const best = (most: number) => open.filter((p) => minimumOf(p) <= most)
+          .sort((a, b) => (judge(b) + 10 * needAt(b.bio.position, here, judge)) - (judge(a) + 10 * needAt(a.bio.position, here, judge)))[0];
+        let pick = (rooms && best(canPay(t.id, roster.length))) ?? best(roomLeft(t.id));
+        if (!pick && rooms && open.length > 0) {
+          const least = Math.min(...open.map(minimumOf));
+          rooms.changed(t.id);
+          if (rooms.fits(t.id, least, true)) pick = best(roomLeft(t.id));
+          else if (here.filter(isAvailable).length < LEAST_DRESSED) pick = best(least);
+        }
+        if (!pick) break;
+        signMinimum(t.id, roster, pick);
+      }
+    };
     teams = teams.map((t) => {
       const judge = config.ahead.forTeam(t.id);
       let roster = [...t.roster];
-      // Step 14's medical read: a man no team's doctors cleared is not signed to fill a roster either.
-      const pool = freeAgents.map((id) => byId.get(String(id))).filter((p): p is PlayerState => !!p && !taken.has(String(p.bio.id))
-        && !barredAt(p, people.playerMemory, config.medicalRead, ctx.day, book.contracts, ctx.rules.weeksPerSeason)
-        && willing(p, minimumSalary(year, seasonsIn(p, year), config.cap)));
+      const pool = street(t.id);
       // First every hole: a position with fewer than its starters (at least one) gets the best free
       // agent there on a minimum deal. Then the roster's shape (ADR-079's wanted number at each
       // position), so that every personnel group can be fielded. A full roster lets its most spare
@@ -1615,7 +1662,9 @@ function complianceCheck(
       for (const [pass, want] of shape.entries()) for (const pos of Object.keys(STARTERS) as Position[]) {
         const here = () => playersOf({ ...t, roster }, byId).filter((p) => p.bio.position === pos).length;
         while (here() < want(pos)) {
-          const pick = pool.filter((p) => p.bio.position === pos && !taken.has(String(p.bio.id))).sort((a, b) => judge(b) - judge(a))[0];
+          const there = pool.filter((p) => p.bio.position === pos && !taken.has(String(p.bio.id))).sort((a, b) => judge(b) - judge(a));
+          // With the season's room, the best the team can pay, or of those who cost the least.
+          const pick = rooms ? there.find((p) => minimumOf(p) <= Math.max(canPay(t.id, roster.length), Math.min(...there.map(minimumOf)))) : there[0];
           if (!pick) break;
           if (roster.length >= fillTo) {
             // The shape never costs a man the roster wants: only a starter hole may release.
@@ -1629,42 +1678,27 @@ function complianceCheck(
             roster = roster.filter((id) => String(id) !== String(spare.p.bio.id));
             freeAgents.push(spare.p.bio.id);
           }
-          const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
-          book.contracts.push(c);
-          book.events.push(signedEvent(c));
-          taken.add(String(pick.bio.id));
-          roster.push(pick.bio.id);
+          signMinimum(t.id, roster, pick);
         }
       }
-      while (roster.length < fillTo) {
-        const roomLeft = () => adjustedCap(t.id, year, people, config.cap) - teamCapTotal(t.id, year, book.contracts, book.dead).total;
-        const here = playersOf({ ...t, roster }, byId);
-        const minimumOf = (p: PlayerState) => minimumSalary(year, seasonsIn(p, year), config.cap);
-        const open = pool.filter((p) => !taken.has(String(p.bio.id)));
-        const best = (most: number) => open.filter((p) => minimumOf(p) <= most)
-          .sort((a, b) => (judge(b) + 10 * needAt(b.bio.position, here, judge)) - (judge(a) + 10 * needAt(a.bio.position, here, judge)))[0];
-        let pick = best(roomLeft());
-        if (!pick && rooms && open.length > 0) {
-          const least = Math.min(...open.map(minimumOf));
-          rooms.changed(t.id);
-          if (rooms.fits(t.id, least, true)) pick = best(roomLeft());
-          else if (here.filter(isAvailable).length < LEAST_DRESSED) pick = best(least);
-        }
-        if (!pick) break;
-        const c = minimumContract({ player: pick.bio.id, team: t.id, season: year, signedAt: ctx.day, creditedSeasons: seasonsIn(pick, year), years: seasonDealYears(seasonsIn(pick, year)), capForSeason: config.cap });
-        book.contracts.push(c);
-        book.events.push(signedEvent(c));
-        taken.add(String(pick.bio.id));
-        roster.push(pick.bio.id);
-      }
+      fillUp(t, roster, pool, judge);
       return withDepth({ ...t, roster }, byId, config.rate);
     });
     const left = freeAgents.filter((id) => !taken.has(String(id)));
     freeAgents.length = 0;
     freeAgents.push(...left);
-    // The season's room: with its 53 set, a team the last signings put over gets under again, and restructures toward its fund.
+    // The season's room: with its 53 set, a team the last signings put over gets under again, restructures toward its fund,
+    // and fills the places its cuts opened.
     if (config.seasonRoom === true) {
-      teams = teams.map((t) => getUnderCap(t, year, ctx, book, byId, freeAgents, config, skillOf(t.id, people), top51, people, undefined, planFor(t.id, year, people.staff, config)));
+      teams = teams.map((t) => {
+        const under = getUnderCap(t, year, ctx, book, byId, freeAgents, config, skillOf(t.id, people), top51, people, undefined, planFor(t.id, year, people.staff, config));
+        if (under.roster.length >= fillTo) return under;
+        const roster = [...under.roster];
+        fillUp(under, roster, street(t.id), config.ahead.forTeam(t.id));
+        return withDepth({ ...under, roster }, byId, config.rate);
+      });
+      const placed = new Set(teams.flatMap((t) => t.roster.map(String)));
+      freeAgents.splice(0, freeAgents.length, ...freeAgents.filter((id) => !placed.has(String(id))));
     }
   }
   if (book.events.length === 0) return undefined;

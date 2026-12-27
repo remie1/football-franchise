@@ -27,7 +27,7 @@ import { teamCapPlan } from "../src/cap/leaning.js";
 import { BASE_CAP, LEAST_DRESSED } from "../src/cap/rules.js";
 import { restructureFor, seasonRooms, type Book, type SeasonReach } from "../src/cap/seasonRoom.js";
 import { WANTED, type Rate } from "../src/draft/board.js";
-import { cutSaving, cutSavesThisSeason, type PointPrices } from "../src/draft/cutdown.js";
+import { cutSaving, cutSavesThisSeason, runCutdown, type PointPrices } from "../src/draft/cutdown.js";
 import { claimedDeal, endSquadDeal } from "../src/draft/money.js";
 import { emergencySignings } from "../src/players/steps.js";
 import { tradePlayer } from "../src/trades/money.js";
@@ -554,6 +554,83 @@ describe("the league year with the season's room", () => {
     expect(on.events.filter((e) => e.startsWith("PLAYER_RELEASED"))).toEqual([]);
     expect(on.room).toBeGreaterThanOrEqual(fund);
     expect(on.room).toBeLessThan(fund + 2000);
+  });
+});
+
+describe("cut-down day with the season's room", () => {
+  // The other team lets a good young receiver go, on $7M a year; one with nine seasons waits on the street for his minimum.
+  const start = (left: number): LeaguePeople => {
+    const people = short({ left, street: [person("street-WR", "WR", 90, 9)] });
+    const waived = person("waived-WR", "WR", 88, 2, t1.id);
+    const better = new Set(people.teams[1]!.roster.map(String).filter((id) => id.includes("-WR")));
+    return {
+      ...people,
+      players: [...people.players.map((p) => (better.has(String(p.bio.id)) ? { ...p, attributes: { ...p.attributes, values: { ovr: 99 } } } : p)), waived],
+      teams: [people.teams[0]!, { ...people.teams[1]!, roster: [...people.teams[1]!.roster, waived.bio.id] }],
+      contracts: [...people.contracts!, { ...dealFrom(SIGNED, [year(SEASON, 7e6)], "waived-WR"), team: t1.id }],
+    };
+  };
+  const day = (left: number, extra: Partial<Parameters<typeof runCutdown>[1]> = { seasonRoom: true }) => {
+    const r = runCutdown(start(left), { season: SEASON, rules: RULES, rate, at: CUTDOWN, cap, ...extra });
+    return { events: kinds(r.events).filter((e) => /WAIVER_CLAIMED|CONTRACT_SIGNED:street/.test(e)), room: room(r.people) };
+  };
+
+  it("a team claims a man, or signs one off the street, only within the room it has with every deal counted", () => {
+    expect(day(20e6).events).toEqual(["WAIVER_CLAIMED:waived-WR"]);
+    expect(day(20e6, { seasonRoom: true, streetMarket: true }).events).toEqual(["WAIVER_CLAIMED:waived-WR", "CONTRACT_SIGNED:street-WR"]);
+    expect(day(20e6)).toEqual(day(20e6, {}));
+    // No room: neither, where without the switch it takes both and ends the day over.
+    const none = day(0, { seasonRoom: true, streetMarket: true });
+    expect(none.events).toEqual([]);
+    expect(none.room).toBeGreaterThanOrEqual(0);
+    const off = day(0, { streetMarket: true });
+    expect(off.events).toEqual(["WAIVER_CLAIMED:waived-WR", "CONTRACT_SIGNED:street-WR"]);
+    expect(off.room).toBeLessThan(-5e6);
+    // $200,000 pays for the veteran, not for the claim.
+    expect(day(2e5, { seasonRoom: true, streetMarket: true }).events).toEqual(["CONTRACT_SIGNED:street-WR"]);
+  });
+});
+
+describe("the day after cut-down day, for a team over its cap with nothing to rework (the season's room)", () => {
+  const day: CalendarStamp = { ...CUTDOWN, day: CUTDOWN.day + 1 };
+  const forecast = flatCap(DEFAULT_LEAGUE_RULES);
+  const comply = (people: LeaguePeople, extra: Partial<LeagueYearConfig> = { seasonRoom: true }) => {
+    const r = leagueYearSteps({ rate, cap: forecast, scouting: () => 100, ...extra }).find((s) => s.id === "season-compliance")!
+      .run(people, { day, season: SEASON, seed: "in-season", rules: DEFAULT_LEAGUE_RULES, state: { standings: [] } as unknown as SeasonState, games: [] });
+    return { people: r?.people ?? people, events: r?.events ?? [] };
+  };
+  const left = (people: LeaguePeople) => adjustedCap(T, SEASON, people, forecast) - teamCapTotal(T, SEASON, people.contracts!, people.deadMoney!).total;
+  const rookies = () => (Object.keys(WANTED) as Position[]).flatMap((pos) => Array.from({ length: 6 }, (_, i) => person(`rookie-${pos}-${i}`, pos, 50 + i, 0)));
+  const veterans = () => (Object.keys(WANTED) as Position[]).map((pos) => person(`veteran-${pos}`, pos, 60, 9));
+  /** Every man on the 53 is a veteran on his minimum, and the street has rookies and better veterans. */
+  const start = (over: number) => short({ left: -over, street: [...rookies(), ...veterans()] });
+
+  it("it goes young: veterans on the minimum make way for rookies on theirs, and its 53 stays full", () => {
+    const step = minimumSalary(SEASON, 5, forecast) - minimumSalary(SEASON, 0, forecast);
+    const on = comply(start(3 * step));
+    const signed = kinds(on.events).filter((e) => e.startsWith("CONTRACT_SIGNED"));
+    expect(signed).toHaveLength(3);
+    expect(signed.every((e) => e.startsWith("CONTRACT_SIGNED:rookie-"))).toBe(true);
+    expect(kinds(on.events).filter((e) => e.startsWith("PLAYER_RELEASED"))).toHaveLength(3);
+    expect(rosterOf(on.people)).toHaveLength(53);
+    expect(left(on.people)).toBe(0);
+    // On one list each: the men it let go are free, the men it signed are not.
+    const free = new Set(on.people.freeAgents.map(String));
+    expect(rosterOf(on.people).filter((id) => free.has(id))).toEqual([]);
+    expect(free.size).toBe(on.people.freeAgents.length);
+    // Without the switch nobody saves it anything, and it stays over.
+    const off = comply(start(3 * step), {});
+    expect(off.events).toEqual([]);
+    expect(left(off.people)).toBe(-3 * step);
+  });
+
+  it("with more owed than a whole bench saves, it keeps the men a club must dress, at the least pay", () => {
+    const on = comply(start(80e6));
+    expect(rosterOf(on.people)).toHaveLength(LEAST_DRESSED);
+    expect(left(on.people)).toBeLessThan(-50e6);
+    const signed = kinds(on.events).filter((e) => e.startsWith("CONTRACT_SIGNED"));
+    expect(signed.length).toBeGreaterThan(0);
+    expect(signed.every((e) => e.startsWith("CONTRACT_SIGNED:rookie-"))).toBe(true);
   });
 });
 
