@@ -13,7 +13,7 @@ import { DEFAULT_TUNABLES, type Tunables } from "@ff/engine";
 import { stableDigest } from "../src/harness/digest.js";
 import { CLAUSES, TIMING_CLAUSES } from "../src/pocket/bands.js";
 import { judgmentMetrics } from "../src/pocket/judgmentGrade.js";
-import { POCKET_1_S9W_PINS } from "../src/pocket/namedPins.js";
+import { POCKET_1_S9T_PINS, POCKET_1_S9W_PINS } from "../src/pocket/namedPins.js";
 import { checkStamp, ENGINE_RULES, overlayDigestOf, POCKET_1_S9T_TIMING, rulesTunables, timingBundle } from "../src/pocket/rules.js";
 import { releaseInPacedWindow, s4Problems } from "../src/pocket/s4Stream.js";
 import { sanitize } from "../src/pocket/step0.js";
@@ -123,7 +123,10 @@ describe("the arms (R102)", () => {
     expect([named.rules, named.tunables]).toEqual(["pocket-1.s9t", rulesTunables("pocket-1.s9t")]);
     expect(buildTimingArm("X3", { readySeconds: kept, harness: true }).rules).toBe("pocket-1.s7");
     expect(() => buildTimingArm("X3", { readySeconds: { ...kept, QUICK: kept.QUICK + 0.1 } })).toThrow(/pocket-1\.s9t's block/);
-    expect(timingPins()).toBeUndefined();
+    expect(timingPins()).toBe(POCKET_1_S9T_PINS);
+    expect([POCKET_1_S9T_PINS.stamp.harnessArm, POCKET_1_S9T_PINS.stamp.tunablesDigest, POCKET_1_S9T_PINS.stamp.overlayDigest]).toEqual(
+      [TIMING_NAMED_ARM, stableDigest(rulesTunables("pocket-1.s9t")), rulesTunables("pocket-1.s9t").engineRules!.overlayDigest],
+    );
   });
 
   it("refuses the timing block under a name that is not the harness's, and with a leaf wrong", () => {
@@ -439,11 +442,12 @@ describe("the lane's refusals and shape", () => {
     }
   });
 
-  it("refuses the grade on existing records, then on an unnamed build; the fit on a written record", () => {
+  it("refuses the grade on existing records, then on an unnamed or unpinned build; the fit on a written record", () => {
     const pkgRoot = join(tmp, "pkg");
     mkdirSync(join(pkgRoot, "reports"), { recursive: true });
     const log = (): void => undefined;
-    expect(() => timingCommand(["--timing", "--grade"], log, { env: ENV, pkgRoot })).toThrow(TIMING_NO_PINS_REFUSAL);
+    expect(() => timingCommand(["--timing", "--grade"], log, { env: ENV, pkgRoot, named: false })).toThrow(TIMING_NO_PINS_REFUSAL);
+    expect(() => timingCommand(["--timing", "--grade"], log, { env: ENV, pkgRoot, pins: undefined })).toThrow(TIMING_NO_PINS_REFUSAL);
     expect(() => timingCommand(["--timing"], log, { env: ENV, pkgRoot })).toThrow(TIMING_NO_FIT_REFUSAL);
     expect(() => timingCommand(["--timing", "--digests", "--out", join(tmp, "d.json")], log, { env: ENV, pkgRoot })).toThrow(TIMING_NO_FIT_REFUSAL);
     writeFileSync(join(pkgRoot, "reports/adr-089-timing.fit.json"), "{}");
