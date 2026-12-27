@@ -8,7 +8,7 @@ import { Camera, inverse, square, times, type Aim, type Shown } from "./camera.j
 import { compile, type Program } from "../../scenes/gl.js";
 import type { Kit } from "./kit.js";
 import { digits } from "./paint.js";
-import { PLAYER, PLAYER_AT } from "./player.js";
+import { PLAYER, PLAYER_AT, measures } from "./player.js";
 import { AT, BALL, BALL_AT, BALL_CORNERS, FINISH, FRONT, GROUND, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
 import { BOARD, LIGHT, NEAR_POSTS, PEOPLE, PEOPLE_PICTURE, POSTS_AT, SEAT } from "./stadium.js";
 
@@ -99,6 +99,7 @@ interface Kind {
   buffers: readonly WebGLBuffer[];
   corners: number;
   skin: Readonly<Record<string, WebGLTexture>>;
+  measures: ReturnType<typeof measures>;
 }
 
 interface TextureAsk {
@@ -163,7 +164,7 @@ export class Look {
     this.kinds = BODIES.map((name) => {
       const { body, shape, look, wear } = bodies[name];
       const [uShape, uLook, uWear] = [shape, look, wear].map((picture) => this.texture(picture, { small: true, slant: true })) as [WebGLTexture, WebGLTexture, WebGLTexture];
-      return { name, ...this.upload(body), skin: { uShape, uLook, uWear } };
+      return { name, ...this.upload(body), skin: { uShape, uLook, uWear }, measures: measures(body) };
     });
     this.none = gl.createVertexArray()!;
     this.patches = { array: gl.createVertexArray()!, buffer: gl.createBuffer()! };
@@ -407,7 +408,7 @@ export class Look {
       this.kinds.forEach((kind, i) => {
         const count = worn[i]!.length;
         if (count === 0) return;
-        const at = use(fromSun ? programs.manInSun : programs.man, numbers, fromSun ? pictures : { ...pictures, ...kind.skin });
+        const at = use(fromSun ? programs.manInSun : programs.man, { ...numbers, ...kind.measures }, fromSun ? pictures : { ...pictures, ...kind.skin });
         gl.uniform1i(at["uFirst"] ?? null, first);
         gl.bindVertexArray(kind.array);
         gl.drawElementsInstanced(gl.TRIANGLES, kind.corners, gl.UNSIGNED_SHORT, 0, count);
@@ -464,10 +465,8 @@ export class Look {
 
     // 4. the men and the ball
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
+    // both sides of their clothes are drawn: where two pieces of a body do not quite meet, the inside shows and not the grass
     everybody(false);
-    gl.disable(gl.CULL_FACE);
     theBall(programs.ball, false);
 
     // 5. the goal posts in front of them

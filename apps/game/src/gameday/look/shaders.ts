@@ -6,8 +6,8 @@ import { BONE_COUNT } from "../skeleton.js";
 
 /**
  * A man's row of the men's table, column by column: 3 for each of his bones; then 6 for his clothes (helmet, jersey and
- * number, pants and how heavy he is, trim and skin, digits, what he wears on his arms, hands and feet); then, for a
- * player's body, a turn for each bone, and in one more his size, his number again and where his name is.
+ * number, pants and how heavy he is, trim and skin, digits, what he wears on his arms, hands and feet); then a turn for
+ * each bone, and in one more his size, his number again and where his name is.
  */
 const clothes = BONE_COUNT * 3;
 const turns = clothes + 6;
