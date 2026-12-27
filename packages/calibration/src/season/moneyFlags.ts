@@ -132,8 +132,9 @@ type ValuedField = (typeof VALUED)[number][1];
  * carried into each league year from piling up (4.7% and 4.4% of the cap in 2033-38 and 2039-44, 16.1% and
  * 24.7% without them; real 5.3%) and put deals up to 4% of the cap at real veterans' lengths, with the GATE at
  * 14 of 25 as before. Those shares forgive the teams that ended a season over their cap, nearly half of them;
- * with the overages counted they are 3.0% and 2.7% (ADR-085, "Money in the season", whose two switches,
- * `weeklyPay` and `seasonRoom`, are built to stop it and stay out of the set until graded).
+ * with the overages counted they are 3.0% and 2.7% (ADR-085, "Money in the season"). Its two switches,
+ * `weeklyPay` and `seasonRoom`, stop it: graded on 2026-12-27, 0.7% of team-seasons end over the cap and the
+ * GATE holds at 14 of 25, but the carried room reads 10.0% and 11.3%. They are not in the set.
  */
 export const MONEY_RULES: MoneySwitches = {
   marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, injuredReserve: true,
