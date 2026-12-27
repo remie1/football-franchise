@@ -10,13 +10,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MatchEventEnvelope } from "@ff/contracts";
 import { stableDigest } from "../src/harness/digest.js";
 import { judgmentMetrics } from "../src/pocket/judgmentGrade.js";
-import { overlayDigestOf, POCKET_1_S9T_TIMING, rulesTunables, timingBundle } from "../src/pocket/rules.js";
+import { ENGINE_RULES, overlayDigestOf, POCKET_1_S9T_TIMING, rulesTunables, timingBundle } from "../src/pocket/rules.js";
 import { sanitize } from "../src/pocket/step0.js";
 import {
-  buildTimingArm, TIMING_ARM_IDS, TIMING_FIT_FORMAT, TIMING_PASS2_ARM_IDS, TIMING_PASS2_NAMED_ARM, TIMING_PASS2_RULES, timingBlockOf,
+  buildTimingArm, TIMING_ARM_IDS, TIMING_FIT_FORMAT, TIMING_PASS2_ARM_IDS, TIMING_PASS2_NAMED_ARM, TIMING_PASS2_RULES, timingBlockOf, timingPass2Named,
   type ReadySeconds, type TimingArmId, type TimingFitRecord,
 } from "../src/pocket/timingArms.js";
-import { parseTimingArgs, timingCommand, TIMING_PASS2_NO_PINS_REFUSAL } from "../src/pocket/timingCommand.js";
+import { parseTimingArgs, timingCommand, timingPass2Pins, TIMING_PASS2_NO_PINS_REFUSAL } from "../src/pocket/timingCommand.js";
 import { hurriedBall, timingKeyOk } from "../src/pocket/timingFold.js";
 import {
   gradeTiming, gradeTimingPass2, recordKeyT, renderTimingReport, replayProblemsX1, timingArmShown, type WindowArmsJson,
@@ -97,6 +97,12 @@ describe("X4 and X5 (R113)", () => {
     }
     expect(TIMING_PASS2_NAMED_ARM).toBe("X5");
     expect(TIMING_PASS2_RULES).toBe("pocket-1.s9h");
+    expect([timingPass2Named(), (ENGINE_RULES as readonly string[]).includes("pocket-1.s9h")]).toEqual([true, true]);
+    const named = buildTimingArm("X5", { readySeconds: READY });
+    expect([named.rules, named.tunables]).toEqual(["pocket-1.s9h", rulesTunables("pocket-1.s9h")]);
+    expect(buildTimingArm("X5", { readySeconds: READY, harness: true }).rules).toBe("pocket-1.s7");
+    expect(() => buildTimingArm("X5", { readySeconds: { ...READY, QUICK: READY.QUICK + 0.1 } })).toThrow(/pocket-1\.s9h's block/);
+    expect(timingPass2Pins()).toBeUndefined();
   });
 
   it("plans eight arm-sets of its own, in a cache and records of its own", () => {

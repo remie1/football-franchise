@@ -9,7 +9,7 @@
  * X1 to X3 are `pocket-1.s9w`'s build with `pocket.timing` on it, stamped `pocket-1.s7` (the harness's tag). Their blocks
  * differ in the two switches alone: `lookSeconds`, `spreadSeconds` and `ratingSd` are R98's, and `readySeconds` is the
  * route fit's kept times (`reports/adr-089-timing.fit.json`, R100), so X1 to X3 are refused until that record exists
- * (X2 carries the times unused). X3 is named `pocket-1.s9t` once P34 has landed, the fit is recorded and R-1 has played
+ * (X2 carries the times unused). X5 is named `pocket-1.s9h` (M.37 R113). X3 is named `pocket-1.s9t` once P34 has landed, the fit is recorded and R-1 has played
  * (R102); until then no build names it (`timingNamed`).
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -46,7 +46,7 @@ export const timingPass2Named = (): boolean => (ENGINE_RULES as readonly string[
 /** The name this build gives an arm, if it gives one: X3 `pocket-1.s9t`, X5 `pocket-1.s9h`. */
 export function timingNameOf(id: TimingArmId): StampedRules | undefined {
   if (id === TIMING_NAMED_ARM) return timingNamed() ? TIMING_RULES : undefined;
-  if (id === TIMING_PASS2_NAMED_ARM) return timingPass2Named() ? (TIMING_PASS2_RULES as StampedRules) : undefined;
+  if (id === TIMING_PASS2_NAMED_ARM) return timingPass2Named() ? TIMING_PASS2_RULES : undefined;
   return undefined;
 }
 
