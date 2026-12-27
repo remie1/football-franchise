@@ -1,15 +1,19 @@
-/** Plays put on the field (ADR-108 D3): who is out there, what happens when, where the ball is dead and whose name shows. */
+/** Plays put on the field (ADR-108 D3): who is out there, what happens when, where the ball is dead, whose name shows and where the cameras look. */
 import type { GamePlay, PlayerId, TeamId } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
-import { ballAt, fieldOf, reelOf, type Reel } from "../src/gameday/reel.js";
+import { Camera, handLimit } from "../src/gameday/look/camera.js";
+import { SEAT } from "../src/gameday/look/stadium.js";
+import { SIZE, runner } from "../src/gameday/pose.js";
+import { ballAt, closeAt, fieldOf, reelOf, type Reel } from "../src/gameday/reel.js";
 import { Reels, type ReelAnswer, type ReelAsk, type ReelPort } from "../src/gameday/reels.js";
 import { Skeleton } from "../src/gameday/skeleton.js";
 import { Squads } from "../src/gameday/units.js";
-import { BONES, FILM } from "./film.js";
+import { BONES, FILM, MOVEMENT } from "./film.js";
 
 const squads = new Squads(FILM.men, FILM.plays);
 const skeleton = new Skeleton(BONES);
-const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeleton, FILM.yours);
+const run = runner(MOVEMENT);
+const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeleton, run, FILM.yours);
 const made = new Map<number, Reel>();
 const reel = (n: number): Reel => {
   if (!made.has(n)) made.set(n, fresh(n));
@@ -22,7 +26,7 @@ const KICKS = [0, 4, 8, 69, 104];
 const SLOW = 30_000;
 
 const numbers = (r: Reel): ArrayLike<number>[] => [
-  [r.from, r.to, r.end, r.origin, ...r.moments.map((m) => m.t)], r.ball, r.views,
+  [r.from, r.to, r.end, r.origin, ...r.moments.map((m) => m.t)], r.ball, r.views, r.close,
   ...r.names.flatMap((n) => [n.shows, n.z, n.note]),
   ...r.men.flatMap((m) => [[m.size, m.girth, m.own, m.length], m.x, m.y, m.turn, m.lift, m.speed, m.poses]),
   ...(r.called === undefined ? [] : [r.called.strokes.flatMap((s) => s.points.flat()), r.called.zones.flatMap((z) => [...z.middle, z.deep, z.wide])]),
@@ -119,6 +123,134 @@ describe("a play on the field", () => {
   }, SLOW);
 });
 
+describe("how the bodies are turned", () => {
+  it("is told to the shader as each bone's matrix turns it", () => {
+    const bones = skeleton.count;
+    const out = new Float32Array(bones * 16);
+    let worst = 0;
+    for (const n of [2, 13, 42, 146]) {
+      for (const man of reel(n).men) {
+        for (let i = 0; i < man.length; i += 37) {
+          skeleton.bend(man.poses.subarray(i * SIZE, (i + 1) * SIZE), man.x[i]!, man.y[i]!, man.turn[i]!, man.size, man.lift[i]!, out);
+          skeleton.turns(out, 0, bones * 12);
+          for (let b = 0; b < bones; b++) {
+            const m = out.subarray(b * 12, b * 12 + 12);
+            const [x, y, z, w] = out.subarray(bones * 12 + b * 4, bones * 12 + b * 4 + 4) as unknown as [number, number, number, number];
+            const long = Math.hypot(m[0]!, m[4]!, m[8]!);   // a matrix also sizes him; a turn does not
+            for (const [p, q, r] of [[1, 0, 0], [0, 1, 0], [0.3, -0.5, 0.8]] as const) {
+              const [cx, cy, cz] = [y * r - z * q + w * p, z * p - x * r + w * q, x * q - y * p + w * r];
+              const turned = [p + 2 * (y * cz - z * cy), q + 2 * (z * cx - x * cz), r + 2 * (x * cy - y * cx)];
+              for (let e = 0; e < 3; e++) worst = Math.max(worst, Math.abs(turned[e]! - (m[e * 4]! * p + m[e * 4 + 1]! * q + m[e * 4 + 2]! * r) / long));
+            }
+          }
+        }
+      }
+    }
+    expect(worst).toBeLessThan(1e-4);
+  }, SLOW);
+});
+
+describe("the close view", () => {
+  const camera = new Camera(SEAT);
+  const [w, h] = [1600, 900];
+  /** How far from the middle of the picture the ball is, 1 at its edge. */
+  const aside = (r: Reel, t: number): number => {
+    const { x, y, z, wide } = closeAt(r, t);
+    const [px, py] = camera.show(camera.inside(camera.at(x, y, z, wide), w, h), w, h).spot(...ballAt(r, t)!.at);
+    return Math.max(Math.abs(px / w - 0.5), Math.abs(py / h - 0.5)) * 2;
+  };
+  const moments = (from: number, to: number): number[] => Array.from({ length: Math.floor((to - from) * 60) + 1 }, (_, i) => from + i / 60);
+
+  /** What climbs this high has left the picture on its way. */
+  const high = (r: Reel): boolean => Math.max(...moments(0, r.end).map((t) => ballAt(r, t)?.at[2] ?? 0)) > 5.5;
+
+  it("has the ball well inside a 16:9 picture from the snap to the whistle", () => {
+    for (const n of PLAYS.filter((n) => !high(reel(n)))) {
+      const r = reel(n);
+      const seen = moments(0, r.end).filter((t) => ballAt(r, t) !== undefined);
+      expect(seen.length, `play ${n}`).toBeGreaterThan(30);
+      expect(Math.max(...seen.map((t) => aside(r, t))), `play ${n}`).toBeLessThan(0.75);
+    }
+  }, SLOW);
+
+  it("goes ahead of a kick, over the field, to where it comes down or through", () => {
+    for (const n of KICKS) {
+      const r = reel(n);
+      expect(Math.max(...moments(r.from, r.to).map((t) => closeAt(r, t).z)), `play ${n}`).toBeLessThan(5.01);
+      const down = r.moments.find((m) => m.what !== "SNAP" && m.what !== "KICK")!.t;
+      expect(aside(r, down), `play ${n}`).toBeLessThan(0.75);
+      // it is there before the ball is, and stays there
+      const [early, there] = [closeAt(r, down - 0.4), closeAt(r, down)];
+      expect(Math.hypot(there.x - early.x, there.y - early.y), `play ${n}`).toBeLessThan(6);
+    }
+  }, SLOW);
+
+  it("never jumps, also when the ball changes hands", () => {
+    // it takes more than half a second to move by what it shows, and opens or closes by no more than 18 yards a second
+    for (const n of PLAYS) {
+      const r = reel(n);
+      let was = closeAt(r, r.from);
+      let [moved, opened] = [0, 0];
+      for (const t of moments(r.from, r.to)) {
+        const now = closeAt(r, t);
+        moved = Math.max(moved, (Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z) * 60) / now.wide);
+        opened = Math.max(opened, Math.abs(now.wide - was.wide) * 60);
+        was = now;
+      }
+      expect(moved, `play ${n}`).toBeLessThan(1.6);
+      expect(opened, `play ${n}`).toBeLessThan(18);
+    }
+  }, SLOW);
+
+  it("stays about 8 yards wide with the man who has the ball, and opens for a kick", () => {
+    for (const n of [2, 221]) {
+      const r = reel(n);
+      expect(Math.abs(closeAt(r, r.end + 1).wide - 8), `play ${n}`).toBeLessThan(1);
+    }
+    for (const n of KICKS) {
+      const r = reel(n);
+      const widest = Math.max(...moments(0, r.end).map((t) => closeAt(r, t).wide));
+      expect(widest, `play ${n}`).toBeGreaterThan(16);
+      expect(widest, `play ${n}`).toBeLessThanOrEqual(28.01);
+    }
+  }, SLOW);
+});
+
+describe("how close the hand may take the camera", () => {
+  const camera = new Camera(SEAT);
+  const today = SEAT.lens * 4.6;
+  /** Looking at a place on the grass: the longest lens there, and how many yards fit across the picture with it. */
+  const at = (x: number, y: number): { lens: number; yards: number } => {
+    const aim = camera.at(x, y, 0, 20);
+    const lens = handLimit(camera, aim);
+    return { lens, yards: (aim.lens * 20) / lens };
+  };
+
+  it("is 4.5 yards across over the field and up to 8 yards beside it", () => {
+    for (const [x, y] of [[60, 26], [1, 1], [119, 52], [60, -7.5], [60, 61], [-7.5, 26], [127.5, 26]] as const) expect(at(x, y).yards, `${x} ${y}`).toBeCloseTo(4.5, 6);
+  });
+
+  it("is as before over the stands and the sky", () => {
+    for (const [x, y] of [[60, 70], [60, 120], [-20, 26], [145, 26]] as const) expect(at(x, y).lens, `${x} ${y}`).toBeCloseTo(today, 6);
+    expect(handLimit(camera, { yaw: 2, pitch: 0.05, roll: 0, lens: 1 })).toBeCloseTo(today, 6);
+    expect(at(60, 26).lens).toBeGreaterThan(today * 2);
+  });
+
+  it("goes back over a few yards, never all at once", () => {
+    let was = at(60, 55).lens;
+    const steps: number[] = [];
+    for (let y = 55; y <= 75; y += 0.25) {
+      const { lens } = at(60, y);
+      expect(lens, `${y}`).toBeLessThanOrEqual(was * 1.01);
+      steps.push(was / lens);
+      was = lens;
+    }
+    // a quarter of a yard farther out takes off less than a third
+    expect(Math.max(...steps)).toBeLessThan(1.3);
+    expect(was).toBeCloseTo(today, 6);
+  });
+});
+
 describe("the plays made ahead", () => {
   /** A worker that answers only when told to. */
   function stand(): { port: ReelPort; asked: ReelAsk[]; made: number[]; stopped: () => boolean; reply: (answer: ReelAnswer) => void } {
@@ -134,8 +266,8 @@ describe("the plays made ahead", () => {
 
   it("tells the worker the game first, and makes a play asked for twice once", async () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES);
-    expect(worker.asked[0]).toMatchObject({ kind: "GAME", home: FILM.game.home.team, yours: FILM.yours });
+    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
+    expect(worker.asked[0]).toMatchObject({ kind: "GAME", home: FILM.game.home.team, yours: FILM.yours, movement: MOVEMENT });
     const [first, second] = [reels.get(1), reels.get(1)];
     expect(worker.made).toEqual([1]);
     worker.reply(answer(1));
@@ -144,7 +276,7 @@ describe("the plays made ahead", () => {
 
   it("keeps six, and makes an older one again when it is asked for", () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES);
+    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
     for (let n = 0; n < 6; n++) void reels.get(n).catch(() => {});
     void reels.get(0).catch(() => {});
     expect(worker.made).toEqual([0, 1, 2, 3, 4, 5]);
@@ -156,7 +288,7 @@ describe("the plays made ahead", () => {
 
   it("rejects a play that failed, and one it let go before it was made", async () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES);
+    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
     const failed = reels.get(0);
     worker.reply({ n: 0, failed: "no such man" });
     await expect(failed).rejects.toThrow("no such man");
@@ -167,7 +299,7 @@ describe("the plays made ahead", () => {
 
   it("stops the worker when it is let go", () => {
     const worker = stand();
-    new Reels(worker.port, FILM, BONES).free();
+    new Reels(worker.port, FILM, BONES, MOVEMENT).free();
     expect(worker.stopped()).toBe(true);
     expect(worker.port.onmessage).toBeNull();
   });

@@ -9,7 +9,7 @@ import { GameDay, type DayNow } from "../gameday/GameDay.js";
 import { nextDrive } from "../gameday/drives.js";
 import { Teller } from "../gameday/tell.js";
 import { GameBook, type BookPage } from "./GameBook.js";
-import { Controls } from "./StadiumControls.js";
+import { Controls, dayKeys } from "./StadiumControls.js";
 import { CallPlate, FinalPlate, ResultPlate, Strip, TitlePlate, gameTitle, gameWeek, teamColors } from "./stadiumTv.js";
 import { TeamMark } from "./TeamMark.js";
 
@@ -107,10 +107,7 @@ export function Stadium({ view, word, seen, field, small, leaving, onFinal, onLe
   useKeys({
     escape: () => { if (asks !== null) stay(); else if (onField && page !== null) read(null); else if (now.held) day?.tv(); },
     ...(asks !== null ? {} : { end: leave, g: () => read(page === null ? "PLAYS" : null) }),
-    ...(asks !== null || over && !now.back ? {} : day === undefined ? (onField ? {} : { " ": paper.next, arrowright: paper.next, d: paper.nextDrive }) : {
-      " ": () => day.run(), r: () => day.again(), s: () => day.slower(), n: () => day.naming(), b: () => day.bigger(), d: () => day.nextDrive(),
-      arrowright: () => day.next(), arrowleft: () => (day.atStart ? day.before() : day.again()),
-    }),
+    ...(asks !== null || over && !now.back ? {} : day === undefined ? (onField ? {} : { " ": paper.next, arrowright: paper.next, d: paper.nextDrive }) : dayKeys(day)),
   });
 
   const play = plays[Math.min(now.n, plays.length - 1)];
@@ -229,7 +226,7 @@ function OnPage({ view, word, teller, told, page, note, onPage, onField, next, n
 }
 
 const NOBODY: DayNow = {
-  n: 0, back: false, told: 0, phase: "OPENING", score: { away: 0, home: 0 }, seconds: 900, playing: true, slow: false, big: false, names: true, held: false, waiting: true, line: undefined,
+  n: 0, back: false, told: 0, phase: "OPENING", score: { away: 0, home: 0 }, seconds: 900, playing: true, slow: false, close: false, big: false, names: true, held: false, waiting: true, line: undefined,
 };
 const deaf = (): (() => void) => () => {};
 /** The game on the field: opened when it is wanted, from the play it stands at, and let go when it is not. */
