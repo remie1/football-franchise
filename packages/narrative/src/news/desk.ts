@@ -18,7 +18,7 @@ import {
 } from "@ff/contracts";
 import { indexLeague, type LeagueIndex, type TeamNames } from "./league.js";
 import { leadStory, localFieldStory, toldByLead, type LeadPlan } from "./lead.js";
-import { createPlayerBook, type PlayerCard } from "./players.js";
+import { createPlayerBook, whoTheyAre, type PlayerCard } from "./players.js";
 import { gamesLeft, lateRaceGames, raceStories, type RaceMarks } from "./race.js";
 import { applyResults, emptyRecords, type Records } from "./records.js";
 import { fieldStories, playoffStory, reviewStories, ROUND_LABEL, seedsOf } from "./season.js";
@@ -77,6 +77,8 @@ export interface Edition {
   readonly stories: readonly StoryEnvelope[];
   /** ADR-111: the hometown's own game, above everything else. Absent without a hometown, and in a week it didn't play. */
   readonly lead?: Lead;
+  /** ADR-111, amendment 1: the line under a story whose headline doesn't say who its men are, by the story's `seq`. Only with a hometown. */
+  readonly who?: Readonly<Record<number, string>>;
 }
 
 export interface Lead {
@@ -241,7 +243,12 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
     const since = (line: string) => (said.has(line) ? editions - said.get(line)! : Number.POSITIVE_INFINITY);
     const stories = chosen.map((c) => storyOf(at, c, writeHeadline(c.kind, c.facts, words, used, c.flavor, wording, since)));
     for (const line of used) said.set(line, editions);
-    return { label: title, at, stories, ...(head === undefined ? {} : { lead: head }) };
+    const who = hometown === undefined || players === undefined ? [] : stories.flatMap((s, i) => {
+      const men = (chosen[i]!.players ?? []).flatMap((id) => players.man(id) ?? []);
+      const line = whoTheyAre(men, s.event.payload.headline, league, chosen[i]!.teams[0]);
+      return line === undefined ? [] : [[s.seq, line] as const];
+    });
+    return { label: title, at, stories, ...(head === undefined ? {} : { lead: head }), ...(who.length === 0 ? {} : { who: Object.fromEntries(who) }) };
   }
 
   /** ADR-111: the lead on the hometown's game of the week, if it played one. */
@@ -299,7 +306,7 @@ export function createNewsDesk(input: NewsInput): NewsDesk {
     candidates.push(...arcs.stories);
     // A week with no games: the coaching carousel, or the week's whispers from around the league.
     const quiet = week.regular.length === 0 && week.playoff.length === 0 && week.field === null;
-    const title = quiet && beat.always.length > 0 ? "Coaching changes" : quiet && (beat.fill.length > 0 || arcs.headlines.length > 0) ? "Around the league" : label(week);
+    const title = quiet && beat.always.length > 0 ? "Coaching changes" : quiet && (beat.fill.length > 0 || arcs.headlines.length > 0 || arcs.stories.length > 0) ? "Around the league" : label(week);
     const lead = leadOf(week, day, before);
     const untold = lead === null || hometown === undefined
       ? candidates

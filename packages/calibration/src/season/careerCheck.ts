@@ -115,8 +115,11 @@ import {
   rookieCutOf, rookieWeekOne, sortNumericKeys, SPOT_ORDER, type AbilityPicture, type ConcussionTally, type ExposureCells, type P8Seed, type PendingPick,
   type PlayedGame, type RookieCut, type WeekOneRead,
 } from "./careerAging.js";
+import { apyOfDeal } from "./dealPay.js";
 import { fieldedStarters } from "./playerChecks.js";
 import type { SeasonPeople } from "./realSeason.js";
+
+export { apyOfDeal };
 
 // --- groups --------------------------------------------------------------------------------------
 
@@ -678,12 +681,6 @@ export const EXPIRY_MIN_CAP_SHARE = 0.015;
  */
 export function leagueYearOf(s: CalendarStamp): number {
   return s.season + (CALENDAR_PHASE_ORDER.indexOf(s.phase) >= CALENDAR_PHASE_ORDER.indexOf("OFF_RESET_FA") ? 1 : 0);
-}
-
-/** A deal's APY (CHOSEN, as the cap check's own top deals read it): its cap hits over its real (not void) years, a year. */
-export function apyOfDeal(c: Pick<PlayerContract, "years">): number {
-  const real = c.years.filter((y) => !y.voidYear);
-  return real.reduce((s, y) => s + y.capHit, 0) / Math.max(1, real.length);
 }
 
 /**

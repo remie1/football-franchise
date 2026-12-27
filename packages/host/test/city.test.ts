@@ -46,6 +46,23 @@ describe("the season's papers (H14)", () => {
     }
   });
 
+  it("follow the players: the first has a page for what was in the news before the season, each man in it once (amendment 1)", () => {
+    const [week, before, ...more] = papers.at(-1)!.at(-1)!.pages;
+    expect([week!.label, before!.label, more]).toEqual(["Week 1", "Before the season", []]);
+    expect(before!.stories.length).toBeGreaterThan(0);
+    expect(before!.stories.length).toBeLessThanOrEqual(6);
+    for (const later of papers.at(-1)!.slice(0, -1)) expect(later.pages.map((p) => p.label)).not.toContain("Before the season");
+    const words = [...week!.stories, ...before!.stories].map((s) => new Set(s.headline.replace(/'s\b/g, "").split(/[^\p{L}'-]+/u)));
+    const men = new Set(save.world.players.map((p) => p.bio.displayName.split(" ").at(-1)!));
+    const named = words.flatMap((w) => [...w].filter((x) => men.has(x)));
+    expect(named.length).toBeGreaterThan(0);
+    expect(new Set(named).size).toBe(named.length);
+    // A headline with only a last name has a line under it that says who he is.
+    for (const { headline, deck = "" } of before!.stories) {
+      expect(save.world.players.some((p) => headline.includes(p.bio.displayName) || deck.includes(p.bio.displayName)), headline).toBe(true);
+    }
+  });
+
   it("stay as they were printed while the season goes on", () => {
     expect(papers[1]!.slice(1)).toEqual(papers[0]);
     expect(papers[2]!.slice(1)).toEqual(papers[1]);

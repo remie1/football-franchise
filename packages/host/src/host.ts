@@ -181,7 +181,8 @@ export function createHost(): Host {
         events: loaded.development.events, through: calendar,
       } } : {}),
       stopAfter,
-      onEvent: press.take,   // the season's whole stream, from its first day on
+      onStart: press.meet,   // the squads as the season starts, then
+      onEvent: press.take,   // its whole stream, from its first day on
       onGame: ({ events, statlines }, game, { home, away }) => {
         // In the screens' words at once: a film takes a fifth of the room its game's events do.
         const yours = campaign?.team === game.home || campaign?.team === game.away ? campaign.team : undefined;

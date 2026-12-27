@@ -45,9 +45,13 @@ import {
   POCKET_1_S9_DIGEST,
   POCKET_1_S9_HELP,
   protectionBundle,
+  POCKET_1_S9W_DIGEST,
+  POCKET_1_S9W_WINDOW,
+  windowBundle,
   withOverlay,
 } from "../src/pocket/rules.js";
 import { STEP9_HELP } from "../src/pocket/step9Arms.js";
+import { WINDOW_BLOCKS } from "../src/pocket/windowArms.js";
 import { STEP8B_TERMS } from "../src/pocket/step8bArms.js";
 import { TUNE_CONE_FREE_BASE, fittedTune, readTuneFits } from "../src/pocket/step5bTune.js";
 import { buildT6Arm } from "../src/pocket/t6Arms.js";
@@ -69,6 +73,9 @@ const TERM = { name: "pocket-1.s8b", digest: "fnv1a:c368f888", step: 7 } as cons
 
 /** `pocket-1.s9` (ADR-089 M.27): help from every spare blocker on `pocket-1.s8b`'s tree, the harness's Y2. */
 const HELPED = { name: "pocket-1.s9", digest: "fnv1a:39bc9bc8", step: 7 } as const;
+
+/** `pocket-1.s9w` (ADR-089 M.29 R87): the throwing window, parts 1 to 3, on `pocket-1.s9`'s tree, the harness's Z4. */
+const WINDOWED = { name: "pocket-1.s9w", digest: "fnv1a:b1c4822b", step: 7 } as const;
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
 
@@ -195,7 +202,27 @@ describe("the named 6-second builds", () => {
     expect([pocketStepOf(name), readsStep6Facts(name), readsStep7Facts(name)]).toEqual([step, true, true]);
   });
 
-  it.each([...NAMES, JUDGED, FIXED, TERM, HELPED])("$name: a save round-trips as <name>@<digest>, a season carries it on, another digest is refused", ({ name, digest }) => {
+  it("pocket-1.s9w is pocket-1.s9's tree with the throwing window and nothing else", () => {
+    const { name, digest, step } = WINDOWED;
+    const t = rulesTunables(name);
+    expect(t.engineRules).toEqual({ name, overlayDigest: digest });
+    expect([POCKET_1_S9W_DIGEST, engineRulesDigestOf(name), overlayDigestOf(t)]).toEqual([digest, digest, digest]);
+    expect(checkStamp(t, name)).toBe(t);
+    expect(rulesRefusal(name)).toBeUndefined();
+    expect(engineRulesNamed(name, "w")).toBe(name);
+    expect(rulesTunables(name)).toBe(t);
+    expect(Object.isFrozen(t.pocket.window)).toBe(true);
+    const helped = rulesTunables("pocket-1.s9");
+    const { window, ...pocket } = t.pocket;
+    expect([window, POCKET_1_S9W_WINDOW]).toEqual([WINDOW_BLOCKS.Z4, WINDOW_BLOCKS.Z4]);
+    expect({ ...t, pocket, engineRules: undefined }).toEqual({ ...helped, engineRules: undefined });
+    const { engineRules: _a, ...mine } = t;
+    const { engineRules: _b, ...theirs } = windowBundle(window!);
+    expect(mine).toEqual(theirs);
+    expect([pocketStepOf(name), readsStep6Facts(name), readsStep7Facts(name)]).toEqual([step, true, true]);
+  });
+
+  it.each([...NAMES, JUDGED, FIXED, TERM, HELPED, WINDOWED])("$name: a save round-trips as <name>@<digest>, a season carries it on, another digest is refused", ({ name, digest }) => {
     expect(saveRulesName(name)).toBe(`${name}@${digest}`);
     const league = buildLeague("adr-089:named");
     const calendar: CalendarStamp = { season: 2027, phase: "TRAINING_CAMP", week: 1, day: 1 };
@@ -208,7 +235,7 @@ describe("the named 6-second builds", () => {
     expect(() => rulesOfSave({ engineRules: name })).toThrow(/carries no overlay digest/);
   });
 
-  it.each([...NAMES, JUDGED, FIXED, TERM, HELPED])("$name: export-game takes it and stamps the file", ({ name, digest }) => {
+  it.each([...NAMES, JUDGED, FIXED, TERM, HELPED, WINDOWED])("$name: export-game takes it and stamps the file", ({ name, digest }) => {
     expect(parseExportArgs(["--seed", "a", "--engine-rules", name])).toMatchObject({ engineRules: name });
     const file = exportGame({ seed: "named", engineRules: name });
     expect([file.engineRules, file.engineRulesDigest]).toEqual([name, digest]);

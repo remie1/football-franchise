@@ -372,6 +372,15 @@ export type AtTheLineRecord =
   | { readonly type: "SIDELINE_ADJUSTMENT"; readonly payload: SidelineAdjustmentPayload }
   | { readonly type: "STEM"; readonly payload: StemPayload };
 
+/** `PLAY_START.offense.window` (ADR-089 M.25 R74): the block's three switches as this play ran them. */
+export interface ThrowingWindowPayload {
+  readonly readTerm: boolean;
+  /** Present iff part 2 is on. */
+  readonly contestTightLine?: number;
+  /** Present iff part 3 is on. */
+  readonly sticks?: { readonly lineToGain: number; readonly perYard: number; readonly cap: number };
+}
+
 /**
  * PLAY_START payload. `MatchEvent["PLAY_START"].payload` is typed `unknown` in
  * contracts — a deliberately open slot. This is the engine's shape for it, and
@@ -475,6 +484,12 @@ export interface PassPlayStartPayload extends PlayStartSnap {
      * rules `PLAY_START` names state by how much); a margin of 0 or less is not.
      */
     readonly help?: readonly { readonly helper: PlayerId; readonly rusher: PlayerId }[];
+    /**
+     * ADR-089 M.25 R74: what a reader needs of the throwing-window block to take a QB_READ apart.
+     * PRESENT IFF THE RULES CARRY `pocket.window`, always the last key. `lineToGain` is the yards this
+     * snap needs (the goal line's on goal-to-go), which the sticks' discount is measured from.
+     */
+    readonly window?: ThrowingWindowPayload;
   };
   readonly defense: {
     readonly team: TeamId;

@@ -10,18 +10,26 @@ export interface QbReadOutcome {
   readonly actualOpenness: number;
   readonly perceivedOpenness: number;
   readonly effectiveOpenness: number;
+  /** §8.4's term as this read added it: 0 on a wide window, and under `pocket.window`'s part 1. */
   readonly windowModifier: number;
+  /**
+   * `effectiveOpenness` before the sticks' discount (`pocket.window.sticks`): how open he judges the man,
+   * whatever the throw is worth on the down. Equal to it with no discount. §8.4's throw type and the
+   * checkdown's bar read this one.
+   */
+  readonly openBeforeSticks: number;
   readonly varianceRoll: RollDetail;
   /**
    * ADR-004 — what this read actually exercised. Awareness always (§8.3's
-   * perception band); the arm-talent trio only when the §8.4 tight-window
-   * modifier was applied, because on a wide-open read it never ran.
+   * perception band); `qb.accuracy`, `qb.armStrength` and `qb.touch` only when the
+   * §8.4 tight-window term ran on the read: never on a wide-open one, and never
+   * under `pocket.window`'s part 1, where the read has no such term.
    */
   readonly testsAttrs: readonly AttrId[];
 }
 
 /** §8.4 — the attributes the tight-window compensation term is built from. */
-const TIGHT_WINDOW_ATTRS: readonly AttrId[] = [ATTR.accuracy, ATTR.armStrength, ATTR.touch];
+export const TIGHT_WINDOW_ATTRS: readonly AttrId[] = [ATTR.accuracy, ATTR.armStrength, ATTR.touch];
 
 /** A d20's faces, and the widest excursion the fold below can produce. */
 const D20_FACES = 20;
@@ -82,6 +90,10 @@ function formatHalfWidth(halfWidth: number): string {
  * shifts, and that is the point of the distinction: a quarterback running for
  * his life genuinely cannot see the backside of the field, whereas awareness
  * buys accuracy of perception and never optimism.
+ *
+ * `sticksDiscount` is `pocket.window`'s part 3, worked out by the caller (the down and the route are
+ * the play's, not this read's; `sticksDiscountFor`): points off the effective openness, after the roll
+ * and after §8.4's term. 0 everywhere else.
  */
 export function resolveQbRead(
   tunables: Tunables,
@@ -89,6 +101,7 @@ export function resolveQbRead(
   actualOpenness: number,
   readRng: Rng,
   extraModifiers: readonly RollModifier[] = [],
+  sticksDiscount = 0,
 ): QbReadOutcome {
   const t = tunables.qb;
   const baseHalfWidth = t.awarenessVariance.baseHalfWidth;
@@ -112,10 +125,15 @@ export function resolveQbRead(
   const perceivedOpenness = Math.round(
     clamp(actualOpenness + varianceRoll.total, tunables.route.minOpenness, tunables.route.maxOpenness),
   );
-  const tightWindow = perceivedOpenness < t.window.tightWindowThreshold;
+  // §8.4's term on the read, unless `pocket.window`'s part 1 moves it off the read.
+  const tightWindow =
+    tunables.pocket.window?.read.windowTerm !== false && perceivedOpenness < t.window.tightWindowThreshold;
   const windowModifier = tightWindow ? windowModifierFor(tunables, qb) : 0;
-  const effectiveOpenness = Math.round(
+  const openBeforeSticks = Math.round(
     clamp(perceivedOpenness + windowModifier, tunables.route.minOpenness, tunables.route.maxOpenness),
+  );
+  const effectiveOpenness = Math.round(
+    clamp(perceivedOpenness + windowModifier - sticksDiscount, tunables.route.minOpenness, tunables.route.maxOpenness),
   );
 
   return {
@@ -123,6 +141,7 @@ export function resolveQbRead(
     perceivedOpenness,
     effectiveOpenness,
     windowModifier,
+    openBeforeSticks,
     varianceRoll,
     // `tightWindow`, not `windowModifier !== 0`: a baseline QB's compensation
     // sums to zero but the check still ran against his arm talent.
@@ -139,6 +158,40 @@ export function windowModifierFor(tunables: Tunables, qb: PlayerState): number {
     Math.round((getAttr(v, ATTR.armStrength) - w.baseline) / w.armStrengthDivisor) +
     Math.round((getAttr(v, ATTR.touch) - w.baseline) / w.touchDivisor)
   );
+}
+
+/**
+ * `pocket.window`'s part 2: what §8.4's term takes off a defender's contest roll, one modifier a rating
+ * so each names its attribute id, summing to `-windowModifierFor`. A rating whose share rounds to 0 adds
+ * none, as every modifier does.
+ */
+export function windowContestModifiers(tunables: Tunables, qb: PlayerState): RollModifier[] {
+  const w = tunables.qb.window;
+  const term = (label: string, attr: AttrId, divisor: number): RollModifier => ({
+    source: `${qb.bio.position} ${label} (the thrower's tight window, §8.4)`,
+    attr,
+    value: -Math.round((getAttr(qb.attributes.values, attr) - w.baseline) / divisor),
+  });
+  return compact([
+    term("Accuracy", ATTR.accuracy, w.accuracyDivisor),
+    term("Arm Strength", ATTR.armStrength, w.armStrengthDivisor),
+    term("Touch", ATTR.touch, w.touchDivisor),
+  ]);
+}
+
+/**
+ * `pocket.window`'s part 3: what a throw to a route `airYards` long is worth less on this down. Third and
+ * fourth down only, and only short of the line to gain, which is the goal line on goal-to-go.
+ */
+export function sticksDiscountFor(
+  sticks: { readonly on: boolean; readonly perYard: number; readonly cap: number } | undefined,
+  down: number,
+  lineToGain: number,
+  airYards: number,
+): number {
+  if (sticks === undefined || !sticks.on || (down !== 3 && down !== 4)) return 0;
+  const short = lineToGain - airYards;
+  return short > 0 ? Math.min(sticks.cap, Math.round(sticks.perYard * short)) : 0;
 }
 
 /**

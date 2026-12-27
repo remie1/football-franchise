@@ -71,7 +71,7 @@ import { played, recordOf, recordText, winShare, type Records } from "../news/re
 import type { Candidate, Importance } from "../news/stories.js";
 import { winnersDeficit } from "../news/weekly.js";
 import type { PlayerBook } from "../news/players.js";
-import { numberWord, ordinalWord, type Facts } from "../news/words.js";
+import { listed, numberWord, ordinalWord, type Facts } from "../news/words.js";
 import { ACT_TEMPLATES, createActStories } from "./acts.js";
 import { createDraftStories, DRAFT_TEMPLATES } from "./draft.js";
 import { createOffFieldStories, OFF_FIELD_TEMPLATES } from "./offField.js";
@@ -177,6 +177,8 @@ export const RIVALRY_HEAT = {
   meeting: 3, oneScore: 8, oneScoreMargin: 8, overtime: 4, playoff: 25, race: 10,
   seasonCool: 25, fadedBelow: 15,
 } as const;
+/** The playoffs' weeks, the one before the championship with them: how long a team that makes them may still need a man. */
+export const PLAYOFF_WEEKS = 5;
 /** Live rivalries a team may hold at once (CHOSEN). */
 export const MAX_RIVALRIES = 1;
 
@@ -228,6 +230,13 @@ const IMPORTANCE: Readonly<Record<Template, Readonly<Record<string, Importance>>
   PLAYERS_VS_ASSISTANT: { backed: 3, backedAgain: 3, letGo: 3, gaveUp: 4, outAfter: 2, provedRight: 3, playersRight: 3 },
   THE_BOSS: { talks: 3, signing: 3, trade: 3, interim: 3, again: 4, keptOn: 3, gmOut: 3, gotAway: 3, talksFailed: 3, signingHit: 3, signingMiss: 3 },
 };
+/**
+ * ADR-111 amendment 1: a man the followed team loses for long. His story opens like any other, but the loss is his team's
+ * own news, as a result is, and waits for no storyline's place in the paper.
+ */
+const LOSSES: ReadonlySet<string> = new Set([
+  "COMEBACK_TRAIL.out", "COMEBACK_TRAIL.lostSeason", ...["CONTRACT_YEAR", "LAST_RIDE", "HIS_GUYS"].flatMap((kind) => [`${kind}.hurt`, `${kind}.hurtSeason`]),
+]);
 /** One a man, which their files see to: his act, his trouble, his fall. */
 const ONE_A_MAN: ReadonlySet<string> = new Set<string>([...ACT_TEMPLATES, ...OFF_FIELD_TEMPLATES, "DRAFT_FALL"]);
 const STAFF_ACTS: ReadonlySet<string> = new Set<string>(STAFF_ACT_TEMPLATES);
@@ -325,6 +334,18 @@ function stageFor(lines: readonly { stage: string; heat: number }[], heat: numbe
   return stage;
 }
 
+/** The men a team lost in a week as one headline (ADR-111 amendment 1): a man's own, or theirs together, the first the biggest. */
+function lostTogether(losses: readonly Candidate[]): Candidate {
+  const first = losses[0]!;
+  if (losses.length === 1) return first;
+  const names = (fact: string) => losses.map((c) => String(c.facts[fact]));
+  const last = names("lastName");
+  return {
+    ...first, kind: "COMEBACK_TRAIL", flavor: "several", players: losses.flatMap((c) => c.players ?? []),
+    facts: { ...first.facts, names: listed(new Set(last).size === last.length ? last : names("player")), count: losses.length, countWord: numberWord(losses.length) },
+  };
+}
+
 /** The stages a storyline climbs, in order. */
 function linesOf(s: StorylineState): readonly { stage: string; heat: number }[] {
   if (s.template === "GM_HOT_SEAT") return GM_STAGES;
@@ -366,8 +387,9 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
   const history = new Map<number, SeasonRecord>((input.seasons ?? []).map((r) => [r.season, r]));
   /** Each team's course as the room has seen it set (ADR-081), to tell a turn from a course kept. */
   const direction = new Map<string, TeamDirection>();
-  /** Teams in this season's playoff field: their coaches' seats do not heat in the playoffs. */
+  /** Teams in this season's playoff field: their coaches' seats do not heat in the playoffs. And those knocked out of it since. */
   const inField = new Set<string>();
+  const knockedOut = new Set<string>();
   /** Heat building on a team before its storyline opens (not saved: it rebuilds from the games). */
   const simmer = new Map<string, number>();
   const men = input.players === undefined ? undefined : createPlayerStories(input.players, league);
@@ -396,6 +418,7 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
     if (template === "RIVALRY") return teams.every((t) => live("RIVALRY").filter((s) => s.cast.teams.includes(t)).length < MAX_RIVALRIES);
     if (ONE_A_MAN.has(template) || STAFF_ACTS.has(template)) return true; // or one a coordinator or a president, which their file keeps
     if (template === "REVENGE_GAME") return live(template).filter((s) => s.cast.teams[0] === teams[0]).length < REVENGE.waiting;
+    if (template === "COMEBACK_TRAIL" && isFocus(teams[0]!)) return true; // every starter your team loses for long (ADR-111, amendment 1)
     return !live(template).some((s) => s.cast.teams[0] === teams[0]);
   };
   const share = (teams: readonly TeamId[]) => (teams.some(isFocus) ? FOCUS_OPEN_SHARE : 1);
@@ -506,7 +529,7 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
           return;
         case "CALENDAR_PHASE_ENTERED":
           if (e.payload.phase === "OFF_EVAL") week.seasonOver = true;
-          if (e.payload.phase === "TRAINING_CAMP") { inField.clear(); simmer.clear(); }
+          if (e.payload.phase === "TRAINING_CAMP") { inField.clear(); knockedOut.clear(); simmer.clear(); }
           return;
         default:
           return;
@@ -902,10 +925,20 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
       }
 
       // --- the players' storylines, and who runs a team (step 3)
+      for (const g of w.games) if (g.kind !== "REGULAR" && g.lost) knockedOut.add(String(g.team));
+      const playsOn = (team: TeamId) => at.phase === "PLAYOFFS"
+        ? gamesOf(team).length > 0 || (inField.has(String(team)) && !knockedOut.has(String(team)))
+        : !inOffseason(at);
+      /** In the season a man is lost for, or not: a team in the playoff field, or before there is one a team that doesn't lose more than it wins, may play on. */
+      const mayPlayOn = (team: TeamId) => {
+        const r = recordOf(records, team);
+        return inField.size > 0 ? inField.has(String(team)) : played(r) === 0 || winShare(r) >= 0.5;
+      };
+      const weeksLeft = (team: TeamId) => (context.weeksLeft ?? 0) + (at.phase === "REGULAR_SEASON" && mayPlayOn(team) ? PLAYOFF_WEEKS : 0);
       const ledger: Ledger = {
         at, live: (template) => live(template),
         open: (o) => open(o.template, o.teams, [...(o.staff ?? [])], o.stage, o.heat, o.headline, o.facts ?? {}, [...(o.players ?? [])]),
-        move, end, isFocus, gm: (team) => gm.get(String(team)), departed: w.departed, games: w.games, next: context.next ?? [], weeksLeft: context.weeksLeft ?? 0, weeksToOpening: context.weeksToOpening ?? 0,
+        move, end, isFocus, gm: (team) => gm.get(String(team)), departed: w.departed, games: w.games, next: context.next ?? [], weeksLeft, playsOn, weeksToOpening: context.weeksToOpening ?? 0,
       };
       staffActs.close(ledger);
       acts?.close(ledger); // before the rest: a man heard to think about stopping is no longer on a last ride like another
@@ -927,11 +960,15 @@ export function createStoryRoom(input: StoryRoomInput): StoryRoom {
         else for (const p of cast) inPaper.add(p);
       }
       const once = offers.filter((o) => !twice.has(o));
-      const top = once.slice(0, ARC_HEADLINES.any);
-      const extra = top.some((o) => o.focus) ? [] : once.filter((o) => o.focus && !top.includes(o)).slice(0, ARC_HEADLINES.focusExtra);
+      // ADR-111 amendment 1: the men the followed team lost this week are one headline that always runs.
+      const losses = once.filter((o) => o.focus && LOSSES.has(`${o.c.kind}.${o.c.flavor}`));
+      if (losses.length > 0) stories.push({ ...lostTogether(losses.map((o) => o.c)), always: true });
+      const arcs = once.filter((o) => !losses.includes(o));
+      const top = arcs.slice(0, ARC_HEADLINES.any);
+      const extra = top.some((o) => o.focus) ? [] : arcs.filter((o) => o.focus && !top.includes(o)).slice(0, ARC_HEADLINES.focusExtra);
       const headlines: Candidate[] = [...top, ...extra].map((o) => o.c);
-      for (const c of headlines) told.set(c.kind, closes);
-      return { changes, headlines, more: once.filter((o) => !top.includes(o) && !extra.includes(o)).map((o) => o.c), stories };
+      for (const c of [...headlines, ...losses.map((o) => o.c)]) told.set(c.kind, closes);
+      return { changes, headlines, more: arcs.filter((o) => !top.includes(o) && !extra.includes(o)).map((o) => o.c), stories };
     },
 
     storylines() {

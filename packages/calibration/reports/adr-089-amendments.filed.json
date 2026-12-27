@@ -3283,6 +3283,212 @@
         ],
         "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9 and unrecorded POCKET_1_S9_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
       }
+    },
+    {
+      "id": "AM-31",
+      "name": "the throwing-window step: its arms, the starters and their thirds, the six graded checks, the grade and what is shown",
+      "filedBeforeStep": "10",
+      "steps": [
+        "10"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "acc.thirdDown",
+        "acc.qbSpread",
+        "acc.intGuard"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1285
+      ],
+      "cites": [
+        1104,
+        1150,
+        1156
+      ],
+      "record": "ADR-089 M.29",
+      "reason": "The owner chose all three parts of the throwing-window design on 2026-12-26 (M.25 R74), to be built in a step of its own after step 9 and before step 10. Its engine part is built switched off (f8ed27f0, pocket.window). This entry is filed before the first arm of the step is played. It files readings R84 to R89 (M.29) word for word, the five arms, the grading, how the checks read the stream (CHOSEN, under readers) and what is shown. The step has no id of its own among ADR-089's steps, so this entry is filed before step 10, the next step that has one (CHOSEN); step 9's view, cut after AM-30, does not move. Z4 is named pocket-1.s9w only once the owner's contracts edit P33 has landed; no name is in the build when the arms are filed. It moves no filed band, re-grades nothing, supersedes no clause and carries no guard rule.",
+      "ownersWord": {
+        "ts": "2026-12-26T15:07:33Z",
+        "words": "Parts 1 to 3"
+      },
+      "rule": {
+        "readings": {
+          "R84": "M.29: R84 (the window rows today; MEASURED, shown). A scratch reader on `pocket-1.s9` at `f8ed27f0` with the block absent, the generated league, seed sets 1 and 2 (the run of record's games: seed set 1's league rows equal M.28's Y2), pressure on the distance count (R49). The starters are each team's passer with the most dropbacks (32), split into thirds (10, 11 and 11) by §8.4's term, round((accuracy - 70)/2) + round((arm strength - 70)/4) + round((touch - 70)/4) (`qb.accuracy`, `qb.armStrength`, `qb.touch`), each third's rates pooled over its passers. P2S of the weakest third less the strongest: +20.54 and +18.41 (real +2.3, thirds by completion over expected, 2023-24). The term's correlation with P2S across starters: -0.91 and -0.88 (real -0.03). Accuracy's correlation with interceptions per aimed throw: +0.39 and +0.43 (real -0.44). Interceptions per 100 aimed throws, the strongest third less the weakest: +2.48 and +2.36 (real -0.5). Third-down P2S less early-down P2S at 7 to 10 to go, goal-to-go left out (step 8b's construct; the reader gives `pocket-1.s8b` its graded 2.22): +0.82 and +2.26 (real +6.9). The league's interceptions per 100 aimed throws: 7.37 and 7.47 (real about 2.5). P2S's spread (standard deviation) among starters: 10.74 and 8.90 (real 5.6). The flat league, seed set 1: 12.00 sacks per 100 dropbacks and 2.97 interceptions per 100 aimed throws.",
+          "R85": "M.29: R85 (the build; CHOSEN, shown). One optional block, `pocket.window`, every leaf stated. `read.windowTerm`: false takes §8.4's term off the read, so Effective Openness is the perceived openness and the read tests only `qb.awareness`. `contest.windowTerm` and `contest.tightLine` (50): when the actual openness the ball arrives into is below the line, the same term, one modifier a rating with its sign reversed, falls on the defender's roll in the passing lane (§10.3) and in the contested catch (§11.3), whose check then names the passer as `actors[2]`, after the receiver and the defender; the three ids join a check's `testsAttrs` only then. `sticks.on`, `sticks.perYard` (2) and `sticks.cap` (20): on third and fourth down a receiver whose route's air yards fall short of the line to gain, the smaller of the distance and the yards to the goal line, has min(20, round(2 x yards short)) taken off his Effective Openness at the read, and `QB_READ.effectiveOpenness` publishes that value. Part 3's readers: target ranking, the throw bar (50), the desperation bar (25), the clean-pocket pool and every later pick over the candidates read the discounted value; the checkdown's bar (30) and §8.4's throw type read the value before it, as the design's probe did (the checkdown asks whether the outlet is open enough to throw to at all; the throw type is chosen by the window the ball must fit). Unlike the probe, the discount reaches reads on the run too, since it is taken at the read. No die is added; published openness and `catchType` are unchanged. The block is refused under `legacy`, without the block clock or the rules stamp, and with a leaf missing, unknown or out of range (`sim/pocketRules.ts`). `PLAY_START.offense.window`, the last key and present exactly under the block, states the switches as the play runs them, with the line to gain under part 3, so the printout names the sticks' discount apart from the window term (an engine-owned payload, as `help` is). Engine suite 3,292 passed (44 new, `test/pocketWindow.test.ts`); with the block absent every golden and named pin is unchanged.",
+          "R86": "M.29: R86 (contracts). contracts-guardian (2026-12-26): parts 1 and 3 need no edit, part 3 on the condition R85 meets (the discounted value is published in `QB_READ.effectiveOpenness`); part 2 needs P33, one sentence of `CATCH_RESOLUTION.openness`'s doc (`contracts/src/events.ts:908-911`), which says today that arm talent belongs to the read. P33 is the owner's to approve by a typed yes. No build carrying part 2 is named before P33 lands.",
+          "R87": "M.29: R87 (the arms and the name; CHOSEN). Five arms, both leagues, both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint: Z0, `pocket-1.s9`; Z1, part 1 alone; Z2, part 2 alone; Z3, parts 1 and 2; Z4, parts 1 to 3, the owner's choice. Z4 is named `pocket-1.s9w` once P33 has landed and R-1 has played the golden 50 a league under Z0 to Z4 in two processes with byte-identical output; the run of record plays after the name. Z0 must replay step 9's Y2 exactly (its rows equal Y2's in `reports/adr-089-step9.json`), or the grade writes nothing.",
+          "R88": "M.29: R88 (how it is graded; CHOSEN, the design page's checks). On Z4, the generated league's seed set 1 deciding (D6), set 2 beside under AM-11's verdict words, the flat league beside with AM-12's D6 notes against Z0 where it has the row (the per-passer rows need a spread of ratings, which the flat league lacks, so they are the generated league's alone). Starters and thirds as R84 counts them; an aimed throw is a throw at a target, a throwaway left out. Graded, each with its miss as filed: `s9w.p2sThirds`, P2S of the weakest third less the strongest, a miss above +6; `s9w.p2sByTerm`, the term's correlation with P2S across starters, a miss below -0.35; `s9w.intByAccuracy`, accuracy's correlation with interceptions per aimed throw, a miss above 0; `s9w.intThirds`, interceptions per 100 aimed throws of the strongest third less the weakest, a miss above +0.5; `s9w.thirdDown`, step 8b's construct, a miss below +1.5; `s9w.intLevel`, the league's interceptions per 100 aimed throws, a miss if it rises more than 0.3 above Z0's. The miss rule covers none of them; misses go to the owner by name. Shown, never graded: P2S's spread among starters beside the judgment check's band (2.5 to 4.5) and the real 5.6; the flat league's sacks per 100 dropbacks and interceptions per 100 aimed throws (the design's probe: about 8.7 and 3.4); each arm's league rows against Z0 (the pressured share, P2S, sacks, hits, throwaways, time to throw, completions per 100 aimed throws, the share of aimed throws into windows under 50), with P2S against the real 22.0, never graded as a level (R49).",
+          "R89": "M.29: R89 (a first look; scratch, never graded). The R84 reader with the block on, the generated league's seed set 1 (set 2 in brackets). Z4: P2S thirds -0.81 (+0.33), the term's correlation with P2S -0.08 (+0.15), accuracy's with interceptions -0.33 (-0.13), interception thirds -0.72 (-0.53), the third-down gap +4.04 (+6.59), the league's interceptions per 100 aimed throws 6.96 (7.20) against Z0's 7.37 (7.47), P2S's spread 4.99 (4.52); the league pressured 25.12% (Z0 24.41%), P2S 33.08 (33.52), 8.31 sacks per 100 dropbacks (8.18). Z1 alone already flattens the thirds (-1.90) and the correlation (+0.06); Z3 brings accuracy back into interceptions (-0.37); part 3 carries the third-down gap (Z3 +0.70, Z4 +4.04). The flat league, Z4, seed set 1: 8.30 sacks per 100 dropbacks (Z0 12.00), 3.43 interceptions per 100 aimed throws (2.97). On this look every graded check passes on both seed sets."
+        },
+        "build": {
+          "base": "pocket-1.s9",
+          "name": "pocket-1.s9w, once P33 has landed",
+          "namedArm": "Z4"
+        },
+        "arms": [
+          {
+            "id": "Z0",
+            "what": "pocket-1.s9 as named",
+            "window": null
+          },
+          {
+            "id": "Z1",
+            "what": "part 1 alone: the read sees a window as it is",
+            "window": {
+              "read": {
+                "windowTerm": false
+              },
+              "contest": {
+                "windowTerm": false,
+                "tightLine": 50
+              },
+              "sticks": {
+                "on": false,
+                "perYard": 2,
+                "cap": 20
+              }
+            }
+          },
+          {
+            "id": "Z2",
+            "what": "part 2 alone: the passer's throwing where the ball is contested",
+            "window": {
+              "read": {
+                "windowTerm": true
+              },
+              "contest": {
+                "windowTerm": true,
+                "tightLine": 50
+              },
+              "sticks": {
+                "on": false,
+                "perYard": 2,
+                "cap": 20
+              }
+            }
+          },
+          {
+            "id": "Z3",
+            "what": "parts 1 and 2",
+            "window": {
+              "read": {
+                "windowTerm": false
+              },
+              "contest": {
+                "windowTerm": true,
+                "tightLine": 50
+              },
+              "sticks": {
+                "on": false,
+                "perYard": 2,
+                "cap": 20
+              }
+            }
+          },
+          {
+            "id": "Z4",
+            "what": "parts 1 to 3, the owner's choice",
+            "window": {
+              "read": {
+                "windowTerm": false
+              },
+              "contest": {
+                "windowTerm": true,
+                "tightLine": 50
+              },
+              "sticks": {
+                "on": true,
+                "perYard": 2,
+                "cap": 20
+              }
+            }
+          }
+        ],
+        "play": "Every arm on both leagues (the flat league's 496 games and the generated league's 272) and both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint in data-cache/pocket-window/. Z1 to Z4 are stamped pocket-1.s7 at their own overlay digests until Z4 is pocket-1.s9w, as step 9's harness arms were.",
+        "r1": "The golden 50 games a league under Z0 to Z4 with no cache, in two processes, byte-identical; Z0 also equal to POCKET_1_S9_PINS. POCKET_1_S9W_PINS are recorded on the named arm from it, after the name and before the grade.",
+        "grading": {
+          "clauses": [
+            {
+              "id": "s9w.p2sThirds",
+              "arms": [
+                "Z4"
+              ],
+              "kind": "graded",
+              "statistic": "P2S of the weakest third of starters less the strongest, at most +6 points"
+            },
+            {
+              "id": "s9w.p2sByTerm",
+              "arms": [
+                "Z4"
+              ],
+              "kind": "graded",
+              "statistic": "the correlation of the throwing term with P2S across starters, at least -0.35"
+            },
+            {
+              "id": "s9w.intByAccuracy",
+              "arms": [
+                "Z4"
+              ],
+              "kind": "graded",
+              "statistic": "the correlation of accuracy with interceptions per aimed throw across starters, at most 0"
+            },
+            {
+              "id": "s9w.intThirds",
+              "arms": [
+                "Z4"
+              ],
+              "kind": "graded",
+              "statistic": "interceptions per 100 aimed throws of the strongest third less the weakest, at most +0.5"
+            },
+            {
+              "id": "s9w.thirdDown",
+              "arms": [
+                "Z4"
+              ],
+              "kind": "graded",
+              "statistic": "third-down P2S less early-down P2S at 7 to 10 to go, goal-to-go left out, at least +1.5 points"
+            },
+            {
+              "id": "s9w.intLevel",
+              "arms": [
+                "Z4"
+              ],
+              "kind": "graded",
+              "statistic": "the league's interceptions per 100 aimed throws on Z4 less Z0, at most +0.3"
+            }
+          ],
+          "gradedLeague": "gen",
+          "gradedSet": 1,
+          "besideSet": 2,
+          "verdicts": "AM-11's words: PASS or FAIL on the generated league's seed set 1, PASS (split) or FAIL (split) when seed set 2 reads the other way. The flat league is printed beside for s9w.thirdDown and s9w.intLevel; the four rows over starters need a spread of ratings, which the flat league lacks, and are the generated league's alone.",
+          "d6": "AM-12's D6 note where the flat league has the row: flat's Z4 less Z0 moving against gen's on seed set 1 is recorded beside the clause and sent to the owner; the verdict stands.",
+          "miss": "A graded miss goes to the owner by name; the miss rule covers none of this step's rows.",
+          "replay": "Z0 plays pocket-1.s9, so step 9's own fold on Z0's games must give Y2's rows in reports/adr-089-step9.json, each league and seed set; a difference is a fault (R11) and the grade refuses."
+        },
+        "readers": {
+          "pressure": "R49: the distance count (the new count) is the graded one; P2S is sacks on pressured dropbacks over pressured dropbacks.",
+          "starter": "R84: each team's passer with the most dropbacks in that league season (ties by player id), 32 starters. Ratings are read from the game snapshot.",
+          "term": "R84: round((qb.accuracy - baseline) / accuracyDivisor) + round((qb.armStrength - baseline) / armStrengthDivisor) + round((qb.touch - baseline) / touchDivisor), match-engine.md section 8.4, on the arm's own tunables.",
+          "thirds": "R84: the starters sorted by the term, ties by player id, into 10, 11 and 11; each third's rate pools its passers' counts. The weakest third is the first.",
+          "correlation": "CHOSEN: Pearson's over the 32 starters, each starter counting once.",
+          "aimed": "R88: a THROW at a target, a throwaway left out. An interception is a turnover on a throw with no catch.",
+          "thirdDown": "step 8b's construct (AM-29): its THIRD group's P2S less its EARLY group's, 7 to 10 to go, goal-to-go left out.",
+          "windowUnder50": "CHOSEN, shown only: the thrown man's actual openness on his last QB_READ at or before the throw, under 50; an aimed throw with no read of him is left out of this share. The stream publishes the arrival openness only for balls that reach the catch, so this is the openness he was chosen at, not the one the ball arrives into.",
+          "window": "R85: PLAY_START.offense.window is present on every dropback of an arm with the block, stating its switches, and absent without it; anything else is a stream fault."
+        },
+        "shown": [
+          "P2S's spread (standard deviation) among starters, each arm and seed set, beside the judgment check's band (2.5 to 4.5) and the real 5.6",
+          "the flat league's sacks per 100 dropbacks and interceptions per 100 aimed throws, each arm",
+          "each arm's league rows against Z0: the pressured share, P2S, sacks, hits, throwaways, time to throw, completions per 100 aimed throws and the share of aimed throws into windows under 50",
+          "the league's P2S against the real 22.0, never graded as a level (R49)"
+        ],
+        "records": [
+          "reports/adr-089-window.md",
+          "reports/adr-089-window.json"
+        ],
+        "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9w and unrecorded POCKET_1_S9W_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
+      }
     }
   ]
 }

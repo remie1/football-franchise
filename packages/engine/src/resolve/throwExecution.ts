@@ -1,10 +1,11 @@
 /** §10 — throw type, arm-strength gate, passing lane, accuracy. */
 import { getAttr } from "@ff/contracts";
-import type { PlayerState, Rng, RollDetail } from "@ff/contracts";
+import type { PlayerState, Rng, RollDetail, RollModifier } from "@ff/contracts";
 import { ATTR } from "../attrs.js";
 import { chemistryEstablished, chemistrySupportsBackShoulder } from "../chemistry.js";
 import type { CheckEmission } from "../events.js";
 import { actorAttrModifier, bandFor, compact, flatModifier, rollD100, tierFor } from "../rolls.js";
+import { TIGHT_WINDOW_ATTRS } from "./qbRead.js";
 import type { Tunables } from "../tunables.js";
 import type { ContestPosition, RouteDepthClass, ThrowType } from "../types.js";
 import type { PocketStatusRung } from "./pocket.js";
@@ -190,6 +191,11 @@ export interface PassingLaneArgs {
    */
   readonly contestPosition: ContestPosition;
   readonly throwRng: Rng;
+  /**
+   * `pocket.window`'s part 2: present when the ball arrives into a tight window, the thrower's §8.4 term
+   * as it falls on the defender's roll (`windowContestModifiers`). Absent everywhere else.
+   */
+  readonly throwerWindow?: readonly RollModifier[];
 }
 
 /**
@@ -211,6 +217,7 @@ export function resolvePassingLane(args: PassingLaneArgs): PassingLaneOutcome {
   const mods = compact([
     actorAttrModifier(defender, "Reaction", ATTR.reaction, t.attrDivisor),
     actorAttrModifier(defender, "Ball Skills", ATTR.ballSkills, t.attrDivisor),
+    ...(args.throwerWindow ?? []),
   ]);
 
   const roll = rollD100(throwRng.fork(`lane:${defender.bio.id}`), mods);
@@ -228,7 +235,7 @@ export function resolvePassingLane(args: PassingLaneArgs): PassingLaneOutcome {
       target,
       tier: tierFor(tunables, margin),
       margin,
-      testsAttrs: [ATTR.reaction, ATTR.ballSkills],
+      testsAttrs: [ATTR.reaction, ATTR.ballSkills, ...(args.throwerWindow === undefined ? [] : TIGHT_WINDOW_ATTRS)],
     },
   };
 }
