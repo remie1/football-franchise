@@ -65,6 +65,7 @@ import { leavingShare } from "../personality/leaving.js";
 import { holdsRift, riftShare } from "../personality/rift.js";
 import type { LeaguePeople } from "../season/people.js";
 import { rating } from "../staff/ratings.js";
+import { dealsOf } from "./book.js";
 import type { SeatDoubt } from "./seatFuture.js";
 import { legacyRuleAge, type ValueAhead } from "./value.js";
 
@@ -229,7 +230,11 @@ export function rookieYearsLeft(contracts: readonly PlayerContract[] | undefined
   const id = String(p.bio.id);
   const left = (c: PlayerContract) => c.years.filter((y) => y.season >= season && y.voidYear !== true).length;
   let most = 0;
-  for (const c of contracts ?? []) if (String(c.player) === id && c.kind === "ROOKIE" && !c.ended) most = Math.max(most, left(c));
+  if (contracts === undefined) return most;
+  for (const i of dealsOf(contracts, id)) {
+    const c = contracts[i]!;
+    if (c.kind === "ROOKIE" && !c.ended) most = Math.max(most, left(c));
+  }
   return most;
 }
 

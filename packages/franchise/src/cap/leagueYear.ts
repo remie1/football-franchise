@@ -34,6 +34,7 @@ import { DRAFT_DAYS, headCoachEvaluation } from "../draft/steps.js";
 import { campViews, type CampRead } from "../draft/campRead.js";
 import { aheadOptionsOf, aheadView, gmEvaluation, type AheadCharacter, type AheadDurability, type AheadView } from "./ahead.js";
 import type { AgingOptions } from "../players/aging.js";
+import { dealsOf, dealsOfTeam } from "./book.js";
 import { capNumber, designatedIn, expireContract, isAfterJune1, isTop51Window, liveIn, prorate, proration, releasePlayer, releaseRest, restructure, teamCapTotal, withCapHits } from "./money.js";
 import { BASE_CAP, CASH_FLOOR, MAX_PRORATION_YEARS, POST_JUNE_1_DESIGNATIONS, RFA_SEASONS, TAG_GROUP, TOP_51, type TenderLevel } from "./rules.js";
 import { ROOKIE_SCALE_2026 } from "./rookieScale2026.js";
@@ -725,11 +726,11 @@ const endsAfter = (c: PlayerContract, season: number): boolean =>
   !c.ended && Math.max(...c.years.filter((y) => !y.voidYear).map((y) => y.season)) === season;
 
 const hasDealIn = (book: readonly PlayerContract[], player: string, season: number): boolean =>
-  book.some((c) => String(c.player) === player && liveIn(c, season));
+  dealsOf(book, player).some((i) => liveIn(book[i]!, season));
 
 /** A deal he plays under in `season`. A void year only spreads a bonus: nobody plays it, so it is no deal. */
 const playsUnderIn = (book: readonly PlayerContract[], player: string, season: number): boolean =>
-  book.some((c) => String(c.player) === player && liveIn(c, season) && c.years.some((y) => y.season === season && !y.voidYear));
+  dealsOf(book, player).some((i) => liveIn(book[i]!, season) && book[i]!.years.some((y) => y.season === season && !y.voidYear));
 
 // ---------- re-signing, tenders and tags (OFF_EVAL) ----------
 
@@ -806,7 +807,7 @@ function reSign(
     // or whose deal does not end now; the rest are its own free agents to be. A deal whose bonus runs
     // on into void years still ends now: the void years are played by nobody, so he is a free agent to be.
     const kept = roster.filter((p) => playsUnderIn(book.contracts, String(p.bio.id), next)
-      || !book.contracts.some((c) => String(c.player) === String(p.bio.id) && endsAfter(c, ctx.season)));
+      || !dealsOf(book.contracts, p.bio.id).some((i) => endsAfter(book.contracts[i]!, ctx.season)));
     const expiring = roster.filter((p) => !kept.includes(p)).map((p) => ({ p, g: grade(p) }));
     // Step 14, §3.4: seats held for the team's own coming picks count as men at their positions.
     const picks = pickSeats(team.id, kept, grade, people, next, ctx.rules, typical);
@@ -973,7 +974,7 @@ function campExtensions(
       ? campView(team.id)
       : springGrade(team.id, skill, config.ahead.forTeam(team.id), ctx.seed, ctx.season, config.veteranTape === true, known?.get(String(team.id)));
     const gradesAt = (pos: Position) => roster.filter((k) => k.bio.position === pos).map(grade);
-    const oldDeal = (p: PlayerState) => book.contracts.findIndex((c) => String(c.player) === String(p.bio.id) && c.team === team.id && endsAfter(c, season));
+    const oldDeal = (p: PlayerState) => dealsOf(book.contracts, p.bio.id).find((i) => book.contracts[i]!.team === team.id && endsAfter(book.contracts[i]!, season)) ?? -1;
     // The men it would extend, its stars first: the room goes to them before the rest.
     const candidates = roster.flatMap((p) => {
       const oi = oldDeal(p);
@@ -981,7 +982,7 @@ function campExtensions(
       if (!old) return [];
       // Not a deal that started this season (nothing of it to keep), nor a man with another deal for it.
       if (!old.years.some((y) => y.season < season && !y.voidYear)) return [];
-      if (book.contracts.some((c, j) => j !== oi && String(c.player) === String(p.bio.id) && liveIn(c, season))) return [];
+      if (dealsOf(book.contracts, p.bio.id).some((j) => j !== oi && liveIn(book.contracts[j]!, season))) return [];
       const cs = seasonsIn(p, season);
       // A drafted player cannot sign a new deal until his third season is over (the real rookie rule).
       if (old.kind === "ROOKIE" && cs < MARKET.rookieExtensionSeasons) return [];
@@ -1125,9 +1126,10 @@ function campReader(people: LeaguePeople, ctx: DayStepContext, config: YearConfi
 
 /** Is this a deal a man could hold out over: one he has played under, and no other live this season (nothing of a deal that started this season to keep)? */
 const campDealOf = (contracts: readonly PlayerContract[], id: string, team: TeamId, season: number): number => {
-  const i = contracts.findIndex((c) => String(c.player) === id && c.team === team && c.ended === undefined && liveIn(c, season));
-  if (i < 0 || !contracts[i]!.years.some((y) => y.season < season && !y.voidYear)) return -1;
-  return contracts.some((c, j) => j !== i && String(c.player) === id && liveIn(c, season)) ? -1 : i;
+  const his = dealsOf(contracts, id);
+  const i = his.find((j) => contracts[j]!.team === team && contracts[j]!.ended === undefined && liveIn(contracts[j]!, season));
+  if (i === undefined || !contracts[i]!.years.some((y) => y.season < season && !y.voidYear)) return -1;
+  return his.some((j) => j !== i && liveIn(contracts[j]!, season)) ? -1 : i;
 };
 
 /**
@@ -1454,7 +1456,7 @@ function getUnderCap(
   const fillEach = config.fullRoster !== false ? minimumSalary(year, 0, config.cap) : 0;
   const full = top51 ? TOP_51 : ctx.rules.rosterLimit;
   const menUnder = (contracts: readonly PlayerContract[]) =>
-    new Set(contracts.filter((c) => c.team === t.id && liveIn(c, year)).map((c) => String(c.player))).size;
+    new Set(dealsOfTeam(contracts, t.id).filter((i) => liveIn(contracts[i]!, year)).map((i) => String(contracts[i]!.player))).size;
   const fill = (men: number) => Math.max(0, full - men) * fillEach;
   const room = () => capNow - teamCapTotal(t.id, year, book.contracts, book.dead, { top51, at: ctx.day }).total
     - fill(top51 ? menUnder(book.contracts) : roster.length);
@@ -1502,7 +1504,7 @@ function getUnderCap(
       return (c, _i, r, p) => saving(c, r) - (refill > 0 && roster.some((id) => String(id) === String(p.bio.id)) ? refill + likeForLike(p) : 0) - later(r.charges);
     }
     // The team's own deals and charges: the rest of the book cannot change its count.
-    const own = book.contracts.flatMap((c, j) => (c.team === t.id ? [j] : []));
+    const own = [...dealsOfTeam(book.contracts, t.id)];
     const dead = book.dead.filter((d) => d.team === t.id);
     const count = (contracts: readonly PlayerContract[], charges: readonly DeadMoneyCharge[]) =>
       teamCapTotal(t.id, year, contracts, charges, { top51, at: ctx.day }).total + fill(menUnder(contracts));
@@ -1525,7 +1527,7 @@ function getUnderCap(
     // team with room for its rookies and its buffer without the saving may designate the cut
     // post-June-1 (two a year), giving up the free-agency room it would free in March: he counts in
     // full until June 2, and the rest of his bonus lands next year instead of now.
-    let designations = POST_JUNE_1_DESIGNATIONS - book.contracts.filter((c) => c.team === t.id && designatedIn(c, year)).length;
+    let designations = POST_JUNE_1_DESIGNATIONS - dealsOfTeam(book.contracts, t.id).filter((i) => designatedIn(book.contracts[i]!, year)).length;
     for (const { c, i } of live()) {
       // A deal an earlier cut ended with its man (`releaseRest`) is not cut again.
       if (book.contracts[i]!.ended) continue;
@@ -1580,8 +1582,8 @@ function mostSpare(
   for (const p of roster) {
     const n = roster.filter((r) => r.bio.position === p.bio.position).length;
     if (n <= Math.max(1, WANTED[p.bio.position])) continue;
-    const i = book.contracts.findIndex((c) => String(c.player) === String(p.bio.id) && c.team === t.id && liveIn(c, year));
-    if (i < 0) continue;
+    const i = dealsOf(book.contracts, p.bio.id).find((j) => book.contracts[j]!.team === t.id && liveIn(book.contracts[j]!, year));
+    if (i === undefined) continue;
     const dead = releasePlayer(book.contracts[i]!, { season: year, phase: "PRESEASON", week: 1, day: 1 }).charges.reduce((s, x) => s + x.amount, 0);
     const score = rate(p) + dead / 1e6;
     if (!best || score < best.score) best = { i, p, score };

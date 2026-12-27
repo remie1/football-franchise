@@ -31,6 +31,7 @@
  */
 import { createRng, type CalendarStamp, type PlayerContract, type PlayerState } from "@ff/contracts";
 import type { PlayerMemory } from "../players/types.js";
+import { dealsOf } from "./book.js";
 
 /** The chance's shape: none up to `from` weeks lost, rising in a line to `most` at `to` weeks. */
 export interface MedicalReadRule {
@@ -102,8 +103,11 @@ export function seasonPlayedAt(at: CalendarStamp): number {
 
 /** Has he signed any deal since `season`'s regular season ended (a physical passed since)? */
 function signedSince(contracts: readonly PlayerContract[] | undefined, id: string, season: number): boolean {
-  return (contracts ?? []).some((c) => String(c.player) === id && (c.signedAt.season > season
-    || (c.signedAt.season === season && (c.signedAt.phase === "PLAYOFFS" || c.signedAt.phase.startsWith("OFF_")))));
+  if (contracts === undefined) return false;
+  return dealsOf(contracts, id).some((i) => {
+    const { signedAt } = contracts[i]!;
+    return signedAt.season > season || (signedAt.season === season && (signedAt.phase === "PLAYOFFS" || signedAt.phase.startsWith("OFF_")));
+  });
 }
 
 /**
