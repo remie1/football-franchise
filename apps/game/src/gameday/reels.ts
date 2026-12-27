@@ -5,11 +5,11 @@
 import type { GamePlay, GameView, TeamId } from "@ff/contracts";
 import type { Movement } from "./pose.js";
 import type { Reel } from "./reel.js";
-import type { Bone } from "./skeleton.js";
+import type { Rigs } from "./skeleton.js";
 
-/** What the worker is told: first the game, the bones and how they move, then which play to make. */
+/** What the worker is told: first the game, the bodies' bones and how they move, then which play to make. */
 export type ReelAsk =
-  | { kind: "GAME"; men: GameView["men"]; plays: GamePlay[]; home: TeamId; yours?: TeamId; bones: Bone[]; movement: Movement }
+  | { kind: "GAME"; men: GameView["men"]; plays: GamePlay[]; home: TeamId; yours?: TeamId; rigs: Rigs; movement: Movement }
   | { kind: "REEL"; n: number };
 export type ReelAnswer = { n: number; reel: Reel } | { n: number; failed: string };
 /** What this needs of a worker: a real one, or a stand-in in tests. */
@@ -24,9 +24,9 @@ const KEPT = 6;
 export class Reels {
   private readonly made = new Map<number, { reel: Promise<Reel>; tell: (answer: ReelAnswer) => void }>();
 
-  constructor(private readonly port: ReelPort, { game, men, plays, yours }: GameView, bones: Bone[], movement: Movement) {
+  constructor(private readonly port: ReelPort, { game, men, plays, yours }: GameView, rigs: Rigs, movement: Movement) {
     port.onmessage = ({ data }) => this.made.get(data.n)?.tell(data);
-    port.postMessage({ kind: "GAME", men, plays, home: game.home.team, ...(yours === undefined ? {} : { yours }), bones, movement });
+    port.postMessage({ kind: "GAME", men, plays, home: game.home.team, ...(yours === undefined ? {} : { yours }), rigs, movement });
   }
 
   /** A play's reel, once it is made. Rejects when the play could not be staged. */
@@ -59,5 +59,5 @@ export class Reels {
   }
 }
 
-export const startReels = (game: GameView, bones: Bone[], movement: Movement): Reels =>
-  new Reels(new Worker(new URL("../../worker/reelWorker.ts", import.meta.url), { type: "module" }) as unknown as ReelPort, game, bones, movement);
+export const startReels = (game: GameView, rigs: Rigs, movement: Movement): Reels =>
+  new Reels(new Worker(new URL("../../worker/reelWorker.ts", import.meta.url), { type: "module" }) as unknown as ReelPort, game, rigs, movement);

@@ -1,8 +1,24 @@
 /**
- * The players' own body and how it is drawn: a real model made light, with what it lost (folds, pads, laces, his face) kept in
- * three pictures of his skin. The officials still wear the plain body (`MAN_AT`, `MAN` in shaders.ts).
+ * The men's bodies and how they are drawn: a real model made light, with what it lost (folds, pads, laces, his face) kept in
+ * three pictures of his skin. Players and officials are drawn by the same programs; a number below 0 marks an official, and
+ * what measures belong to the body being drawn come with it (`measures`).
  */
+import type { Rig } from "../skeleton.js";
 import { HEAD, LIGHT, ROW } from "./shaders.js";
+
+/** How far out the shoulder of the body the players' numbers and name were laid out on is. */
+const FIRST_SHOULDER = 0.205;
+
+/** A body's own measures, for the programs that draw it: how heavy it was modeled, where its joints are, how broad it is. */
+export function measures({ bones, girth }: Rig): Record<"uGirth" | "uWiden", number> & Record<"uShoulder" | "uHip" | "uKnee" | "uAnkle", number[]> {
+  const joint = (name: string): number[] => {
+    const bone = bones.find((b) => b.name === name);
+    if (bone === undefined) throw new Error(`the body has no ${name}`);
+    return [...bone.at];
+  };
+  const uShoulder = joint("armR");
+  return { uGirth: girth, uWiden: uShoulder[0]! / FIRST_SHOULDER, uShoulder, uHip: joint("thighR"), uKnee: joint("shinR"), uAnkle: joint("footR") };
+}
 
 export const PLAYER_AT = `#version 300 es
 precision highp float;
@@ -22,6 +38,7 @@ uniform mat4 uToSun;
 uniform vec2 uSize, uNearFar;
 uniform bool uFromSun;
 uniform int uFirst;
+uniform float uGirth;
 out vec3 vRest, vRestNormal, vPos;
 out vec4 vTurn;
 out vec2 vSpot;
@@ -33,8 +50,8 @@ vec3 turned(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w
 
 void main() {
   int piece = int(aPiece);
-  // the model weighs 228 pounds, and a man's girth counts from 205
-  float girth = at(CLOTHES + 2).a - .0095, share = piece == JERSEY ? 1. : piece == PANTS ? 1. + .5 * smoothstep(.62, .80, aPos.z) * smoothstep(1.0, .9, aPos.z) : piece == ARM || piece == SOCK ? .5 : piece == SKIN && aPos.z < 1.5 ? .5 : 0.;
+  // a man's girth counts from 205 pounds, and so does the girth the body was modeled with
+  float girth = at(CLOTHES + 2).a - uGirth, share = piece == JERSEY ? 1. : piece == PANTS ? 1. + .5 * smoothstep(.62, .80, aPos.z) * smoothstep(1.0, .9, aPos.z) : piece == ARM || piece == SOCK ? .5 : piece == SKIN && aPos.z < 1.5 ? .5 : 0.;
   float belly = girth > 0. && (piece == JERSEY || piece == PANTS) ? smoothstep(.32, .0, abs(aPos.z - 1.10)) * smoothstep(-.12, .10, aPos.y) : 0.;
   vec3 p = aPos + aNormal * girth * (share + belly * 1.4);
 
@@ -69,13 +86,20 @@ flat in int vPiece, vMan;
 out vec4 color;
 uniform sampler2D uMen, uDigits, uMarks, uShape, uLook, uWear, uNames;
 uniform vec3 uEye, uAcross;
-uniform float uHaze, uDeep, uNamed;
+uniform float uHaze, uDeep, uNamed, uWiden;
+uniform vec3 uShoulder, uHip, uKnee, uAnkle;
 
 vec4 at(int column) { return texelFetch(uMen, ivec2(column, vMan), 0); }
 vec3 turned(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float bar(float x, float middle, float half_, float soft) { return smoothstep(half_ + soft, half_ - soft, abs(x - middle)); }
 
-const int HELMET = 0, SKIN = 1, JERSEY = 2, PANTS = 3, ARM = 4, GLOVE = 5, SOCK = 6, SHOE = 7, MASK = 8;
+const int HELMET = 0, SKIN = 1, JERSEY = 2, PANTS = 3, ARM = 4, GLOVE = 5, SOCK = 6, SHOE = 7, MASK = 8, STRAP = 9;
+
+/** How much of a pixel \`w\` wide at \`s\` is black, where black lies from 0 to 5 cm of every 10; gray once the stripes are finer than the pixel. */
+float stripes(float s, float w) {
+  vec2 ends = vec2(s - .5 * w, s + .5 * w), black = floor(ends * 10.) * .05 + min(ends - floor(ends * 10.) * .1, .05);
+  return mix((black.y - black.x) / w, .5, smoothstep(.030, .050, w));
+}
 
 /** What a smooth thing mirrors out here: the evening sky, the dark ring of the stands under it, the grass. */
 vec3 around(vec3 d, float blur) {
@@ -97,6 +121,12 @@ void main() {
   vec4 helmet = at(CLOTHES), jersey = at(CLOTHES + 1), pants = at(CLOTHES + 2), trim = at(CLOTHES + 3), digits = at(CLOTHES + 4), wears = at(CLOTHES + 5);
   vec3 r = vRest, rn = normalize(vRestNormal);
   float number = jersey.a, soft = fwidth(vRest.z) * .7 + .0008;
+  bool official = number < 0.;
+  // along his arm from the shoulder, and out from the arm's middle toward his side; and round his trunk from the middle of his chest or back, further on down his side
+  vec3 off = vec3(abs(r.x), r.y, r.z) - uShoulder;
+  float down = dot(off, vec3(.61566, 0., -.78801)), inward = dot(off, vec3(-.78801, 0., -.61566));
+  float round_ = abs(r.x) + max(0., .09 - abs(r.y)) * smoothstep(.10, .15, abs(r.x));
+  float downWide = max(fwidth(down), 1e-4), roundWide = max(fwidth(round_), 1e-4);
   vec3 look = texture(uLook, vSpot).rgb * 2., wear = texture(uWear, vSpot).rgb, shape = texture(uShape, vSpot).rgb * 2. - 1.;
   float even = clamp(length(shape), .2, 1.);
   vec3 n = normalize(turned(normalize(vTurn), shape));
@@ -109,7 +139,11 @@ void main() {
   vec3 c = vec3(.5), sheen = vec3(0.);
   float rough = .8, mirror = .035, wrap = 0.;
 
-  if (vPiece == HELMET) {
+  if (vPiece == HELMET && official) {                 // his cap
+    c = helmet.rgb * look;
+    rough = .85;
+    mirror = .02;
+  } else if (vPiece == HELMET) {
     c = helmet.rgb * min(look.r, 1.);
     rough = .20;
     mirror = .05;
@@ -133,6 +167,16 @@ void main() {
     c = mix(vec3(.62), vec3(.02), step(.75, wears.g));
     rough = .62;
     sheen = vec3(.05);
+  } else if (vPiece == JERSEY && official) {          // a striped shirt, the stripes running round on its short sleeves
+    bool sleeve = abs(r.x) > .175 && r.z > 1.2 && inward < .095;                    // it is sewn in where a black stripe of the trunk ends
+    float black = sleeve ? stripes(max(down, -.03) - .045, downWide) : stripes(round_ - .025, roundWide);
+    float cuff = sleeve ? smoothstep(.232 - soft, .232 + soft, down) : 0.;
+    float collar = smoothstep(.115 + soft, .115 - soft, length(r.xy * vec2(1., .8))) * smoothstep(-soft, soft, r.z - 1.495 + .4 * max(r.y, 0.));
+    c = mix(jersey.rgb, trim.rgb, max(black, max(cuff, collar)));
+    rough = .78;
+    mirror = .025;
+    sheen = c * .12 + .002;
+    c *= look;
   } else if (vPiece == JERSEY) {
     c = jersey.rgb;
     rough = .74;
@@ -140,8 +184,8 @@ void main() {
     sheen = c * .28 + .004;
     // numbers in front and on the back, stripes on the sleeves
     float back = r.y < 0. ? 1. : -1., middle = back > 0. ? 1.312 : 1.318;
-    vec2 box = back > 0. ? vec2(.300, .245) : vec2(.250, .200), u = vec2(r.x * back / box.x + .5, .5 - (r.z - middle) / box.y);
-    if (abs(rn.y) > .30 && abs(r.x) < .19 && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) {
+    vec2 box = (back > 0. ? vec2(.300, .245) : vec2(.250, .200)) * uWiden, u = vec2(r.x * back / box.x + .5, .5 - (r.z - middle) / box.y);
+    if (abs(rn.y) > .30 && abs(r.x) < .19 * uWiden && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) {
       bool two = number >= 10.;
       float x = two ? u.x * 2. : u.x * 2. - .5;
       if (x >= 0. && x < 2. && (two || x < 1.)) {
@@ -153,25 +197,33 @@ void main() {
     }
     // his name over it
     float name = at(REST).z;
-    vec2 v = vec2(r.x / .345 + .5, .5 - (r.z - 1.470) / .0575);
+    vec2 named = vec2(.345, .0575) * uWiden, v = vec2(r.x / named.x + .5, .5 - (r.z - 1.470) / named.y);
     if (back > 0. && name >= 0. && rn.y < -.2 && all(greaterThan(v, vec2(0.))) && all(lessThan(v, vec2(1.)))) {
-      vec2 per = vec2(1. / .345, 1. / .0575 / uNamed);
+      vec2 per = vec2(1. / named.x, 1. / named.y / uNamed);
       c = mix(c, digits.rgb, textureGrad(uNames, vec2(v.x, (name + clamp(v.y, .02, .98)) / uNamed), dx * per, dy * per).r);
     }
-    float down = dot(vec3(abs(r.x), r.y, r.z) - vec3(.205, -.012, 1.455), vec3(.61566, 0., -.78801));     // along his arm, from the shoulder
-    if (abs(r.x) > .2) {
+    if (abs(r.x) > uShoulder.x - .005) {
       c = mix(c, digits.rgb, bar(down, .052, .008, soft) + bar(down, .094, .008, soft));
       c = mix(c, trim.rgb, bar(down, .073, .0085, soft));
     }
     c *= look;
   } else if (vPiece == PANTS) {
+    // the outer seam, from hip to knee; an official's long trousers go on down to the ankle
+    float t = clamp((uHip.z - r.z) / (uHip.z - uKnee.z), 0., 1.);
+    vec2 axis = mix(uHip.xy, uKnee.xy, t);
+    if (official) axis = mix(axis, uAnkle.xy, clamp((uKnee.z - r.z) / (uKnee.z - uAnkle.z), 0., 1.));
+    vec2 o = vec2(abs(r.x), r.y) - axis;
+    float seam = step(0., o.x);
     rough = .52;
     sheen = vec3(.02);
-    float t = clamp((.945 - r.z) / .43, 0., 1.);
-    vec2 axis = mix(vec2(.098, 0.), vec2(.128, .012), t), o = vec2(abs(r.x), r.y) - axis;
-    float seam = step(0., o.x);
-    c = mix(pants.rgb, trim.rgb, bar(o.y, 0., .021, soft) * seam);
-    c = mix(c, jersey.rgb, bar(o.y, 0., .008, soft) * seam) * look;
+    if (official) {
+      c = mix(pants.rgb, jersey.rgb, bar(o.y, 0., .013, soft) * seam) * look;
+      rough = .85;
+      mirror = .02;
+    } else {
+      c = mix(pants.rgb, trim.rgb, bar(o.y, 0., .021, soft) * seam);
+      c = mix(c, jersey.rgb, bar(o.y, 0., .008, soft) * seam) * look;
+    }
   } else if (vPiece == GLOVE) {
     c = (wears.b > .5 ? vec3(.022) : vec3(.62)) * look;
     rough = .50;
@@ -186,8 +238,8 @@ void main() {
     rough = .42;
     mirror = .045;
   }
-  else c = vec3(.045) * look;                             // straps and clips
-  if (wear.g > .02) {                                 // the belt, the pads in the helmet, his eyes
+  else c = vec3(official ? .010 : .045) * look;           // straps and clips; an official's belt
+  if (wear.g > .02 && (!official || vPiece == SKIN)) { // the belt, the pads in the helmet, his eyes
     c = mix(c, toLight(texture(uLook, vSpot).rgb), wear.g);
     rough = mix(rough, .55, wear.g);
   }
@@ -211,6 +263,9 @@ void main() {
   float glance = mirror + (max(1. - rough, mirror) - mirror) * pow(1. - nv, 5.);
   L += around(reflect(-V, n), rough) * glance * mix(1., open, .8);
   L += sheen * (uSunColor * direct * smoothstep(-.2, .5, facing) + uSky * reached) * pow(1. - nv, 3.);
+
+  // the inside of his clothes, seen where two pieces of the model do not quite meet: in their own shade, not a hole to the grass
+  if (!gl_FrontFacing) L = c * uSky * reached * .4;
 
   if (tip < 1.) L = uGrass * mix(.55, 1.5, direct) * (.55 + .7 * tip) * (.75 + .5 * noise(vec2(dot(vPos, uAcross) * 190., 1.)));
 

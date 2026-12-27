@@ -31,6 +31,10 @@ describe("the run", () => {
     const [first, second, ...rest] = MOVEMENT.joints as string[];
     expect(() => checkMovement({ ...MOVEMENT, joints: [second!, first!, ...rest] })).toThrow("other joints");
     expect(() => checkMovement({ ...MOVEMENT, gaits: { ...MOVEMENT.gaits, drive: MOVEMENT.gaits.drive.slice(1) } })).toThrow("a whole row");
+    const { stand, ...others } = MOVEMENT.acts;
+    expect(() => checkMovement({ ...MOVEMENT, acts: others as typeof MOVEMENT.acts })).toThrow('all of "stand"');
+    expect(() => checkMovement({ ...MOVEMENT, acts: { ...others, stand, hit: { ...others.hit, marks: { ...others.hit.marks, down: 60 } } } })).toThrow('marks of "hit"');
+    expect(() => checkMovement({ ...MOVEMENT, poses: { ...MOVEMENT.poses, set: [] } })).toThrow('the pose "set"');
     expect(checkMovement(MOVEMENT)).toBe(MOVEMENT);
   });
 });

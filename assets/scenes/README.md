@@ -13,7 +13,7 @@ How a place's files belong together is in `docs/design/art-style.md` §6.1; what
 |---|---|---|---|
 | The Office, "Under the stands" | `office.json` | `office-1.tar` | 26 (49 MB) |
 | The League, "The map table" | `league.json` | `league-1.tar` | 4 (7 MB) |
-| The Stadium, "The top row" | `stadium.json` | `stadium-2.tar` | 18 (11 MB) |
+| The Stadium, "The top row" | `stadium.json` | `stadium-3.tar` | 33 (16 MB) |
 | The Building, "The great hall" and "From above" | `building.json` | `building-1.tar` | 38 (40 MB) |
 | The City, "Down the street", and the four places on it that open | `city.json` | `city-1.tar` | 32 (45 MB) |
 | You, "The dressing room" | `you.json` | `you-1.tar` | 24 (6 MB) |

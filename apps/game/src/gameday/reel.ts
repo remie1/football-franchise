@@ -8,8 +8,8 @@ import { calledFor, type Called } from "./called.js";
 import { clamp, lerp } from "./math.js";
 import type { Spot } from "./path.js";
 import type { Moment, Named } from "./play.js";
-import type { Run } from "./pose.js";
-import type { Skeleton } from "./skeleton.js";
+import type { Moves } from "./pose.js";
+import type { BodyName, Skeletons } from "./skeleton.js";
 import { FIELD, Staged, type BallNow, type View } from "./staged.js";
 import type { Squads } from "./units.js";
 
@@ -19,6 +19,7 @@ const NOTES: readonly (Note | undefined)[] = [undefined, "MISSED", "TACKLE", "SA
 export interface ReelMan {
   /** Nobody the league knows when he is an official. */
   who: PlayerId | undefined;
+  body: BodyName;
   size: number;
   girth: number;
   own: number;
@@ -58,8 +59,8 @@ export interface Reel {
   called: Called | undefined;
 }
 
-export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeleton: Skeleton, run: Run, yours?: TeamId): Reel {
-  const staged = new Staged(film, squads, home, skeleton, run);
+export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeletons: Skeletons, moves: Moves, yours?: TeamId): Reel {
+  const staged = new Staged(film, squads, home, skeletons, moves);
   const { from, to, end, moments, lay, play } = staged;
   const n = Math.ceil((to - from) * HZ) + 1;
   const [ball, views, close] = [new Float32Array(n * 8), new Float32Array(n * 4), new Float32Array(n * 4)];
@@ -83,7 +84,7 @@ export function reelOf(film: GamePlay, squads: Squads, home: TeamId, skeleton: S
   const side = yours === undefined ? undefined : film.start.ball === yours ? "ball" : "other";
   return {
     from, to, end, moments: [...moments], right: lay.right, origin: lay.x(0), ball, views, close, names: [...names.values()],
-    men: staged.bodies.map((body) => ({ who: body.who?.player, girth: body.frame.girth, own: body.frame.own, ...staged.figureOf(body) })),
+    men: staged.bodies.map((body) => ({ who: body.who?.player, body: body.frame.body, girth: body.frame.girth, own: body.frame.own, ...staged.figureOf(body) })),
     called: side === undefined ? undefined : calledFor(film, play.men, side),
   };
 }
@@ -129,11 +130,11 @@ export interface NameNow {
 }
 /** Names over the men who matter now, each once, with where to put it. */
 export function namesAt(reel: Reel, t: number): NameNow[] {
-  const i = clamp(Math.round((t - reel.from) * HZ), 0, reel.ball.length / 8 - 1);
+  const moment = (t - reel.from) * HZ;
+  const one = (row: Float32Array): number => at(row, 1, moment)[0]!;
   return reel.names.flatMap(({ who, shows, z, note }) => {
-    if (shows[i]! <= 0.01) return [];
+    if (one(shows) <= 0.01) return [];
     const man = reel.men.find((m) => m.who === who)!;
-    const j = Math.min(i, man.length - 1);
-    return [{ who, shows: shows[i]!, note: NOTES[note[i]!], x: man.x[j]!, y: man.y[j]!, z: z[i]! }];
+    return [{ who, shows: one(shows), note: NOTES[note[Math.round(clamp(moment, 0, note.length - 1))]!], x: one(man.x), y: one(man.y), z: one(z) }];
   });
 }

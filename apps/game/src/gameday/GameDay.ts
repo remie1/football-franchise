@@ -17,7 +17,7 @@ import type { Moment } from "./play.js";
 import type { Movement } from "./pose.js";
 import { ballAt, namesAt, type Reel } from "./reel.js";
 import { startReels, type Reels } from "./reels.js";
-import type { Bone } from "./skeleton.js";
+import type { Rig, Rigs } from "./skeleton.js";
 import { PIECE, Tags } from "./tags.js";
 import { Teller } from "./tell.js";
 
@@ -130,14 +130,15 @@ export class GameDay {
     if (this.gone) return;
     this.size();
     this.look = new Look(this.canvas, pictures);
-    const { photo, sun, crowd, front, turf, lean, movement } = pictures;
-    this.rig = { bones: lean.body.bones, movement };
+    const { photo, sun, crowd, front, turf, bodies, movement } = pictures;
+    const rig = ({ bones, touches, girth }: Rig): Rig => ({ bones, touches, girth });
+    this.moves = { rigs: { lean: rig(bodies.lean.body), big: rig(bodies.big.body), official: rig(bodies.official.body) }, movement };
     // the card has them now
-    for (const picture of [photo, sun, crowd, front, turf, lean.shape, lean.look, lean.wear]) picture.close();
+    for (const picture of [photo, sun, crowd, front, turf, ...Object.values(bodies).flatMap(({ shape, look, wear }) => [shape, look, wear])]) picture.close();
     openPeople(this.folder, this.options.small).then((film) => this.walks(film), () => {});   // without it the people in front stand still
   }
-  /** What the worker needs to move the men: the bones of their bodies and how they run. */
-  private rig: { bones: Bone[]; movement: Movement } | undefined;
+  /** What the worker needs to move the men: the bones of their bodies and how they move. */
+  private moves: { rigs: Rigs; movement: Movement } | undefined;
   private walks(film: HTMLVideoElement): void {
     if (this.gone) { stopFilm(film); return; }
     this.people = film;
@@ -161,7 +162,7 @@ export class GameDay {
     const men = new Map<PlayerId, GameMan>(view.men.map((m) => [m.player, m]));
     this.show = new Show(this.look, view, home, away);
     this.show.closeUp = this.now.close;
-    this.reels = startReels(view, this.rig!.bones, this.rig!.movement);
+    this.reels = startReels(view, this.moves!.rigs, this.moves!.movement);
     this.tags = new Tags(this.names, this.trail, men, (id) => teller.name(id), view.game.home.team);
     await this.put(n, n === 0);
     if (this.gone) return;

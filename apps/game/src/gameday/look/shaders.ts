@@ -3,11 +3,12 @@
  * on top, the men, the ball, what stands in front of them, and the finish that makes one picture of it.
  */
 import { BONE_COUNT } from "../skeleton.js";
+import { FAR_POSTS } from "./stadium.js";
 
 /**
  * A man's row of the men's table, column by column: 3 for each of his bones; then 6 for his clothes (helmet, jersey and
- * number, pants and how heavy he is, trim and skin, digits, what he wears on his arms, hands and feet); then, for a
- * player's body, a turn for each bone, and in one more his size, his number again and where his name is.
+ * number, pants and how heavy he is, trim and skin, digits, what he wears on his arms, hands and feet); then a turn for
+ * each bone, and in one more his size, his number again and where his name is.
  */
 const clothes = BONE_COUNT * 3;
 const turns = clothes + 6;
@@ -72,13 +73,66 @@ void main() {
   gl_Position = vec4(p * 2. - 1., 0., 1.);
 }`;
 
-export const GROUND = HEAD + LIGHT + `
+const floats = (row: readonly number[]): string => row.map((v) => v.toFixed(2)).join(", ");
+const POSTS = FAR_POSTS.length;
+/** The goal posts in the photo. */
+const GOALS = `
+uniform sampler2D uFront;
+uniform vec4 uFrontBox;
+const vec4 POSTS[${POSTS}] = vec4[${POSTS}](${FAR_POSTS.map(({ from, to }) => `vec4(${floats([...from, ...to])})`).join(", ")});
+const float HALF[${POSTS}] = float[${POSTS}](${floats(FAR_POSTS.map(({ half }) => half))});
+/** How much of a far post is at a point of the photo, and which way the post runs. */
+vec3 farPost(vec2 ph) {
+  vec3 on = vec3(0.);
+  for (int i = 0; i < ${POSTS}; i++) {
+    vec2 a = POSTS[i].xy, d = POSTS[i].zw - a;
+    float k = smoothstep(HALF[i] + .8, HALF[i] - .4, length(ph - a - d * clamp(dot(ph - a, d) / dot(d, d), 0., 1.)));
+    if (k > on.x) on = vec3(k, normalize(d));
+  }
+  return on;
+}
+/** Whether a near post is there, or as good as there. */
+float nearPost(vec2 ph) {
+  vec2 at = (ph - uFrontBox.xy) / uFrontBox.zw, e = 1.5 / uFrontBox.zw;
+  if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) return 0.;
+  float a = 0.;
+  for (int i = 0; i < 9; i++) a = max(a, textureLod(uFront, at + e * (vec2(i % 3, i / 3) - 1.), 0.).r);
+  return smoothstep(0., .3, a);
+}
+`;
+
+/**
+ * The photo out of focus, made once: every point of it spread into a small disc, as a long lens does with what is far behind
+ * the men. The goal posts are left out of it, or they would glow round themselves.
+ */
+export const BLURRED = HEAD + GOALS + `
+out vec4 color;
+uniform sampler2D uPhoto;
+uniform vec2 uPhotoSize, uSize;
+void main() {
+  vec2 ph = gl_FragCoord.xy / uSize * uPhotoSize;
+  vec3 sum = vec3(0.);
+  float all = 0.;
+  for (int i = 0; i < 64; i++) {
+    // the last ones lie farther out: they count only where a post fills all of the disc
+    float far = i < 48 ? 3. * sqrt((float(i) + .5) / 48.) : 9.;
+    vec2 at = ph + far * vec2(cos(2.39996 * float(i)), sin(2.39996 * float(i)));
+    vec3 c = textureLod(uPhoto, at / uPhotoSize, 0.).rgb;
+    float w = max(1. - max(farPost(at).x, nearPost(at)), 1e-4) * (i < 48 ? 1. : .002);
+    sum += c * c * w;
+    all += w;
+  }
+  color = vec4(sqrt(sum / all), 1.);
+}`;
+
+export const GROUND = HEAD + LIGHT + GOALS + `
 in vec2 vPx;
 out vec4 color;
 uniform mat3 uToPhoto, uToField, uToBoard;
 uniform vec2 uPhotoSize;
-uniform sampler2D uPhoto, uPaint, uCrowd, uBoard, uPeople, uCall, uTurf;
+uniform sampler2D uPhoto, uBlurred, uPaint, uCrowd, uBoard, uPeople, uCall, uTurf;
 uniform float uZoom, uTime, uRoar, uPeopleOn;
+uniform float uBlurs;                     // how far out of focus the stands are
 uniform vec4 uPeopleBox;
 uniform float uPeoplePicture;
 uniform vec3 uLines;                      // the line of scrimmage, the line to gain, how much of them shows
@@ -94,6 +148,13 @@ vec3 crisp(vec2 uv) {
   vec3 sum = texture(uPhoto, vec2(t12.x, t0.y)).rgb * w12.x * w0.y + texture(uPhoto, vec2(t0.x, t12.y)).rgb * w0.x * w12.y
     + texture(uPhoto, t12).rgb * w12.x * w12.y + texture(uPhoto, vec2(t3.x, t12.y)).rgb * w3.x * w12.y + texture(uPhoto, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
   return sum / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y);
+}
+/** The photo out of focus, enlarged without an edge (B-spline). */
+vec3 blurred(vec2 uv) {
+  vec2 s = vec2(textureSize(uBlurred, 0)), p = uv * s - .5, c = floor(p), f = p - c, r = 1. - f;
+  vec2 w0 = r * r * r / 6., w1 = (4. + 3. * f * f * (f - 2.)) / 6., w3 = f * f * f / 6., g = w0 + w1;
+  vec2 a = (c - .5 + w1 / g) / s, b = (c + 1.5 + w3 / (1. - g)) / s;
+  return mix(mix(textureLod(uBlurred, b, 0.).rgb, textureLod(uBlurred, vec2(a.x, b.y), 0.).rgb, g.x), mix(textureLod(uBlurred, vec2(b.x, a.y), 0.).rgb, textureLod(uBlurred, a, 0.).rgb, g.x), g.y);
 }
 /** The tile of grass laid in a honeycomb, moved its own way in every cell, so that it never repeats; p counts tiles. */
 vec3 laid(vec2 p) {
@@ -143,12 +204,16 @@ void main() {
     float beat = floor(uTime * 14.);
     if (uRoar > .2 && own(at + beat * 7.13) > 1. - .0016 * uRoar) { vec2 e = fract(cell) - .5; flash = exp(-dot(e, e) * 60.) * crowd.r; }
   }
-  vec3 c = uZoom > 1.05 ? crisp(from) : texture(uPhoto, from).rgb;
-  c *= 1. + lively * .10;
-  c += flash * vec3(.85, .88, .95);
-
   vec3 g = uToField * vec3(ph, 1.);
   vec2 f = g.xy / g.z;
+  vec3 c = uZoom > 1.05 ? crisp(from) : texture(uPhoto, from).rgb;
+  // out of focus: what is round the field, more and more; over the skyline there is no grass to measure by
+  float off = uBlurs * (g.z < 0. ? smoothstep(2., 11., length(max(max(-f, f - vec2(120., 53.333)), 0.))) : 1.);
+  // the goal posts are drawn after the men, in front of who is behind them: here is what the near ones hide
+  off = max(off, nearPost(ph));
+  if (off > 0.) c = mix(c, blurred(from), off);
+  c *= 1. + lively * .10;
+  c += flash * vec3(.85, .88, .95);
 
   // the film of the people in front
   if (uPeopleOn > 0.) {
@@ -166,7 +231,7 @@ void main() {
 
   // what an enlarged photo cannot show any more: the finest grain, fixed to the photo
   bool fieldside = f.x > -8. && f.x < 128. && f.y > -9. && f.y < 62.;    // the field and what is round it
-  float fine = fieldside ? 0. : smoothstep(1.1, 2.6, uZoom);
+  float fine = fieldside ? 0. : smoothstep(1.1, 2.6, uZoom) * (1. - off);
   if (fine > 0.) {
     float grain = noise(vec2(ph.x * .86 + ph.y * .51, ph.y * .86 - ph.x * .51) * 1.6) * .5 + noise(vec2(ph.x * .60 - ph.y * .80, ph.y * .60 + ph.x * .80) * 2.7 + 9.) * .5 - .5;
     c *= 1. + grain * .16 * fine;
@@ -252,127 +317,6 @@ void main() {
   color = vec4(vec3(1. - exp(-r * r * 3.2) * smoothstep(1., .6, r) * vDark), 1.);
 }`;
 
-/** The plain body, which the officials wear: a cap, a striped shirt and long pants. */
-export const MAN_AT = `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-` + ROW + `
-layout(location = 0) in vec3 aPos;
-layout(location = 1) in vec3 aNormal;
-layout(location = 2) in uvec4 aBone;                 // two bones, how much of the first, and what it is made of
-layout(location = 3) in float aHidden;
-uniform sampler2D uMen;
-uniform mat3x4 uView;
-uniform mat4 uToSun;
-uniform vec2 uSize, uNearFar;
-uniform bool uFromSun;
-uniform int uFirst;
-out vec3 vRest, vNormal, vPos, vRestNormal;
-out float vHidden;
-flat out int vStuff, vMan;
-
-vec4 at(int column) { return texelFetch(uMen, ivec2(column, uFirst + gl_InstanceID), 0); }
-
-void main() {
-  int b0 = int(aBone.x) * 3, b1 = int(aBone.y) * 3, stuff = int(aBone.w);
-  float w = float(aBone.z) / 255.;
-  vec4 r0 = at(b0) * w + at(b1) * (1. - w), r1 = at(b0 + 1) * w + at(b1 + 1) * (1. - w), r2 = at(b0 + 2) * w + at(b1 + 2) * (1. - w);
-  bool body = stuff == 2 || stuff == 3;
-  float girth = at(CLOTHES + 2).a, share = body ? 1. : stuff == 4 || stuff == 6 ? .45 : stuff == 0 || stuff == 7 ? .12 : .3;
-  float belly = body ? smoothstep(.32, .0, abs(aPos.z - 1.10)) * smoothstep(-.12, .10, aPos.y) : 0.;
-  vec3 p = aPos + aNormal * girth * (share + belly * 1.4);
-  // the model has a helmet and pads; an official has neither
-  if (stuff == 0) p = vec3(0., .004, 1.70) + (p - vec3(0., .004, 1.70)) * vec3(.80, .80, .84);
-  if (stuff == 2) p -= aNormal * .030 * smoothstep(1.16, 1.36, aPos.z);
-  vNormal = vec3(dot(r0.xyz, aNormal), dot(r1.xyz, aNormal), dot(r2.xyz, aNormal));
-  vPos = vec3(dot(r0, vec4(p, 1.)), dot(r1, vec4(p, 1.)), dot(r2, vec4(p, 1.)));
-  vRest = aPos;
-  vRestNormal = aNormal;
-  vHidden = aHidden;
-  vStuff = stuff;
-  vMan = uFirst + gl_InstanceID;
-  if (uFromSun) { gl_Position = uToSun * vec4(vPos, 1.); return; }
-  vec3 q = vec4(vPos, 1.) * uView;
-  float a = uNearFar.x, z = uNearFar.y;
-  gl_Position = vec4(2. * q.x / uSize.x - q.z, q.z - 2. * q.y / uSize.y, ((z + a) * q.z - 2. * z * a) / (z - a), q.z);
-}`;
-export const MAN = HEAD + LIGHT + ROW + `
-in vec3 vRest, vNormal, vPos, vRestNormal;
-in float vHidden;
-flat in int vStuff, vMan;
-out vec4 color;
-uniform sampler2D uMen;
-uniform vec3 uEye;
-uniform float uHaze;
-
-vec4 at(int column) { return texelFetch(uMen, ivec2(column, vMan), 0); }
-float bar(float x, float middle, float half_, float soft) { return smoothstep(half_ + soft, half_ - soft, abs(x - middle)); }
-
-const int HELMET = 0, SKIN = 1, JERSEY = 2, PANTS = 3, ARMS = 4, GLOVES = 5, SOCKS = 6;
-
-void main() {
-  vec4 cap = at(CLOTHES), jersey = at(CLOTHES + 1), pants = at(CLOTHES + 2), trim = at(CLOTHES + 3), stripes = at(CLOTHES + 4);
-  float soft = fwidth(vRest.z) * .7 + .0015;
-  vec3 r = vRest, rn = normalize(vRestNormal), n = normalize(vNormal);
-  vec3 skin = mix(vec3(.62, .36, .23), vec3(.085, .042, .026), trim.a);
-  vec3 c = jersey.rgb;
-  float gloss = 0., fold = 0.;
-  float side = step(.6, abs(rn.x));                 // the outside of a leg
-  vec3 seamed = mix(pants.rgb, trim.rgb, bar(rn.y, .0, .16, .05) * side * step(r.z, 1.0));
-
-  if (vStuff == HELMET) {
-    // a cap, his hair under it at the back, and his face
-    float on = smoothstep(1.728 - soft, 1.728 + soft, r.z + max(r.y, 0.) * .10), hair = smoothstep(.03, .0, r.y) * smoothstep(1.60, 1.63, r.z);
-    c = mix(mix(skin, vec3(.02, .015, .012), hair * .9), cap.rgb, on);
-    c = mix(c, cap.rgb * .6, bar(r.z, 1.722, .012, soft) * step(.07, r.y));
-    gloss = .04;
-  } else if (vStuff == SKIN) {
-    c = skin;
-    gloss = .08;
-  } else if (vStuff == JERSEY) {
-    fold = .8;
-    float wide = .040, stripe = abs(fract(r.x / (wide * 2.) + .25) - .5) * 2. * wide, aa = max(fwidth(r.x), .002);
-    c = mix(jersey.rgb, stripes.rgb, smoothstep(wide * .5 - aa, wide * .5 + aa, stripe));
-    c = mix(c, stripes.rgb, smoothstep(.108, .100, length(r.xy + vec2(0., .004))) * smoothstep(1.47, 1.48, r.z));
-  } else if (vStuff == PANTS) {
-    fold = .8;
-    gloss = .05;
-    c = r.z > 1.015 ? vec3(.02) : seamed;          // the belt
-  } else if (vStuff == ARMS) {
-    c = skin;
-    gloss = .10;
-  } else if (vStuff == GLOVES) {
-    c = skin;
-    gloss = .12;
-  } else if (vStuff == SOCKS) {
-    fold = .6;
-    c = mix(pants.rgb, trim.rgb, bar(rn.y, .0, .16, .05) * side);
-  } else {
-    c = mix(vec3(.03), vec3(.02), smoothstep(.02, .03, r.z));
-    gloss = .12;
-  }
-
-  // folds in the cloth
-  if (fold > 0.) {
-    vec3 p = r * vec3(9., 9., 14.);
-    float b = noise(p);
-    n = normalize(n + (vec3(noise(p + vec3(.35, 0, 0)), noise(p + vec3(0, .35, 0)), noise(p + vec3(0, 0, .35))) - b) * fold * 1.15);
-    c *= 1. - .16 * fold * (.5 - b);
-  }
-
-  float s = inSun(clamp(vPos.xy, vec2(0.), vec2(120., 53.3))), facing = dot(n, uSunTo);
-  float direct = facing > 0. ? lit(vPos + n * .03, .0009, .9) * s : 0.;
-  float up = n.z * .5 + .5, reached = vHidden * mix(.55, 1., smoothstep(0., .9, vPos.z));
-  vec3 L = c * (uSunColor * max(facing, 0.) * direct + uSky * mix(.62, 1.22, up) * reached + uGrass * mix(.35, 1., s) * (1. - up) * reached);
-  vec3 V = normalize(uEye - vPos), h = normalize(V + uSunTo);
-  float rim = 1. - max(dot(n, V), 0.);
-  L += gloss * (pow(max(dot(n, h), 0.), 60.) * 1.6 * uSunColor * direct + pow(rim, 4.) * uSky * .45 * reached + pow(max(dot(n, normalize(V + vec3(0, 0, 1))), 0.), 24.) * uSky * .22);
-  L += c * uSunColor * pow(rim, 3.) * smoothstep(-.1, .6, facing) * .55 * (facing > 0. ? direct : 0.);
-  L = mix(L, vec3(.30, .31, .30), uHaze);
-  color = vec4(toScreen(L / (1. + max(L - .68, 0.) * .72)), 1.);
-}`;
-
 export const BALL_AT = `#version 300 es
 precision highp float;
 uniform mat3x4 uView;
@@ -417,23 +361,30 @@ export const NOTHING = `#version 300 es
 precision mediump float;
 void main() {}`;
 
-/** What stands in front of the men: the near goal posts, cut from the photo. */
-export const FRONT = HEAD + `
+/** What stands in front of the men and the ball when they are behind it: the goal posts at both ends, cut from the photo. */
+export const FRONT = HEAD + GOALS + `
 in vec2 vPx;
 out vec4 color;
 uniform mat3 uToPhoto;
-uniform vec2 uPhotoSize;
-uniform sampler2D uPhoto, uFront;
-uniform vec4 uFrontBox;
-uniform float uDepth;
+uniform vec2 uPhotoSize, uDepths;         // how deep in the picture the far posts are, and the near ones
+uniform sampler2D uPhoto;
+uniform float uBlurs;
 void main() {
   vec3 q = uToPhoto * vec3(vPx, 1.);
   vec2 ph = q.xy / q.z, at = (ph - uFrontBox.xy) / uFrontBox.zw;
-  if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) discard;
-  float a = texture(uFront, at).r;
+  vec3 c = texture(uPhoto, ph / uPhotoSize).rgb;
+  bool near = all(greaterThanEqual(at, vec2(0.))) && all(lessThanEqual(at, vec2(1.)));
+  vec3 far = near ? vec3(0.) : farPost(ph);
+  float a = near ? textureLod(uFront, at, 0.).r : far.x;
   if (a < .02) discard;
-  color = vec4(texture(uPhoto, ph / uPhotoSize).rgb, a);
-  gl_FragDepth = uDepth;
+  if (!near && uBlurs > 0.) {
+    // an enlarged photo frays what is as thin as the far ones are: each is smoothed along itself
+    vec3 along = vec3(0.);
+    for (int i = -3; i <= 3; i++) along += textureLod(uPhoto, (ph + far.yz * float(i) * 1.5) / uPhotoSize, 0.).rgb;
+    c = mix(c, along / 7., uBlurs);
+  }
+  color = vec4(c, a);
+  gl_FragDepth = near ? uDepths.y : uDepths.x;
 }`;
 
 /** One picture of it all: a little glow, a darker rim, the grain of film. */

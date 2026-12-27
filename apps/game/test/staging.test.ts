@@ -1,19 +1,19 @@
 /** Plays put on the field (ADR-108 D3): who is out there, what happens when, where the ball is dead, whose name shows and where the cameras look. */
 import type { GamePlay, PlayerId, TeamId } from "@ff/contracts";
 import { describe, expect, it } from "vitest";
-import { Camera, handLimit } from "../src/gameday/look/camera.js";
-import { SEAT } from "../src/gameday/look/stadium.js";
-import { SIZE, runner } from "../src/gameday/pose.js";
-import { ballAt, closeAt, fieldOf, reelOf, type Reel } from "../src/gameday/reel.js";
+import { Camera, blurs, handLimit } from "../src/gameday/look/camera.js";
+import { FAR_POSTS, SEAT } from "../src/gameday/look/stadium.js";
+import { SIZE, movesOf } from "../src/gameday/pose.js";
+import { ballAt, closeAt, fieldOf, namesAt, reelOf, stands, type Reel } from "../src/gameday/reel.js";
 import { Reels, type ReelAnswer, type ReelAsk, type ReelPort } from "../src/gameday/reels.js";
-import { Skeleton } from "../src/gameday/skeleton.js";
+import { skeletonsOf } from "../src/gameday/skeleton.js";
 import { Squads } from "../src/gameday/units.js";
-import { BONES, FILM, MOVEMENT } from "./film.js";
+import { FILM, MOVEMENT, RIGS } from "./film.js";
 
 const squads = new Squads(FILM.men, FILM.plays);
-const skeleton = new Skeleton(BONES);
-const run = runner(MOVEMENT);
-const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeleton, run, FILM.yours);
+const skeletons = skeletonsOf(RIGS);
+const moves = movesOf(MOVEMENT);
+const fresh = (n: number): Reel => reelOf(FILM.plays[n]!, squads, FILM.game.home.team, skeletons, moves, FILM.yours);
 const made = new Map<number, Reel>();
 const reel = (n: number): Reel => {
   if (!made.has(n)) made.set(n, fresh(n));
@@ -96,6 +96,19 @@ describe("a play on the field", () => {
     }
   }, SLOW);
 
+  it("lets a name glide with its man between two moments, as slow motion shows it", () => {
+    const r = reel(13);
+    let seen = 0;
+    for (let t = -1; t < r.end + 1; t += 0.0437) {
+      for (const { who, x, y } of namesAt(r, t)) {
+        const at = stands(r, r.men.find((m) => m.who === who)!, t);
+        expect(Math.hypot(at.x - x, at.y - y), `${who} ${t}`).toBeLessThan(1e-4);
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
   it("says a man made the tackle or the sack only when the film says it was he", () => {
     for (const n of PLAYS) {
       for (const { who, note, shows } of reel(n).names) {
@@ -125,11 +138,12 @@ describe("a play on the field", () => {
 
 describe("how the bodies are turned", () => {
   it("is told to the shader as each bone's matrix turns it", () => {
-    const bones = skeleton.count;
+    const bones = skeletons.lean.count;
     const out = new Float32Array(bones * 16);
     let worst = 0;
     for (const n of [2, 13, 42, 146]) {
       for (const man of reel(n).men) {
+        const skeleton = skeletons[man.body];
         for (let i = 0; i < man.length; i += 37) {
           skeleton.bend(man.poses.subarray(i * SIZE, (i + 1) * SIZE), man.x[i]!, man.y[i]!, man.turn[i]!, man.size, man.lift[i]!, out);
           skeleton.turns(out, 0, bones * 12);
@@ -176,7 +190,8 @@ describe("the close view", () => {
   it("goes ahead of a kick, over the field, to where it comes down or through", () => {
     for (const n of KICKS) {
       const r = reel(n);
-      expect(Math.max(...moments(r.from, r.to).map((t) => closeAt(r, t).z)), `play ${n}`).toBeLessThan(5.01);
+      // never up into the stands after the ball: at most halfway up the goal posts
+      expect(Math.max(...moments(r.from, r.to).map((t) => closeAt(r, t).z)), `play ${n}`).toBeLessThan(6.51);
       const down = r.moments.find((m) => m.what !== "SNAP" && m.what !== "KICK")!.t;
       expect(aside(r, down), `play ${n}`).toBeLessThan(0.75);
       // it is there before the ball is, and stays there
@@ -251,6 +266,46 @@ describe("how close the hand may take the camera", () => {
   });
 });
 
+describe("the stands behind a long lens", () => {
+  const camera = new Camera(SEAT);
+  /** How far out of focus they are when the camera looks at a place on the grass with so many yards across a wide picture. */
+  const soft = (x: number, y: number, yards: number, byHand = 0): number => blurs(camera, camera.at(x, y, 0, yards), 1600, 900, byHand);
+
+  it("are sharp while the whole play is in the picture, and out of focus close to a man or to the posts", () => {
+    for (const [x, y] of [[60, 26], [1, 1], [119, 52]] as const) expect(soft(x, y, 45), `${x} ${y}`).toBe(0);
+    expect(soft(60, 26, 9)).toBe(1);
+    expect(soft(0, 26, 20)).toBe(1);
+  });
+
+  it("go out of focus steadily as the lens gets longer", () => {
+    let was = 0;
+    for (let yards = 40; yards >= 10; yards -= 0.5) {
+      const now = soft(60, 26, yards);
+      expect(now, `${yards}`).toBeGreaterThanOrEqual(was);
+      expect(now - was, `${yards}`).toBeLessThan(0.16);
+      was = now;
+    }
+    expect(was).toBe(1);
+  });
+
+  it("stay sharp for a player who looks at them himself", () => {
+    expect(soft(60, 90, 9)).toBe(1);
+    expect(soft(60, 90, 9, 0.5)).toBeCloseTo(0.5, 6);
+    expect(soft(60, 90, 9, 1)).toBe(0);
+    expect(soft(60, 26, 9, 1)).toBe(1);
+  });
+
+  it("have the far goal posts before them, which are left sharp where the photo has them", () => {
+    const [left, right, bar] = FAR_POSTS;
+    const width = SEAT.size[0];
+    // the camera's own look at the photo puts the crossbar, 10 feet up behind the middle of the end line, on the line drawn over it
+    const { spot } = camera.show(camera.toward(width / 2, SEAT.size[1] / 2, width), width, SEAT.size[1]);
+    const middle = spot(-0.6, 26.667, 3.333);
+    expect(Math.hypot(middle[0] - (bar!.from[0] + bar!.to[0]) / 2, middle[1] - (bar!.from[1] + bar!.to[1]) / 2)).toBeLessThan(12);
+    for (const post of [left!, right!]) expect(post.to[1] - post.from[1]).toBeGreaterThan(200);
+  });
+});
+
 describe("the plays made ahead", () => {
   /** A worker that answers only when told to. */
   function stand(): { port: ReelPort; asked: ReelAsk[]; made: number[]; stopped: () => boolean; reply: (answer: ReelAnswer) => void } {
@@ -266,7 +321,7 @@ describe("the plays made ahead", () => {
 
   it("tells the worker the game first, and makes a play asked for twice once", async () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
+    const reels = new Reels(worker.port, FILM, RIGS, MOVEMENT);
     expect(worker.asked[0]).toMatchObject({ kind: "GAME", home: FILM.game.home.team, yours: FILM.yours, movement: MOVEMENT });
     const [first, second] = [reels.get(1), reels.get(1)];
     expect(worker.made).toEqual([1]);
@@ -276,7 +331,7 @@ describe("the plays made ahead", () => {
 
   it("keeps six, and makes an older one again when it is asked for", () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
+    const reels = new Reels(worker.port, FILM, RIGS, MOVEMENT);
     for (let n = 0; n < 6; n++) void reels.get(n).catch(() => {});
     void reels.get(0).catch(() => {});
     expect(worker.made).toEqual([0, 1, 2, 3, 4, 5]);
@@ -288,7 +343,7 @@ describe("the plays made ahead", () => {
 
   it("rejects a play that failed, and one it let go before it was made", async () => {
     const worker = stand();
-    const reels = new Reels(worker.port, FILM, BONES, MOVEMENT);
+    const reels = new Reels(worker.port, FILM, RIGS, MOVEMENT);
     const failed = reels.get(0);
     worker.reply({ n: 0, failed: "no such man" });
     await expect(failed).rejects.toThrow("no such man");
@@ -299,7 +354,7 @@ describe("the plays made ahead", () => {
 
   it("stops the worker when it is let go", () => {
     const worker = stand();
-    new Reels(worker.port, FILM, BONES, MOVEMENT).free();
+    new Reels(worker.port, FILM, RIGS, MOVEMENT).free();
     expect(worker.stopped()).toBe(true);
     expect(worker.port.onmessage).toBeNull();
   });

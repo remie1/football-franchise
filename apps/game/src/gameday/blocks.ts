@@ -2,7 +2,7 @@
 import type { BlockWord } from "@ff/contracts";
 import type { WithBall } from "./carry.js";
 import { clamp, ease } from "./math.js";
-import type { Man } from "./man.js";
+import { HANDS_REACH, type Man } from "./man.js";
 import type { Spot } from "./path.js";
 
 export interface Block {
@@ -21,8 +21,13 @@ export interface Block {
   over: boolean;
 }
 
-/** From the middle of the two to each of them. */
-const HALF = 0.42;
+/** From the middle of the two to each of them; and each this far to his own right, so that the helmets pass beside each other. */
+const HALF = 0.55;
+const SIDE = 0.1;
+/** They have met when they are this far apart: as far as their hands reach. */
+const MEETS = 1.35;
+/** A man who has met another faces a little to the left of straight at him: along the line the two push on (radians). */
+export const SQUARE = Math.atan2(2 * SIDE, 2 * HALF);
 
 export class Blocks {
   private readonly sent = new Map<Man, Block[]>();
@@ -96,11 +101,11 @@ export class Blocks {
       man.eyes = man.toward(on.spot);
       man.does(far < 2 || (t < 0.5 && man.lineman) ? "charge" : "run");
       const taken = this.against(on) !== undefined;
-      if (far < 1.25 && !taken && on.fell === undefined) {
+      if (far < MEETS && !taken && on.fell === undefined) {
         block.met = t;
         block.at = [(man.u + on.u) / 2, (man.r + on.r) / 2];
         this.held.set(on, block);
-      } else if (taken && far < 1.5) man.does("engage");
+      } else if (taken && far < 1.6) man.does("engage");
       // the play is past them
       if (t > carry.end - 0.2 || (t > carry.takes + 1.4 && (man.u - on.u) * carry.way > 3)) block.over = true;
       return;
@@ -117,12 +122,12 @@ export class Blocks {
       // he stays between his man and the ball
       const now = carry.at(t + 0.3);
       const a = Math.atan2(now[1] - on.r, now[0] - on.u);
-      man.steer([on.u + Math.cos(a) * HALF * 2, on.r + Math.sin(a) * HALF * 2], man.legs.top * 0.9, { arrive: 0.25, push: 11 });
+      man.steer([on.u + Math.cos(a) * HALF * 2 + Math.sin(a) * SIDE * 2, on.r + Math.sin(a) * HALF * 2 - Math.cos(a) * SIDE * 2], man.legs.top * 0.9, { arrive: 0.25, push: 11 });
     } else {
       const { at, way } = this.front(block, since);
-      man.steer([at[0] - Math.cos(way) * HALF, at[1] - Math.sin(way) * HALF], 5, { arrive: 0.2, push: 14 });
+      man.steer([at[0] - Math.cos(way) * HALF - Math.sin(way) * SIDE, at[1] - Math.sin(way) * HALF + Math.cos(way) * SIDE], 5, { arrive: 0.2, push: 14 });
     }
-    man.face(man.toward(on.spot), 9);
+    man.face(man.toward(on.spot) + SQUARE, 9);
     man.does("engage");
   }
   /** A moment of the man who is blocked. */
@@ -134,10 +139,13 @@ export class Blocks {
       man.steer([man.u + Math.cos(a) * 1.2 + (block.went === "SHED" ? 0 : 1), man.r + Math.sin(a) * 1.2 + Math.sin(t * 2.4 + man.own) * 0.8], 1.7, { push: 6 });
     } else {
       const { at, way } = this.front(block, since);
-      man.steer([at[0] + Math.cos(way) * HALF, at[1] + Math.sin(way) * HALF], 5, { arrive: 0.2, push: 14 });
+      man.steer([at[0] + Math.cos(way) * HALF + Math.sin(way) * SIDE, at[1] + Math.sin(way) * HALF - Math.cos(way) * SIDE], 5, { arrive: 0.2, push: 14 });
     }
-    man.face(man.toward(block.by.spot), 9);
+    man.face(man.toward(block.by.spot) + SQUARE, 9);
     man.eyes = man.toward(carry.at(t));
     man.does("engage");
+    // two may have their hands on him; he has his on the one who took him
+    const far = man.from(block.by.spot);
+    if (block.met !== undefined && far <= HANDS_REACH.chest[man.held === block.by ? 1 : 0]) man.grips(block.by, "chest");
   }
 }

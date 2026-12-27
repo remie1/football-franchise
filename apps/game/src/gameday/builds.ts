@@ -5,6 +5,7 @@
 import type { GameMan, Position } from "@ff/contracts";
 import { clamp } from "./math.js";
 import type { Legs } from "./path.js";
+import type { BodyName } from "./skeleton.js";
 
 const LEGS: Record<Position, Legs> = {
   QB: { top: 7.6, first: 5.5 }, RB: { top: 9, first: 7.5 }, FB: { top: 7.8, first: 6 }, WR: { top: 9.4, first: 7.5 }, TE: { top: 8.3, first: 6.3 },
@@ -16,11 +17,13 @@ const LEGS: Record<Position, Legs> = {
 };
 export const legsOf = (position: Position): Legs => LEGS[position];
 
-/** Tall or short, light or heavy: next to a man of 6 feet 1 and a half, and in the meters the body is wider by. */
-export const buildOf = ({ heightIn, weightLb }: Pick<GameMan, "heightIn" | "weightLb">): { size: number; girth: number } => ({
-  size: 0.5 + (0.5 * heightIn) / 73.5,
-  girth: clamp((weightLb / (heightIn / 74) ** 2 - 205) * 0.00036, -0.007, 0.046),
-});
+/** From this girth on he wears the big body: 263 pounds at 6 feet 2, whatever he plays. */
+const BIG = 0.021;
+/** Tall or short, light or heavy: next to a man of 6 feet 1 and a half, in the meters the body is wider by, and which body he wears. */
+export function buildOf({ heightIn, weightLb }: Pick<GameMan, "heightIn" | "weightLb">): { size: number; girth: number; body: BodyName } {
+  const girth = clamp((weightLb / (heightIn / 74) ** 2 - 205) * 0.00036, -0.007, 0.046);
+  return { size: 0.5 + (0.5 * heightIn) / 73.5, girth, body: girth >= BIG ? "big" : "lean" };
+}
 
 const LINEMEN: ReadonlySet<Position> = new Set<Position>(["LT", "LG", "C", "RG", "RT", "DE", "DT", "NT", "LS"]);
 export const isLineman = (position: Position): boolean => LINEMEN.has(position);
