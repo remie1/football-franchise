@@ -128,10 +128,12 @@ type ValuedField = (typeof VALUED)[number][1];
  * from 22.0% to 19.8% of the cap, with the career check's GATE at 14 of 25 as before. The seasons view
  * (`aheadSeasons`) stays out: it made careers run longer. Room bids and veterans' deal lengths drawn at
  * their pay joined it on 2026-12-26 (ADR-085, the owner's pick "Merge, turn both on"): graded on the same
- * seeds over 20 seasons (with backup starts on too, which showed nothing and stays out), they held the room
- * carried into each league year at 4.7% and 4.4% of the cap in 2033-38 and 2039-44 (16.1% and 24.7%
- * without them; real 5.3%) and put deals up to 4% of the cap at real veterans' lengths, with the GATE at
- * 14 of 25 as before.
+ * seeds over 20 seasons (with backup starts on too, which showed nothing and stays out), they stopped the room
+ * carried into each league year from piling up (4.7% and 4.4% of the cap in 2033-38 and 2039-44, 16.1% and
+ * 24.7% without them; real 5.3%) and put deals up to 4% of the cap at real veterans' lengths, with the GATE at
+ * 14 of 25 as before. Those shares forgive the teams that ended a season over their cap, nearly half of them;
+ * with the overages counted they are 3.0% and 2.7% (ADR-085, "Money in the season", whose two switches,
+ * `weeklyPay` and `seasonRoom`, are built to stop it and stay out of the set until graded).
  */
 export const MONEY_RULES: MoneySwitches = {
   marketPrices: "offers", veteranTape: true, streetMarket: true, squadVeterans: true, injuredReserve: true,
