@@ -151,8 +151,11 @@ export const AMENDMENTS_PATH = "reports/adr-089-amendments.filed.json";
  * AM-33 (the timing step's second pass, the narrowed hurry: ADR-089 M.37, R109 to R115), filed before any arm of that pass,
  * moved the whole file and the views from 10 on from `fnv1a:b3e49079` to `fnv1a:d0024087` (AM-1 to AM-33); the first pass's
  * view, cut after AM-32, stays `fnv1a:b3e49079`, so its fit record and records stand.
+ * AM-34 (the sack fix: ADR-089 M.42, R124 to R135), filed before any arm of the step is played for its grade, moved the whole
+ * file and the views from 10 on from `fnv1a:d0024087` to `fnv1a:9585e44f` (AM-1 to AM-34); the second pass's view, cut after
+ * AM-33, stays `fnv1a:d0024087`.
  */
-export const AMENDMENTS_DIGEST = "fnv1a:d0024087";
+export const AMENDMENTS_DIGEST = "fnv1a:9585e44f";
 
 /**
  * The file's step-2 view (`amendmentsDigestAtStep(file, "2")`): its entries cut to those filed before
