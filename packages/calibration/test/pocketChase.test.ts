@@ -127,7 +127,9 @@ describe("the arms (R130)", () => {
     const s9h = rulesTunables("pocket-1.s9h");
     expect({ ...sf0.tunables, engineRules: undefined }).toEqual({ ...s9h, engineRules: undefined });
     expect(sf0.overlayDigest).toBe("fnv1a:015234ba");
-    expect(sf0.tunables).toEqual(buildTimingArm("X5", { harness: true }).tunables);
+    // By its own name, so R-1 can hold SF0 to the name's pins (the name is in the stream).
+    expect([sf0.rules, sf0.tunables]).toEqual(["pocket-1.s9h", s9h]);
+    expect({ ...sf0.tunables, engineRules: undefined }).toEqual({ ...buildTimingArm("X5", { harness: true }).tunables, engineRules: undefined });
     for (const id of ["SF1", "SF2", "SF3"] as const) {
       const arm = buildChaseArm(id, { harness: true });
       expect(arm.rules).toBe("pocket-1.s7");

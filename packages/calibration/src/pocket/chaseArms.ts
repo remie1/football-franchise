@@ -1,7 +1,7 @@
 /**
  * ADR-089 THE SACK FIX: THE ARMS (M.42 R130; AM-34).
  *
- *  - **SF0** `pocket-1.s9h`'s tree (the timing step's harness arm X5).
+ *  - **SF0** `pocket-1.s9h`'s tree (the timing step's harness arm X5), by its own name, so R-1 can hold it to the name's pins.
  *  - **SF1** part 1: the chase and the room (`pocket.chase.run` and `.room`).
  *  - **SF2** part 2: the takeoff (`pocket.chase.takeoff`).
  *  - **SF3** both, graded.
@@ -54,7 +54,7 @@ export type ChaseArmOptions = Pick<TimingArmOptions, "feel" | "outs" | "harness"
 
 export function buildChaseArm(id: ChaseArmId, o: ChaseArmOptions = {}): ChaseArm {
   if (!isChaseArmId(id)) throw new RangeError(`the chase arms: ${String(id)} is not an arm (${CHASE_ARM_IDS.join(", ")})`);
-  const base = buildTimingArm("X5", { ...(o.feel === undefined ? {} : { feel: o.feel }), ...(o.outs === undefined ? {} : { outs: o.outs }), harness: true });
+  const base = buildTimingArm("X5", { ...(o.feel === undefined ? {} : { feel: o.feel }), ...(o.outs === undefined ? {} : { outs: o.outs }), ...(o.harness === undefined ? {} : { harness: o.harness }) });
   let rules: StampedRules = base.rules;
   let tunables: TimingArm["tunables"] = base.tunables;
   const block = chaseBlockOf(id);
