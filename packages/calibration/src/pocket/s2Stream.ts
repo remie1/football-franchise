@@ -93,7 +93,7 @@ import { floorFromArrival } from "../knownTruth/geometryTimeRetirement.js";
 import { positionsFromSnapshot } from "../knownTruth/pocketChannelShares.js";
 import { severityOf } from "../knownTruth/pocketLadder.js";
 import { RELEASE_BINS, releaseBinOf } from "../metrics/collect.js";
-import { cleanCountAt, cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restatedFloorSeconds, type FirstReadRoute } from "./cleanPick.js";
+import { cleanCountAt, cleanPocketOf, firstReadRouteOf, isCleanPickLabel, restatedCountShift, restatedFloorSeconds, type FirstReadRoute } from "./cleanPick.js";
 import { situationShiftOf, snapStatesOf, type SnapState } from "./situationShift.js";
 import type { ThrowClass } from "./constructs.js";
 import { registryAttr } from "./freeRun.js";
@@ -685,7 +685,10 @@ export function mustActPartsOf(play: S2Play, ctx: S2Context): {
   // ADR-089 step 8b (R66): under the block's `count` place the budget set at the snap grows by `s`; a clean move's restated
   // count (`budgetAfterMove`) does not.
   const shift = ctx.tunables.pocket.situation?.places.count === true ? situationShiftOf(ctx.tunables, play.start, playSnaps.get(play), `mustActCheck: ${play.playId}`) : 0;
-  const budget = restatedBudgetSeconds(ctx.tunables, qb, play.start.readSystem) + shift;
+  // ADR-089 M.34: under `pace` the count set at the snap grows by what the step made longer (`restatedCountShift`).
+  const moved = restatedCountShift(ctx.tunables, play.start.readSystem, play.firstRead);
+  const atSnap = restatedBudgetSeconds(ctx.tunables, qb, play.start.readSystem) + shift;
+  const budget = moved === 0 ? atSnap : Math.round((atSnap + moved) * 1000) / 1000;
   const maxReads = restatedMaxReads(ctx.tunables, play.start.readSystem);
   const statusAt = new Map<number, StatusTick>();
   for (const s of play.statuses) if (!statusAt.has(s.tick)) statusAt.set(s.tick, s);

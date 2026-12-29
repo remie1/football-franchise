@@ -1,5 +1,5 @@
 /**
- * THE pocket-1.s6l, pocket-1.s7l, pocket-1.s7j, pocket-1.s8a, pocket-1.s8b, pocket-1.s9 AND pocket-1.s9w STREAM PINS (ADR-089 plan step 3, M.17 R50,
+ * THE pocket-1.s6l, pocket-1.s7l, pocket-1.s7j, pocket-1.s8a, pocket-1.s8b, pocket-1.s9, pocket-1.s9w, pocket-1.s9t AND pocket-1.s9h STREAM PINS (ADR-089 plan step 3, M.17 R50,
  * M.20 R58 and M.22 R68; each naming commit's R-1).
  *
  * `POCKET_1_S6L_DIGEST` and `POCKET_1_S7L_DIGEST` pin the dials of the two named 6-second builds (H0W's tree and
@@ -54,10 +54,24 @@
  * that the name plays the harness's own Z4 on all 50 games a league with the rules name set aside, and that Z0 replays
  * `POCKET_1_S9_PINS`. `test/pocketNamedPins.test.ts` plays them with the others.
  *
+ * `POCKET_1_S9T_PINS` (M.34 R102, AM-32) hold `pocket-1.s9t`, the passer's timing on `pocket-1.s9w`'s tree, the same
+ * way. MEASURED at 715ef799 (a clean tree; source fingerprint `19c071df3bee109e`) on Node v22.23.5 by the timing step's
+ * R-1: `pocket -- --timing --digests --out <file>` in two processes, whose outputs are byte-identical (sha256
+ * `513df23ec2f37206731d5da094b086a6c6dbe82aadb0c9d50beccf5e646ae5b2`). The folds are that output's `arms.X3`; R-1 checked
+ * that the name plays the harness's own X3 on all 50 games a league with the rules name set aside, and that X0 replays
+ * `POCKET_1_S9W_PINS`. `test/pocketNamedPins.test.ts` plays them with the others.
+ *
+ * `POCKET_1_S9H_PINS` (M.37 R113, AM-33) hold `pocket-1.s9h`, `pocket-1.s9t` with the hurry narrowed, the same way.
+ * MEASURED at c439c1f4 (a clean tree; source fingerprint `86b0ad6f216a1a61`) on Node v22.23.5 by the second pass's
+ * R-1: `pocket -- --timing --pass 2 --digests --out <file>` in two processes, whose outputs are byte-identical (sha256
+ * `319edbd533baecf4041a3e4df2304910622169e15e894726531f8c3846e129bd`). The folds are that output's `arms.X5`; R-1 checked
+ * that the name plays the harness's own X5 on all 50 games a league with the rules name set aside, and that X0 replays
+ * `POCKET_1_S9W_PINS`. `test/pocketNamedPins.test.ts` plays them with the others.
+ *
  * THE RULE (as `s5bPins.ts`). After merge, these pins, `POCKET_1_S6L_DIGEST` and `POCKET_1_S7L_DIGEST` are never
  * re-recorded under `pocket-1.s6l` or `pocket-1.s7l` (nor `pocket-1.s7j`'s pins and `POCKET_1_S7J_DIGEST` under its
  * name, nor `pocket-1.s8a`'s and `POCKET_1_S8A_DIGEST`, nor `pocket-1.s8b`'s and `POCKET_1_S8B_DIGEST`, nor `pocket-1.s9`'s and `POCKET_1_S9_DIGEST`, nor
- * `pocket-1.s9w`'s and `POCKET_1_S9W_DIGEST`); a change that moves any of them takes a new rules name with
+ * `pocket-1.s9w`'s and `POCKET_1_S9W_DIGEST`, nor `pocket-1.s9t`'s and `POCKET_1_S9T_DIGEST`, nor `pocket-1.s9h`'s and `POCKET_1_S9H_DIGEST`); a change that moves any of them takes a new rules name with
  * its own pins. Before merge only, a review-round fix may re-record them in a named commit.
  */
 import type { CallerVersion } from "../caller/anticipate.js";
@@ -81,6 +95,12 @@ export const POCKET_1_S9_PINS_MEASURED_AT = "f63cfa54";
 
 /** The tree `pocket-1.s9w`'s pins were measured at: the commit that named it. */
 export const POCKET_1_S9W_PINS_MEASURED_AT = "81dc7d9d";
+
+/** The tree `pocket-1.s9t`'s pins were measured at: the commit that named it. */
+export const POCKET_1_S9T_PINS_MEASURED_AT = "715ef799";
+
+/** The tree `pocket-1.s9h`'s pins were measured at: the commit that named it. */
+export const POCKET_1_S9H_PINS_MEASURED_AT = "c439c1f4";
 
 /** What the named builds' pins strip before digesting: nothing. */
 export const POCKET_1_NAMED_PIN_STRIP: readonly StripEntry[] = Object.freeze([]);
@@ -209,6 +229,38 @@ export const POCKET_1_S9W_PINS: NamedPins<"pocket-1.s9w", "Z4"> = Object.freeze(
   leagues: Object.freeze({
     flat: league("b0b611e4", "f120b20e", 439_753, folds("0ebac378", "cfbe6a73", 88_647)),
     gen: league("e807a833", "b5aee936", 446_033, folds("9913bd96", "bcdaf0fd", 87_923)),
+  }),
+});
+
+export const POCKET_1_S9T_PINS: NamedPins<"pocket-1.s9t", "X3"> = Object.freeze({
+  rules: "pocket-1.s9t",
+  caller: "v7",
+  measuredAt: POCKET_1_S9T_PINS_MEASURED_AT,
+  node: "v22.23.5",
+  stamp: Object.freeze({
+    harnessArm: "X3",
+    overlayDigest: "fnv1a:ca5468c5",
+    tunablesDigest: "fnv1a:e5907c56",
+  }),
+  leagues: Object.freeze({
+    flat: league("5be6b4ed", "e0862b53", 420_117, folds("6d234347", "0dfd43a9", 84_562)),
+    gen: league("124776a1", "e3134f25", 425_206, folds("7035a967", "a40066e9", 86_294)),
+  }),
+});
+
+export const POCKET_1_S9H_PINS: NamedPins<"pocket-1.s9h", "X5"> = Object.freeze({
+  rules: "pocket-1.s9h",
+  caller: "v7",
+  measuredAt: POCKET_1_S9H_PINS_MEASURED_AT,
+  node: "v22.23.5",
+  stamp: Object.freeze({
+    harnessArm: "X5",
+    overlayDigest: "fnv1a:015234ba",
+    tunablesDigest: "fnv1a:fa637efc",
+  }),
+  leagues: Object.freeze({
+    flat: league("171fd0c4", "972f3933", 441_590, folds("cbb4565d", "0e371584", 88_143)),
+    gen: league("cba68f98", "60cbb51e", 453_022, folds("22dff3c2", "c26cf17c", 88_942)),
   }),
 });
 

@@ -1707,6 +1707,12 @@ export async function pocketCommand(argv: readonly string[]): Promise<void> {
     windowCommand(argv, log);
     return;
   }
+  // ADR-089 M.34, the passer's timing step (AM-32): its own lane, read the same way.
+  if (argv.includes("--timing")) {
+    const { timingCommand } = await import("./timingCommand.js");
+    timingCommand(argv, log);
+    return;
+  }
   // ADR-089 step 9 (M.26, AM-30): its own lane, read the same way.
   if (argv[argv.indexOf("--step") + 1] === "9" && argv.includes("--step")) {
     const { step9Command } = await import("./step9Command.js");

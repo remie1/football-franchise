@@ -418,6 +418,22 @@ export const WINDOW_CLAUSES: readonly BandClause[] = Object.freeze([
   clause("s9w.intLevel", "window", "the league's interceptions per 100 aimed throws, Z4 less Z0", "row:window_int_level", "graded", 5362, "A miss if it rises more than 0.3 above Z0's (today 7.37, real about 2.5).", { hi: 0.3 }),
 ]);
 
+/**
+ * The passer's timing step's eight graded checks (ADR-089 M.34 R103; AM-32), with their miss lines, apart from `CLAUSES`
+ * as `WINDOW_CLAUSES` are. All are graded on X3; `lo` passes at or above, `hi` at or below. `s9t.firstRead`'s value is the
+ * largest distance from R97's real time over the five air-yard bins; step 9's two blitz checks are read again as filed.
+ */
+export const TIMING_CLAUSES: readonly BandClause[] = Object.freeze([
+  clause("s9t.under2", "timing", "the share of attempts released under 2.0 s", "release_distribution", "graded", 5411, "A miss outside 18 to 34% (step 10's acc.under2, real 26.1%).", { lo: 18, hi: 34 }),
+  clause("s9t.over35", "timing", "the share of attempts released at 3.5 s or later", "release_distribution", "graded", 5411, "A miss outside 10 to 22% (step 10's acc.over35, real 16.1%).", { lo: 10, hi: 22 }),
+  clause("s9t.firstRead", "timing", "the first-read time to throw at each air-yard bin, the largest distance from real (s)", "row:timing_first_read", "graded", 5411, "A miss at any of the bins 0-5, 5-10, 10-15, 15-20 and 20 or more more than 0.15 s from R97's real time.", { hi: 0.15 }),
+  clause("s9t.noBlitzPressure", "timing", "pressured per 100 dropbacks without a blitzer", "row:p2s_by_blitz", "graded", 5411, "A miss outside 23 to 30 (real 26.7).", { lo: 23, hi: 30 }),
+  clause("s9.blitz.pressure", "timing", "pressure with at least one blitzer minus without, on X3", "row:p2s_by_blitz", "graded", 5411, "A miss outside 8 to 16 points (step 9's, read again; real +12.4).", { lo: 8, hi: 16 }),
+  clause("s9.blitz.p2s", "timing", "P2S with at least one blitzer minus without, on X3", "row:p2s_by_blitz", "graded", 5411, "A miss outside -3 to +3 points (step 9's, read again).", { lo: -3, hi: 3 }),
+  clause("s9t.hitOrSack", "timing", "hits on throws and sacks over the pressured, without a blitzer", "row:timing_hit_or_sack", "graded", 5411, "A miss outside 40 to 58% (real 49.0%).", { lo: 40, hi: 58 }),
+  clause("s9t.noBlitzSacks", "timing", "sacks per 100 dropbacks without a blitzer", "row:p2s_by_blitz", "graded", 5411, "A miss outside 5.0 to 7.5 (real 6.0).", { lo: 5, hi: 7.5 }),
+]);
+
 const STEP10: readonly BandClause[] = [
   // ADR-089:1122-1126, the five fitted dials, declared (nothing else is fitted)
   clause("s10.dial.blockClock", "10", "the block clock's shape and scale", "hit_rate_by_release_bin", "structural", 1122, "Fitted to the shape of the hit-by-release curve (each curve divided by its own mean; aimed throws; raw seconds; D21's reading), fallback the pressured-by-release curve (D1), at 5b and re-run once at 10; blind to every sack row, the hit level, and the pressure rows unless the fallback is used (selectionRule)."),

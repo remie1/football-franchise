@@ -118,6 +118,23 @@ export interface CleanCountInputs {
   readonly readTicks: readonly number[];
 }
 
+/**
+ * ADR-089 M.34 (`pocket.timing`'s `pace`), restated (`sim/timing.ts`'s `countShift`, off the barrel, Iron Rule 1): what the
+ * step adds to the count set at the snap, the move of the first read's route (0 for a screen) and, for each later look of
+ * the system's progression, `(lookSeconds - tickStepSeconds) / readsPerTick`, to the millisecond. A clean move's restated
+ * count (`budgetAfterMove`) does not take it. 0 without `pace`.
+ */
+export function restatedCountShift(tunables: Tunables, readSystem: string, firstRead: FirstReadRoute | undefined): number {
+  const pace = tunables.pocket.timing?.pace;
+  if (pace?.on !== true) return 0;
+  const row = tunables.qb.readSystem[readSystem as keyof Tunables["qb"]["readSystem"]];
+  const move =
+    firstRead === undefined || firstRead.airYards < 0
+      ? 0
+      : pace.readySeconds[firstRead.depthClass as keyof typeof pace.readySeconds] - tunables.route.readySeconds[firstRead.depthClass as keyof typeof pace.readySeconds];
+  return Math.round((move + ((row.maxReads - 1) * (pace.lookSeconds - tunables.clock.tickStepSeconds)) / row.readsPerTick) * 1000) / 1000;
+}
+
 /** His count at the end of tick `t`'s reads, under the block. */
 export interface CleanCountAt {
   /** The budget in force on `t`: the base, or the last clean move's before `t`. */

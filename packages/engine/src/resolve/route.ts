@@ -81,12 +81,14 @@ export function opennessAt(
   readySeconds: number,
   tick: number,
   contest: ContestPosition,
+  // ADR-089 M.34: a route whose ready time the timing block moved closes as much later; left out, the doc's.
+  decayStartsAtSeconds: number = tunables.route.decayStartsAtSeconds,
 ): number {
   const t = tunables.route;
   const step = tunables.clock.tickStepSeconds;
-  const growthEnd = Math.min(tick, t.decayStartsAtSeconds);
+  const growthEnd = Math.min(tick, decayStartsAtSeconds);
   const gainSteps = Math.max(0, (growthEnd - readySeconds) / step);
-  const decaySteps = Math.max(0, (tick - t.decayStartsAtSeconds) / step);
+  const decaySteps = Math.max(0, (tick - decayStartsAtSeconds) / step);
   const raw =
     baseOpenness +
     opennessGainOverSteps(tunables, contest, gainSteps) -
@@ -105,10 +107,11 @@ export function routePhaseAt(
   readySeconds: number,
   jamDelaySeconds: number,
   settled = false,
+  decayStartsAtSeconds: number = tunables.route.decayStartsAtSeconds,
 ): Exclude<RoutePhase, "SCRAMBLE_DRILL"> {
   if (jamDelaySeconds > 0 && tick < tunables.clock.firstTick + jamDelaySeconds) return "JAMMED";
   if (tick < readySeconds) return "DEVELOPING";
   if (settled) return "SETTLED";
-  if (tick > tunables.route.decayStartsAtSeconds) return "DECAYING";
+  if (tick > decayStartsAtSeconds) return "DECAYING";
   return "OPEN";
 }
