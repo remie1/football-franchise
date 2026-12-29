@@ -480,7 +480,13 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
     } else {
       const drop = scrambleDropOf(xs, d.pursuitTick, d.start.call);
       if (drop === undefined) bump(c, "dropUnread");
-      else if (start === "ZERO_GAIN_ONLY") {
+      else if (start === "ZERO_GAIN_ONLY" && tunables.pocket.chase?.run.on === true && tunables.pocket.chase.run.lossSpot === "MET") {
+        // ADR-089 M.42 R125: a run met behind the line ends where it was tackled, its zone events summing from the yard it
+        // started at; a run nobody met is today's, at minus the drop.
+        const from = Number(run.payload["yardsBeforeContact"]);
+        const asToday = same(from, 0) && same(y, -drop) && same(zoneSum, 0);
+        if (y <= 0 && !asToday && !same(y, from + zoneSum)) fault(L, "S-13", `${where}: a failed scramble of ${String(y)} yards, not its start ${String(from)} plus its zones ${String(zoneSum)}, nor minus the drop ${String(drop)} (the chase)`);
+      } else if (start === "ZERO_GAIN_ONLY") {
         if (y <= 0 && !same(y, -drop)) fault(L, "S-13", `${where}: a failed scramble of ${String(y)} yards, not minus the drop ${String(drop)} (ZERO_GAIN_ONLY)`);
         if (y <= 0 && !same(zoneSum, 0)) fault(L, "S-13", `${where}: a failed scramble's zone events sum to ${String(zoneSum)}, not the run as played, 0 (ZERO_GAIN_ONLY)`);
       } else {
@@ -598,10 +604,16 @@ export function checkS6Play(L: Step6LeagueFolds, tunables: Tunables, d: Dropback
       if (ratingOf === undefined) bump(c, "deadline.unrestated");
       else {
         const shift = situationShiftOf(tunables, d.start, snap, `S-18: ${at}`);
-        const want = deadlineChoiceOf(tunables, outs.deadlinePick.runMargin, ratingOf, Number(p.payload["margin"]), shift);
+        // ADR-089 M.42 R128: under the room RUN's appeal moves by the first meeting's yard, which a throwaway's stream does not
+        // carry, so the choice is held only where both ends of the room's range agree on it.
+        const room = tunables.pocket.chase?.room.on === true ? tunables.pocket.chase.room.maxPoints : 0;
+        const margin = Number(p.payload["margin"]);
+        const want = deadlineChoiceOf(tunables, outs.deadlinePick.runMargin - room, ratingOf, margin, shift);
+        const high = room === 0 ? want : deadlineChoiceOf(tunables, outs.deadlinePick.runMargin + room, ratingOf, margin, shift);
         if (want.tie) bump(c, "deadline.ties");
         const got = choice === "THROWAWAY" ? "THROWAWAY" : choice === "SCRAMBLE" ? "RUN" : undefined;
         if (want.band !== p.payload["band"]) fault(L, "S-18", `${at}: the pick's band ${String(p.payload["band"])}, restated ${want.band}`);
+        else if (want.choice !== high.choice) bump(c, "deadline.unrestated");
         else if (got !== undefined && got !== want.choice) fault(L, "S-18", `${at}: the pick took ${got}, the restated ranking ${want.choice}`);
       }
     }
