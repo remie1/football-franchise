@@ -548,6 +548,16 @@ export interface PocketTimingOverlay {
 /** What `pocket.timing` may carry. */
 export type TimingBlock = NonNullable<Tunables["pocket"]["timing"]>;
 
+/**
+ * ADR-089 M.41's block (the sack fix), typed from the engine's own `Tunables`: `pocket.chase`. It is built on
+ * `pocket-1.s9h`'s tree, so only step 7's harness tag `pocket-1.s7` carries it (and, once named, `pocket-1.s9c`).
+ */
+export interface PocketChaseOverlay {
+  readonly pocket?: Pick<Tunables["pocket"], "chase">;
+}
+/** What `pocket.chase` may carry. */
+export type ChaseBlock = NonNullable<Tunables["pocket"]["chase"]>;
+
 /** What `pocket.protection` may carry. */
 export type ProtectionBlock = NonNullable<Tunables["pocket"]["protection"]>;
 /** Its `help`: the scope, the fewest men in protection `MAX_PROTECT` reads, and the divisor of a helped rusher's gain. */
@@ -559,7 +569,7 @@ export type SituationTermBlock = NonNullable<Tunables["pocket"]["situation"]>;
 /** What `game.situationFixes` may carry. */
 export type SituationFixesBlock = NonNullable<Tunables["game"]["situationFixes"]>;
 
-export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay & PocketJudgmentOverlay & PocketStep8aOverlay & PocketStep8bOverlay & PocketStep9Overlay & PocketWindowOverlay & PocketTimingOverlay;
+export type PocketOverlay = Pick<Tunables["passRush"], "repClock" | "approach"> & PocketStep3Overlay & PocketStep4Overlay & PocketStep5Overlay & PocketStep6Overlay & PocketStep7Overlay & PocketJudgmentOverlay & PocketStep8aOverlay & PocketStep8bOverlay & PocketStep9Overlay & PocketWindowOverlay & PocketTimingOverlay & PocketChaseOverlay;
 
 /** The keys an overlay may carry, in `withOverlay`'s order (the check below keeps it whole). */
 const OVERLAY_KEYS = Object.freeze(["repClock", "approach", "blitzPickup", "pocket", "throwExec", "game"] as const satisfies readonly (keyof PocketOverlay)[]);
@@ -582,7 +592,9 @@ const OVERLAY_PROTECTION_KEY = "protection" as const satisfies keyof NonNullable
 const OVERLAY_WINDOW_KEY = "window" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
 /** The timing step's block (M.34), apart the same way. */
 const OVERLAY_TIMING_KEY = "timing" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
-const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY | typeof OVERLAY_JUDGMENT_KEY | typeof OVERLAY_SITUATION_KEY | typeof OVERLAY_PROTECTION_KEY | typeof OVERLAY_WINDOW_KEY | typeof OVERLAY_TIMING_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
+/** The sack fix's block (M.41), apart the same way. */
+const OVERLAY_CHASE_KEY = "chase" as const satisfies keyof NonNullable<PocketOverlay["pocket"]>;
+const _everyPocketKeyListed: readonly ((typeof OVERLAY_POCKET_KEYS)[number] | typeof OVERLAY_DISTANCE_KEY | typeof OVERLAY_JUDGMENT_KEY | typeof OVERLAY_SITUATION_KEY | typeof OVERLAY_PROTECTION_KEY | typeof OVERLAY_WINDOW_KEY | typeof OVERLAY_TIMING_KEY | typeof OVERLAY_CHASE_KEY)[] = [] as readonly (keyof NonNullable<PocketOverlay["pocket"]>)[];
 void _everyPocketKeyListed;
 /** The step-8a key under the overlay's `game`. */
 const OVERLAY_GAME_KEYS = Object.freeze(["situationFixes"] as const satisfies readonly (keyof NonNullable<PocketStep8aOverlay["game"]>)[]);
@@ -598,6 +610,8 @@ const PROTECTION_KEY = "pocket.protection";
 const WINDOW_KEY = "pocket.window";
 /** The timing step's block by path, listed apart the same way. */
 const TIMING_KEY = "pocket.timing";
+/** The sack fix's block by path, listed apart the same way. */
+const CHASE_KEY = "pocket.chase";
 /** The step-4 key under the overlay's `throwExec`. */
 const OVERLAY_THROW_EXEC_KEYS = Object.freeze(["motion"] as const satisfies readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[]);
 const _everyThrowExecKeyListed: readonly (typeof OVERLAY_THROW_EXEC_KEYS)[number][] = [] as readonly (keyof NonNullable<PocketStep4Overlay["throwExec"]>)[];
@@ -2328,6 +2342,7 @@ function blocksOf(tunables: Tunables): string[] {
     ...(tunables.pocket.protection === undefined ? [] : [PROTECTION_KEY]),
     ...(tunables.pocket.window === undefined ? [] : [WINDOW_KEY]),
     ...(tunables.pocket.timing === undefined ? [] : [TIMING_KEY]),
+    ...(tunables.pocket.chase === undefined ? [] : [CHASE_KEY]),
   ];
 }
 
@@ -2355,7 +2370,8 @@ export function isTodaysLinePlusContact(tunables: Tunables): boolean {
     tunables.pocket.situation === undefined &&
     tunables.pocket.protection === undefined &&
     tunables.pocket.window === undefined &&
-    tunables.pocket.timing === undefined
+    tunables.pocket.timing === undefined &&
+    tunables.pocket.chase === undefined
   );
 }
 
@@ -2449,6 +2465,9 @@ function assertClosedSet(tunables: Tunables, rules: OverlayRules, where: string,
     }
     if (tunables.pocket.timing !== undefined) {
       throw new EngineRulesError(`${where}: the timing block (pocket.timing) without a block clock (passRush.repClock): never under legacy or on kind T (ADR-089 M.34 R101)`);
+    }
+    if (tunables.pocket.chase !== undefined) {
+      throw new EngineRulesError(`${where}: the chase block (pocket.chase) without a block clock (passRush.repClock): never under legacy or on kind T (ADR-089 M.41, M.42 R124)`);
     }
     if (tunables.pocket.places !== undefined) {
       throw new EngineRulesError(`${where}: ${PLACES_BLOCK} without a block clock (passRush.repClock): the places are read on shape L only, never under legacy or on kind T`);
@@ -3588,6 +3607,9 @@ function assertBlocksUnderName(tunables: Tunables, rules: OverlayRules, where: s
   if (tunables.pocket.timing !== undefined && rules !== POCKET_1_S7_RULES && rules !== POCKET_1_S9T_RULES && rules !== POCKET_1_S9H_RULES) {
     throw new EngineRulesError(`${where}: ${rules} carries no timing block (pocket.timing); it is built on ${POCKET_1_S9W_RULES}'s tree and stamped ${POCKET_1_S7_RULES} in the harness and ${POCKET_1_S9T_RULES} and ${POCKET_1_S9H_RULES} by name (ADR-089 M.34 R102, M.37)`);
   }
+  if (tunables.pocket.chase !== undefined && rules !== POCKET_1_S7_RULES) {
+    throw new EngineRulesError(`${where}: ${rules} carries no chase block (pocket.chase); it is built on ${POCKET_1_S9H_RULES}'s tree and stamped ${POCKET_1_S7_RULES} in the harness (ADR-089 M.42 R130)`);
+  }
   if (tunables.pocket.judgment !== undefined && !step7Name) {
     throw new EngineRulesError(`${where}: ${rules} carries no judgment block (pocket.judgment); the quarterback's judgment is built on ${POCKET_1_S7L_RULES}'s tree (ADR-089 M.17)`);
   }
@@ -3712,13 +3734,14 @@ export function withOverlay(base: Tunables, name: OverlayRules, blocks: PocketOv
   const { blitzPickup: pickupBlocks, pocket: pocketBlocks, throwExec: throwExecBlocks, game: gameBlocks, ...clockBlocks } = blocks;
   if (pickupBlocks !== undefined) assertOverlayKeys(pickupBlocks, OVERLAY_PICKUP_KEYS, "blitzPickup", where);
   if (pocketBlocks !== undefined) {
-    const { [OVERLAY_DISTANCE_KEY]: _places, [OVERLAY_JUDGMENT_KEY]: _judgment, [OVERLAY_SITUATION_KEY]: _situation, [OVERLAY_PROTECTION_KEY]: _protection, [OVERLAY_WINDOW_KEY]: _window, [OVERLAY_TIMING_KEY]: _timing, ...stepBlocks } = pocketBlocks;
+    const { [OVERLAY_DISTANCE_KEY]: _places, [OVERLAY_JUDGMENT_KEY]: _judgment, [OVERLAY_SITUATION_KEY]: _situation, [OVERLAY_PROTECTION_KEY]: _protection, [OVERLAY_WINDOW_KEY]: _window, [OVERLAY_TIMING_KEY]: _timing, [OVERLAY_CHASE_KEY]: _chase, ...stepBlocks } = pocketBlocks;
     void _places;
     void _judgment;
     void _situation;
     void _protection;
     void _window;
     void _timing;
+    void _chase;
     assertOverlayKeys(stepBlocks, OVERLAY_POCKET_KEYS, "pocket", where);
   }
   if (throwExecBlocks !== undefined) assertOverlayKeys(throwExecBlocks, OVERLAY_THROW_EXEC_KEYS, "throwExec", where);
@@ -4284,6 +4307,45 @@ let stepSevenJBundle: Tunables | undefined;
 let stepEightABundle: Tunables | undefined;
 let stepEightBBundle: Tunables | undefined;
 let stepNineBundle: Tunables | undefined;
+/**
+ * The sack fix's block with every part on (ADR-089 M.41, M.42 R125 to R129): the engine's `CHASE_START`, restated here
+ * because the engine does not export it (a test ties the two).
+ */
+export const POCKET_CHASE_START: ChaseBlock = deepFreeze({
+  run: {
+    on: true,
+    angleDegrees: 30,
+    tuckSpeedYardsPerSecond: 5.6,
+    runLaneOutYards: 3,
+    laneXYards: { LW: -18, LH: -9, C: 0, RH: 9, RW: 18 },
+    zoneDepthYards: { BACKFIELD: 10, SHORT: 8, INTERMEDIATE: 8, DEEP: 20, VERY_DEEP: 25 },
+    zoneStartSeconds: 0.3,
+    manFindSeconds: 0.3,
+    rusherStartSeconds: 0.6,
+    maxSeconds: 8,
+    lossSpot: "MET",
+  },
+  room: { on: true, pointsPerYard: 4, pivotYards: 2, maxPoints: 30 },
+  takeoff: { on: true },
+});
+
+/** `pocket-1.s9h`'s overlay with `pocket.chase` on it (ADR-089 M.41). */
+export function chaseOverlay(chase: ChaseBlock): PocketOverlay {
+  const base = timingOverlay(POCKET_1_S9H_TIMING);
+  return { ...base, pocket: { ...base.pocket, chase } };
+}
+
+/**
+ * The sack fix's harness arms (M.42 R130): `pocket-1.s9h`'s build with the chase block, stamped `pocket-1.s7` (the
+ * harness's tag). No command line names it.
+ */
+export function chaseBundle(chase: ChaseBlock): Tunables {
+  if (POCKET_1_S5A_LEAVES === undefined) {
+    throw new EngineRulesError(`the chase arms are built on ${POCKET_1_S5A_RULES}'s fitted deltas (POCKET_1_S5A_LEAVES), which are not recorded`);
+  }
+  return withOverlay([...POCKET_1_S2_LEAVES, ...POCKET_1_S5A_LEAVES].reduce(applyTunablePatch, DEFAULT_TUNABLES), POCKET_1_S7_RULES, chaseOverlay(chase), POCKET_1_S2_FORCING);
+}
+
 let windowNamedBundle: Tunables | undefined;
 let timingNamedBundle: Tunables | undefined;
 let timingNarrowedBundle: Tunables | undefined;
