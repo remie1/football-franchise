@@ -84,8 +84,10 @@ import { readOfReceiver } from "./cone.js";
 import { freeRunRatingsOf } from "../resolve/freeRun.js";
 import { feltStatusTunables, pocketStatusWithFelt } from "./feltStatus.js";
 import { PlacesBook, PlacesError, buildFrame, engagedManOf, pileReached, pushStepYards, tenth } from "./places.js";
-import type { EngagedMan, RunnerSpec } from "./places.js";
+import type { EngagedMan, Place, RunnerSpec } from "./places.js";
 import { judgmentThrowawayAppeal } from "./judgment.js";
+import { chaseMeetings, chaseMen, chaseZoneOf, roomTerm } from "./chase.js";
+import type { ChaseMeeting } from "./chase.js";
 import { PocketRulesError, pocketRulesOf, pocketRulesUnder } from "./pocketRules.js";
 import { bumpFor, cleanExpiry, d23Pool, floorSecondsOf, isScreen, mustDecideNow, resetAfterMove, resolveCleanPick } from "./cleanPocket.js";
 import {
@@ -466,6 +468,11 @@ interface ScrambleState {
   readonly pursuitAtTick: number;
   /** §8.8 escape roll — what justifies the pursuit clock. Never a RUSH_THREAT. */
   readonly escapeRollRef: string;
+  /**
+   * ADR-089 M.41 (`pocket.chase.run` only): the side he broke to, and every card rusher's place on the escape's
+   * tick (the places' frame), where the chase starts him.
+   */
+  readonly chase?: { readonly side: RunSide; readonly rushers: readonly { readonly player: PlayerState; readonly place: Place }[] };
 }
 
 /**
@@ -1049,6 +1056,12 @@ export function simulatePassPlayWith(
   const hurry = timing?.hurry.on === true;
   // ADR-089 M.37: under `closing: "FREE"` the hurry's closing test leaves out the men still in their blocks.
   const hurryClosing = hurry ? timing?.hurry.closing : undefined;
+  // ADR-089 M.41 (`pocket.chase`; `sim/chase.ts`): each part behind its own `on`; `undefined` and false under
+  // every other rule set, so nothing below runs there.
+  const chaseRules = rules.kind === "L" ? rules.chase : undefined;
+  const chaseRun = chaseRules?.run.on === true ? chaseRules.run : undefined;
+  const chaseRoom = chaseRules?.room.on === true ? chaseRules.room : undefined;
+  const takeoffHeld = chaseRules?.takeoff.on === true;
   if (pace !== undefined) {
     for (const track of tracks) {
       const shift = readyShift(tunables, pace, track.assignment.depthClass, isScreen(track.assignment));
@@ -1107,6 +1120,10 @@ export function simulatePassPlayWith(
                   }),
             },
           }),
+      // ADR-089 M.41, the last key: present exactly under the chase block with a part on.
+      ...(chaseRules === undefined
+        ? {}
+        : { chase: { run: chaseRun !== undefined, room: chaseRoom !== undefined, takeoff: takeoffHeld } }),
     },
     defense: {
       team: state.defenseTeam,
@@ -1630,6 +1647,25 @@ export function simulatePassPlayWith(
    */
   const qbDepthAt = (t: number): number => (places === undefined ? calls.offense.dropDepthYards : tenth(-places.qbAt(t).y));
   /**
+   * A card rusher on the places at `t`, in the state his matchup is in now, with `q` the quarterback's place:
+   * ARRIVED at him, ENGAGED at his own place beyond his blocker's pile, FREE where the book has him running.
+   * Read by the frame writer and, under `pocket.chase.run`, at an escape. No die, nothing written.
+   */
+  const rusherSpotAt = (m: RushMatchup, t: number, q: Place): { readonly state: "ENGAGED" | "FREE" | "ARRIVED"; readonly place: Place } => {
+    if (places === undefined) throw new Error("@ff/engine: a rusher's place read with no places");
+    const id = m.rusher.bio.id;
+    const th = m.threat;
+    const inBlock = m.blocker !== undefined || m.late !== undefined;
+    // P27: every ARRIVED man is at the quarterback, a driven pile's man (approach PUSH) included (distance 0).
+    if (th !== undefined && th.etaTick <= t) return { state: "ARRIVED", place: q };
+    const engaged = th === undefined ? inBlock : inBlock && (heldAfterShed.has(String(id)) || th.approach === "PUSH");
+    if (engaged) return { state: "ENGAGED", place: places.rusherPlace(pileXOf(m), t, id) };
+    if (places.hasRunner(id)) return { state: "FREE", place: places.runnerPlaceAt(id, t) };
+    // A free man the book no longer holds (his clock ran past the play's, so it released him): where the snap picture put him.
+    const spot = calls.snap?.defense.find((d) => String(d.player) === String(id));
+    return { state: "FREE", place: spot === undefined ? q : { x: spot.x, y: spot.y } };
+  };
+  /**
    * ADR-089 P27: one `POCKET_PLACES` frame at `t` seconds from the snap (`places` only; no die, a function of the stream's rolls and the rules'
    * constants). The quarterback's place, then every card rusher in card order (`matchups`), each in the state his matchup is in NOW (before the
    * tick's line battle and his moves), his place unrounded until `buildFrame` rounds every number once:
@@ -1648,32 +1684,8 @@ export function simulatePassPlayWith(
     for (const m of matchups) {
       const id = m.rusher.bio.id;
       const th = m.threat;
-      const inBlock = m.blocker !== undefined || m.late !== undefined;
-      let state: "ENGAGED" | "FREE" | "ARRIVED";
-      if (th === undefined) {
-        heldAfterShed.delete(String(id));
-        state = inBlock ? "ENGAGED" : "FREE";
-      } else if (th.etaTick <= t) {
-        heldAfterShed.delete(String(id));
-        state = "ARRIVED";
-      } else if (inBlock && (heldAfterShed.has(String(id)) || th.approach === "PUSH")) {
-        state = "ENGAGED";
-      } else {
-        state = "FREE";
-      }
-      let place: { x: number; y: number };
-      if (state === "ARRIVED") {
-        // P27: every ARRIVED man is at the quarterback, a driven pile's man (approach PUSH) included (distance 0).
-        place = q;
-      } else if (state === "ENGAGED") {
-        place = places.rusherPlace(pileXOf(m), t, id);
-      } else if (places.hasRunner(id)) {
-        place = places.runnerPlaceAt(id, t);
-      } else {
-        // A free man the book no longer holds (his clock ran past the play's, so it released him): where the snap picture put him.
-        const spot = calls.snap?.defense.find((d) => String(d.player) === String(id));
-        place = spot === undefined ? q : { x: spot.x, y: spot.y };
-      }
+      const { state, place } = rusherSpotAt(m, t, q);
+      if (th === undefined || th.etaTick <= t) heldAfterShed.delete(String(id));
       const registered = sightBook?.sees(id) === true;
       const felt =
         pressureRules === undefined
@@ -2222,6 +2234,42 @@ export function simulatePassPlayWith(
    * pushed past the clock, and his edge pressure reset; under the step-up leaf (ADR-089 step 7, plan
    * §2.6) the sized walk (`walkSized`) in place of that last loop. The caller advances the tick.
    */
+  /**
+   * ADR-089 M.41 (`pocket.chase.run`): the chase at the tuck (`sim/chase.ts`). Every card rusher from his place at
+   * the escape, then every man and zone defender from the card: a zone man at his landmark, a man defender where his
+   * receiver's route took him (a receiver kept in: the defender's own snap spot). No die.
+   */
+  const chaseAt = (live: ScrambleState, t: number): { readonly men: readonly ChaseMeeting[]; readonly firstYard: number } | undefined => {
+    if (chaseRun === undefined || live.chase === undefined || places === undefined || placesRules === undefined || rules.kind !== "L" || rules.freeRun === undefined) return undefined;
+    const chasers = chaseMen({
+      run: chaseRun,
+      rushers: live.chase.rushers,
+      assignments: calls.defense.assignments,
+      routes: tracks.map((x) => ({ receiver: x.assignment.receiver, lane: x.zone.horizontal, airYards: x.assignment.airYards, readySeconds: x.readySeconds })),
+      tick: t,
+      playerOf: (id) => requirePlayer(state, id),
+      snapSpotOf: (id) => {
+        const own = calls.snap?.defense.find((d) => String(d.player) === String(id));
+        if (own === undefined) throw new PlacesError(`the snap picture has no entry for ${String(id)}, a man defender with no route to follow (no spot is invented)`);
+        return { x: own.x, y: own.y };
+      },
+    });
+    // His depth as A9 reads it for the run: at the escape's tick, whole yards.
+    const men = chaseMeetings({
+      freeRun: rules.freeRun,
+      run: chaseRun,
+      passer: {
+        start: { x: places.ballX + (live.chase.side === "LEFT" ? -1 : 1) * chaseRun.runLaneOutYards, y: -Math.round(qbDepthAt(live.sinceTick)) },
+        side: live.chase.side,
+        ratings: freeRunRatingsOf(qb),
+        ballX: places.ballX,
+      },
+      chasers,
+      scanSeconds: placesRules.run.scanSeconds,
+    });
+    const first = men[0];
+    return first === undefined ? undefined : { men, firstYard: first.yard };
+  };
   const climb = (): void => {
     stepUpsUsed += 1;
     // The decision is published BEFORE its consequences, so the stream reads
@@ -2858,6 +2906,14 @@ export function simulatePassPlayWith(
     // checkdown look is taken (pressured or clean); throws on the run are not bound. Always false
     // without the block (`floorSeconds` 0).
     const beforeFloor = scramble === undefined && tick < floorSeconds;
+    /**
+     * ADR-089 M.41 (`pocket.chase.takeoff`): no escape before the drop floor his throws wait for; otherwise the
+     * escape cap's answer, and nothing without either.
+     */
+    const escapeGate = (): { readonly escapeAvailable?: boolean } => {
+      if (takeoffHeld && beforeFloor) return { escapeAvailable: false };
+      return escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) };
+    };
     // ADR-055 §6 point 3 — pursuit's own accuracy constant for any throw released
     // this tick, not `pocket.accuracyModifier` borrowed through a rung it no
     // longer has (`resolveAccuracy`'s consumer, `throwTo`, below).
@@ -3119,6 +3175,10 @@ export function simulatePassPlayWith(
       // ball carrier, so he goes through §14.4's machinery like any other one.
       // This replaced a flat five yards; it is not a tuned version of it.
       if (tick >= scramble.pursuitAtTick) {
+        // ADR-089 M.41 (`pocket.chase.run`): who reaches him, and where, if he runs now. Arithmetic, no die; read
+        // before the pick so the room can weigh on it. `undefined` when off, or nobody reaches him (today's run).
+        const chase = chaseAt(scramble, tick);
+        const roomPoints = chaseRoom === undefined || chase === undefined ? undefined : roomTerm(chaseRoom, chase.firstYard);
         // ADR-089 step 6 (plan §2.11; AM-13 `deadlinePick`; P9, P10): RUN OR THROW IT AWAY. Nobody is
         // at the normal bar and no desperation throw was taken (none after a clean break-out, D23 on
         // the run), so under the deadline pick he picks between today's run and a throwaway on one
@@ -3131,7 +3191,7 @@ export function simulatePassPlayWith(
           const pick = rollRankedResponse({
             tunables,
             qb,
-            ranked: deadlineRanking(tunables, deadlinePick, qb, situationThrowaway("deadline")),
+            ranked: deadlineRanking(tunables, deadlinePick, qb, situationThrowaway("deadline"), roomPoints),
             urgency: DEADLINE_URGENCY,
             movementRng: movementRng.fork(`t${tick.toFixed(1)}:deadline`),
           });
@@ -3158,13 +3218,22 @@ export function simulatePassPlayWith(
         const scrambleStart = outs?.scrambleStart;
         // A9: his real depth at the tick he left the pocket (`scramble.sinceTick`, the escape's tick, not the tick the run resolves on) under the places, whole yards (a run's yards are whole: the zone contests count whole yards), else the card's drop.
         const scrambleDepth = places === undefined ? calls.offense.dropDepthYards : Math.round(qbDepthAt(scramble?.sinceTick ?? tick));
-        const startYards = scrambleStart === undefined ? undefined : scrambleStartYards(scrambleStart, scrambleDepth);
+        // Under the chase the run starts where the first man reaches him, never past the goal line.
+        const startYards =
+          chase !== undefined
+            ? Math.min(chase.firstYard, 100 - state.ballOn)
+            : scrambleStart === undefined
+              ? undefined
+              : scrambleStartYards(scrambleStart, scrambleDepth);
         const run = advanceCarrier({
           tunables,
           carrier: qb,
           mode: "RUSH",
           ...(startYards === undefined ? {} : { startYards }),
-          pursuers: buildCarrierPursuers(tunables, recoverySpots, state.quarterback, 0),
+          pursuers:
+            chase === undefined
+              ? buildCarrierPursuers(tunables, recoverySpots, state.quarterback, 0)
+              : buildChasePursuers(tunables, recoverySpots, state.quarterback, chase.men, 100 - state.ballOn),
           yardsToGoalLine: 100 - state.ballOn,
           carrierRng: carrierRng.fork("scramble"),
           emitCheck: (check) => log.check(check),
@@ -3172,15 +3241,21 @@ export function simulatePassPlayWith(
           // which would put quarterback rushing into a receiving aggregate.
           emitZone: (zone, yardsInZone) => log.rushZone(state.quarterback, zone, yardsInZone),
         });
+        // ADR-089 M.41: under the chase `yardsBeforeContact` is the yard the first man reaches him at (the run's
+        // start), and under `lossSpot` MET a run met behind the line ends where it was tackled.
+        //
         // `gap` is absent, because he did not run one; `yardsBeforeContact` is
-        // zero, because nothing was blocked for him — §14.3's point of attack is
+        // otherwise zero, because nothing was blocked for him — §14.3's point of attack is
         // a designed-run mechanic and no part of it ran here (ADR-010 item 2).
         //
         // ADR-089 step 6 (plan §2.2): under `ZERO_GAIN_ONLY` a failed scramble's yards are the start
         // rule's, minus the card's drop, while its zone events stay the run as played (zone 1, 0
         // yards), as a designed run's tackle for loss breaks the zone sum.
-        const scrambleYards = scrambleStart === undefined ? run.yards : scrambleRunYards(scrambleStart, scrambleDepth, run.yards);
-        log.runResolution(state.quarterback, "SCRAMBLE", undefined, 0, scrambleYards);
+        const scrambleYards =
+          scrambleStart === undefined || (chase !== undefined && chaseRun?.lossSpot === "MET")
+            ? run.yards
+            : scrambleRunYards(scrambleStart, scrambleDepth, run.yards);
+        log.runResolution(state.quarterback, "SCRAMBLE", undefined, chase === undefined ? 0 : (startYards as number), scrambleYards);
         outcome = {
           yards: scrambleYards,
           turnover: false,
@@ -3702,12 +3777,20 @@ export function simulatePassPlayWith(
         if (escape.escaped) {
           // ADR-089 step 5a (D23 on the run): a break-out at a clean pick.
           if (at.clean) cleanBreakOut = true;
+          // ADR-089 M.41: read before the threats are reset and the places let them go.
+          const chaseStart =
+            chaseRun === undefined || places === undefined || broke === undefined
+              ? undefined
+              : ((q: Place) => ({ side: broke.side, rushers: matchups.map((m) => ({ player: m.rusher, place: rusherSpotAt(m, tick, q).place })) }))(
+                  places.qbAt(tick),
+                );
           scramble = {
             sinceTick: tick,
             // ADR-089 step 6 (plan §2.5; AM-13 `horizon`): under the rule the filed deadline, at most a
             // tick past the last, so no escape runs off the clock into the horizon sack below.
             pursuitAtTick: outs?.noLateHorizonSack === true ? horizonDeadline(tunables, tick) : pursuitDeadline(tunables, tick),
             escapeRollRef: escape.check.roll.rngLabel,
+            ...(chaseStart === undefined ? {} : { chase: chaseStart }),
           };
           // ADR-054 — publish the pursuit clock itself. One publication per
           // escape: nothing runs step-up logic while `scramble !== undefined`,
@@ -3943,7 +4026,7 @@ export function simulatePassPlayWith(
           ...(pressureRules === undefined ? {} : { laneShut: feltLaneShut }),
           throwawayAvailable: inPocketThrowaway(),
           ...throwaway,
-          ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
+          ...escapeGate(),
           ...(against?.approach === undefined ? {} : { sidestepAgainst: against.approach }),
           ...(slide ? { slideOffered: true } : {}),
           ...(signsRules === undefined ? {} : { signs: signsRules }),
@@ -4057,7 +4140,8 @@ export function simulatePassPlayWith(
       const pick = { tunables, qb, tick, threats: pickThreats, climbLane, stepUpsUsed, ...(pressureRules === undefined ? {} : { laneShut: feltLaneShut }), moveOffered: cleanPocket.move && !cleanMoveUsed, movementRng };
       // ADR-089 step 6 (plan §2.3; AM-13 `escapeCap`): under the cap ESCAPE is offered only while his
       // one escape is not spent; without it, as at 5a.
-      const escapeOpen = escapeCap === undefined || escapeLeft(escapeCap, escapesSpent);
+      // M.41: a clean expiry never comes before the floor; the gate is stated here all the same.
+      const escapeOpen = escapeGate().escapeAvailable !== false;
       // ADR-089 step 7 (plan §2.5; AM-20 `slide`): THE CLEAN SLIDE. Under the slide leaf, a clean
       // expiry with no threat on the pick's list, the climb lane shut (with no threat, only when his
       // step-ups are used) and the clean MOVE unused offers MOVE as a slide, at MOVE's appeal at urgency
@@ -4178,8 +4262,8 @@ export function simulatePassPlayWith(
           ...feltPick,
           throwawayAvailable: inPocketThrowaway(),
           ...throwawayAt("mustAct"),
-          // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent.
-          ...(escapeCap === undefined ? {} : { escapeAvailable: escapeLeft(escapeCap, escapesSpent) }),
+          // ADR-089 step 6 (plan §2.3): under the cap no ESCAPE once his one escape is spent; M.41: nor before the floor.
+          ...escapeGate(),
           // ADR-089 step 7 (plan §2.8): under the signs STAND_IN's appeal without the poise term.
           ...(signsRules === undefined ? {} : { standIn: holdAppealUnderSigns(tunables.pocketMovement.appeal.standIn) }),
         };
@@ -4528,8 +4612,26 @@ function buildCarrierPursuers(
   carrierId: PlayerId,
   carrierDepth: number,
 ): Pursuer[] {
-  const defenders: { player: PlayerState; zone: number }[] = [];
-  const blockers: { player: PlayerState; zone: number }[] = [];
+  const { defenders, blockers } = downfieldMen(tunables, spots, carrierId, carrierDepth);
+  return pairPursuers(tunables, defenders, blockers);
+}
+
+interface ZonedMan {
+  readonly player: PlayerState;
+  readonly zone: number;
+  /** The chase's meeting (`buildChasePursuers` only). */
+  readonly meetYards?: number;
+  readonly arrived?: boolean;
+}
+
+function downfieldMen(
+  tunables: Tunables,
+  spots: readonly RecoverySpot[],
+  carrierId: PlayerId,
+  carrierDepth: number,
+): { readonly defenders: readonly ZonedMan[]; readonly blockers: readonly ZonedMan[] } {
+  const defenders: ZonedMan[] = [];
+  const blockers: ZonedMan[] = [];
   for (const spot of spots) {
     if (String(spot.player.bio.id) === String(carrierId)) continue;
     // A man engaged at the line is not in the chase and is not blocking in
@@ -4539,7 +4641,11 @@ function buildCarrierPursuers(
     if (zone === undefined) continue;
     (spot.side === "DEFENSE" ? defenders : blockers).push({ player: spot.player, zone });
   }
+  return { defenders, blockers };
+}
 
+/** Zone by zone, the best blocker on the most dangerous man (§13.3 step 1). */
+function pairPursuers(tunables: Tunables, defenders: readonly ZonedMan[], blockers: readonly ZonedMan[]): Pursuer[] {
   const rank = (p: PlayerState): number =>
     getAttr(p.attributes.values, ATTR.pursuit) + getAttr(p.attributes.values, ATTR.tackling);
   const blockRank = (p: PlayerState): number => getAttr(p.attributes.values, ATTR.runBlock);
@@ -4560,11 +4666,33 @@ function buildCarrierPursuers(
       out.push({
         defender: defender.player,
         zone,
+        ...(defender.meetYards === undefined ? {} : { meetYards: defender.meetYards }),
+        ...(defender.arrived === true ? { arrived: true } : {}),
         ...(blocker === undefined ? {} : { blocker: blocker.player, blockType: "STALK" as const }),
       });
     });
   }
   return out;
+}
+
+/**
+ * ADR-089 M.41: the chase's pursuers. The defenders are the men who reach him short of the goal line, each in the
+ * §13.1 zone of the yard he reaches him at, the first of them already there; the blockers are the downfield
+ * receivers, paired by zone as `buildCarrierPursuers` pairs them.
+ */
+function buildChasePursuers(
+  tunables: Tunables,
+  spots: readonly RecoverySpot[],
+  carrierId: PlayerId,
+  meetings: readonly ChaseMeeting[],
+  yardsToGoalLine: number,
+): Pursuer[] {
+  const defenders = meetings.flatMap((m, i) =>
+    m.yard >= yardsToGoalLine
+      ? []
+      : [{ player: m.player, zone: chaseZoneOf(tunables, m.yard), meetYards: m.yard, ...(i === 0 ? { arrived: true } : {}) }],
+  );
+  return pairPursuers(tunables, defenders, downfieldMen(tunables, spots, carrierId, 0).blockers);
 }
 
 /**

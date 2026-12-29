@@ -281,12 +281,16 @@ function renderBallCarrier(events: readonly MatchEventEnvelope[], name: NameLook
     // sack (§8.8). Before step 6 no scramble loses yards (it starts at 0 and every tackle band pays
     // 0 or more), and a run at 0 without the marker is printed as it always was.
     const marked = asRecord(asRecord(firstOfType(events, "PLAY_START")?.payload)?.["scoring"])?.["failedScramble"] === "SACK";
+    // ADR-089 M.41: under the chase the run states where the first man reaches him, and a loss is not his drop's.
+    const started = asRecord(asRecord(firstOfType(events, "PLAY_START")?.payload)?.["offense"]);
+    const chased = asRecord(started?.["chase"])?.["run"] === true;
+    if (chased) out.push(`  ├─ The first man reaches him at ${carry.payload.yardsBeforeContact} (yards past the line)`);
     const yards = carry.payload.yards;
     const note =
       yards < 0
         ? marked
           ? `Failed scramble: tackled behind the line, a sack for a loss of ${-yards} (§8.8)`
-          : `Tackled behind the line: a run for a loss of ${-yards}, from his drop (§8.8)`
+          : `Tackled behind the line: a run for a loss of ${-yards}${chased ? "" : ", from his drop"} (§8.8)`
         : marked && yards === 0
           ? "Failed scramble: tackled at the line, a sack for no loss (§8.8)"
           : undefined;

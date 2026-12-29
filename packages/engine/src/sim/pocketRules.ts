@@ -141,6 +141,8 @@ import type {
   JudgmentTunables,
   HurryClosing,
   TimingTunables,
+  ChaseLossSpot,
+  ChaseTunables,
   LateBlockTunables,
   LatePenaltyTunables,
   LookCloseness,
@@ -336,6 +338,11 @@ export interface PocketJudgmentRules {
    * on, so every other rule set reads none.
    */
   readonly timing?: TimingTunables;
+  /**
+   * ADR-089 M.41 (`pocket.chase`): the sack fix, shape L only. Written ONLY when a part of it is on, so every
+   * other rule set reads none.
+   */
+  readonly chase?: ChaseTunables;
 }
 
 /**
@@ -1739,6 +1746,94 @@ function timingOf(tunables: Tunables): TimingTunables | undefined {
   return block === undefined || (!block.pace.on && !block.hurry.on) ? undefined : block;
 }
 
+const CHASE_BLOCK = "the chase block (pocket.chase)";
+const CHASE_LOSS_SPOTS: readonly ChaseLossSpot[] = ["MET", "DEPTH"];
+const CHASE_LANES = ["LW", "LH", "C", "RH", "RW"] as const;
+const CHASE_BANDS = ["BACKFIELD", "SHORT", "INTERMEDIATE", "DEEP", "VERY_DEEP"] as const;
+const CHASE_RUN_KEYS = [
+  "on", "angleDegrees", "tuckSpeedYardsPerSecond", "runLaneOutYards", "laneXYards", "zoneDepthYards",
+  "zoneStartSeconds", "manFindSeconds", "rusherStartSeconds", "maxSeconds", "lossSpot",
+] as const;
+
+/**
+ * ADR-089 M.41: the sack fix's block is a `pocket-1` rule on the gradual clock, built on step 5a's clean-pocket
+ * block, so it is refused without them or the rules stamp, or with a leaf missing, unknown or of the wrong value.
+ * `run` also needs what it reads: the free-run clock and the places (his and the rushers' spots), the deadline
+ * pick (the run it replaces), the escape's direction (his side) and the `ZERO_GAIN_ONLY` start (the run it starts
+ * elsewhere). `room` reads the chase, so it needs `run`; `takeoff` reads the drop floor.
+ */
+function assertChase(tunables: Tunables): void {
+  const block: unknown = tunables.pocket.chase;
+  if (block === undefined) return;
+  const label = "pocket.chase";
+  if (!isObject(block)) throw new PocketRulesError(`${CHASE_BLOCK} must be an object { run, room, takeoff }, got ${String(block)}`);
+  closedKeys(block, ["run", "room", "takeoff"], label, "the chase block");
+  const part = (value: unknown, name: string, keys: readonly string[]): Readonly<Record<string, unknown>> => {
+    if (!isObject(value)) throw new PocketRulesError(`${name} must be an object { ${keys.join(", ")} }, got ${String(value)}`);
+    closedKeys(value, keys, name, `the chase block's ${name}`);
+    return value;
+  };
+  const zeroOrMore = (value: unknown, what: string): void => {
+    finite(value, what);
+    if ((value as number) < 0) throw new PocketRulesError(`${what} must be 0 or more, got ${String(value)}`);
+  };
+  const run = part(block.run, `${label}.run`, CHASE_RUN_KEYS);
+  isBoolean(run.on, `${label}.run.on`);
+  zeroOrMore(run.angleDegrees, `${label}.run.angleDegrees`);
+  if ((run.angleDegrees as number) >= 90) {
+    throw new PocketRulesError(`${label}.run.angleDegrees must be under 90, got ${String(run.angleDegrees)}`);
+  }
+  for (const key of ["tuckSpeedYardsPerSecond", "runLaneOutYards", "zoneStartSeconds", "manFindSeconds", "rusherStartSeconds"] as const) {
+    zeroOrMore(run[key], `${label}.run.${key}`);
+  }
+  positive(run.maxSeconds, `${label}.run.maxSeconds`);
+  const lanes = part(run.laneXYards, `${label}.run.laneXYards`, CHASE_LANES);
+  for (const lane of CHASE_LANES) finite(lanes[lane], `${label}.run.laneXYards.${lane}`);
+  const depths = part(run.zoneDepthYards, `${label}.run.zoneDepthYards`, CHASE_BANDS);
+  for (const band of CHASE_BANDS) zeroOrMore(depths[band], `${label}.run.zoneDepthYards.${band}`);
+  oneOf(run.lossSpot, CHASE_LOSS_SPOTS, `where a run met behind the line ends (${label}.run.lossSpot)`);
+  const room = part(block.room, `${label}.room`, ["on", "pointsPerYard", "pivotYards", "maxPoints"]);
+  isBoolean(room.on, `${label}.room.on`);
+  zeroOrMore(room.pointsPerYard, `${label}.room.pointsPerYard`);
+  finite(room.pivotYards, `${label}.room.pivotYards`);
+  zeroOrMore(room.maxPoints, `${label}.room.maxPoints`);
+  const takeoff = part(block.takeoff, `${label}.takeoff`, ["on"]);
+  isBoolean(takeoff.on, `${label}.takeoff.on`);
+
+  if (tunables.passRush.repClock === undefined) {
+    throw new PocketRulesError(`${CHASE_BLOCK} without a block clock (passRush.repClock); it is a pocket-1 rule`);
+  }
+  if (tunables.engineRules === undefined) {
+    throw new PocketRulesError(`${CHASE_BLOCK} without its rules stamp (engineRules { name, overlayDigest })`);
+  }
+  if (tunables.pocket.cleanPocket === undefined) {
+    throw new PocketRulesError(`${CHASE_BLOCK} without ${CLEAN_POCKET_BLOCK}: it reads that block's drop floor`);
+  }
+  if (room.on === true && run.on !== true) {
+    throw new PocketRulesError(`${label}.room without ${label}.run: the room is the chase's first meeting`);
+  }
+  if (takeoff.on === true && tunables.pocket.cleanPocket.dropFloor === undefined) {
+    throw new PocketRulesError(`${label}.takeoff without pocket.cleanPocket.dropFloor: it holds him to that floor`);
+  }
+  if (run.on === true) {
+    const outs = tunables.pocket.outs;
+    const missing = [
+      ...(tunables.blitzPickup.freeRun === undefined ? ["blitzPickup.freeRun"] : []),
+      ...(tunables.pocket.places === undefined ? ["pocket.places"] : []),
+      ...(outs?.deadlinePick === undefined ? ["pocket.outs.deadlinePick"] : []),
+      ...(outs?.direction !== true ? ["pocket.outs.direction"] : []),
+      ...(outs?.scrambleStart !== "ZERO_GAIN_ONLY" ? ["pocket.outs.scrambleStart ZERO_GAIN_ONLY"] : []),
+    ];
+    if (missing.length > 0) throw new PocketRulesError(`${label}.run without ${missing.join(", ")}`);
+  }
+}
+
+/** The block as the play reads it: `undefined` when absent or with every part off, so no new line runs. */
+function chaseOf(tunables: Tunables): ChaseTunables | undefined {
+  const block = tunables.pocket.chase;
+  return block === undefined || (!block.run.on && !block.room.on && !block.takeoff.on) ? undefined : block;
+}
+
 /** ADR-089 step 7: the hemmed-in pick (plan §2.14): its two lists of three appeals, the FORCE target's raise and the drill. */
 function checkHemmed(block: unknown): void {
   const label = "pocket.feel.hemmed";
@@ -1891,6 +1986,7 @@ export function playsLegacyRules(tunables: Tunables): boolean {
     tunables.pocket.protection === undefined &&
     tunables.pocket.window === undefined &&
     tunables.pocket.timing === undefined &&
+    tunables.pocket.chase === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1933,6 +2029,7 @@ function isTodaysLinePlusContactTree(tunables: Tunables): boolean {
     tunables.pocket.protection === undefined &&
     tunables.pocket.window === undefined &&
     tunables.pocket.timing === undefined &&
+    tunables.pocket.chase === undefined &&
     tunables.game.situationFixes === undefined &&
     step8BlocksOf(tunables).length === 0
   );
@@ -1959,6 +2056,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
   assertProtection(tunables);
   assertWindow(tunables);
   assertTiming(tunables);
+  assertChase(tunables);
   const stamp = tunables.engineRules;
   const { repClock, approach } = tunables.passRush;
   const forcingBlock = tunables.pocket.forcing;
@@ -2180,6 +2278,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
 
   if (repClock === undefined) throw new PocketRulesError("unreachable: no block clock");
   const timing = timingOf(tunables);
+  const chase = chaseOf(tunables);
   positive(repClock.fullExpressionSeconds, "passRush.repClock.fullExpressionSeconds");
   // Shape L reads the step-7 blocks only when STEP7_ON_L is granted (else refused above, so both are undefined here).
   return Object.freeze({
@@ -2196,6 +2295,7 @@ export function pocketRulesUnder(tunables: Tunables, petitions: ContractPetition
     ...(places === undefined ? {} : { places }),
     ...(judgment === undefined ? {} : { judgment }),
     ...(timing === undefined ? {} : { timing }),
+    ...(chase === undefined ? {} : { chase }),
   });
 }
 
