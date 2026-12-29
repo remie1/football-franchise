@@ -140,6 +140,9 @@ describe("the arms (R130)", () => {
       expect({ run: block.run.on, room: block.room.on, takeoff: block.takeoff.on }).toEqual(CHASE_PARTS[id]);
       expect({ ...block, run: { ...block.run, on: true }, room: { ...block.room, on: true }, takeoff: { on: true } }).toEqual(POCKET_CHASE_START);
     }
+    const named = buildChaseArm("SF3");
+    expect([named.rules, named.tunables]).toEqual(["pocket-1.s9c", rulesTunables("pocket-1.s9c")]);
+    expect(named.overlayDigest).toBe("fnv1a:eb7595a7");
     expect(chaseBlockOf("SF0")).toBeUndefined();
     expect(CHASE_NAMED_ARM).toBe("SF3");
     expect(new Set(CHASE_ARM_IDS.map((id) => buildChaseArm(id, { harness: true }).digest)).size).toBe(4);
