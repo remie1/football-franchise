@@ -22,7 +22,7 @@
  *    define fails to compile HERE, at the site that is wrong, rather than at the
  *    resolver that reads it (R9).
  */
-import type { CheckKind, CoverageDisguise } from "@ff/contracts";
+import type { CheckKind, CoverageDisguise, HorizontalZone, VerticalZone } from "@ff/contracts";
 import type { RouteDepthClass, ByPocketStatus, PocketStatus } from "./types.js";
 
 const NEG_INF = Number.NEGATIVE_INFINITY;
@@ -4210,6 +4210,81 @@ export interface TimingTunables {
   };
 }
 
+/**
+ * ADR-089 M.41, the sack fix (`pocket.chase`; shape L only, absent from every named build). Three parts, each on
+ * its own `on`; every leaf is stated, and `sim/pocketRules.ts` refuses the block anywhere else. With all off the
+ * play is as without the block.
+ *
+ * `run`: when the quarterback tucks it at the pursuit deadline, every defender is timed to him (`sim/chase.ts`)
+ * and the run starts where the first one reaches him. `room`: the deadline pick's run appeal moves by how far
+ * downfield that is. `takeoff`: no escape in the pocket before the drop floor.
+ */
+export interface ChaseTunables {
+  readonly run: ChaseRunTunables;
+  readonly room: ChaseRoomTunables;
+  readonly takeoff: { readonly on: boolean };
+}
+
+/** Where a run met behind the line ends: at the meeting's tackle (`MET`) or at his full depth (`DEPTH`, the rule before). */
+export type ChaseLossSpot = "MET" | "DEPTH";
+
+export interface ChaseRunTunables {
+  readonly on: boolean;
+  /** Degrees off straight upfield he runs, toward his escape's side (measured, ADR-089 M.42; the fit picks 30). */
+  readonly angleDegrees: number;
+  /** His speed as he tucks it, yards a second, the moving start of his path (measured, ADR-089 M.42: the real median). */
+  readonly tuckSpeedYardsPerSecond: number;
+  /** How far across from the ball he is as he tucks it, toward his side (measured, ADR-089 M.42: the real median). */
+  readonly runLaneOutYards: number;
+  /** The x of each lane's landmark, yards across from the ball (playbook's `PREVENT_LANE_X`, restated). */
+  readonly laneXYards: Readonly<Record<HorizontalZone, number>>;
+  /**
+   * A zone defender's depth as the passer tucks it, by vertical band (measured, ADR-089 M.42, by landmark: FLAT is
+   * the BACKFIELD band and HOLE and SEAM_RUNNER the INTERMEDIATE band in playbook's coverage, hence their depths).
+   * In place of `ballCarrier.verticalDepthYards`, which places men for the other carries.
+   */
+  readonly zoneDepthYards: Readonly<Record<VerticalZone, number>>;
+  /** Each kind of defender's wait from the tuck before he starts, from rest (fitted on tracking, ADR-089 M.42). */
+  readonly zoneStartSeconds: number;
+  readonly manFindSeconds: number;
+  readonly rusherStartSeconds: number;
+  /** The chase's horizon from the tuck; a man who has not reached him by then is out of it. */
+  readonly maxSeconds: number;
+  readonly lossSpot: ChaseLossSpot;
+}
+
+/** The room term on the deadline's RUN appeal: `clamp(round(pointsPerYard x (meeting yard - pivotYards)), +-maxPoints)`. */
+export interface ChaseRoomTunables {
+  readonly on: boolean;
+  /** All three are guesses, never measured or fitted. */
+  readonly pointsPerYard: number;
+  readonly pivotYards: number;
+  readonly maxPoints: number;
+}
+
+/** The sack fix's start values (ADR-089 M.41, M.42): a named build's block, never a default. */
+export const CHASE_START: ChaseTunables = Object.freeze({
+  run: Object.freeze({
+    on: true,
+    angleDegrees: 30,
+    tuckSpeedYardsPerSecond: 5.6,
+    runLaneOutYards: 3,
+    laneXYards: Object.freeze({ LW: -18, LH: -9, C: 0, RH: 9, RW: 18 }),
+    zoneDepthYards: Object.freeze({ BACKFIELD: 10, SHORT: 8, INTERMEDIATE: 8, DEEP: 20, VERY_DEEP: 25 }),
+    zoneStartSeconds: 0.3,
+    manFindSeconds: 0.3,
+    rusherStartSeconds: 0.6,
+    maxSeconds: 8,
+    lossSpot: "MET",
+  }),
+  room: Object.freeze({ on: true, pointsPerYard: 4, pivotYards: 2, maxPoints: 30 }),
+  takeoff: Object.freeze({ on: true }),
+});
+
+/** The field's width, and how near a sideline the running quarterback turns straight upfield along it (`sim/chase.ts`). */
+export const CHASE_FIELD_WIDTH_YARDS = 53.3;
+export const CHASE_SIDELINE_MARGIN_YARDS = 1;
+
 /** `pocket.timing.hurry.closing`: the narrowed readings of the closing test. */
 export type HurryClosing = "FREE";
 
@@ -4264,6 +4339,8 @@ export type Tunables = typeof TUNABLES & {
     readonly window?: WindowTunables;
     /** ADR-089 M.34: the passer's timing block (absent from every named bundle). */
     readonly timing?: TimingTunables;
+    /** ADR-089 M.41: the sack fix's block (absent from every named bundle). */
+    readonly chase?: ChaseTunables;
   };
   readonly throwExec: { readonly motion?: MotionTunables };
   /** ADR-089 step 8a: the two situation fixes (absent from every earlier bundle). */

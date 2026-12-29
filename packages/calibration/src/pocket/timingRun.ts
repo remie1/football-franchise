@@ -132,6 +132,8 @@ export interface TimingPlayOptions {
   /** Tests only: a cut corpus, never written to the cache. */
   readonly corpus?: Step1Corpus;
   readonly log?: (line: string) => void;
+  /** A later lane's own counts on the same plays (the sack fix's, `chaseRun.ts`). */
+  readonly extraVisit?: (league: GoldenLeague, events: Parameters<typeof foldTimingGame>[1], tunables: Parameters<typeof foldTimingGame>[2], positionOf: Parameters<typeof foldTimingGame>[3]) => void;
 }
 
 /** One arm at one seed set: the window step's record with the timing counts and the lap row. */
@@ -163,6 +165,7 @@ export function playTimingArm(arm: TimingArm, seedSet: SeedSet, opts: TimingPlay
       foldWindowGame(window[league], o.events, tunables, (id) => players.get(id));
       foldTimingGame(timing[league], o.events, tunables, positionOf);
       foldDistanceGame(distance[league], o.events, tunables, false);
+      opts.extraVisit?.(league, o.events, tunables, positionOf);
     },
   }) as Step7Record;
   return sanitize({

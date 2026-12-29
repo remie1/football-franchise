@@ -3900,6 +3900,184 @@
         ],
         "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9h and unrecorded POCKET_1_S9H_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
       }
+    },
+    {
+      "id": "AM-34",
+      "name": "the sack fix: the chase, the room and the takeoff, their arms, grade and what is shown",
+      "filedBeforeStep": "10",
+      "steps": [
+        "10"
+      ],
+      "supersedes": [],
+      "untouched": [
+        "acc.sack",
+        "acc.hitOrSack",
+        "s10.dial.b"
+      ],
+      "defaults": [],
+      "adrLines": [
+        1134
+      ],
+      "cites": [
+        1112
+      ],
+      "record": "ADR-089 M.42",
+      "reason": "The owner chose to keep both parts of the passer's timing step and to fix the sacks before step 10 is planned (M.40, R120), then approved both fixes with the post-snap hot throw left for later (M.41, R123). The engine part is built switched off (af1c46d5, pocket.chase). This entry is filed before any arm of the step is played for its grade, after a scratch first look (R133) that nothing was tuned on. It files readings R124 to R135 (M.42) word for word, the four arms, the name, the five graded checks and what is shown. It moves no filed band, re-grades nothing and changes no default play.",
+      "ownersWord": {
+        "ts": "2026-12-29T16:00:21Z",
+        "words": "Both fixes, hot throw later"
+      },
+      "rule": {
+        "readings": {
+          "R124": "M.42: R124 (the build; RECORDED). The engine part is commit `af1c46d5`, switched off: an optional block `pocket.chase` with three parts, `run`, `room` and `takeoff`, each behind its own `on`, shape L only, every leaf required. Any part needs the block clock, the rules stamp and `cleanPocket`; `run` also needs `blitzPickup.freeRun`, `pocket.places`, `outs.deadlinePick`, `outs.direction` and `outs.scrambleStart` ZERO_GAIN_ONLY; `room` needs `run`; `takeoff` needs `cleanPocket.dropFloor`. With every part off a play equals one with no block. `PLAY_START.offense.chase` names the three parts, true or false, as its last key. No die, rng label, CHECK or event kind is added, and contracts are not changed: `RUN_RESOLUTION.yardsBeforeContact`, a plain number, carries the yard the run starts at, below 0 behind the line. `legacy` and every named build are unchanged byte for byte (13 pass fixtures at 100 seeds and 20 golden games a league under `legacy` and the ten named builds, the same combined sha256 before and after); the engine's suite passes (166 files, 3,379 tests).",
+          "R125": "M.42: R125 (part 1, the chase; RECORDED). At the pursuit deadline, read before the deadline pick, with no die. The passer starts at the ball's x plus `runLaneOutYards` (3) toward the side he broke to, at minus his depth on the escape's tick in whole yards, and runs at `angleDegrees` (30) off straight upfield toward that side on the free-run clock from `tuckSpeedYardsPerSecond` (5.6), turning straight upfield a yard inside the sideline. Every card rusher starts from his place on the escape's tick (the places' frame: ARRIVED at the quarterback, ENGAGED 0.8 yd beyond his blocker's pile, FREE where the book has him) `rusherStartSeconds` (0.6) after the tuck; every zone defender from his zone's landmark (`laneXYards` by the zone's lane: LW -18, LH -9, C 0, RH 9, RW 18; `zoneDepthYards` by its band: BACKFIELD 10, SHORT 8, INTERMEDIATE 8, DEEP 20, VERY_DEEP 25) `zoneStartSeconds` (0.3) after; every man defender from where his receiver's route has taken him (the route's lane, its air yards times the share of its ready time gone, at most 1), or from his own snap spot when his receiver runs no route, `manFindSeconds` (0.3) after; each on the free-run clock by his own speed and acceleration ratings, his path a yard short (`pathShortenYards`), within `maxSeconds` (8). A man who would meet him at or past the goal line is left out. The first meeting's yard, in whole yards and capped at the goal line, is where the run starts; the carry then runs as today's (`advanceCarrier` RUSH) from there, the chase's men taken in meeting order and the first man's tackle try not gated by the pursuit angle. Under `lossSpot` MET a run tackled behind the line ends where he is tackled; ZERO_GAIN_ONLY stays, so a run that gains nothing is a sack. When nobody meets him, today's run plays.",
+          "R126": "M.42: R126 (who chases: a change from the page; RECORDED). The page and R123 had a rusher who got free chase from behind. The chase starts every card rusher, a man still in his block included, from his own place beyond his blocker's pile, because in the real tracking (R127) a rusher was the first man to reach the scrambler on 36% of the scrambles where one reached him, most of them men who had been blocked; free rushers alone would make about 3% of our first meetings (R134). The owner is told with the grade.",
+          "R127": "M.42: R127 (the chase's values; MEASURED, written once). From the Big Data Bowl 2025 tracking (the 2022 season's weeks 1 to 9; 397 real scrambles, the tuck read as the tracking's run event), numbers only: he tucks a median 3.9 s after the snap, 5.05 yd deep (ours on the escape's tick: 4.75) and 3.06 yd across from the snap spot, at 5.6 yd/s; his upfield gain is 2.0, 4.4, 6.6 and 8.7 yd at 0.5, 1, 1.5 and 2 s against 12.3 yd run by 2 s, about 30 degrees off straight upfield. Coverage men's depth at the tuck by their charted assignment: flats 9.9, curl-flats 8.0, hook-curls 8.1, the middle hook 7.7, deep zones 19.7, prevent 24.8, man 9.7 (the landmark depths 10, 8, 8, 20 and 25). The waits (0.3 s for zone and man men, 0.6 s for every rusher) were fitted once, on the real spots with intercept paths, to the real first stop: on real spots the fitted chase put it at a median 4.21 yd (19% at or behind the line), and with zone men at the landmarks 4.78 (16%). These values are written once and never fitted again.",
+          "R128": "M.42: R128 (part 1, the room; GUESS). At the deadline pick RUN's appeal moves by `pointsPerYard` (4) times the first meeting's yard less `pivotYards` (2), rounded, within plus or minus `maxPoints` (30); THROWAWAY's is unchanged. The three values are guesses, set with the build before the first look (R133) and not changed after it.",
+          "R129": "M.42: R129 (part 2, the takeoff; RECORDED). Before the drop floor his throws already wait for (QUICK 1.0, SHORT 1.5, INTERMEDIATE and DEEP 2.0 s), ESCAPE is withheld at the alarm's pick and at must act's table and its own list; a clean expiry never comes before the floor. Before it his alarm can still have him step up, slide, sidestep or hold. An alarm fires once a rusher, as it did: a man whose alarm came before the floor is not offered at the floor again, and must act, after the floor, offers ESCAPE as before.",
+          "R130": "M.42: R130 (the arms and the lane; FILED). SF0 is `pocket-1.s9h` (harness arm X5); SF1 is part 1 (the chase and the room); SF2 is part 2 (the takeoff); SF3 is both, named `pocket-1.s9c` once its pins are recorded. Each is played on both leagues and both seed sets, generated league seed set 1 deciding, by the lane `pocket -- --chase` (AM-34), cached by source fingerprint in `data-cache/pocket-chase/` and made only from a clean tree; SF0 must replay the timing step's X5 exactly. Its R-1 plays the golden 50 a league under SF0 to SF3 with no cache in two processes whose outputs must be byte-identical, SF0 against `POCKET_1_S9H_PINS`.",
+          "R131": "M.42: R131 (the five graded checks; FILED as R123 gave them). On SF3, per 100 dropbacks, a blitzer being a rusher off the defensive line (step 9's split): `chase.runsGained`, runs at the pursuit deadline that gain, without a blitzer, 4.0 to 7.5 (real 5.6); `chase.runMeanGain`, their mean gain, 5.5 to 9.0 yd (real 7.3); `chase.outSacks`, sacks on dropbacks whose escape he won, failed runs included, without a blitzer, at most 2.0 (real 1.5); `chase.blitzEscapeGap`, won escapes with a blitzer less won escapes without, -3 to +3 (real about -1); `s9t.noBlitzSacks`, sacks without a blitzer, 5.0 to 7.5 (real 6.0). A won escape is a `scramble` CHECK in band CLEAN_ESCAPE or ESCAPED, counted once a dropback.",
+          "R132": "M.42: R132 (shown, never graded). Sacks with a blitzer (real 8.3); run yards against man and against zone coverage (real 8.3 and 6.9); escape rolls and won escapes in the first 2 s; the timing step's other seven checks; and, from the real tracking (R127): the run's start beside the real first stop (the yard where a defender first came within a yard of him after the tuck, else the play's final yards: median 5.0, quartiles 2.0 and 9.0, 9.8% at or behind the line); the first man to reach him by role (real: underneath zones 44.9%, rushers 36.0%, man 11.2%, deep 5.1%, others 2.8%); and the nearest rusher to the run's start beside the real nearest at the tuck (median 3.11 yd; within 1, 2 and 3 yd on 1.6%, 21.7% and 46.3%; a median 0.15 yd upfield of him and 1.59 yd inside him).",
+          "R133": "M.42: R133 (the first look; SEEN, nothing tuned). A scratch first look (generated league seed set 1, a whole season, never committed) was played on the switched-off build before this filing. Per 100 dropbacks without a blitzer, SF0, SF1, SF2 and SF3: sacks 9.23, 6.49, 8.49 and 6.48; runs that gain 1.18, 2.96, 0.73 and 1.77; their mean gain 9.63, 8.55, 10.00 and 8.16 yd; sacks after a won escape 3.16, 0.52, 2.28 and 0.48; won escapes with a blitzer less without +13.16, +13.32, +4.53 and +4.55. So SF3 is expected, as a guess from one seed set, to miss two checks (runs that gain and the blitz gap) and to pass three. No leaf was changed after it.",
+          "R134": "M.42: R134 (where the run starts; MEASURED, a scratch probe). On the same seed set (weeks 1 to 9), with the chase alone, the nearest rusher to the run's start is at the real distance (median 3.16 yd; within 1, 2 and 3 yd on 2.0%, 18.1% and 45.6%) and still in his block on 96% of the runs, but he stands 3.1 yd upfield of the passer and 0.6 yd farther out on his side, where the real nearest stands level with him and inside him: an edge rusher in his block sits in the passer's path. So the first meeting comes sooner than the real first stop (with both parts a median 2 yd, 37% at or behind the line, against 5.0 and 9.8%), while the yards after it make up most of the difference (mean gain 8.16 against 7.3). It is shown (R132), not changed in this step.",
+          "R135": "M.42: R135 (two kinds of real scrambles; MEASURED). In the same tracking, 56% of real scrambles tuck within 4 yd across of the snap spot (a median 3.25 s after the snap, 5.8 yd deep and 0.9 yd across: he runs from inside the pocket) and 44% outside it (4.7 s, 3.4 yd deep and 11.6 yd across, a median 1.2 s after he left the box). Per 100 dropbacks with four rushers or fewer that is 2.64 and 1.92, with five or more 1.48 and 1.44. Every run of ours follows an escape to a side and his time to throw on the move, the second kind's sequence; the engine has no way for a passer to tuck inside the pocket and run through it. So `chase.runsGained`, whose real number counts both kinds, has room for the second kind alone (about 1.9 real; SF3's first look 1.77). It is reported to the owner with the grade; the inside run, like the hot throw, is a design for the owner."
+        },
+        "build": {
+          "base": "pocket-1.s9h",
+          "name": "pocket-1.s9c, once R-1 has played",
+          "namedArm": "SF3",
+          "fit": "none: every leaf of pocket.chase is the engine's CHASE_START, only the on flags differ between arms"
+        },
+        "arms": [
+          {
+            "id": "SF0",
+            "what": "pocket-1.s9h's tree, the timing step's harness arm X5",
+            "chase": null
+          },
+          {
+            "id": "SF1",
+            "what": "part 1: the chase and the room",
+            "chase": {
+              "run": {
+                "on": true
+              },
+              "room": {
+                "on": true
+              },
+              "takeoff": {
+                "on": false
+              }
+            }
+          },
+          {
+            "id": "SF2",
+            "what": "part 2: the takeoff",
+            "chase": {
+              "run": {
+                "on": false
+              },
+              "room": {
+                "on": false
+              },
+              "takeoff": {
+                "on": true
+              }
+            }
+          },
+          {
+            "id": "SF3",
+            "what": "both parts, graded",
+            "chase": {
+              "run": {
+                "on": true
+              },
+              "room": {
+                "on": true
+              },
+              "takeoff": {
+                "on": true
+              }
+            }
+          }
+        ],
+        "play": "SF0 to SF3 on both leagues (the flat league's 496 games and the generated league's 272) and both seed sets, caller v7, at one commit, from a clean tree, cached by source fingerprint in data-cache/pocket-chase/. SF1 to SF3 are stamped pocket-1.s7 at their own overlay digests, as SF3 is until it is pocket-1.s9c.",
+        "r1": "The golden 50 games a league under SF0 to SF3 with no cache, in two processes, byte-identical; SF0 also equal to POCKET_1_S9H_PINS; once named, the name against the harness's SF3 with the rules name set aside. POCKET_1_S9C_PINS are recorded on the named arm from it, after the name and before the grade.",
+        "grading": {
+          "clauses": [
+            {
+              "id": "chase.runsGained",
+              "arms": [
+                "SF3"
+              ],
+              "kind": "graded",
+              "statistic": "runs at the pursuit deadline that gain, per 100 dropbacks without a blitzer, 4.0 to 7.5"
+            },
+            {
+              "id": "chase.runMeanGain",
+              "arms": [
+                "SF3"
+              ],
+              "kind": "graded",
+              "statistic": "the mean yards of those runs, 5.5 to 9.0"
+            },
+            {
+              "id": "chase.outSacks",
+              "arms": [
+                "SF3"
+              ],
+              "kind": "graded",
+              "statistic": "sacks on dropbacks whose escape he won, failed runs included, per 100 dropbacks without a blitzer, at most 2.0"
+            },
+            {
+              "id": "chase.blitzEscapeGap",
+              "arms": [
+                "SF3"
+              ],
+              "kind": "graded",
+              "statistic": "won escapes per 100 dropbacks with a blitzer less without, -3 to +3"
+            },
+            {
+              "id": "s9t.noBlitzSacks",
+              "arms": [
+                "SF3"
+              ],
+              "kind": "graded",
+              "statistic": "sacks per 100 dropbacks without a blitzer, 5.0 to 7.5"
+            }
+          ],
+          "gradedLeague": "gen",
+          "gradedSet": 1,
+          "besideSet": 2,
+          "verdicts": "AM-11's words: PASS or FAIL on the generated league's seed set 1, PASS (split) or FAIL (split) when seed set 2 reads the other way. The flat league is printed beside for every check.",
+          "d6": "AM-12's D6 note: flat's SF3 less SF0 moving against gen's on seed set 1 is recorded beside the clause and sent to the owner; the verdict stands.",
+          "miss": "A graded miss goes to the owner by name; the miss rule covers none of these rows. Step 10's own grade of acc.sack and acc.hitOrSack stays as filed.",
+          "replay": "SF0 plays the timing step's X5, so its shown rows, judgment rows and hurried rows must equal X5's in reports/adr-089-timing-pass2.json, each league and seed set; a difference is a fault (R11) and the grade refuses."
+        },
+        "readers": {
+          "as": "AM-32's and AM-33's readers, unchanged; a blitzer is a rusher off the defensive line (step 9's split).",
+          "wonEscape": "a scramble CHECK in band CLEAN_ESCAPE or ESCAPED, counted once a dropback, at the tick of the first",
+          "run": "a RUN_RESOLUTION with carryType SCRAMBLE after a won escape; it gains when its yards are above 0; one with no won escape is a stream fault",
+          "key": "PLAY_START.offense.chase names run, room and takeoff, present exactly under the block with a part on, as the tree has them; anything else is a stream fault",
+          "coverage": "CHOSEN, shown only: run yards are the mean of the gaining runs, both blitz groups, by PLAY_START.defense.coverage (MAN, ZONE, MIXED)",
+          "runStart": "CHOSEN, shown only: RUN_RESOLUTION.yardsBeforeContact under the run part, its quartiles and share at or behind the line",
+          "firstMan": "CHOSEN, shown only: the first break_tackle CHECK after the run's SCRAMBLE decision: a card rusher; else a coverage assignment, ZONE to BACKFIELD, SHORT or INTERMEDIATE underneath, ZONE to DEEP or VERY_DEEP deep, MAN man; else other",
+          "nearestRusher": "CHOSEN, shown only: from the POCKET_PLACES frame at the won escape's tick, the passer's start at x = runLaneOutYards toward the side of the escape's SCRAMBLE decision and y = minus his rounded depth on that frame, the nearest card rusher's distance"
+        },
+        "shown": [
+          "sacks per 100 dropbacks with a blitzer (real 8.3)",
+          "run yards against man and against zone coverage (real 8.3 and 6.9)",
+          "escape rolls and won escapes in the first 2 s",
+          "the timing step's other seven checks",
+          "the run's start yard, quartiles and share at or behind the line, beside the real first stop (median 5.0, quartiles 2.0 and 9.0, 9.8%)",
+          "the first man to reach him by role (real: underneath zones 44.9%, rushers 36.0%, man 11.2%, deep 5.1%, others 2.8%)",
+          "the nearest rusher to the run's start (real median 3.11 yd; within 1, 2 and 3 yd 1.6%, 21.7% and 46.3%)"
+        ],
+        "records": [
+          "reports/adr-089-chase.md",
+          "reports/adr-089-chase.json"
+        ],
+        "recordsRule": "Final once written: the grade refuses while either exists. It refuses a missing arm-set, any stream fault, a replay difference, an unnamed pocket-1.s9c and unrecorded POCKET_1_S9C_PINS, and writes nothing then. A graded miss goes to the owner by name before anything else changes."
+      }
     }
   ]
 }

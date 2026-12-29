@@ -504,6 +504,8 @@ export interface PassPlayStartPayload extends PlayStartSnap {
     readonly window?: ThrowingWindowPayload;
     /** ADR-089 M.34, the last key: present exactly under the timing block with a part on. */
     readonly timing?: TimingPayload;
+    /** ADR-089 M.41, the last key: present exactly under the chase block with a part on; which parts are. */
+    readonly chase?: { readonly run: boolean; readonly room: boolean; readonly takeoff: boolean };
   };
   readonly defense: {
     readonly team: TeamId;

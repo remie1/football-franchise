@@ -1,0 +1,3317 @@
+{
+  "format": "adr-089-chase-measures/v1",
+  "amendments": "fnv1a:9585e44f",
+  "fingerprint": "2def5f88c78ce302",
+  "commit": "c304558e414de03c39f05a52df1993a24fb8aa72",
+  "clauses": [
+    {
+      "id": "chase.runsGained",
+      "kind": "graded",
+      "filed": "runs at the pursuit deadline that gain, per 100 dropbacks without a blitzer, 4 to 7.5. A miss outside 4.0 to 7.5 (real 5.6).",
+      "values": [
+        "flat set 1: SF3: 2.51 (SE 0.09)",
+        "flat set 1: SF0: 2.08 (SE 0.08)",
+        "gen set 1: SF3: 1.77 (SE 0.11)",
+        "gen set 1: SF0: 1.18 (SE 0.08)",
+        "flat set 2: SF3: 2.55 (SE 0.09)",
+        "flat set 2: SF0: 2.12 (SE 0.08)",
+        "gen set 2: SF3: 1.44 (SE 0.09)",
+        "gen set 2: SF0: 1.05 (SE 0.08)",
+        "SF3 less SF0, seed set 1: flat 0.43, gen 0.58"
+      ],
+      "verdict": "FAIL"
+    },
+    {
+      "id": "chase.runMeanGain",
+      "kind": "graded",
+      "filed": "the mean yards of the runs that gain, without a blitzer, 5.5 to 9. A miss outside 5.5 to 9.0 yards (real 7.3).",
+      "values": [
+        "flat set 1: SF3: 11.78 (SE 0.54)",
+        "flat set 1: SF0: 13.71 (SE 0.84)",
+        "gen set 1: SF3: 8.16 (SE 0.59)",
+        "gen set 1: SF0: 9.63 (SE 1.06)",
+        "flat set 2: SF3: 11.40 (SE 0.52)",
+        "flat set 2: SF0: 13.74 (SE 0.84)",
+        "gen set 2: SF3: 8.25 (SE 0.60)",
+        "gen set 2: SF0: 11.42 (SE 1.34)",
+        "SF3 less SF0, seed set 1: flat -1.92, gen -1.46"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "chase.outSacks",
+      "kind": "graded",
+      "filed": "sacks on dropbacks whose escape he won, failed runs included, per 100 dropbacks without a blitzer, at most 2. A miss above 2.0 (real 1.5).",
+      "values": [
+        "flat set 1: SF3: 0.43 (SE 0.04)",
+        "flat set 1: SF0: 4.24 (SE 0.11)",
+        "gen set 1: SF3: 0.48 (SE 0.05)",
+        "gen set 1: SF0: 3.16 (SE 0.13)",
+        "flat set 2: SF3: 0.44 (SE 0.04)",
+        "flat set 2: SF0: 4.28 (SE 0.11)",
+        "gen set 2: SF3: 0.43 (SE 0.05)",
+        "gen set 2: SF0: 3.17 (SE 0.14)",
+        "SF3 less SF0, seed set 1: flat -3.81, gen -2.68"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "chase.blitzEscapeGap",
+      "kind": "graded",
+      "filed": "won escapes per 100 dropbacks with a blitzer less without, -3 to 3. A miss outside -3 to +3 (real about -1).",
+      "values": [
+        "flat set 1: SF3: 4.72 (SE 0.35)",
+        "flat set 1: SF0: 14.97 (SE 0.46)",
+        "gen set 1: SF3: 4.55 (SE 0.42)",
+        "gen set 1: SF0: 13.17 (SE 0.51)",
+        "flat set 2: SF3: 5.27 (SE 0.34)",
+        "flat set 2: SF0: 15.91 (SE 0.46)",
+        "gen set 2: SF3: 4.76 (SE 0.42)",
+        "gen set 2: SF0: 12.51 (SE 0.58)",
+        "SF3 less SF0, seed set 1: flat -10.25, gen -8.62"
+      ],
+      "verdict": "FAIL"
+    },
+    {
+      "id": "s9t.noBlitzSacks",
+      "kind": "graded",
+      "filed": "sacks per 100 dropbacks without a blitzer, 5 to 7.5. A miss outside 5.0 to 7.5 (real 6.0).",
+      "values": [
+        "flat set 1: SF3: 6.34 (SE 0.13)",
+        "flat set 1: SF0: 9.98 (SE 0.16)",
+        "gen set 1: SF3: 6.48 (SE 0.19)",
+        "gen set 1: SF0: 9.23 (SE 0.22)",
+        "flat set 2: SF3: 6.29 (SE 0.13)",
+        "flat set 2: SF0: 9.88 (SE 0.17)",
+        "gen set 2: SF3: 6.54 (SE 0.20)",
+        "gen set 2: SF0: 9.22 (SE 0.26)",
+        "SF3 less SF0, seed set 1: flat -3.64, gen -2.75"
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "misses": [
+    "chase.runsGained: gen set 1 1.77 against runs at the pursuit deadline that gain, per 100 dropbacks without a blitzer, 4 to 7.5",
+    "chase.blitzEscapeGap: gen set 1 4.55 against won escapes per 100 dropbacks with a blitzer less without, -3 to 3"
+  ],
+  "d6": [],
+  "splits": [],
+  "arms": {
+    "SF0.set1": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 2.0791866981045413,
+            "chase.runMeanGain": 13.705449189985272,
+            "chase.outSacks": 4.244113053862878,
+            "chase.blitzEscapeGap": 14.967618080995559,
+            "s9t.noBlitzSacks": 9.976421594145206
+          },
+          "blitzSacksPer100": 17.362010883648615,
+          "runYards": {
+            "MAN": {
+              "runs": 75,
+              "mean": 22.613333333333333
+            },
+            "ZONE": {
+              "runs": 656,
+              "mean": 12.769817073170731
+            },
+            "MIXED": {
+              "runs": 756,
+              "mean": 19.822751322751323
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 8.077900603239733,
+            "BLITZ": 27.787855230197806
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 5.5608292249747375,
+            "BLITZ": 20.558002936857562
+          },
+          "start": {
+            "ALL": {
+              "runs": 4021,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 2065,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 1956,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 66.47600099477742,
+              "RUSHER": 0,
+              "MAN": 31.012186023377268,
+              "DEEP": 0.5719970156677443,
+              "OTHER": 0,
+              "NONE": 1.9398159661775678
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 76.46489104116223,
+              "RUSHER": 0,
+              "MAN": 22.17917675544794,
+              "DEEP": 0.29055690072639223,
+              "OTHER": 0,
+              "NONE": 1.0653753026634383
+            },
+            "BLITZ": {
+              "UNDERNEATH": 55.93047034764826,
+              "RUSHER": 0,
+              "MAN": 40.33742331288344,
+              "DEEP": 0.869120654396728,
+              "OTHER": 0,
+              "NONE": 2.8629856850715747
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 4021,
+              "median": 3.45,
+              "within": [
+                2.536682417309127,
+                17.035563292713256,
+                35.06590400397911
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 2065,
+              "median": 3.16,
+              "within": [
+                3.970944309927361,
+                18.353510895883776,
+                43.7772397094431
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 1956,
+              "median": 4.23,
+              "within": [
+                1.0224948875255624,
+                15.644171779141104,
+                25.869120654396728
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.259051735638625,
+            "s9t.over35": 7.372128391899464,
+            "s9t.firstRead": 0.12291957026713396,
+            "s9t.noBlitzPressure": 24.546039134029456,
+            "s9.blitz.pressure": 21.718105290260084,
+            "s9.blitz.p2s": -3.115706600242383,
+            "s9t.hitOrSack": 67.87674650698602
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 1.1839606835697531,
+            "chase.runMeanGain": 9.627358490566039,
+            "chase.outSacks": 3.1609516363230203,
+            "chase.blitzEscapeGap": 13.16766520903543,
+            "s9t.noBlitzSacks": 9.231542499720764
+          },
+          "blitzSacksPer100": 17.34085920351207,
+          "runYards": {
+            "MAN": {
+              "runs": 50,
+              "mean": 22.72
+            },
+            "ZONE": {
+              "runs": 222,
+              "mean": 8.572072072072071
+            },
+            "MIXED": {
+              "runs": 293,
+              "mean": 17.552901023890787
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 5.774600692505305,
+            "BLITZ": 24.129821260583256
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 4.076845750027924,
+            "BLITZ": 16.650987770460958
+          },
+          "start": {
+            "ALL": {
+              "runs": 1625,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 778,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 847,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 68.06153846153846,
+              "RUSHER": 0,
+              "MAN": 28.676923076923078,
+              "DEEP": 1.4153846153846155,
+              "OTHER": 0,
+              "NONE": 1.8461538461538463
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 79.94858611825192,
+              "RUSHER": 0,
+              "MAN": 18.123393316195372,
+              "DEEP": 0.8997429305912596,
+              "OTHER": 0,
+              "NONE": 1.0282776349614395
+            },
+            "BLITZ": {
+              "UNDERNEATH": 57.142857142857146,
+              "RUSHER": 0,
+              "MAN": 38.370720188902006,
+              "DEEP": 1.8890200708382527,
+              "OTHER": 0,
+              "NONE": 2.5974025974025974
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 1625,
+              "median": 3.45,
+              "within": [
+                1.1076923076923078,
+                18.953846153846154,
+                37.90769230769231
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 778,
+              "median": 3.16,
+              "within": [
+                1.7994858611825193,
+                19.665809768637533,
+                47.4293059125964
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 847,
+              "median": 4.23,
+              "within": [
+                0.4722550177095632,
+                18.299881936245573,
+                29.161747343565526
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.208015267175572,
+            "s9t.over35": 9.475190839694656,
+            "s9t.firstRead": 0.13457142857142834,
+            "s9t.noBlitzPressure": 23.46699430358539,
+            "s9.blitz.pressure": 22.848465088073436,
+            "s9.blitz.p2s": -1.8976519869797954,
+            "s9t.hitOrSack": 66.61113755354593
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 11.823212683218665,
+            "se": 0.2792201157347079,
+            "n": 13372
+          },
+          "throwawaysPer100": {
+            "value": 4.048921643984266,
+            "se": 0.09371659678848926,
+            "n": 44234
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6804484479294927,
+            "se": 0.04679537753507399,
+            "n": 30862
+          },
+          "sackedPerPressured": {
+            "value": 39.395752318277,
+            "se": 0.42254994298347265,
+            "n": 13372
+          },
+          "sacksPer100": {
+            "value": 11.909390966225075,
+            "se": 0.1540038137491298,
+            "n": 44234
+          },
+          "intPerAttempt": {
+            "value": 2.363990501347421,
+            "se": 0.07847546120115198,
+            "n": 37479
+          },
+          "spreadSacked": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0.26927197425684873,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 76.91633815155498,
+            "se": 0.509152720697145,
+            "n": 6849
+          },
+          "pressuredShare": {
+            "value": 30.230139711534115,
+            "se": 0.21836141354695157,
+            "n": 44234
+          },
+          "scrambledPerPressured": {
+            "value": 9.878851331139694,
+            "se": 0.258028929230258,
+            "n": 13372
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9630600895238958,
+            "se": 0.046435186308182316,
+            "n": 44234
+          },
+          "completionPct": {
+            "value": 30.214253315189836,
+            "se": 0.23718941310246652,
+            "n": 37479
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 13.750698714365567,
+            "se": 0.40710366301517353,
+            "n": 7156
+          },
+          "throwawaysPer100": {
+            "value": 4.426783067040026,
+            "se": 0.13199336782936355,
+            "n": 24284
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.5312937879495563,
+            "se": 0.055546573837851436,
+            "n": 17128
+          },
+          "sackedPerPressured": {
+            "value": 38.5550586920067,
+            "se": 0.5753718167978011,
+            "n": 7156
+          },
+          "sacksPer100": {
+            "value": 11.361390215779938,
+            "se": 0.2036418782449795,
+            "n": 24284
+          },
+          "intPerAttempt": {
+            "value": 5.367366412213741,
+            "se": 0.15567018665832358,
+            "n": 20960
+          },
+          "spreadSacked": {
+            "value": 4.828367609348369,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 5.802064927095922,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 73.71092706385252,
+            "se": 0.7195213064523269,
+            "n": 3743
+          },
+          "pressuredShare": {
+            "value": 29.467962444407842,
+            "se": 0.2925554256268981,
+            "n": 24284
+          },
+          "scrambledPerPressured": {
+            "value": 7.392397987702627,
+            "se": 0.309300643440414,
+            "n": 7156
+          },
+          "habitLink": {
+            "value": -0.9192647963206775,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.0171306209850108,
+            "se": 0.0643884946942011,
+            "n": 24284
+          },
+          "completionPct": {
+            "value": 33.416030534351144,
+            "se": 0.32581166678304785,
+            "n": 20960
+          }
+        }
+      }
+    },
+    "SF0.set2": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 2.121522285288918,
+            "chase.runMeanGain": 13.744152046783626,
+            "chase.outSacks": 4.283365900561397,
+            "chase.blitzEscapeGap": 15.911506323382712,
+            "s9t.noBlitzSacks": 9.881827486740486
+          },
+          "blitzSacksPer100": 17.3713313483624,
+          "runYards": {
+            "MAN": {
+              "runs": 76,
+              "mean": 27.473684210526315
+            },
+            "ZONE": {
+              "runs": 712,
+              "mean": 12.5
+            },
+            "MIXED": {
+              "runs": 769,
+              "mean": 20.886866059817944
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 8.132502093607519,
+            "BLITZ": 28.83879200340281
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 5.6015632269470546,
+            "BLITZ": 21.39515099957465
+          },
+          "start": {
+            "ALL": {
+              "runs": 4134,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 2065,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 2069,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 67.61006289308176,
+              "RUSHER": 0,
+              "MAN": 30.261248185776488,
+              "DEEP": 0.7256894049346879,
+              "OTHER": 0,
+              "NONE": 1.4029995162070634
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 78.30508474576271,
+              "RUSHER": 0,
+              "MAN": 20.774818401937047,
+              "DEEP": 0.3389830508474576,
+              "OTHER": 0,
+              "NONE": 0.5811138014527845
+            },
+            "BLITZ": {
+              "UNDERNEATH": 56.9357177380377,
+              "RUSHER": 0,
+              "MAN": 39.72933784436926,
+              "DEEP": 1.11164813919768,
+              "OTHER": 0,
+              "NONE": 2.22329627839536
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 4134,
+              "median": 3.45,
+              "within": [
+                2.9753265602322205,
+                17.368166424770198,
+                35.84905660377358
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 2065,
+              "median": 3.16,
+              "within": [
+                5.036319612590799,
+                18.83777239709443,
+                45.375302663438255
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 2069,
+              "median": 4.23,
+              "within": [
+                0.9183180280328661,
+                15.901401643305945,
+                26.341227646205898
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.05054956867593,
+            "s9t.over35": 7.497782913654564,
+            "s9t.firstRead": 0.13620292825769065,
+            "s9t.noBlitzPressure": 24.75729660990664,
+            "s9.blitz.pressure": 23.018118107235004,
+            "s9.blitz.p2s": -3.554409458318254,
+            "s9t.hitOrSack": 67.41418190929592
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 1.0547805375978223,
+            "chase.runMeanGain": 11.424731182795698,
+            "chase.outSacks": 3.1700124758988317,
+            "chase.blitzEscapeGap": 12.506658968040389,
+            "s9t.noBlitzSacks": 9.215152546217535
+          },
+          "blitzSacksPer100": 17.46697746697747,
+          "runYards": {
+            "MAN": {
+              "runs": 37,
+              "mean": 15.135135135135135
+            },
+            "ZONE": {
+              "runs": 191,
+              "mean": 8.842931937172775
+            },
+            "MIXED": {
+              "runs": 279,
+              "mean": 19.519713261648747
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 5.461041170466145,
+            "BLITZ": 23.636363636363637
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 3.8788703640694115,
+            "BLITZ": 15.81973581973582
+          },
+          "start": {
+            "ALL": {
+              "runs": 1548,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 745,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 803,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 68.47545219638243,
+              "RUSHER": 0,
+              "MAN": 28.55297157622739,
+              "DEEP": 1.1627906976744187,
+              "OTHER": 0,
+              "NONE": 1.8087855297157622
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 81.61073825503355,
+              "RUSHER": 0,
+              "MAN": 17.046979865771814,
+              "DEEP": 0.8053691275167785,
+              "OTHER": 0,
+              "NONE": 0.5369127516778524
+            },
+            "BLITZ": {
+              "UNDERNEATH": 56.28891656288916,
+              "RUSHER": 0,
+              "MAN": 39.22789539227895,
+              "DEEP": 1.4943960149439601,
+              "OTHER": 0,
+              "NONE": 2.9887920298879203
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 1548,
+              "median": 4.21,
+              "within": [
+                0.7751937984496124,
+                17.57105943152455,
+                37.4031007751938
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 745,
+              "median": 3.16,
+              "within": [
+                1.476510067114094,
+                16.375838926174495,
+                46.97986577181208
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 803,
+              "median": 4.23,
+              "within": [
+                0.12453300124533001,
+                18.679950186799502,
+                28.51805728518057
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.476769326863018,
+            "s9t.over35": 9.859222601258828,
+            "s9t.firstRead": 0.14074775625885705,
+            "s9t.noBlitzPressure": 22.190087331291824,
+            "s9.blitz.pressure": 24.22793908673459,
+            "s9.blitz.p2s": -3.898510377749872,
+            "s9t.hitOrSack": 67.31408126756963
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 12.288571848801293,
+            "se": 0.28154076044840315,
+            "n": 13598
+          },
+          "throwawaysPer100": {
+            "value": 4.259478134375852,
+            "se": 0.0962763229627254,
+            "n": 43996
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6678070925718798,
+            "se": 0.04671410364036659,
+            "n": 30398
+          },
+          "sackedPerPressured": {
+            "value": 38.44683041623768,
+            "se": 0.417174700852872,
+            "n": 13598
+          },
+          "sacksPer100": {
+            "value": 11.88289844531321,
+            "se": 0.15427114319601132,
+            "n": 43996
+          },
+          "intPerAttempt": {
+            "value": 2.3810163661282955,
+            "se": 0.07903376302887714,
+            "n": 37211
+          },
+          "spreadSacked": {
+            "value": 1.302334185232012,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 1.0392701035875058,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 75.77909842006088,
+            "se": 0.5157946070160832,
+            "n": 6899
+          },
+          "pressuredShare": {
+            "value": 30.90735521411037,
+            "se": 0.22031305548992608,
+            "n": 43996
+          },
+          "scrambledPerPressured": {
+            "value": 10.295631710545669,
+            "se": 0.26061282089193155,
+            "n": 13598
+          },
+          "habitLink": {
+            "value": -0.980659109899907,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.8955359578143468,
+            "se": 0.044913978435431996,
+            "n": 43996
+          },
+          "completionPct": {
+            "value": 30.184622826583535,
+            "se": 0.23797577530490424,
+            "n": 37211
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 12.956521739130435,
+            "se": 0.40428514803085586,
+            "n": 6900
+          },
+          "throwawaysPer100": {
+            "value": 3.942831027462711,
+            "se": 0.12544112801594295,
+            "n": 24069
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.320344807501893,
+            "se": 0.04312604260726582,
+            "n": 17169
+          },
+          "sackedPerPressured": {
+            "value": 39.84057971014493,
+            "se": 0.5893728156704515,
+            "n": 6900
+          },
+          "sacksPer100": {
+            "value": 11.421330341933608,
+            "se": 0.20501890031766506,
+            "n": 24069
+          },
+          "intPerAttempt": {
+            "value": 5.496564647095565,
+            "se": 0.15798000602557788,
+            "n": 20813
+          },
+          "spreadSacked": {
+            "value": 3.299437580894099,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 3.9752845579659093,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 75.45978589074939,
+            "se": 0.712963624175931,
+            "n": 3643
+          },
+          "pressuredShare": {
+            "value": 28.667580705471767,
+            "se": 0.2914808150861286,
+            "n": 24069
+          },
+          "scrambledPerPressured": {
+            "value": 7.188405797101449,
+            "se": 0.3109516486497873,
+            "n": 6900
+          },
+          "habitLink": {
+            "value": -0.9831867476337043,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.1176201753292618,
+            "se": 0.06776064762772989,
+            "n": 24069
+          },
+          "completionPct": {
+            "value": 34.18056022678134,
+            "se": 0.32877541673399097,
+            "n": 20813
+          }
+        }
+      }
+    },
+    "SF1.set1": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 4.436122274996955,
+            "chase.runMeanGain": 12.113932738503776,
+            "chase.outSacks": 0.5175983436853002,
+            "chase.blitzEscapeGap": 14.937536995154135,
+            "s9t.noBlitzSacks": 6.147241505297771
+          },
+          "blitzSacksPer100": 8.49056603773585,
+          "runYards": {
+            "MAN": {
+              "runs": 136,
+              "mean": 20.99264705882353
+            },
+            "ZONE": {
+              "runs": 1913,
+              "mean": 13.398849973863042
+            },
+            "MIXED": {
+              "runs": 1131,
+              "mean": 15.38815207780725
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 8.35464620630861,
+            "BLITZ": 28.03841577426483
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 5.7331628303495314,
+            "BLITZ": 20.80571137174911
+          },
+          "start": {
+            "ALL": {
+              "runs": 3473,
+              "p25": 1,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 19.75237546789519
+            },
+            "NO_BLITZ": {
+              "runs": 1627,
+              "p25": 1,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 24.27781192378611
+            },
+            "BLITZ": {
+              "runs": 1846,
+              "p25": 2,
+              "median": 3,
+              "p75": 4,
+              "atOrBehind": 15.763813651137594
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 47.79729340627699,
+              "RUSHER": 13.360207313561762,
+              "MAN": 25.19435646415203,
+              "DEEP": 10.192916786639792,
+              "OTHER": 0,
+              "NONE": 3.4552260293694212
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 55.62384757221881,
+              "RUSHER": 15.795943454210203,
+              "MAN": 15.119852489244007,
+              "DEEP": 11.309157959434541,
+              "OTHER": 0,
+              "NONE": 2.15119852489244
+            },
+            "BLITZ": {
+              "UNDERNEATH": 40.899241603466955,
+              "RUSHER": 11.213434452871073,
+              "MAN": 34.07367280606717,
+              "DEEP": 9.209100758396533,
+              "OTHER": 0,
+              "NONE": 4.604550379198266
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 3473,
+              "median": 4.23,
+              "within": [
+                1.0077742585660812,
+                15.001439677512238,
+                23.178807947019866
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 1627,
+              "median": 3.45,
+              "within": [
+                1.8438844499078058,
+                15.304240934234787,
+                26.920712968653966
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 1846,
+              "median": 4.23,
+              "within": [
+                0.27085590465872156,
+                14.734561213434453,
+                19.880823401950163
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.194001874414244,
+            "s9t.over35": 8.648339060710194,
+            "s9t.firstRead": 0.1301824925816013,
+            "s9t.noBlitzPressure": 23.81561320180246,
+            "s9.blitz.pressure": 21.951852376983876,
+            "s9.blitz.p2s": -7.260280802165735,
+            "s9t.hitOrSack": 54.039887496803885
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 2.955418266822508,
+            "chase.runMeanGain": 8.551789077212806,
+            "chase.outSacks": 0.5176156286525296,
+            "chase.blitzEscapeGap": 13.324861251247693,
+            "s9t.noBlitzSacks": 6.489675516224189
+          },
+          "blitzSacksPer100": 10.412451361867705,
+          "runYards": {
+            "MAN": {
+              "runs": 62,
+              "mean": 18.661290322580644
+            },
+            "ZONE": {
+              "runs": 767,
+              "mean": 10.40677966101695
+            },
+            "MIXED": {
+              "runs": 450,
+              "mean": 11.462222222222222
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 5.738297990760839,
+            "BLITZ": 23.92217898832685
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 3.946123448544554,
+            "BLITZ": 16.82490272373541
+          },
+          "start": {
+            "ALL": {
+              "runs": 1423,
+              "p25": 2,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 17.709065354884046
+            },
+            "NO_BLITZ": {
+              "runs": 624,
+              "p25": 0,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 25.641025641025642
+            },
+            "BLITZ": {
+              "runs": 799,
+              "p25": 2,
+              "median": 3,
+              "p75": 4,
+              "atOrBehind": 11.514392991239049
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 46.029515108924805,
+              "RUSHER": 13.843991567111736,
+              "MAN": 26.91496837666901,
+              "DEEP": 10.189739985945186,
+              "OTHER": 0,
+              "NONE": 3.021784961349262
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 55.92948717948718,
+              "RUSHER": 19.55128205128205,
+              "MAN": 15.384615384615385,
+              "DEEP": 7.6923076923076925,
+              "OTHER": 0,
+              "NONE": 1.4423076923076923
+            },
+            "BLITZ": {
+              "UNDERNEATH": 38.297872340425535,
+              "RUSHER": 9.386733416770964,
+              "MAN": 35.91989987484355,
+              "DEEP": 12.14017521902378,
+              "OTHER": 0,
+              "NONE": 4.25531914893617
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 1423,
+              "median": 4.23,
+              "within": [
+                0.9838369641602249,
+                12.719606465214335,
+                23.190442726633872
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 624,
+              "median": 3.45,
+              "within": [
+                1.9230769230769231,
+                13.461538461538462,
+                30.128205128205128
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 799,
+              "median": 4.23,
+              "within": [
+                0.2503128911138924,
+                12.14017521902378,
+                17.77221526908636
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.89472694802143,
+            "s9t.over35": 9.968042109220791,
+            "s9t.firstRead": 0.12396039603960318,
+            "s9t.noBlitzPressure": 22.435576334390827,
+            "s9.blitz.pressure": 22.63835362669867,
+            "s9.blitz.p2s": -5.824996128073725,
+            "s9t.hitOrSack": 56.040684693624414
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 16.460967668660558,
+            "se": 0.32267871010750265,
+            "n": 13207
+          },
+          "throwawaysPer100": {
+            "value": 5.536875140103116,
+            "se": 0.10827979064415351,
+            "n": 44610
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.9425851033340763,
+            "se": 0.05452782956961384,
+            "n": 31403
+          },
+          "sackedPerPressured": {
+            "value": 22.851518134322706,
+            "se": 0.3653584297514273,
+            "n": 13207
+          },
+          "sacksPer100": {
+            "value": 6.765299260255548,
+            "se": 0.11890939927211532,
+            "n": 44610
+          },
+          "intPerAttempt": {
+            "value": 2.343017806935333,
+            "se": 0.07718021504468203,
+            "n": 38412
+          },
+          "spreadSacked": {
+            "value": 1.4760124921323867,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 58.12788906009245,
+            "se": 0.6846795584303946,
+            "n": 5192
+          },
+          "pressuredShare": {
+            "value": 29.605469625644474,
+            "se": 0.2161420785852677,
+            "n": 44610
+          },
+          "scrambledPerPressured": {
+            "value": 20.65571287953358,
+            "se": 0.3522701435852971,
+            "n": 13207
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.941492938802959,
+            "se": 0.045723378309828165,
+            "n": 44610
+          },
+          "completionPct": {
+            "value": 29.83182338852442,
+            "se": 0.23344067755362397,
+            "n": 38412
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 16.803811173668254,
+            "se": 0.4492447582429823,
+            "n": 6927
+          },
+          "throwawaysPer100": {
+            "value": 5.087733683174812,
+            "se": 0.1407017992849209,
+            "n": 24392
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.4408817635270541,
+            "se": 0.050132261155350064,
+            "n": 17465
+          },
+          "sackedPerPressured": {
+            "value": 26.49054424714884,
+            "se": 0.5302057708153592,
+            "n": 6927
+          },
+          "sacksPer100": {
+            "value": 7.522958346999016,
+            "se": 0.1688836423916832,
+            "n": 24392
+          },
+          "intPerAttempt": {
+            "value": 5.240154149826112,
+            "se": 0.15276321926220013,
+            "n": 21278
+          },
+          "spreadSacked": {
+            "value": 3.6752129900971298,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 3.2931535110295935,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 61.18706235411804,
+            "se": 0.889876679918916,
+            "n": 2999
+          },
+          "pressuredShare": {
+            "value": 28.39865529681863,
+            "se": 0.28872591860854885,
+            "n": 24392
+          },
+          "scrambledPerPressured": {
+            "value": 16.904865020932583,
+            "se": 0.45031981653203085,
+            "n": 6927
+          },
+          "habitLink": {
+            "value": -0.3330283232662491,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9962282715644474,
+            "se": 0.06358894146022816,
+            "n": 24392
+          },
+          "completionPct": {
+            "value": 33.56518469780995,
+            "se": 0.32372555518167107,
+            "n": 21278
+          }
+        }
+      }
+    },
+    "SF1.set2": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 4.500642948992713,
+            "chase.runMeanGain": 12.96938775510204,
+            "chase.outSacks": 0.5388524891311004,
+            "chase.blitzEscapeGap": 15.805857764697278,
+            "s9t.noBlitzSacks": 6.034535545894311
+          },
+          "blitzSacksPer100": 8.365871894990446,
+          "runYards": {
+            "MAN": {
+              "runs": 129,
+              "mean": 19.48062015503876
+            },
+            "ZONE": {
+              "runs": 2002,
+              "mean": 12.910589410589411
+            },
+            "MIXED": {
+              "runs": 1154,
+              "mean": 16.28249566724437
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 8.300165329740983,
+            "BLITZ": 28.811165572817146
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 5.850835833690527,
+            "BLITZ": 21.55022015452355
+          },
+          "start": {
+            "ALL": {
+              "runs": 3579,
+              "p25": 1,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 19.50265437272981
+            },
+            "NO_BLITZ": {
+              "runs": 1646,
+              "p25": 1,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 24.240583232077764
+            },
+            "BLITZ": {
+              "runs": 1933,
+              "p25": 2,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 15.468184169684429
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 47.27577535624476,
+              "RUSHER": 14.36155350656608,
+              "MAN": 25.03492595697122,
+              "DEEP": 10.449846325789327,
+              "OTHER": 0,
+              "NONE": 2.8778988544286115
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 54.3134872417983,
+              "RUSHER": 17.800729040097206,
+              "MAN": 15.249088699878493,
+              "DEEP": 10.449574726609963,
+              "OTHER": 0,
+              "NONE": 2.187120291616039
+            },
+            "BLITZ": {
+              "UNDERNEATH": 41.282979824107606,
+              "RUSHER": 11.433005690636316,
+              "MAN": 33.36782203828246,
+              "DEEP": 10.450077599586136,
+              "OTHER": 0,
+              "NONE": 3.4661148473874808
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 3579,
+              "median": 4.23,
+              "within": [
+                0.9779267951941883,
+                15.311539536183291,
+                23.47024308466052
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 1646,
+              "median": 3.45,
+              "within": [
+                1.7618469015795868,
+                15.249088699878493,
+                27.825030376670718
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 1933,
+              "median": 4.23,
+              "within": [
+                0.3103983445421624,
+                15.364718054837041,
+                19.76202793585101
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 28.741284212717243,
+            "s9t.over35": 8.796440836715579,
+            "s9t.firstRead": 0.12739153754469834,
+            "s9t.noBlitzPressure": 23.786051068519992,
+            "s9.blitz.pressure": 23.177478050031144,
+            "s9.blitz.p2s": -7.556510169586581,
+            "s9t.hitOrSack": 53.45604324880937
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 2.713025894512161,
+            "chase.runMeanGain": 8.231884057971014,
+            "chase.outSacks": 0.4493624669999438,
+            "chase.blitzEscapeGap": 13.184923805408902,
+            "s9t.noBlitzSacks": 6.583160141549177
+          },
+          "blitzSacksPer100": 10.27514378983367,
+          "runYards": {
+            "MAN": {
+              "runs": 46,
+              "mean": 11.652173913043478
+            },
+            "ZONE": {
+              "runs": 710,
+              "mean": 9.374647887323944
+            },
+            "MIXED": {
+              "runs": 440,
+              "mean": 12.565909090909091
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 5.5383924057743075,
+            "BLITZ": 23.814705425151562
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 3.7409425377745325,
+            "BLITZ": 16.30654438053785
+          },
+          "start": {
+            "ALL": {
+              "runs": 1311,
+              "p25": 2,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 16.704805491990847
+            },
+            "NO_BLITZ": {
+              "runs": 563,
+              "p25": 0,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 25.22202486678508
+            },
+            "BLITZ": {
+              "runs": 748,
+              "p25": 2,
+              "median": 3,
+              "p75": 4,
+              "atOrBehind": 10.294117647058824
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 48.36003051106026,
+              "RUSHER": 12.280701754385966,
+              "MAN": 27.61250953470633,
+              "DEEP": 8.771929824561404,
+              "OTHER": 0,
+              "NONE": 2.9748283752860414
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 57.19360568383659,
+              "RUSHER": 18.117229129662523,
+              "MAN": 16.163410301953817,
+              "DEEP": 7.460035523978686,
+              "OTHER": 0,
+              "NONE": 1.0657193605683837
+            },
+            "BLITZ": {
+              "UNDERNEATH": 41.711229946524064,
+              "RUSHER": 7.887700534759358,
+              "MAN": 36.22994652406417,
+              "DEEP": 9.759358288770054,
+              "OTHER": 0,
+              "NONE": 4.411764705882353
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 1311,
+              "median": 4.23,
+              "within": [
+                0.30511060259344014,
+                12.738367658276125,
+                21.586575133485887
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 563,
+              "median": 3.45,
+              "within": [
+                0.7104795737122558,
+                11.72291296625222,
+                27.886323268206038
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 748,
+              "median": 4.23,
+              "within": [
+                0,
+                13.502673796791443,
+                16.844919786096256
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.594001980478144,
+            "s9t.over35": 10.675720281039279,
+            "s9t.firstRead": 0.12234803001876227,
+            "s9t.noBlitzPressure": 22.035611975509745,
+            "s9.blitz.pressure": 23.044443985939033,
+            "s9.blitz.p2s": -7.081992141833748,
+            "s9t.hitOrSack": 56.48738210553148
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 16.756072120399345,
+            "se": 0.32236937362041895,
+            "n": 13422
+          },
+          "throwawaysPer100": {
+            "value": 5.724960289939372,
+            "se": 0.10988431309682496,
+            "n": 44699
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.9911436518847716,
+            "se": 0.05601350882612181,
+            "n": 31277
+          },
+          "sackedPerPressured": {
+            "value": 22.187453434659517,
+            "se": 0.3586492496519029,
+            "n": 13422
+          },
+          "sacksPer100": {
+            "value": 6.662341439405803,
+            "se": 0.11794865435525421,
+            "n": 44699
+          },
+          "intPerAttempt": {
+            "value": 2.4248100738890623,
+            "se": 0.078458404838441,
+            "n": 38436
+          },
+          "spreadSacked": {
+            "value": 0.6857454700181971,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 56.97340730820738,
+            "se": 0.6848229786269227,
+            "n": 5227
+          },
+          "pressuredShare": {
+            "value": 30.027517394125148,
+            "se": 0.21680757476647033,
+            "n": 44699
+          },
+          "scrambledPerPressured": {
+            "value": 21.099687080911934,
+            "se": 0.3521832953865167,
+            "n": 13422
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9150092843240341,
+            "se": 0.04503682677979299,
+            "n": 44699
+          },
+          "completionPct": {
+            "value": 29.503590384014988,
+            "se": 0.2326225660112411,
+            "n": 38436
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 16.942693829693685,
+            "se": 0.45414283470482836,
+            "n": 6823
+          },
+          "throwawaysPer100": {
+            "value": 5.013203498927216,
+            "se": 0.14017120784935322,
+            "n": 24236
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.3388273129271234,
+            "se": 0.0440367644659842,
+            "n": 17413
+          },
+          "sackedPerPressured": {
+            "value": 26.86501538912502,
+            "se": 0.5366219688795667,
+            "n": 6823
+          },
+          "sacksPer100": {
+            "value": 7.56312922924575,
+            "se": 0.16984114389684107,
+            "n": 24236
+          },
+          "intPerAttempt": {
+            "value": 5.535907954920545,
+            "se": 0.15703200990258467,
+            "n": 21207
+          },
+          "spreadSacked": {
+            "value": 4.205293904030442,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 2.5095795738024775,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 61.32485781197725,
+            "se": 0.8907816806165696,
+            "n": 2989
+          },
+          "pressuredShare": {
+            "value": 28.15233536887275,
+            "se": 0.2888903731884899,
+            "n": 24236
+          },
+          "scrambledPerPressured": {
+            "value": 16.488348233914703,
+            "se": 0.4492358708297165,
+            "n": 6823
+          },
+          "habitLink": {
+            "value": -0.5318877373507997,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.0480277273477472,
+            "se": 0.06541361370004292,
+            "n": 24236
+          },
+          "completionPct": {
+            "value": 33.71056726552553,
+            "se": 0.3246127422226497,
+            "n": 21207
+          }
+        }
+      }
+    },
+    "SF2.set1": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 1.4990460615971655,
+            "chase.runMeanGain": 13.846464646464646,
+            "chase.outSacks": 2.9435813573180702,
+            "chase.blitzEscapeGap": 5.242163746966327,
+            "s9t.noBlitzSacks": 8.933708851942702
+          },
+          "blitzSacksPer100": 14.206247325631152,
+          "runYards": {
+            "MAN": {
+              "runs": 33,
+              "mean": 24.03030303030303
+            },
+            "ZONE": {
+              "runs": 406,
+              "mean": 12.844827586206897
+            },
+            "MIXED": {
+              "runs": 397,
+              "mean": 19.919395465994963
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 4.130704703067745,
+            "BLITZ": 10.919982884039367
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 2.6528572726446806,
+            "BLITZ": 7.145913564398802
+          },
+          "start": {
+            "ALL": {
+              "runs": 2316,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 1467,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 849,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 67.573402417962,
+              "RUSHER": 0,
+              "MAN": 30.008635578583764,
+              "DEEP": 0.8635578583765112,
+              "OTHER": 0,
+              "NONE": 1.5544041450777202
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 72.59713701431492,
+              "RUSHER": 0,
+              "MAN": 25.6305385139741,
+              "DEEP": 0.40899795501022496,
+              "OTHER": 0,
+              "NONE": 1.3633265167007498
+            },
+            "BLITZ": {
+              "UNDERNEATH": 58.89281507656066,
+              "RUSHER": 0,
+              "MAN": 37.5736160188457,
+              "DEEP": 1.6489988221436984,
+              "OTHER": 0,
+              "NONE": 1.8845700824499412
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 2316,
+              "median": 3.06,
+              "within": [
+                4.706390328151986,
+                12.780656303972366,
+                49.30915371329879
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 1467,
+              "median": 2.79,
+              "within": [
+                5.930470347648262,
+                15.132924335378323,
+                56.441717791411044
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 849,
+              "median": 3.16,
+              "within": [
+                2.5912838633686692,
+                8.716136631330977,
+                36.984687868080094
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 30.392256749872644,
+            "s9t.over35": 7.432501273560876,
+            "s9t.firstRead": 0.12475128498001054,
+            "s9t.noBlitzPressure": 23.678871021471185,
+            "s9.blitz.pressure": 17.416550459059412,
+            "s9.blitz.p2s": -3.1596801839877955,
+            "s9t.hitOrSack": 69.80432280342755
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 0.7299270072992701,
+            "chase.runMeanGain": 10,
+            "chase.outSacks": 2.27825702278257,
+            "chase.blitzEscapeGap": 4.529513515442056,
+            "s9t.noBlitzSacks": 8.49369608493696
+          },
+          "blitzSacksPer100": 14.942169427946233,
+          "runYards": {
+            "MAN": {
+              "runs": 20,
+              "mean": 18
+            },
+            "ZONE": {
+              "runs": 106,
+              "mean": 8.556603773584905
+            },
+            "MIXED": {
+              "runs": 132,
+              "mean": 13.666666666666666
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 2.6155717761557176,
+            "BLITZ": 8.111909971866208
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 1.6810440168104401,
+            "BLITZ": 5.079712410128165
+          },
+          "start": {
+            "ALL": {
+              "runs": 892,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 544,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 348,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 73.4304932735426,
+              "RUSHER": 0,
+              "MAN": 23.766816143497756,
+              "DEEP": 1.5695067264573992,
+              "OTHER": 0,
+              "NONE": 1.2331838565022422
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 81.61764705882354,
+              "RUSHER": 0,
+              "MAN": 16.91176470588235,
+              "DEEP": 0.9191176470588235,
+              "OTHER": 0,
+              "NONE": 0.5514705882352942
+            },
+            "BLITZ": {
+              "UNDERNEATH": 60.632183908045974,
+              "RUSHER": 0,
+              "MAN": 34.48275862068966,
+              "DEEP": 2.586206896551724,
+              "OTHER": 0,
+              "NONE": 2.2988505747126435
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 892,
+              "median": 2.86,
+              "within": [
+                2.4663677130044843,
+                12.331838565022421,
+                53.026905829596416
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 544,
+              "median": 2.77,
+              "within": [
+                3.676470588235294,
+                14.522058823529411,
+                63.0514705882353
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 348,
+              "median": 3.16,
+              "within": [
+                0.5747126436781609,
+                8.908045977011493,
+                37.35632183908046
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 30.254923614945703,
+            "s9t.over35": 9.299650285293577,
+            "s9t.firstRead": 0.12882773938795777,
+            "s9t.noBlitzPressure": 22.61114797611148,
+            "s9.blitz.pressure": 18.808045521856638,
+            "s9.blitz.p2s": -1.488724926978506,
+            "s9t.hitOrSack": 70.60405967229151
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 8.48585690515807,
+            "se": 0.24805333903197413,
+            "n": 12621
+          },
+          "throwawaysPer100": {
+            "value": 2.885518722319152,
+            "se": 0.07917189477165784,
+            "n": 44706
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6825619448340345,
+            "se": 0.04596558247727567,
+            "n": 32085
+          },
+          "sackedPerPressured": {
+            "value": 36.52642421361224,
+            "se": 0.428600998487315,
+            "n": 12621
+          },
+          "sacksPer100": {
+            "value": 10.311814968907978,
+            "se": 0.1438309227479209,
+            "n": 44706
+          },
+          "intPerAttempt": {
+            "value": 2.3433520122261844,
+            "se": 0.07634744803483505,
+            "n": 39260
+          },
+          "spreadSacked": {
+            "value": 0.41679815345504995,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0.5404634543931136,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 81.14768526667841,
+            "se": 0.5189290867065467,
+            "n": 5681
+          },
+          "pressuredShare": {
+            "value": 28.231109918131796,
+            "se": 0.21288702086618644,
+            "n": 44706
+          },
+          "scrambledPerPressured": {
+            "value": 5.284842722446716,
+            "se": 0.19914934969755604,
+            "n": 12621
+          },
+          "habitLink": {
+            "value": -2.3250503944098466,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9596027378875318,
+            "se": 0.04610722866331027,
+            "n": 44706
+          },
+          "completionPct": {
+            "value": 30.84819154355578,
+            "se": 0.233099572979601,
+            "n": 39260
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 9.452441014987386,
+            "se": 0.3563794335971713,
+            "n": 6739
+          },
+          "throwawaysPer100": {
+            "value": 2.9572747324564985,
+            "se": 0.1082689392094991,
+            "n": 24482
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.49033421631065777,
+            "se": 0.05244030483381616,
+            "n": 17743
+          },
+          "sackedPerPressured": {
+            "value": 36.978780234456146,
+            "se": 0.5880604405465294,
+            "n": 6739
+          },
+          "sacksPer100": {
+            "value": 10.178906952046402,
+            "se": 0.19324857194141992,
+            "n": 24482
+          },
+          "intPerAttempt": {
+            "value": 5.402171912387263,
+            "se": 0.15334687665778696,
+            "n": 21732
+          },
+          "spreadSacked": {
+            "value": 2.314982914256921,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 4.0464987365450735,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 79.64205816554811,
+            "se": 0.7198390297382492,
+            "n": 3129
+          },
+          "pressuredShare": {
+            "value": 27.526345886773957,
+            "se": 0.28545714248842785,
+            "n": 24482
+          },
+          "scrambledPerPressured": {
+            "value": 3.4278082801602614,
+            "se": 0.22163409846632642,
+            "n": 6739
+          },
+          "habitLink": {
+            "value": -1.0566697642663911,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.0252430356996978,
+            "se": 0.0643801803780427,
+            "n": 24482
+          },
+          "completionPct": {
+            "value": 33.99134916252531,
+            "se": 0.3213177974005916,
+            "n": 21732
+          }
+        }
+      }
+    },
+    "SF2.set2": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 1.4798894688363524,
+            "chase.runMeanGain": 12.178423236514522,
+            "chase.outSacks": 3.0672397912189133,
+            "chase.blitzEscapeGap": 5.462284399844277,
+            "s9t.noBlitzSacks": 9.109610070617132
+          },
+          "blitzSacksPer100": 14.330061246748889,
+          "runYards": {
+            "MAN": {
+              "runs": 29,
+              "mean": 28.137931034482758
+            },
+            "ZONE": {
+              "runs": 426,
+              "mean": 10.469483568075118
+            },
+            "MIXED": {
+              "runs": 386,
+              "mean": 17.2279792746114
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 4.387473134786614,
+            "BLITZ": 10.596526554241128
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 2.8124040528093337,
+            "BLITZ": 6.896551724137931
+          },
+          "start": {
+            "ALL": {
+              "runs": 2392,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 1481,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 911,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 71.44648829431438,
+              "RUSHER": 0,
+              "MAN": 27.006688963210703,
+              "DEEP": 0.5016722408026756,
+              "OTHER": 0,
+              "NONE": 1.0451505016722409
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 75.89466576637408,
+              "RUSHER": 0,
+              "MAN": 23.160027008777853,
+              "DEEP": 0.4726536124240378,
+              "OTHER": 0,
+              "NONE": 0.4726536124240378
+            },
+            "BLITZ": {
+              "UNDERNEATH": 64.21514818880351,
+              "RUSHER": 0,
+              "MAN": 33.260153677277714,
+              "DEEP": 0.5488474204171241,
+              "OTHER": 0,
+              "NONE": 1.9758507135016465
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 2392,
+              "median": 3.11,
+              "within": [
+                4.431438127090301,
+                11.2876254180602,
+                49.163879598662206
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 1481,
+              "median": 2.79,
+              "within": [
+                5.941931127616475,
+                14.314652261985145,
+                56.92099932478055
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 911,
+              "median": 3.16,
+              "within": [
+                1.9758507135016465,
+                6.366630076838639,
+                36.55323819978046
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 30.459548918482025,
+            "s9t.over35": 7.720729735971057,
+            "s9t.firstRead": 0.11895017182130774,
+            "s9t.noBlitzPressure": 24.1879029782008,
+            "s9.blitz.pressure": 17.132677607418803,
+            "s9.blitz.p2s": -2.981640061702379,
+            "s9t.hitOrSack": 69.58618938816959
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 0.7863038144099933,
+            "chase.runMeanGain": 13.829787234042554,
+            "chase.outSacks": 2.113540040151684,
+            "chase.blitzEscapeGap": 4.729033912086458,
+            "s9t.noBlitzSacks": 8.337051081864823
+          },
+          "blitzSacksPer100": 14.947432576565594,
+          "runYards": {
+            "MAN": {
+              "runs": 21,
+              "mean": 24.047619047619047
+            },
+            "ZONE": {
+              "runs": 121,
+              "mean": 10.429752066115702
+            },
+            "MIXED": {
+              "runs": 123,
+              "mean": 21.853658536585368
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 2.459290653580192,
+            "BLITZ": 8.197470668901417
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 1.5503011376310507,
+            "BLITZ": 4.891055919548987
+          },
+          "start": {
+            "ALL": {
+              "runs": 862,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "NO_BLITZ": {
+              "runs": 520,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            },
+            "BLITZ": {
+              "runs": 342,
+              "p25": null,
+              "median": null,
+              "p75": null,
+              "atOrBehind": null
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 74.47795823665894,
+              "RUSHER": 0,
+              "MAN": 22.621809744779583,
+              "DEEP": 1.0440835266821347,
+              "OTHER": 0,
+              "NONE": 1.8561484918793503
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 79.8076923076923,
+              "RUSHER": 0,
+              "MAN": 18.26923076923077,
+              "DEEP": 0.7692307692307693,
+              "OTHER": 0,
+              "NONE": 1.1538461538461537
+            },
+            "BLITZ": {
+              "UNDERNEATH": 66.37426900584795,
+              "RUSHER": 0,
+              "MAN": 29.239766081871345,
+              "DEEP": 1.4619883040935673,
+              "OTHER": 0,
+              "NONE": 2.9239766081871346
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 862,
+              "median": 2.84,
+              "within": [
+                2.2041763341067284,
+                10.208816705336426,
+                53.7122969837587
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 520,
+              "median": 2.77,
+              "within": [
+                3.076923076923077,
+                11.346153846153847,
+                63.65384615384615
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 342,
+              "median": 3.16,
+              "within": [
+                0.8771929824561403,
+                8.47953216374269,
+                38.59649122807018
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 30.44957249241519,
+            "s9t.over35": 9.823480739174405,
+            "s9t.firstRead": 0.119933027522936,
+            "s9t.noBlitzPressure": 21.877091233548963,
+            "s9.blitz.pressure": 20.085425908002154,
+            "s9.blitz.p2s": -2.4876753318372096,
+            "s9t.hitOrSack": 69.58959979607444
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 8.24025618995548,
+            "se": 0.24301919643986164,
+            "n": 12803
+          },
+          "throwawaysPer100": {
+            "value": 2.8613814650812563,
+            "se": 0.07904192693537808,
+            "n": 44489
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.6880010099097393,
+            "se": 0.04643673651381995,
+            "n": 31686
+          },
+          "sackedPerPressured": {
+            "value": 36.51487932515817,
+            "se": 0.42551515937048945,
+            "n": 12803
+          },
+          "sacksPer100": {
+            "value": 10.508215513947269,
+            "se": 0.14538839681012844,
+            "n": 44489
+          },
+          "intPerAttempt": {
+            "value": 2.396530931670644,
+            "se": 0.07747154686227076,
+            "n": 38973
+          },
+          "spreadSacked": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0.5133933086654283,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 81.58813263525305,
+            "se": 0.512017853333482,
+            "n": 5730
+          },
+          "pressuredShare": {
+            "value": 28.777900155094514,
+            "se": 0.21463997824922065,
+            "n": 44489
+          },
+          "scrambledPerPressured": {
+            "value": 5.217527142076076,
+            "se": 0.19653527164161377,
+            "n": 12803
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9485490795477534,
+            "se": 0.04595513034227694,
+            "n": 44489
+          },
+          "completionPct": {
+            "value": 30.608369897108258,
+            "se": 0.23344884344575637,
+            "n": 38973
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 9.255653736708103,
+            "se": 0.3546685255331937,
+            "n": 6677
+          },
+          "throwawaysPer100": {
+            "value": 2.714839763216983,
+            "se": 0.10383808689851323,
+            "n": 24495
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.2637782018183859,
+            "se": 0.0384252260000863,
+            "n": 17818
+          },
+          "sackedPerPressured": {
+            "value": 37.082522090759326,
+            "se": 0.5911253669151372,
+            "n": 6677
+          },
+          "sacksPer100": {
+            "value": 10.108185343947744,
+            "se": 0.19260073946828538,
+            "n": 24495
+          },
+          "intPerAttempt": {
+            "value": 5.488645766295853,
+            "se": 0.15442052771112916,
+            "n": 21754
+          },
+          "spreadSacked": {
+            "value": 0.8864210078012447,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 3.359231945827687,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 80.02585649644473,
+            "se": 0.7187685955897843,
+            "n": 3094
+          },
+          "pressuredShare": {
+            "value": 27.258624209022248,
+            "se": 0.28451423470592335,
+            "n": 24495
+          },
+          "scrambledPerPressured": {
+            "value": 3.789126853377265,
+            "se": 0.23366354560044297,
+            "n": 6677
+          },
+          "habitLink": {
+            "value": -2.1333569786091555,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9675443968156767,
+            "se": 0.06254397841060269,
+            "n": 24495
+          },
+          "completionPct": {
+            "value": 34.59133952376575,
+            "se": 0.322501512314113,
+            "n": 21754
+          }
+        }
+      }
+    },
+    "SF3.set1": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 2.510385224589821,
+            "chase.runMeanGain": 11.780952380952382,
+            "chase.outSacks": 0.43334030662562384,
+            "chase.blitzEscapeGap": 4.7220707820361145,
+            "s9t.noBlitzSacks": 6.3357341382505
+          },
+          "blitzSacksPer100": 9.915824915824915,
+          "runYards": {
+            "MAN": {
+              "runs": 59,
+              "mean": 18.440677966101696
+            },
+            "ZONE": {
+              "runs": 932,
+              "mean": 12.228540772532188
+            },
+            "MIXED": {
+              "runs": 465,
+              "mean": 13.963440860215053
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 4.339380173933834,
+            "BLITZ": 10.530303030303031
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 2.7644123008876007,
+            "BLITZ": 6.986531986531986
+          },
+          "start": {
+            "ALL": {
+              "runs": 1649,
+              "p25": 1,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 24.31776834445118
+            },
+            "NO_BLITZ": {
+              "runs": 985,
+              "p25": -4,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 28.426395939086294
+            },
+            "BLITZ": {
+              "runs": 664,
+              "p25": 2,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 18.22289156626506
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 51.06124924196483,
+              "RUSHER": 16.191631291691934,
+              "MAN": 22.134627046694966,
+              "DEEP": 7.640994542146756,
+              "OTHER": 0,
+              "NONE": 2.971497877501516
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 54.01015228426396,
+              "RUSHER": 18.883248730964468,
+              "MAN": 16.751269035532996,
+              "DEEP": 8.121827411167512,
+              "OTHER": 0,
+              "NONE": 2.233502538071066
+            },
+            "BLITZ": {
+              "UNDERNEATH": 46.68674698795181,
+              "RUSHER": 12.198795180722891,
+              "MAN": 30.120481927710845,
+              "DEEP": 6.927710843373494,
+              "OTHER": 0,
+              "NONE": 4.066265060240964
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 1649,
+              "median": 3.16,
+              "within": [
+                2.607640994542147,
+                8.793208004851426,
+                27.835051546391753
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 985,
+              "median": 3.16,
+              "within": [
+                3.8578680203045685,
+                11.269035532994923,
+                33.60406091370558
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 664,
+              "median": 3.16,
+              "within": [
+                0.7530120481927711,
+                5.120481927710843,
+                19.27710843373494
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.91598295020573,
+            "s9t.over35": 9.007810382634833,
+            "s9t.firstRead": 0.12046396396396819,
+            "s9t.noBlitzPressure": 23.09853262006515,
+            "s9.blitz.pressure": 16.194396672864144,
+            "s9.blitz.p2s": -2.1935159349883904,
+            "s9t.hitOrSack": 61.223961702678224
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 1.766101882002318,
+            "chase.runMeanGain": 8.1625,
+            "chase.outSacks": 0.48015894916938023,
+            "chase.blitzEscapeGap": 4.550134547582485,
+            "s9t.noBlitzSacks": 6.484905347977262
+          },
+          "blitzSacksPer100": 11.764705882352942,
+          "runYards": {
+            "MAN": {
+              "runs": 23,
+              "mean": 9.91304347826087
+            },
+            "ZONE": {
+              "runs": 369,
+              "mean": 9.479674796747968
+            },
+            "MIXED": {
+              "runs": 199,
+              "mean": 10.00502512562814
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 2.7429769854848502,
+            "BLITZ": 8.19546568627451
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 1.7826590871460897,
+            "BLITZ": 5.376838235294118
+          },
+          "start": {
+            "ALL": {
+              "runs": 706,
+              "p25": -4,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 28.47025495750708
+            },
+            "NO_BLITZ": {
+              "runs": 407,
+              "p25": -5,
+              "median": 2,
+              "p75": 3,
+              "atOrBehind": 36.85503685503686
+            },
+            "BLITZ": {
+              "runs": 299,
+              "p25": 2,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 17.05685618729097
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 46.45892351274787,
+              "RUSHER": 20.39660056657224,
+              "MAN": 23.371104815864022,
+              "DEEP": 8.356940509915015,
+              "OTHER": 0,
+              "NONE": 1.4164305949008498
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 48.402948402948404,
+              "RUSHER": 25.798525798525798,
+              "MAN": 18.91891891891892,
+              "DEEP": 6.388206388206388,
+              "OTHER": 0,
+              "NONE": 0.4914004914004914
+            },
+            "BLITZ": {
+              "UNDERNEATH": 43.812709030100336,
+              "RUSHER": 13.043478260869565,
+              "MAN": 29.431438127090303,
+              "DEEP": 11.036789297658864,
+              "OTHER": 0,
+              "NONE": 2.6755852842809364
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 706,
+              "median": 3.16,
+              "within": [
+                1.274787535410765,
+                8.356940509915015,
+                33.711048158640224
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 407,
+              "median": 3.16,
+              "within": [
+                1.4742014742014742,
+                10.81081081081081,
+                42.26044226044226
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 299,
+              "median": 3.16,
+              "within": [
+                1.0033444816053512,
+                5.016722408026756,
+                22.073578595317727
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 30.317008094785873,
+            "s9t.over35": 10.292588070365849,
+            "s9t.firstRead": 0.12687487828627386,
+            "s9t.noBlitzPressure": 21.88862520006623,
+            "s9.blitz.pressure": 19.058065976404357,
+            "s9.blitz.p2s": -0.8950659732303698,
+            "s9t.hitOrSack": 62.002017145738776
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 13.745260950229895,
+            "se": 0.3092499775835104,
+            "n": 12397
+          },
+          "throwawaysPer100": {
+            "value": 4.404402196687325,
+            "se": 0.09636445839090682,
+            "n": 45341
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.8893880524526468,
+            "se": 0.05172703195304694,
+            "n": 32944
+          },
+          "sackedPerPressured": {
+            "value": 26.60321045414213,
+            "se": 0.3968690726384181,
+            "n": 12397
+          },
+          "sacksPer100": {
+            "value": 7.2737698771531285,
+            "se": 0.12196508789184533,
+            "n": 45341
+          },
+          "intPerAttempt": {
+            "value": 2.3751447507822703,
+            "se": 0.075584329860877,
+            "n": 40587
+          },
+          "spreadSacked": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0.45346301516322063,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 65.93362654938025,
+            "se": 0.6701076714084572,
+            "n": 5002
+          },
+          "pressuredShare": {
+            "value": 27.341699565514656,
+            "se": 0.2093195651217282,
+            "n": 45341
+          },
+          "scrambledPerPressured": {
+            "value": 7.937404210696136,
+            "se": 0.24278539403580612,
+            "n": 12397
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.8689706887805739,
+            "se": 0.04358748635469836,
+            "n": 45341
+          },
+          "completionPct": {
+            "value": 30.342227806933252,
+            "se": 0.22819968832285148,
+            "n": 40587
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 13.285133303208315,
+            "se": 0.41656080536877915,
+            "n": 6639
+          },
+          "throwawaysPer100": {
+            "value": 3.9842577189921693,
+            "se": 0.1245841807477257,
+            "n": 24647
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.5553087516659262,
+            "se": 0.05537647661618729,
+            "n": 18008
+          },
+          "sackedPerPressured": {
+            "value": 29.266455791534867,
+            "se": 0.5584013266963257,
+            "n": 6639
+          },
+          "sacksPer100": {
+            "value": 7.883312370673916,
+            "se": 0.17164908461695497,
+            "n": 24647
+          },
+          "intPerAttempt": {
+            "value": 5.322660878216434,
+            "se": 0.1509605909882662,
+            "n": 22113
+          },
+          "spreadSacked": {
+            "value": 2.196170286742331,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 2.7846053985164305,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 68.77876106194691,
+            "se": 0.8718524948267818,
+            "n": 2825
+          },
+          "pressuredShare": {
+            "value": 26.936341136852356,
+            "se": 0.28257775970612975,
+            "n": 24647
+          },
+          "scrambledPerPressured": {
+            "value": 7.07937942461214,
+            "se": 0.31477650650435185,
+            "n": 6639
+          },
+          "habitLink": {
+            "value": -0.8187326374533098,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.9980930742078142,
+            "se": 0.06331772005451049,
+            "n": 24647
+          },
+          "completionPct": {
+            "value": 33.496133496133496,
+            "se": 0.3173927149526625,
+            "n": 22113
+          }
+        }
+      }
+    },
+    "SF3.set2": {
+      "league": {
+        "flat": {
+          "checks": {
+            "chase.runsGained": 2.5539503113099196,
+            "chase.runMeanGain": 11.401183431952663,
+            "chase.outSacks": 0.44127425497189143,
+            "chase.blitzEscapeGap": 5.272221806523655,
+            "s9t.noBlitzSacks": 6.292691772955329
+          },
+          "blitzSacksPer100": 10.388230486309768,
+          "runYards": {
+            "MAN": {
+              "runs": 50,
+              "mean": 20.52
+            },
+            "ZONE": {
+              "runs": 999,
+              "mean": 11.943943943943944
+            },
+            "MIXED": {
+              "runs": 447,
+              "mean": 14.118568232662192
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 4.346249168832739,
+            "BLITZ": 10.706988148753576
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 2.7896995708154506,
+            "BLITZ": 6.824683285655905
+          },
+          "start": {
+            "ALL": {
+              "runs": 1696,
+              "p25": 1,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 24.528301886792452
+            },
+            "NO_BLITZ": {
+              "runs": 991,
+              "p25": -5,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 28.960645812310798
+            },
+            "BLITZ": {
+              "runs": 705,
+              "p25": 2,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 18.29787234042553
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 49.764150943396224,
+              "RUSHER": 17.806603773584907,
+              "MAN": 20.34198113207547,
+              "DEEP": 9.080188679245284,
+              "OTHER": 0,
+              "NONE": 3.0070754716981134
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 52.27043390514632,
+              "RUSHER": 21.089808274470233,
+              "MAN": 15.842583249243189,
+              "DEEP": 7.870837537840565,
+              "OTHER": 0,
+              "NONE": 2.9263370332996974
+            },
+            "BLITZ": {
+              "UNDERNEATH": 46.241134751773046,
+              "RUSHER": 13.191489361702128,
+              "MAN": 26.666666666666668,
+              "DEEP": 10.78014184397163,
+              "OTHER": 0,
+              "NONE": 3.120567375886525
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 1696,
+              "median": 3.16,
+              "within": [
+                2.94811320754717,
+                8.31367924528302,
+                29.18632075471698
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 991,
+              "median": 3.16,
+              "within": [
+                4.137235116044399,
+                10.191725529767911,
+                34.914228052472254
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 705,
+              "median": 3.16,
+              "within": [
+                1.2765957446808511,
+                5.673758865248227,
+                21.134751773049647
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 29.92439217236608,
+            "s9t.over35": 9.164360545562364,
+            "s9t.firstRead": 0.12403444349559045,
+            "s9t.noBlitzPressure": 23.067158314695035,
+            "s9.blitz.pressure": 17.92180776622037,
+            "s9.blitz.p2s": -1.9359061181236186,
+            "s9t.hitOrSack": 60.835953878406706
+          }
+        },
+        "gen": {
+          "checks": {
+            "chase.runsGained": 1.4413518886679921,
+            "chase.runMeanGain": 8.245210727969349,
+            "chase.outSacks": 0.42522641926220456,
+            "chase.blitzEscapeGap": 4.7636991147383565,
+            "s9t.noBlitzSacks": 6.538546498785068
+          },
+          "blitzSacksPer100": 12.05684596577017,
+          "runYards": {
+            "MAN": {
+              "runs": 12,
+              "mean": 21
+            },
+            "ZONE": {
+              "runs": 294,
+              "mean": 9.146258503401361
+            },
+            "MIXED": {
+              "runs": 174,
+              "mean": 9.60344827586207
+            },
+            "NONE": {
+              "runs": 0,
+              "mean": null
+            }
+          },
+          "rollsUnder2": {
+            "NO_BLITZ": 2.5237464104263307,
+            "BLITZ": 8.037897310513447
+          },
+          "wonUnder2": {
+            "NO_BLITZ": 1.5518003092555777,
+            "BLITZ": 4.951100244498778
+          },
+          "start": {
+            "ALL": {
+              "runs": 576,
+              "p25": -4,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 27.604166666666668
+            },
+            "NO_BLITZ": {
+              "runs": 338,
+              "p25": -5,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 35.20710059171598
+            },
+            "BLITZ": {
+              "runs": 238,
+              "p25": 2,
+              "median": 3,
+              "p75": 3,
+              "atOrBehind": 16.80672268907563
+            }
+          },
+          "firstMan": {
+            "ALL": {
+              "UNDERNEATH": 45.486111111111114,
+              "RUSHER": 21.006944444444443,
+              "MAN": 23.26388888888889,
+              "DEEP": 7.118055555555555,
+              "OTHER": 0,
+              "NONE": 3.125
+            },
+            "NO_BLITZ": {
+              "UNDERNEATH": 46.74556213017752,
+              "RUSHER": 27.810650887573964,
+              "MAN": 17.45562130177515,
+              "DEEP": 6.21301775147929,
+              "OTHER": 0,
+              "NONE": 1.7751479289940828
+            },
+            "BLITZ": {
+              "UNDERNEATH": 43.69747899159664,
+              "RUSHER": 11.344537815126051,
+              "MAN": 31.51260504201681,
+              "DEEP": 8.403361344537815,
+              "OTHER": 0,
+              "NONE": 5.042016806722689
+            }
+          },
+          "nearest": {
+            "ALL": {
+              "n": 576,
+              "median": 3.16,
+              "within": [
+                0.8680555555555556,
+                5.729166666666667,
+                32.291666666666664
+              ],
+              "missing": 0
+            },
+            "NO_BLITZ": {
+              "n": 338,
+              "median": 3.16,
+              "within": [
+                0.591715976331361,
+                6.21301775147929,
+                40.23668639053255
+              ],
+              "missing": 0
+            },
+            "BLITZ": {
+              "n": 238,
+              "median": 3.22,
+              "within": [
+                1.2605042016806722,
+                5.042016806722689,
+                21.008403361344538
+              ],
+              "missing": 0
+            }
+          },
+          "timing": {
+            "s9t.under2": 30.26712914996171,
+            "s9t.over35": 10.775260146853462,
+            "s9t.firstRead": 0.11744469731451934,
+            "s9t.noBlitzPressure": 21.360724541639055,
+            "s9.blitz.pressure": 20.570815800659236,
+            "s9.blitz.p2s": -1.8564901215324383,
+            "s9t.hitOrSack": 62.17683557394002
+          }
+        }
+      },
+      "metrics": {
+        "flat": {
+          "thrownPerPressured": {
+            "value": 13.394480904562348,
+            "se": 0.3028600355526247,
+            "n": 12647
+          },
+          "throwawaysPer100": {
+            "value": 4.479159771408399,
+            "se": 0.09716225866907496,
+            "n": 45321
+          },
+          "throwawaysPer100Clean": {
+            "value": 1.0283405766052518,
+            "se": 0.055811379859127076,
+            "n": 32674
+          },
+          "sackedPerPressured": {
+            "value": 26.51221633588993,
+            "se": 0.3924974440417976,
+            "n": 12647
+          },
+          "sacksPer100": {
+            "value": 7.398336312084905,
+            "se": 0.12294947749763255,
+            "n": 45321
+          },
+          "intPerAttempt": {
+            "value": 2.369539434670884,
+            "se": 0.07560444091996983,
+            "n": 40472
+          },
+          "spreadSacked": {
+            "value": 0.5284688972344886,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 0,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 66.43550624133148,
+            "se": 0.6646966999398061,
+            "n": 5047
+          },
+          "pressuredShare": {
+            "value": 27.905386024138924,
+            "se": 0.2106908550969295,
+            "n": 45321
+          },
+          "scrambledPerPressured": {
+            "value": 8.33399225112675,
+            "se": 0.24577457033237446,
+            "n": 12647
+          },
+          "habitLink": {
+            "value": null,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 0.8980384369276937,
+            "se": 0.04431378497702593,
+            "n": 45321
+          },
+          "completionPct": {
+            "value": 29.976279897212887,
+            "se": 0.2277372773063884,
+            "n": 40472
+          }
+        },
+        "gen": {
+          "thrownPerPressured": {
+            "value": 13.38475499092559,
+            "se": 0.41873181497031975,
+            "n": 6612
+          },
+          "throwawaysPer100": {
+            "value": 3.85364270647412,
+            "se": 0.1225959323853905,
+            "n": 24652
+          },
+          "throwawaysPer100Clean": {
+            "value": 0.360310421286031,
+            "se": 0.044610421639990926,
+            "n": 18040
+          },
+          "sackedPerPressured": {
+            "value": 29.83968542044767,
+            "se": 0.5626994122639847,
+            "n": 6612
+          },
+          "sacksPer100": {
+            "value": 8.003407431445725,
+            "se": 0.17282129477652663,
+            "n": 24652
+          },
+          "intPerAttempt": {
+            "value": 5.599351322131628,
+            "se": 0.1543084263863351,
+            "n": 22199
+          },
+          "spreadSacked": {
+            "value": 3.1694344262524314,
+            "se": null,
+            "n": 32
+          },
+          "spreadThrown": {
+            "value": 2.6754808763696643,
+            "se": null,
+            "n": 32
+          },
+          "sackShareOfSackOrThrow": {
+            "value": 69.03428971308607,
+            "se": 0.8648520940299806,
+            "n": 2858
+          },
+          "pressuredShare": {
+            "value": 26.821353237059874,
+            "se": 0.28216714923435693,
+            "n": 24652
+          },
+          "scrambledPerPressured": {
+            "value": 6.306715063520871,
+            "se": 0.2989437069185059,
+            "n": 6612
+          },
+          "habitLink": {
+            "value": -0.41864114374370126,
+            "se": null,
+            "n": 32
+          },
+          "horizonSacksPer100": {
+            "value": 1.0465682297582346,
+            "se": 0.06481464163609602,
+            "n": 24652
+          },
+          "completionPct": {
+            "value": 33.94747511149151,
+            "se": 0.3178203820520414,
+            "n": 22199
+          }
+        }
+      }
+    }
+  }
+}

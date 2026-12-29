@@ -965,24 +965,28 @@ export const DEADLINE_URGENCY = 0;
  *
  * ADR-089 M.17 (R46): `throwaway`, when the caller states it (the judgment's), is THROWAWAY's appeal
  * alone. RUN keeps `pocketMovement.appeal.throwaway.base` plus the run margin, so the two are untied.
+ *
+ * ADR-089 M.41 (`pocket.chase.room`): `runBonus` is added to RUN's appeal alone (`sim/chase.ts`'s `roomTerm`).
  */
 export function deadlineRanking(
   tunables: Tunables,
   deadlinePick: DeadlinePickTunables,
   qb: PlayerState,
   throwaway?: AppealSpec,
+  runBonus = 0,
 ): readonly DeadlineAppeal[] {
   const appeal = tunables.pocketMovement.appeal;
   const options: DeadlineAppeal[] = [
     { response: "THROWAWAY", appeal: appealFrom(tunables, qb, throwaway ?? appeal.throwaway, DEADLINE_URGENCY) },
     {
       response: "RUN",
-      appeal: appealFrom(
-        tunables,
-        qb,
-        { base: appeal.throwaway.base + deadlinePick.runMargin, terms: appeal.escape.terms, perUrgencyStep: appeal.escape.perUrgencyStep },
-        DEADLINE_URGENCY,
-      ),
+      appeal:
+        appealFrom(
+          tunables,
+          qb,
+          { base: appeal.throwaway.base + deadlinePick.runMargin, terms: appeal.escape.terms, perUrgencyStep: appeal.escape.perUrgencyStep },
+          DEADLINE_URGENCY,
+        ) + runBonus,
     },
   ];
   return options.sort((a, b) => b.appeal - a.appeal);

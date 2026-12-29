@@ -383,6 +383,14 @@ export interface Pursuer {
   readonly zone: number;
   readonly blocker?: PlayerState;
   readonly blockType?: BlockType;
+  /**
+   * The chase (ADR-089 M.41, `sim/chase.ts`; absent from every other carry): the yard at which he reaches the
+   * carrier. Within a zone the men are taken in this order, and the carrier has run to it before the tackle
+   * contest.
+   */
+  readonly meetYards?: number;
+  /** The chase's first man: he is there, so no §14.4 pursuit check gates him. */
+  readonly arrived?: boolean;
 }
 
 export interface AdvanceArgs {
@@ -464,7 +472,7 @@ export function advanceCarrier(args: AdvanceArgs): AdvanceOutcome {
       // first. No die decides who gets there — §3's model has no travel time.
       const inZone = args.pursuers
         .filter((p) => p.zone === zone)
-        .sort((a, b) => pursuitRank(b.defender) - pursuitRank(a.defender) ||
+        .sort((a, b) => meetingOrder(a, b) || pursuitRank(b.defender) - pursuitRank(a.defender) ||
           String(a.defender.bio.id).localeCompare(String(b.defender.bio.id)));
 
       for (const pursuer of inZone) {
@@ -487,7 +495,7 @@ export function advanceCarrier(args: AdvanceArgs): AdvanceOutcome {
 
         // §14.4 — the gate. Failing it is not a failed tackle; it is not being
         // there, so no tackle contest is rolled at all (ADR-005).
-        if (gates.includes(zone)) {
+        if (gates.includes(zone) && pursuer.arrived !== true) {
           const pursuit = resolvePursuitAngle({
             tunables,
             carrier: args.carrier,
@@ -497,6 +505,9 @@ export function advanceCarrier(args: AdvanceArgs): AdvanceOutcome {
           args.emitCheck(pursuit.check);
           if (!pursuit.madePursuit) continue;
         }
+
+        // The chase: he runs to this man before the two meet.
+        if (pursuer.meetYards !== undefined) yards = Math.max(yards, pursuer.meetYards);
 
         const contest = resolveTackleContest({
           tunables,
@@ -563,6 +574,12 @@ function bestPursuerBeyond(
     if (best === undefined || pursuitRank(p.defender) > pursuitRank(best)) best = p.defender;
   }
   return best;
+}
+
+/** The chase's order: by the meeting yard, its first man first. 0 without meetings, so every other carry is as it was. */
+function meetingOrder(a: Pursuer, b: Pursuer): number {
+  if (a.meetYards === undefined || b.meetYards === undefined) return 0;
+  return a.meetYards - b.meetYards || Number(b.arrived === true) - Number(a.arrived === true);
 }
 
 /** Ordering only — never a roll, never a modifier. */

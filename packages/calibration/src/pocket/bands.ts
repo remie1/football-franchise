@@ -434,6 +434,18 @@ export const TIMING_CLAUSES: readonly BandClause[] = Object.freeze([
   clause("s9t.noBlitzSacks", "timing", "sacks per 100 dropbacks without a blitzer", "row:p2s_by_blitz", "graded", 5411, "A miss outside 5.0 to 7.5 (real 6.0).", { lo: 5, hi: 7.5 }),
 ]);
 
+/**
+ * The sack fix's five graded checks (ADR-089 M.42 R131; AM-34), with their miss lines, apart from `CLAUSES` as
+ * `TIMING_CLAUSES` are. All are graded on SF3; `lo` passes at or above, `hi` at or below.
+ */
+export const CHASE_CLAUSES: readonly BandClause[] = Object.freeze([
+  clause("chase.runsGained", "chase", "runs at the pursuit deadline that gain, per 100 dropbacks without a blitzer", "row:p2s_by_blitz", "graded", 5509, "A miss outside 4.0 to 7.5 (real 5.6).", { lo: 4, hi: 7.5 }),
+  clause("chase.runMeanGain", "chase", "the mean yards of the runs that gain, without a blitzer", "row:p2s_by_blitz", "graded", 5509, "A miss outside 5.5 to 9.0 yards (real 7.3).", { lo: 5.5, hi: 9 }),
+  clause("chase.outSacks", "chase", "sacks on dropbacks whose escape he won, failed runs included, per 100 dropbacks without a blitzer", "row:p2s_by_blitz", "graded", 5509, "A miss above 2.0 (real 1.5).", { hi: 2 }),
+  clause("chase.blitzEscapeGap", "chase", "won escapes per 100 dropbacks with a blitzer less without", "row:p2s_by_blitz", "graded", 5509, "A miss outside -3 to +3 (real about -1).", { lo: -3, hi: 3 }),
+  clause("s9t.noBlitzSacks", "chase", "sacks per 100 dropbacks without a blitzer", "row:p2s_by_blitz", "graded", 5509, "A miss outside 5.0 to 7.5 (real 6.0).", { lo: 5, hi: 7.5 }),
+]);
+
 const STEP10: readonly BandClause[] = [
   // ADR-089:1122-1126, the five fitted dials, declared (nothing else is fitted)
   clause("s10.dial.blockClock", "10", "the block clock's shape and scale", "hit_rate_by_release_bin", "structural", 1122, "Fitted to the shape of the hit-by-release curve (each curve divided by its own mean; aimed throws; raw seconds; D21's reading), fallback the pressured-by-release curve (D1), at 5b and re-run once at 10; blind to every sack row, the hit level, and the pressure rows unless the fallback is used (selectionRule)."),
