@@ -42,7 +42,7 @@ interface Visit {
 /** How long it takes to come up and to go, in milliseconds (stadium.css). */
 const FADE = 450;
 
-export function useStadium(send: Send, { field, small }: { field: OnField; small: boolean }): {
+export function useStadium(send: Send, { field, small, replays, calm }: { field: OnField; small: boolean; replays: boolean; calm: boolean }): {
   door: StadiumDoor;
   /** It covers everything: whatever lies behind it need not be drawn. */
   covers: boolean;
@@ -102,7 +102,7 @@ export function useStadium(send: Send, { field, small }: { field: OnField; small
       up: visit !== null,
     },
     covers: stage === "HERE",
-    stadium: visit === null ? null : <Stadium key={String(visit.view.game.game)} view={visit.view} word={visit.word} seen={visit.seen} field={field} small={small} leaving={visit.stage === "LEAVING"} onFinal={visit.out} onLeave={leave} />,
+    stadium: visit === null ? null : <Stadium key={String(visit.view.game.game)} view={visit.view} word={visit.word} seen={visit.seen} field={field} small={small} replays={replays} calm={calm} leaving={visit.stage === "LEAVING"} onFinal={visit.out} onLeave={leave} />,
     clear,
   };
 }

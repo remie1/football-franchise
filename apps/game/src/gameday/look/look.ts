@@ -6,11 +6,14 @@ import { clamp } from "../math.js";
 import { BODIES, YARD, skeletonsOf, type BodyName, type Rig, type Skeletons, type Vec } from "../skeleton.js";
 import { Camera, inverse, square, times, type Aim, type Shown } from "./camera.js";
 import { compile, type Program } from "../../scenes/gl.js";
+import { SUN_MAP, irisOf, type SunMap } from "./iris.js";
 import type { Kit } from "./kit.js";
 import { digits } from "./paint.js";
 import { PLAYER, PLAYER_AT, measures } from "./player.js";
-import { AT, BALL, BALL_AT, BALL_CORNERS, BLURRED, FINISH, FRONT, GROUND, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
-import { BOARD, LIGHT, NEAR_POSTS, PEOPLE, PEOPLE_PICTURE, POSTS_AT, SEAT } from "./stadium.js";
+import { AT, BLURRED, FINISH, FRONT, GROUND, NOTHING, PATCH, PATCH_AT, WHOLE } from "./shaders.js";
+import { BOARD, LIGHT, NEAR_POSTS, PEOPLE, PEOPLE_PICTURE, POSTS_AT, PYLONS, SEAT } from "./stadium.js";
+import { BALL, BALL_AT, BALL_CORNERS, PYLON, PYLON_AT, PYLON_CORNERS } from "./things.js";
+import { HEIGHT, layTurf } from "./turf.js";
 
 /** A body as its file in the picture pack has it. */
 export interface Body extends Rig {
@@ -32,8 +35,11 @@ export interface Pictures {
   sun: ImageBitmap;
   crowd: ImageBitmap;
   front: ImageBitmap;
-  /** A tile of grass as it stands before the seat in the top row, next to its own mean: the root of a third of it. */
+  /** A patch of turf as it stands before the seat in the top row: the light on its blades next to the mean, and how high they stand. */
   turf: ImageBitmap;
+  turfHeight: ImageBitmap;
+  /** The ground from above, without what grows, is painted or stands on it; under it where the white border is, and who stands in the way. */
+  above: ImageBitmap;
   /** How the men move; the worker that moves them needs it. */
   movement: Movement;
   bodies: Readonly<Record<BodyName, Skin>>;
@@ -111,17 +117,31 @@ interface TextureAsk {
   repeats?: boolean;
 }
 
+/** The picture of where the sun falls, made small enough to read by the patch. */
+function sunMap(picture: ImageBitmap): SunMap {
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, SUN_MAP);
+  const pen = canvas.getContext("2d")!;
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return pen.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 export class Look {
   readonly camera = new Camera(SEAT);
   readonly skeletons: Skeletons;
   private readonly gl: WebGL2RenderingContext;
   private readonly slant: { ext: EXT_texture_filter_anisotropic; most: number } | null;
-  private readonly programs: Record<"ground" | "man" | "manInSun" | "patch" | "ball" | "ballInSun" | "front" | "finish", Program>;
-  private readonly textures: Record<"photo" | "blurred" | "sun" | "crowd" | "front" | "turf" | "digits" | "nothing" | "men" | "shadow", WebGLTexture>;
+  private readonly programs: Record<"ground" | "man" | "manInSun" | "patch" | "ball" | "ballInSun" | "pylon" | "pylonInSun" | "front" | "finish", Program>;
+  private readonly textures: Record<"photo" | "blurred" | "sun" | "crowd" | "front" | "turf" | "above" | "digits" | "nothing" | "men" | "shadow", WebGLTexture>;
   /** The bodies, in the order they are drawn. */
   private readonly kinds: readonly Kind[];
   /** How fine the map of shadows is now. */
   private fine = 1;
+  /** Where the sun reaches the field, patch by patch. */
+  private readonly sunny: SunMap;
+  /** How far the iris is open: now, and as the picture held still was taken. */
+  private iris: [now: number, before: number] = [1, 1];
   private paint: WebGLTexture | null = null;
   private marks: WebGLTexture | null = null;
   private names: { sheet: WebGLTexture; count: number } | null = null;
@@ -143,7 +163,7 @@ export class Look {
     this.slant = ext === null ? null : { ext, most: Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) };
     this.programs = {
       ground: compile(gl, WHOLE, GROUND), man: compile(gl, PLAYER_AT, PLAYER), manInSun: compile(gl, PLAYER_AT, NOTHING), patch: compile(gl, PATCH_AT, PATCH),
-      ball: compile(gl, BALL_AT, BALL), ballInSun: compile(gl, BALL_AT, NOTHING), front: compile(gl, WHOLE, FRONT), finish: compile(gl, WHOLE, FINISH),
+      ball: compile(gl, BALL_AT, BALL), ballInSun: compile(gl, BALL_AT, NOTHING), pylon: compile(gl, PYLON_AT, PYLON), pylonInSun: compile(gl, PYLON_AT, NOTHING), front: compile(gl, WHOLE, FRONT), finish: compile(gl, WHOLE, FINISH),
     };
     const men = this.blank(gl.NEAREST, gl.NEAREST);
     const shadow = this.blank(gl.LINEAR, gl.LINEAR);
@@ -154,9 +174,10 @@ export class Look {
     const front = this.texture(pictures.front);
     this.textures = {
       photo, front, blurred: this.blurred(photo, pictures.photo, front), sun: this.texture(pictures.sun), crowd: this.texture(pictures.crowd),
-      turf: this.texture(pictures.turf, { small: true, slant: true, repeats: true }),
+      turf: this.turf(pictures.turf, pictures.turfHeight), above: this.texture(pictures.above),
       digits: this.texture(digits(), { small: true }), nothing: this.texture(new ImageData(1, 1)), men, shadow,
     };
+    this.sunny = sunMap(pictures.sun);
     this.shadows = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadows);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadow, 0);
@@ -226,6 +247,14 @@ export class Look {
     if (slant && this.slant !== null) gl.texParameterf(gl.TEXTURE_2D, this.slant.ext.TEXTURE_MAX_ANISOTROPY_EXT, this.slant.most);
     if (repeats) for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.REPEAT);
     return texture;
+  }
+  /** The blades' light and their height in one. */
+  private turf(light: ImageBitmap, height: ImageBitmap): WebGLTexture {
+    const { gl } = this;
+    const tall = this.texture(height, { repeats: true });
+    const turf = this.blank(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+    layTurf(gl, compile(gl, WHOLE, HEIGHT), turf, light, tall);
+    return turf;
   }
   /** The photo out of focus, half as large. */
   private blurred(photo: WebGLTexture, { width, height }: ImageBitmap, front: WebGLTexture): WebGLTexture {
@@ -319,6 +348,7 @@ export class Look {
     gl.bindTexture(gl.TEXTURE_2D, canvases.before);
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    this.iris[1] = this.iris[0];
   }
   private dropCanvases(): void {
     const { gl, canvases } = this;
@@ -367,12 +397,7 @@ export class Look {
     let [cx, cy] = [men.reduce((sum, m) => sum + m.x, 0) / count, men.reduce((sum, m) => sum + m.y, 0) / count];
     let reach = clamp(6 + men.reduce((far, m) => Math.max(far, Math.hypot(m.x - cx, m.y - cy)), 8), 14, 46);
     // a closer look has a finer map: only what it sees, and who may throw a shadow into it
-    const seen = times(SEAT.toField, shown.fromPicture);
-    const ground = (x: number, y: number): [number, number] => {
-      const d = seen[6]! * x + seen[7]! * y + seen[8]!;
-      return [(seen[0]! * x + seen[1]! * y + seen[2]!) / d, (seen[3]! * x + seen[4]! * y + seen[5]!) / d];
-    };
-    const [mx, my] = ground(shown.w / 2, shown.h * 0.6);
+    const [mx, my] = shown.grass(0.6);
     const near = 3.4 + (0.62 * shown.w) / (shown.lens / shown.spot(mx, my)[2]);
     if (near < reach) [cx, cy, reach] = [mx + LIGHT.sun[0] * 1.6, my + LIGHT.sun[1] * 1.6, near];
     this.fine = clamp(reach / 30, 0.2, 1);
@@ -409,7 +434,8 @@ export class Look {
       gl.uniformMatrix3x4fv(at["uView"] ?? null, false, shown.field as number[]);
       gl.uniformMatrix4fv(at["uToSun"] ?? null, false, toSun);
       gl.uniformMatrix3fv(at["uToPhoto"] ?? null, true, shown.fromPicture as number[]);
-      const all = { ...LIT, uSize: [w, h], uTime: time, uFine: this.fine, ...numbers };
+      gl.uniformMatrix3fv(at["uToField"] ?? null, true, SEAT.toField as number[]);
+      const all = { ...LIT, uSize: [w, h], uZoom: enlarged, uDeep: clamp(enlarged - 0.9, 0, 1), uEye: SEAT.at, uTime: time, uFine: this.fine, ...numbers };
       for (const [name, value] of Object.entries(all)) {
         const place = at[name];
         if (place === undefined) continue;
@@ -431,8 +457,8 @@ export class Look {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 3);
     };
     const everybody = (fromSun: boolean): void => {
-      const numbers = fromSun ? { uFromSun: 1 } : { uFromSun: 0, uEye: SEAT.at, uHaze: 0.03, uDeep: clamp(enlarged - 0.9, 0, 1), uAcross: shown.across, uNamed: this.names?.count ?? 0 };
-      const pictures = fromSun ? { uMen: textures.men } : { uMen: textures.men, uDigits: textures.digits, uSunMap: textures.sun, uShadow: textures.shadow, uMarks: this.marks, uNames: this.names?.sheet ?? null };
+      const numbers = fromSun ? { uFromSun: 1 } : { uFromSun: 0, uHaze: 0.03, uNamed: this.names?.count ?? 0 };
+      const pictures = fromSun ? { uMen: textures.men } : { uMen: textures.men, uDigits: textures.digits, uSunMap: textures.sun, uShadow: textures.shadow, uMarks: this.marks, uNames: this.names?.sheet ?? null, uTurf: textures.turf };
       let first = 0;
       this.kinds.forEach((kind, i) => {
         const count = worn[i]!.length;
@@ -444,10 +470,13 @@ export class Look {
         first += count;
       });
     };
-    const theBall = (program: Program, fromSun: boolean): void => {
-      if (ball === undefined) return;
-      use(program, { uFromSun: fromSun ? 1 : 0, uAt: ball.at, uNose: ball.dir, uSpin: ball.spin, uLarge: BALL_SIZE }, fromSun ? {} : { uSunMap: textures.sun, uShadow: textures.shadow });
+    const things = (ofBall: Program, ofPylons: Program, fromSun: boolean): void => {
+      const pictures = fromSun ? {} : { uSunMap: textures.sun, uShadow: textures.shadow, uTurf: textures.turf };
       gl.bindVertexArray(this.none);
+      use(ofPylons, { uFromSun: fromSun ? 1 : 0 }, pictures);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, PYLON_CORNERS, PYLONS.length);
+      if (ball === undefined) return;
+      use(ofBall, { uFromSun: fromSun ? 1 : 0, uAt: ball.at, uNose: ball.dir, uSpin: ball.spin, uLarge: BALL_SIZE }, pictures);
       gl.drawArrays(gl.TRIANGLES, 0, BALL_CORNERS);
     };
 
@@ -461,7 +490,7 @@ export class Look {
     gl.cullFace(gl.FRONT);
     everybody(true);
     gl.disable(gl.CULL_FACE);
-    theBall(programs.ballInSun, true);
+    things(programs.ballInSun, programs.pylonInSun, true);
 
     // 2. the ground
     const { soft, picture, flat, before } = this.beside(w, h);
@@ -470,15 +499,14 @@ export class Look {
     gl.disable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const ground = use(programs.ground, {
-      uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uZoom: enlarged, uBlurs: blurs, uRoar: roar, uPaintInSun: LIGHT.paintInSun, uPaintInShade: LIGHT.paintInShade, uShade: LIGHT.shade,
+      uPhotoSize: SEAT.size, uFrontBox: NEAR_POSTS, uBlurs: blurs, uRoar: roar, uPaintInSun: LIGHT.paintInSun, uPaintInShade: LIGHT.paintInShade, uShade: LIGHT.shade,
       // the people in front move by their film while the camera is wide; a close look has the sharper photo
       uPeopleBox: PEOPLE, uPeoplePicture: PEOPLE_PICTURE, uPeopleOn: this.people === null ? 0 : 1 - clamp((enlarged - 0.55) / 0.5, 0, 1),
       uLines: [lines.scrimmage, lines.first, lines.shows],
       uCallBox: [this.call?.from ?? 0, this.call?.long ?? 1], uCallShow: [call.drawn, this.call === null ? 0 : call.shows], uCallFirst: this.call?.first ?? [1, 1, 1],
     }, {
-      uPhoto: textures.photo, uBlurred: textures.blurred, uFront: textures.front, uPaint: this.paint, uSunMap: textures.sun, uShadow: textures.shadow, uCrowd: textures.crowd, uBoard: this.board, uPeople: this.people, uCall: this.call?.sheet ?? null, uTurf: textures.turf,
+      uPhoto: textures.photo, uBlurred: textures.blurred, uFront: textures.front, uPaint: this.paint, uSunMap: textures.sun, uShadow: textures.shadow, uCrowd: textures.crowd, uBoard: this.board, uPeople: this.people, uCall: this.call?.sheet ?? null, uTurf: textures.turf, uAbove: textures.above,
     });
-    gl.uniformMatrix3fv(ground["uToField"] ?? null, true, SEAT.toField as number[]);
     gl.uniformMatrix3fv(ground["uToBoard"] ?? null, true, this.toBoard);
     whole();
 
@@ -492,11 +520,14 @@ export class Look {
     if (patches.length > 0) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, patches.length / 5);
     gl.disable(gl.BLEND);
 
-    // 4. the men and the ball
+    // 4. the men, the ball and the markers
     gl.enable(gl.DEPTH_TEST);
-    // both sides of their clothes are drawn: where two pieces of a body do not quite meet, the inside shows and not the grass
+    // both sides of their clothes are drawn: where two pieces of a body do not quite meet, the inside shows and not the grass.
+    // Where blades stand in front of a thing, only some of each point's samples are its own, so their edge is smooth.
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     everybody(false);
-    theBall(programs.ball, false);
+    things(programs.ball, programs.pylon, false);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 
     // 5. the goal posts in front of them
     gl.enable(gl.BLEND);
@@ -519,7 +550,8 @@ export class Look {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
-    use(programs.finish, { uGrain: 0.03, uFade: before === null ? 0 : fade }, { uPicture: picture, uBefore: before });
+    this.iris[0] = irisOf(this.sunny, shown);
+    use(programs.finish, { uGrain: 0.03, uFade: before === null ? 0 : fade, uIris: this.iris }, { uPicture: picture, uBefore: before });
     whole();
     return shown;
   }

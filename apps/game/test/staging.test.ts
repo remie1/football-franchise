@@ -7,6 +7,7 @@ import { SIZE, movesOf } from "../src/gameday/pose.js";
 import { ballAt, closeAt, fieldOf, namesAt, reelOf, stands, type Reel } from "../src/gameday/reel.js";
 import { Reels, type ReelAnswer, type ReelAsk, type ReelPort } from "../src/gameday/reels.js";
 import { skeletonsOf } from "../src/gameday/skeleton.js";
+import { FIELD } from "../src/gameday/staged.js";
 import { Squads } from "../src/gameday/units.js";
 import { FILM, MOVEMENT, RIGS } from "./film.js";
 
@@ -162,6 +163,22 @@ describe("how the bodies are turned", () => {
     }
     expect(worst).toBeLessThan(1e-4);
   }, SLOW);
+});
+
+describe("the camera in the top row", () => {
+  it("has the place it looks at in the middle of the picture, all over the field", () => {
+    const camera = new Camera(SEAT);
+    for (const x of [-8, 0, 30, 60, 90, 120, 128]) {
+      for (const y of [-5, 0, FIELD.wide / 2, FIELD.wide, FIELD.wide + 5]) {
+        const shown = camera.show(camera.at(x, y, 1.2, 6), 1600, 900);
+        const [px, py] = shown.spot(x, y, 1.2);
+        expect([px, py].map(Math.round), `${x} ${y}`).toEqual([800, 450]);
+        // and from the picture back to the grass
+        const [gx, gy] = shown.grass(0.5);
+        expect(shown.spot(gx, gy, 0).slice(0, 2).map(Math.round), `${x} ${y}`).toEqual([800, 450]);
+      }
+    }
+  });
 });
 
 describe("the close view", () => {

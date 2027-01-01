@@ -5,6 +5,7 @@
 import type { GameMan, GamePlay, GameScore, GameView, PlayerId } from "@ff/contracts";
 import { stopFilm } from "../scenes/plates.js";
 import { markUrl } from "../scenes/marks.js";
+import { Again } from "./again.js";
 import { fitted, openPeople, openPictures } from "./files.js";
 import type { Shown } from "./look/camera.js";
 import { Look } from "./look/look.js";
@@ -20,9 +21,11 @@ import { startReels, type Reels } from "./reels.js";
 import type { Rig, Rigs } from "./skeleton.js";
 import { PIECE, Tags } from "./tags.js";
 import { Teller } from "./tell.js";
+import { Wipe } from "./wipe.js";
+import { COVERS } from "./wipeClock.js";
 
-/** The big scoreboard before the first play; the call, before the snap; the play; what came of it; the last moment before the next; the game is over. */
-export type Phase = "OPENING" | "BEFORE" | "LIVE" | "AFTER" | "CUT" | "OVER";
+/** The big scoreboard before the first play; the call, before the snap; the play; what came of it; the last moment before the next; the play once more; the game is over. */
+export type Phase = "OPENING" | "BEFORE" | "LIVE" | "AFTER" | "CUT" | "REPLAY" | "OVER";
 export interface DayNow {
   /** Which play is on, from 0; as many as there are once the game is over. */
   n: number;
@@ -76,6 +79,12 @@ export class GameDay {
   /** What lies over the picture: the ball's trail, and the names. */
   private readonly trail = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   private readonly names = document.createElement("div");
+  private readonly wipe = new Wipe();
+  private readonly replaying = new Again(this.wipe, {
+    looks: (view) => { if (view !== undefined) this.fade = 0; this.show!.replay(view); },
+    cuts: () => this.cut(),
+    goesOn: () => { void this.put(this.pace.next); return this.settled(); },
+  });
   private readonly listeners = new Set<() => void>();
   private look: Look | undefined;
   private show: Show | undefined;
@@ -90,8 +99,11 @@ export class GameDay {
   private far = 0;
   private t = 0;
   private fade = 0;
-  /** Counts what was asked for, so that only the last of it comes. */
+  /** Counts what was asked for, so that only the last of it comes; `here` is the count of what has come. */
   private asked = 0;
+  private here = 0;
+  /** The bringing of the play asked for last. */
+  private latest: Promise<void> = Promise.resolve();
   private gone = false;
   private frame = 0;
   private was = 0;
@@ -107,7 +119,7 @@ export class GameDay {
   constructor(box: HTMLElement, private readonly folder: string, private readonly options: DayOptions) {
     this.trail.setAttribute("class", "ball-trail");
     this.names.className = "name-tags";
-    for (const layer of [this.canvas, this.trail, this.names]) {
+    for (const layer of [this.canvas, this.trail, this.names, this.wipe.box]) {
       layer.setAttribute("aria-hidden", "true");
       box.append(layer);
     }
@@ -115,6 +127,15 @@ export class GameDay {
     this.watcher.observe(this.canvas);
     this.canvas.addEventListener("webglcontextlost", () => { if (!this.gone) this.onLost?.(); }, { signal: this.off.signal });
     this.hands();
+  }
+
+  /** Big plays are shown again. */
+  set replays(on: boolean) {
+    this.replaying.wanted = on;
+  }
+  /** Less motion: nothing sweeps across the picture. */
+  set calm(on: boolean) {
+    this.wipe.calm = on;
   }
 
   // ---- opening
@@ -130,11 +151,11 @@ export class GameDay {
     if (this.gone) return;
     this.size();
     this.look = new Look(this.canvas, pictures);
-    const { photo, sun, crowd, front, turf, bodies, movement } = pictures;
+    const { photo, sun, crowd, front, turf, turfHeight, above, bodies, movement } = pictures;
     const rig = ({ bones, touches, girth }: Rig): Rig => ({ bones, touches, girth });
     this.moves = { rigs: { lean: rig(bodies.lean.body), big: rig(bodies.big.body), official: rig(bodies.official.body) }, movement };
     // the card has them now
-    for (const picture of [photo, sun, crowd, front, turf, ...Object.values(bodies).flatMap(({ shape, look, wear }) => [shape, look, wear])]) picture.close();
+    for (const picture of [photo, sun, crowd, front, turf, turfHeight, above, ...Object.values(bodies).flatMap(({ shape, look, wear }) => [shape, look, wear])]) picture.close();
     openPeople(this.folder, this.options.small).then((film) => this.walks(film), () => {});   // without it the people in front stand still
   }
   /** What the worker needs to move the men: the bones of their bodies and how they move. */
@@ -164,6 +185,7 @@ export class GameDay {
     this.show.closeUp = this.now.close;
     this.reels = startReels(view, this.moves!.rigs, this.moves!.movement);
     this.tags = new Tags(this.names, this.trail, men, (id) => teller.name(id), view.game.home.team);
+    this.wipe.teams(view.game);
     await this.put(n, n === 0);
     if (this.gone) return;
     this.was = performance.now();
@@ -189,6 +211,7 @@ export class GameDay {
   private phase(): Phase {
     const { reel, t, show } = this;
     if (reel === undefined || show === undefined) return "OPENING";
+    if (this.replaying.on) return "REPLAY";
     if (t < reel.from) return "OPENING";
     if (t < -0.25) return "BEFORE";
     if (t < reel.end + TELLS) return "LIVE";
@@ -210,8 +233,24 @@ export class GameDay {
   }
 
   /** Puts a play on as soon as it is made; the one before stands still until then. */
-  private async put(n: number, opens = false): Promise<void> {
+  private put(n: number, opens = false): Promise<void> {
     const ask = ++this.asked;
+    return (this.latest = this.brings(n, ask, opens).finally(() => { if (ask === this.asked) this.here = ask; }));
+  }
+  /** A play has been asked for and is not on yet. */
+  private get coming(): boolean {
+    return this.here !== this.asked;
+  }
+  /** Settles when the play asked for last is on, whoever asked. */
+  private async settled(): Promise<void> {
+    let last: Promise<void>;
+    do {
+      last = this.latest;
+      await last;
+    } while (last !== this.latest);
+  }
+  private async brings(n: number, ask: number, opens: boolean): Promise<void> {
+    if (!this.wipe.covers) this.wipe.off();
     const film = this.plays[n];
     if (film === undefined) { this.finish(); return; }
     // the hand gives the camera back for the next play
@@ -222,12 +261,14 @@ export class GameDay {
       clearTimeout(late);
       if (ask !== this.asked || this.gone) return;
       console.warn(`Play ${n} could not be shown, so the game goes on without it.`, e);
-      void this.put(n + 1);
-      return;
+      return this.put(n + 1);
     }
     clearTimeout(late);
     if (ask !== this.asked || this.gone) return;
-    if (this.reel !== undefined || this.now.phase === "OVER") { this.look!.hold(); this.fade = 1; }
+    // under a wipe that covers everything the picture just changes
+    if (this.wipe.covers) this.fade = 0;
+    else if (this.reel !== undefined || this.now.phase === "OVER") this.cut();
+    this.replaying.end();
     this.reel = reel;
     this.show!.load(film, reel, opens);
     this.far = this.t = this.show!.from;
@@ -239,6 +280,12 @@ export class GameDay {
     for (const next of [pace.next, pace.next + 1]) if (next < this.plays.length) void this.reels!.get(next).catch(() => {});
   }
 
+  /** The next picture comes out of the one there is. */
+  private cut(): void {
+    this.look!.hold();
+    this.fade = 1;
+  }
+
   /** Any play by its number. One before where the game stands is a look back. */
   go(n: number): void {
     this.say({ playing: true });
@@ -247,6 +294,7 @@ export class GameDay {
   /** The whole game from its beginning. */
   start(): void {
     this.pace.start();
+    this.replaying.forget();
     this.say({ playing: true });
     void this.put(0, true);
   }
@@ -265,12 +313,15 @@ export class GameDay {
   }
   /** The final score. */
   finish(): void {
-    this.asked++;
+    this.here = ++this.asked;
+    if (!this.wipe.covers) this.wipe.off();
+    this.replaying.end();
     const { plays, view, show } = this;
     if (view === undefined || show === undefined || this.now.phase === "OVER") return;
     const last = plays.at(-1);
     const score = last?.end.score ?? { away: 0, home: 0 };
-    if (this.reel !== undefined) { this.look!.hold(); this.fade = 1; }
+    if (this.wipe.covers) this.fade = 0;
+    else if (this.reel !== undefined) this.cut();
     show.tv();
     show.close(score, (last?.start.period ?? 4) > 4);
     this.reel = undefined;
@@ -289,6 +340,10 @@ export class GameDay {
   /** To a moment of this play, standing still there. */
   seek(t: number, on = false): void {
     if (this.reel === undefined) return;
+    // what was on its way does not come after all: the player wants this play
+    if (this.coming) { this.here = ++this.asked; this.say({ waiting: false }); }
+    this.replaying.end();
+    this.wipe.off();
     this.t = clamp(t, this.reel.from, this.reel.to);
     this.say({ playing: on });
     this.report();
@@ -301,7 +356,7 @@ export class GameDay {
   }
   /** The play has only just come on. */
   get atStart(): boolean {
-    return this.t < AGAIN + 0.5;
+    return !this.replaying.on && this.t < AGAIN + 0.5;
   }
   slower(on = !this.now.slow): void {
     this.say({ slow: on });
@@ -359,25 +414,34 @@ export class GameDay {
   }
   /** Moves everything on by `dt` seconds and draws it. */
   step(dt: number, time: number): void {
-    const { reel, now, show } = this;
+    const { now, show } = this;
     if (show === undefined) return;
-    if (now.playing || now.phase === "OVER") this.t += dt * (now.slow && now.phase !== "OVER" ? SLOW : 1);
-    if (reel !== undefined && this.t >= reel.to) {
-      this.t = reel.to;
-      if (now.playing && !this.coming) {
-        this.coming = true;
-        void this.put(this.pace.next).finally(() => { this.coming = false; });
-      }
-    }
+    // once the game is over nothing stands still any more
+    const run = now.playing || now.phase === "OVER" ? dt : 0;
+    if (this.replaying.on) this.replaying.runs(run, this.coming);
+    else this.goes(run);
+    this.wipe.draw(run);
+    this.t = this.replaying.t ?? this.t;
     this.fade = Math.max(0, this.fade - dt / FADES);
     this.moveFront();
-    const shown = show.draw(this.t, time, dt, ease(this.fade));
+    const shown = show.draw(this.t, time - this.replaying.behind, dt, ease(this.fade));
     this.report();
     if (shown !== undefined && this.reel !== undefined) this.label(shown);
     this.onTime?.(this.t);
   }
-  /** The next play has been asked for because this one ended. */
-  private coming = false;
+  /** The play runs on; at its end it is shown again if it is one for that, and then the next one comes. */
+  private goes(dt: number): void {
+    const { reel, now } = this;
+    const speed = now.slow && now.phase !== "OVER" ? SLOW : 1;
+    this.t += dt * speed;
+    if (reel === undefined) return;
+    const film = this.plays[now.n];
+    // the band needs the same time on the page however slowly the play runs
+    if (film !== undefined && now.playing && !now.back && !this.coming && this.t >= reel.to - COVERS * speed) this.replaying.due(now.n, film, reel, this.view!.game);
+    if (this.t < reel.to) return;
+    this.t = reel.to;
+    if (now.playing && !this.coming && !this.wipe.on) void this.put(this.pace.next);
+  }
 
   /** The people in front move by a film, which shows only while the camera is wide. */
   private moveFront(): void {
@@ -398,11 +462,12 @@ export class GameDay {
       const [a, b] = shown.spot(x, y, z);
       return [a / fine, b / fine];
     };
-    const names = now.names ? namesAt(reel, t) : [];
+    const star = this.replaying.star;
+    const names = now.names ? namesAt(reel, t).filter((n) => star === undefined || n.who === star) : [];
     tags.draw(names, names.map((n) => place(...this.show!.hangs(n, t))), w, h, t);
     const flight = reel.moments.findIndex((m) => m.what === "THROW" || m.what === "KICK");
     const [out, into] = [reel.moments[flight]?.t, reel.moments[flight + 1]?.t];
-    if (out === undefined || into === undefined || t < out || t > into + 0.3) { tags.trail([]); return; }
+    if (this.replaying.on || out === undefined || into === undefined || t < out || t > into + 0.3) { tags.trail([]); return; }
     tags.trail(Array.from({ length: tags.length }, (_, i) => ballAt(reel, clamp(t - PIECE * i, out, into))?.at).flatMap((at) => (at === undefined ? [] : [place(...at)])));
   }
 
@@ -452,6 +517,7 @@ export class GameDay {
   free(): void {
     this.gone = true;
     cancelAnimationFrame(this.frame);
+    this.wipe.off();
     this.off.abort();
     this.watcher.disconnect();
     this.listeners.clear();
@@ -459,6 +525,6 @@ export class GameDay {
     this.tags?.free();
     if (this.people !== undefined) stopFilm(this.people);
     this.look?.free();
-    for (const layer of [this.canvas, this.trail, this.names]) layer.remove();
+    for (const layer of [this.canvas, this.trail, this.names, this.wipe.box]) layer.remove();
   }
 }

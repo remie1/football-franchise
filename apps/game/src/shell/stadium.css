@@ -31,7 +31,7 @@
 .picture canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .picture canvas:active { cursor: grabbing; }
 .ball-trail { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-linecap: round; pointer-events: none; }
-.name-tags { position: absolute; inset: 0; pointer-events: none; }
+.name-tags { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .name-tag { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: 0.42em; padding: 0.1em 0.5em 0.18em; font: 600 max(13px, calc(var(--u) * 1.25))/1.25 var(--head); white-space: nowrap; text-transform: uppercase; letter-spacing: 0.02em; will-change: transform; }
 .name-tag[hidden], .name-tag [hidden] { display: none; }
 .name-tag::after { content: ""; position: absolute; left: calc(50% + var(--aside, 0px)); top: 100%; width: 1px; height: var(--stem, 9px); background: rgba(242, 245, 243, 0.75); }
@@ -40,7 +40,19 @@
 .name-tag.home { background: rgba(11, 14, 13, 0.84); box-shadow: inset 0 -0.16em var(--home-bar); }
 .name-tag.away { background: linear-gradient(rgba(11, 14, 13, 0.84), rgba(11, 14, 13, 0.84)) top / 100% calc(100% - 0.16em) no-repeat, repeating-linear-gradient(115deg, var(--away-bar) 0 0.36em, rgba(11, 14, 13, 0.84) 0.36em 0.58em) bottom / 100% 0.16em no-repeat; }
 
+/* what comes across it before and after a replay */
+.wipe { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.wipe[hidden], .wipe [hidden] { display: none; }
+.wipe > div { position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, 0.1), transparent 30% 45%, rgba(0, 0, 0, 0.5)), var(--field); overflow: hidden; }
+.wipe img { position: absolute; left: 50%; top: 50%; height: 46%; max-width: 72%; object-fit: contain; will-change: transform; filter: drop-shadow(0 0.03em 0.05em rgba(0, 0, 0, 0.4)); }
+.wipe .huge { left: 74%; top: 56%; height: 190%; max-width: none; opacity: 0.09; filter: grayscale(1) brightness(1.6); }
+.wipe i { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; }
+.wipe i:nth-of-type(odd) { background: var(--bar); }
+.wipe i:nth-of-type(even) { background: var(--white); }
+
 /* ── what TV puts over it ── */
+.replay-tag { position: absolute; left: var(--edge); top: max(4vh, env(safe-area-inset-top)); padding: calc(var(--u) * 0.45) calc(var(--u) * 1.1) calc(var(--u) * 0.6); background: var(--glass); font: 700 calc(var(--u) * 1.9)/1 var(--head); text-transform: uppercase; letter-spacing: 0.02em; transition: top 0.25s; animation: strip-comes 0.4s 0.3s both; }
+.awake .replay-tag { top: calc(max(2.4vh, env(safe-area-inset-top)) + 64px); }
 .on-air { position: absolute; inset: 0 var(--room) 0 0; overflow: hidden; pointer-events: none; }
 .plate { position: absolute; left: var(--edge); bottom: calc(var(--low) + var(--u) * 8.4); display: flex; max-width: min(calc(var(--u) * 62), 100% - 2 * var(--edge)); background: var(--glass); clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path 0.4s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 0.4s; }
 .plate.on { clip-path: inset(0); visibility: visible; transition: clip-path 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
@@ -69,7 +81,7 @@
 .plate .story { grid-column: 1 / -1; padding: calc(var(--u) * 0.6) calc(var(--u) * 1.6) calc(var(--u) * 0.7); background: var(--panel); }
 .plate .story span { color: var(--muted); }
 
-.strip { position: absolute; left: 50%; bottom: var(--low); display: flex; height: calc(var(--u) * 4.2); translate: -50% 0; background: rgba(11, 14, 13, 0.95); transition: bottom 0.25s; animation: strip-comes 0.5s both; }
+.strip { position: absolute; z-index: 1; left: 50%; bottom: var(--low); display: flex; height: calc(var(--u) * 4.2); translate: -50% 0; background: rgba(11, 14, 13, 0.95); transition: bottom 0.25s; animation: strip-comes 0.5s both; }
 @keyframes strip-comes { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .strip > div { display: flex; align-items: center; padding-inline: calc(var(--u) * 1.2); border-left: 1px solid var(--hair); font-family: var(--head); white-space: nowrap; }
 .strip > div:first-child { border-left: 0; }

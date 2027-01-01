@@ -2,7 +2,7 @@
  * Settings (proposal doc's Settings table). This computer's settings only; gameplay switches that
  * belong to a franchise (who does which job, whether you can be fired) come with the host's SET.
  */
-import { LookRow, MotionRow, PicturesRow, TextSizeRow, Toggle } from "./SettingRows.js";
+import { LookRow, MotionRow, PicturesRow, ReplaysRow, TextSizeRow, Toggle } from "./SettingRows.js";
 import type { Settings } from "./settings.js";
 
 export function SettingsScreen({ settings, onChange, onDone }: { settings: Settings; onChange: (s: Settings) => void; onDone: () => void }) {
@@ -21,6 +21,7 @@ export function SettingsScreen({ settings, onChange, onDone }: { settings: Setti
         <LookRow settings={settings} onChange={onChange} />
         <PicturesRow settings={settings} onChange={onChange} />
         <MotionRow settings={settings} onChange={onChange} />
+        <ReplaysRow settings={settings} onChange={onChange} />
       </section>
       <details className="pad">
         <summary>Advanced</summary>

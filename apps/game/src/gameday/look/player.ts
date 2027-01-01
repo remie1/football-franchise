@@ -5,6 +5,7 @@
  */
 import type { Rig } from "../skeleton.js";
 import { HEAD, LIGHT, ROW } from "./shaders.js";
+import { TURF } from "./turf.js";
 
 /** How far out the shoulder of the body the players' numbers and name were laid out on is. */
 const FIRST_SHOULDER = 0.205;
@@ -78,15 +79,15 @@ void main() {
   gl_Position = vec4(2. * s.x / uSize.x - s.z, s.z - 2. * s.y / uSize.y, ((z + a) * s.z - 2. * z * a) / (z - a), s.z);
 }`;
 
-export const PLAYER = HEAD + LIGHT + ROW + `
+export const PLAYER = HEAD + LIGHT + ROW + TURF + `
 in vec3 vRest, vRestNormal, vPos;
 in vec4 vTurn;
 in vec2 vSpot;
 flat in int vPiece, vMan;
 out vec4 color;
 uniform sampler2D uMen, uDigits, uMarks, uShape, uLook, uWear, uNames;
-uniform vec3 uEye, uAcross;
-uniform float uHaze, uDeep, uNamed, uWiden;
+uniform vec3 uEye;
+uniform float uHaze, uNamed, uWiden;
 uniform vec3 uShoulder, uHip, uKnee, uAnkle;
 
 vec4 at(int column) { return texelFetch(uMen, ivec2(column, vMan), 0); }
@@ -111,13 +112,7 @@ vec3 around(vec3 d, float blur) {
 }
 
 void main() {
-  // the blades in front of his shoes: how high they stand here, and how far up its blade this spot is
-  float tip = 2.;
-  if (uDeep > 0. && vPos.z < .06) {
-    if (vPos.z < .003 * uDeep) discard;
-    float x = dot(vPos, uAcross) * 330. + vPos.z * 60. * sin(dot(vPos, uAcross) * 37.), a = noise(vec2(x, 3.)), b = noise(vec2(x * .57 + 7., 9.));
-    tip = vPos.z / (.032 * uDeep * (.12 + max(a * a * a, b * b) * 1.15 + .25 * noise(vec2(x * .06, 5.))));
-  }
+  float shows = pastBlades(vPos.z);        // the blades in front of him, where he touches the grass
   vec4 helmet = at(CLOTHES), jersey = at(CLOTHES + 1), pants = at(CLOTHES + 2), trim = at(CLOTHES + 3), digits = at(CLOTHES + 4), wears = at(CLOTHES + 5);
   vec3 r = vRest, rn = normalize(vRestNormal);
   float number = jersey.a, soft = fwidth(vRest.z) * .7 + .0008;
@@ -267,8 +262,6 @@ void main() {
   // the inside of his clothes, seen where two pieces of the model do not quite meet: in their own shade, not a hole to the grass
   if (!gl_FrontFacing) L = c * uSky * reached * .4;
 
-  if (tip < 1.) L = uGrass * mix(.55, 1.5, direct) * (.55 + .7 * tip) * (.75 + .5 * noise(vec2(dot(vPos, uAcross) * 190., 1.)));
-
   L = mix(L, vec3(.30, .31, .30), uHaze);
-  color = vec4(toScreen(L / (1. + max(L - .68, 0.) * .72)), 1.);
+  color = vec4(toScreen(L / (1. + max(L - .68, 0.) * .72)), shows);
 }`;

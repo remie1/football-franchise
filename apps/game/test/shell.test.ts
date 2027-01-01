@@ -71,9 +71,14 @@ describe("settings", () => {
     expect(parseSettings(JSON.stringify({ pictures: "HUGE" })).pictures).toBe("FULL");
     expect(parseSettings(JSON.stringify({ pictures: false })).pictures).toBe("FULL");
   });
+  it("shows big plays again unless that was switched off", () => {
+    expect(DEFAULT_SETTINGS.replays).toBe(true);
+    expect(parseSettings(JSON.stringify({ replays: false })).replays).toBe(false);
+    for (const replays of ["no", 0, null]) expect(parseSettings(JSON.stringify({ replays })).replays).toBe(true);
+  });
   it("reads settings stored before there were pictures", () => {
     const old = { textSize: "LARGE", theme: "LIGHT", reducedMotion: true, autosave: false, tips: false, debugView: true };
-    expect(parseSettings(JSON.stringify(old))).toEqual({ ...old, pictures: "FULL" });
+    expect(parseSettings(JSON.stringify(old))).toEqual({ ...old, pictures: "FULL", replays: true });
   });
 });
 

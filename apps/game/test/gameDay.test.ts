@@ -2,13 +2,21 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GamePlay, GameView, TeamId } from "@ff/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { bigAfter, driveOf, isBig, nextDrive } from "../src/gameday/drives.js";
-import { FILES, FIRST_BYTES, firstFiles } from "../src/gameday/files.js";
+import { FILES, FIRST_BYTES, firstFiles, openPictures } from "../src/gameday/files.js";
 import { Show, situationAt } from "../src/gameday/look/show.js";
 import { Pace } from "../src/gameday/pace.js";
 import { Teller, clockWord, downWord, lastName, quarterWord, spotWord } from "../src/gameday/tell.js";
-import { FILM } from "./film.js";
+import { FILM, MOVEMENT } from "./film.js";
+
+// the pictures come from nowhere: what is asked for is written down, and only the movement and the bodies are read
+const asked = vi.hoisted(() => ({ files: [] as string[], movement: "" }));
+vi.mock("../src/scenes/plates.js", () => ({
+  fetchFile: async (src: string) => (asked.files.push(src), new Blob([src.endsWith("movement.json") ? asked.movement : "{}"])),
+  openFilm: () => undefined,
+  playsBigFilms: () => true,
+}));
 
 const PLAYS = FILM.plays;
 const ALL = PLAYS.length;
@@ -220,5 +228,19 @@ describe("the Stadium's pictures", () => {
       const first = firstFiles(size === "small").reduce((sum, f) => sum + bytes(f), 0);
       expect(Math.abs(FIRST_BYTES[size] / first - 1), size).toBeLessThan(0.001);
     }
+  });
+
+  it("give a phone the lighter turf and never the full one, and bring what was said they would", async () => {
+    asked.movement = JSON.stringify(MOVEMENT);
+    vi.stubGlobal("createImageBitmap", async () => ({}));
+    for (const small of [true, false]) {
+      asked.files = [];
+      await openPictures("", small, () => undefined);
+      expect([...asked.files].sort()).toEqual([...firstFiles(small)].sort());
+      const [mine, other] = [[FILES.smallTurf, FILES.smallTurfHeight], [FILES.turf, FILES.turfHeight]];
+      expect(asked.files).toEqual(expect.arrayContaining(small ? mine! : other!));
+      for (const file of small ? other! : mine!) expect(asked.files).not.toContain(file);
+    }
+    vi.unstubAllGlobals();
   });
 });

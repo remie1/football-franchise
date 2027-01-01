@@ -72,7 +72,8 @@ export function Shell() {
   const [yours, setYours] = useState<TeamLabel | null>(null);
   const [table, setTable] = useState<TableTeams | null>(null);
   const pictures = settings.pictures;
-  const still = settings.reducedMotion || pictures === "STILL" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = settings.reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm || pictures === "STILL";
   const plain = pictures === "OFF" || stages.office === null;
   // A backdrop with another key opens again, from the start.
   const opening = `${pictures} ${settings.reducedMotion}`;
@@ -185,7 +186,7 @@ export function Shell() {
   /** A send that shows nothing, for what nobody asked for and nobody need miss. */
   const quiet = useCallback((command: HostCommand) => host.send(command), [host]);
 
-  const stadium = useStadium(send, { field: plain ? "NO" : still ? "ASKED" : "YES", small: pictures === "LIGHT" || window.matchMedia("(hover: none)").matches });
+  const stadium = useStadium(send, { field: plain ? "NO" : still ? "ASKED" : "YES", small: pictures === "LIGHT" || window.matchMedia("(hover: none)").matches, replays: settings.replays, calm });
 
   const inGame = {
     send, quiet, error, stadium: stadium.door,

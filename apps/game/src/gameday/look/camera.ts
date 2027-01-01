@@ -18,10 +18,10 @@ export interface Shown {
   lens: number;
   fromPicture: Mat3;
   field: readonly number[];
-  /** The way that goes from left to right in the picture, on the field. */
-  across: readonly number[];
   /** Where a place on the field is in the picture, in its pixels, and how far away. */
   spot(x: number, y: number, z?: number): [number, number, number];
+  /** The place on the grass in the middle of the picture, so far down it (0 to 1). Above the skyline it means nothing. */
+  grass(down: number): [number, number];
 }
 
 export function times(a: Mat3, b: Mat3): number[] {
@@ -57,19 +57,20 @@ const HAND = { yards: 4.5, beside: 8, over: 4, lens: 4.6 } as const;
  * The longest lens the hand may have, looking the way `aim` does: close over the field and a few yards round it, and further
  * out only as close as the photo still has something to show.
  */
-export function handLimit({ seat }: Camera, aim: Aim): number {
+export function handLimit(camera: Camera, aim: Aim): number {
+  const { seat } = camera;
   const photo = seat.lens * HAND.lens;
-  const { far, beside } = meets(seat, aim);
+  const { far, beside } = meets(camera, aim);
   if (far === Infinity) return photo;
   const close = Math.max(photo, (seat.size[0] * far) / HAND.yards);
   return Math.exp(lerp(Math.log(close), Math.log(photo), off(beside)));
 }
 /** How far it is to where the middle of the picture meets the grass, and how far beside the field that is (yards); a look at the sky never meets it. */
-function meets({ at: [x, y, z] }: Seat, { yaw, pitch }: Aim): { far: number; beside: number } {
-  if (pitch > -0.01) return { far: Infinity, beside: Infinity };
-  const far = z / -Math.sin(pitch);
-  const [px, py] = [x + Math.cos(yaw) * Math.cos(pitch) * far, y + Math.sin(yaw) * Math.cos(pitch) * far];
-  return { far, beside: Math.hypot(px - clamp(px, 0, FIELD.long), py - clamp(py, 0, FIELD.wide)) };
+function meets(camera: Camera, aim: Aim): { far: number; beside: number } {
+  if (aim.pitch > -0.01) return { far: Infinity, beside: Infinity };
+  const [a, b, c] = camera.seat.at;
+  const [x, y] = camera.show(aim, 1, 1).grass(0.5);
+  return { far: Math.hypot(x - a, y - b, c), beside: Math.hypot(x - clamp(x, 0, FIELD.long), y - clamp(y, 0, FIELD.wide)) };
 }
 /** 0 while it looks at the field or close beside it, 1 when it looks at something else. */
 const off = (beside: number): number => ease((beside - HAND.beside) / HAND.over);
@@ -77,9 +78,9 @@ const off = (beside: number): number => ease((beside - HAND.beside) / HAND.over)
 /** A lens this much longer than the seat's begins to leave the stands behind the field out of focus, and one this much longer does it fully. */
 const BLURS = { from: 7, all: 12 } as const;
 /** How far out of focus the stands are, 0 to 1, for a look at the field; `byHand` is how much of the look is the player's own, who may look at the stands themselves. */
-export function blurs({ seat }: Camera, aim: Aim, w: number, h: number, byHand: number): number {
-  const long = aim.lens / seat.lens / Math.max(1, h / w);
-  return ease((long - BLURS.from) / (BLURS.all - BLURS.from)) * (1 - byHand * off(meets(seat, aim).beside));
+export function blurs(camera: Camera, aim: Aim, w: number, h: number, byHand: number): number {
+  const long = aim.lens / camera.seat.lens / Math.max(1, h / w);
+  return ease((long - BLURS.from) / (BLURS.all - BLURS.from)) * (1 - byHand * off(meets(camera, aim).beside));
 }
 
 export class Camera {
@@ -94,10 +95,10 @@ export class Camera {
 
   /** Looks at a place on the field so that `yards` of it fit across the picture. */
   at(x: number, y: number, z: number, yards: number): Aim {
-    const [a, b, c] = this.seat.at;
-    const [dx, dy, dz] = [x - a, y - b, z - c];
-    const far = Math.hypot(dx, dy, dz);
-    return { yaw: Math.atan2(dy, dx), pitch: Math.asin(dz / far), roll: 0, lens: (this.seat.size[0] * far) / yards };
+    const { at: [a, b, c], size, toPhoto } = this.seat;
+    const [px, py, d] = [0, 4, 8].map((r) => toPhoto[r]! * x + toPhoto[r + 1]! * y + toPhoto[r + 2]! * z + toPhoto[r + 3]!) as [number, number, number];
+    // at where the photo has it: straight from the seat it would be up to a yard beside the middle, too much for a close look
+    return { ...this.toward(px / d, py / d, 1), roll: 0, lens: (size[0] * Math.hypot(x - a, y - b, z - c)) / yards };
   }
   /** Looks at a point of the photo so that `across` of its points fit across the picture. */
   toward(px: number, py: number, across: number): Aim {
@@ -140,14 +141,20 @@ export class Camera {
     const turned = [...right.map((a, i) => a * c + up[i]! * s), ...up.map((a, i) => -(a * c - right[i]! * s)), cy * cp, sy * cp, sp];
     const lens = (aim.lens * w) / this.seat.size[0];
     const photo = times(times([lens, 0, w / 2, 0, lens, h / 2, 0, 0, 1], turned), this.fromPhoto);
-    const { toPhoto } = this.seat;
+    const { toPhoto, toField } = this.seat;
     const field: number[] = [];
     for (let r = 0; r < 3; r++) for (let j = 0; j < 4; j++) field.push(photo[r * 3]! * toPhoto[j]! + photo[r * 3 + 1]! * toPhoto[4 + j]! + photo[r * 3 + 2]! * toPhoto[8 + j]!);
+    const fromPicture = inverse(photo);
     return {
-      w, h, lens, field, across: right, fromPicture: inverse(photo),
+      w, h, lens, field, fromPicture,
       spot(x, y, z = 0) {
         const [a, b, d] = [0, 4, 8].map((r) => field[r]! * x + field[r + 1]! * y + field[r + 2]! * z + field[r + 3]!) as [number, number, number];
         return [a / d, b / d, d];
+      },
+      grass(down) {
+        const seen = times(toField, fromPicture);
+        const [x, y, d] = [0, 3, 6].map((r) => (seen[r]! * w) / 2 + seen[r + 1]! * h * down + seen[r + 2]!) as [number, number, number];
+        return [x / d, y / d];
       },
     };
   }

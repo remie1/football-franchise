@@ -242,9 +242,9 @@ through each other a little when they meet. Everybody has one face. An automatic
 
 ## Amendment 2: real men who block, tackle, kick and officiate
 
-- **Date:** 2026-12-27. **Status:** the owner said yes to the plan (card, 2026-12-26 21:05Z: "the big linemen, the officials and
-  about 13 more movements, blocks and tackles first", never more than 10,000 credits in all). This amendment is PROPOSED until
-  its pull request is merged. Eight movements were enough, and 5,910 credits are spent in all. It takes up what amendment 1 left open:
+- **Date:** 2026-12-27. **Status:** RULED, and merged on 2026-12-27 (pull request 200, the owner's card of 13:53Z). The owner had said yes to the
+  plan (card, 2026-12-26 21:05Z: "the big linemen, the officials and about 13 more movements, blocks and tackles first", never more than
+  10,000 credits in all). Eight movements were enough, and 5,910 credits are spent in all. It takes up what amendment 1 left open:
   A2's other bodies, and "blocks, tackles, falls, throws, catches and stances are still the poses we made by hand".
 - No contracts edit, no change in the host, the engine or the season. What decides a play is told by the film (H9) as before; only
   how the men do it changes.
@@ -304,3 +304,102 @@ it is not the same on every machine. *Clips of two men together.* They fit one s
 
 **Implied scope.** Everybody has one face, and every passer and kicker is right-handed. While men get up, an arm or a leg still
 goes through another man now and then (in 4 of 100 moments of getting up). An automatic close replay after a big play. All unruled.
+
+## Amendment 3: sharp grass up close
+
+- **Date:** 2026-12-27. **Status:** PROPOSED until its pull request is merged. The owner's goal is "we need to get the game graphics to the
+  standards of today's leading games" (2026-12-24 20:24Z). Amendment 2 brought the camera close to real men who stood on a blurry enlargement of
+  a photo. This is the first half of what a card of 2026-12-27 recommends as the next step for game day: sharp grass, then close replays.
+- No contracts edit, no change in the host, the engine, the season or the staging. Only the picture changes. No credits were spent.
+- It takes the place of A4's "blades of grass, laid over the photo's grass".
+
+| Claim | Source | Kind |
+|---|---|---|
+| Close to a man one point of the photo is 3 to 13 pixels wide on a full HD screen | amendment 2, B9 | COMPUTED |
+| The patch of turf is 2.2 meters square, with 744,947 blades; the middle eight tenths of those that are seen stand 13 to 30 mm high | our own program that grows it, the picture it made | COMPUTED |
+| Before the first play 12,929,832 bytes come in, 11,175,993 until now; on a phone 4,688,593, until now 4,430,678 | the list `assets/scenes/stadium.json` | COMPUTED |
+| A close picture takes 1.03 to 1.06 seconds to draw without a graphics card, 1.15 to 1.23 until now; another one .88 to 1.02, .97 to 1.0 until now | two plays at 1920 by 1080, five pictures each, on the build machine | COMPUTED |
+| While the camera drifts, a place on the grass changes by 1.3 of 255 shades, the enlarged photo by .9: it does not shimmer | 24 pictures, seen through a blur of .8 pixels | COMPUTED |
+| From which zoom on the ground is drawn (1.3 to 2.8 times the seat's lens), how much of the photo's own lumps stays, how worn the paint is | seen on the test games' plays | CHOSEN, by eye |
+
+**C1. Close up the ground is drawn, not enlarged.** From 2.8 times the seat's own lens on, all of the grass is ours; wider, it is the photo, and between
+the two one turns into the other. Its colors stay the photo's: sun and shade, stripes, worn places. A picture of the ground from straight above
+(`ground.webp`) holds them, without paint, posts or people.
+
+**C2. A real patch of turf.** Our own program grew it blade by blade, with this evening's low sun on it, and looked at it from the seat's own low
+angle. Two pictures hold it: the light on the blade that is seen at each point, and how high that blade stands. The patch is laid like a
+honeycomb, moved its own way in every cell and in two sizes, so nobody sees it repeat. It lies fixed on the photo, because the camera never
+leaves its seat, so nothing swims when the camera turns or zooms.
+
+**C3. Everything lies on blades.** Paint and shadows are looked up where the blade stands that is seen, so their edges break up on the grass, and worn paint
+is on the tall blades and not on the low ones. Shoes, hands, the ball and the markers sink in: the blades in front of them hide them.
+
+**C4. The white border, the markers, the ball.** The border round the field is drawn as wide as the photo has it. The 12 orange markers of the end zones are
+small boxes that stand in the light, where the photo has its five and where the NFL has the others. The ball has its leather, seams and laces.
+
+**C5. Who stands on the sideline stays the photo's.** `ground.webp` also says where somebody stands; round his edge the photo itself is asked whether a
+point is still him or the ground behind him.
+
+**C6. The map of the sun without the goal posts.** `sun.png` took the yellow of the near crossbar for sunlight, and the letters under it were lit as by a
+lamp. They no longer are.
+
+**C7. The pack** is `stadium-4.tar`. A phone gets the patch in a quarter of its size.
+
+**Rejected.** *A larger photo.* No enlargement shows blades that the photo does not have. *Millions of real blades in every picture.* A phone could not draw
+them, and the camera sees them from one place only, so a picture of them does the same. *Grass made up by noise in the shader*, as amendment 1
+had it over the photo: it never looked grown.
+
+**Implied scope.** The people on the sideline and the stands are still the photo, and soft from close by. The grass does not bend or tear where men run.
+An automatic close replay after a big play comes next. All unruled.
+
+
+## Amendment 4: big plays are shown again up close
+
+- **Date:** 2026-12-27. **Status:** PROPOSED until its pull request is merged. The owner's goal is "we need to get the game graphics to the
+  standards of today's leading games" (2026-12-24 20:24Z). A game of today, and every broadcast, shows its big plays again: close, slowly, with
+  the team's colors coming across the picture. This is the second half of what amendment 3 began.
+- No contracts edit, no change in the host, the engine, the season or the staging. No new pictures and no credits.
+- D5 stands. A replay is one more thing game day does by itself, and every button that leads on ends it at once.
+
+| Claim | Source | Kind |
+|---|---|---|
+| A game has 35 to 52 replays, 398 in nine games. The test league scores far more than the NFL does, so a real score would bring fewer | nine whole games of the test league, planned with the finished code | COMPUTED |
+| A replay lasts 3.9 to 9.2 seconds, 6.3 on average, beside half a second of the band before it; all of a game's last 3.6 to 5.4 minutes | the same | COMPUTED |
+| At the moment itself the man it is about is more than half hidden by others in 109 of 492 looks; 67 of them are at the 115 sacks, where the tackler comes from behind the pile | the same: how much of him the men in front of him cover from the seat | COMPUTED |
+| A look straight from the seat had its place up to 1.2 yards beside the middle of the picture at the near end, .5 at midfield, .3 at the far end | the photo's own sums from field to picture, for 50 places | COMPUTED |
+| Broadcasts of the NFL show a play again close and in slow motion, with the network's or the league's mark coming across the picture before and after | how it is seen on TV every week | GENERAL KNOWLEDGE |
+| How fast time runs, how close the camera goes, how long the band takes, how far the iris opens | looked at on sacks, runs, catches, picks, field goals and stops of the test games | CHOSEN, by eye |
+
+**E1. Which plays, and when.** The big plays of D5 and every sack. A play is shown again once, when it has ended and the game goes on by itself: never
+while it is paused, and not on a look back. The switch "Replays after big plays" is in Settings and in the dressing room, and it is on.
+
+**E2. What is shown.** One or two looks at the moments that made the play, read off the film and the finished staging, never thought up: the tackler and
+his man for a sack, a safety and a stop on fourth down; how the runner came through the line or slipped the last tackler; the catch, the pick or the hand that
+knocked the ball away; the goal line; the kick and the ball on its way to the posts. A runner's moment is the first in which he can be seen
+from our one seat (D1), past the men in front of him. No moment is shown twice. From the seat a ball that went wide can look good once it is past the posts, so
+the camera leaves it there and goes down to the officials behind them, who raise both arms or wave it off.
+
+**E3. Time runs slowly, and slowest in the moment itself:** seven tenths of its usual pace on the way there, a quarter in it, six tenths after it. The stands go
+slowly with it. The camera stays with the man and goes in on him.
+
+**E4. A band comes across the picture** before and after it, slanted, in the colors of the team that did it, with its mark. Under it the picture changes, and it waits
+there when the next play is not ready. Where less motion is asked for, nothing sweeps: the color and the mark fade in and out.
+
+**E5. The camera opens its iris** for a close look into the shade, up to twice the light, as a TV camera does there. White stays white. "Close up" has it too. The wide TV
+picture, the stands and every place in the sun keep the light they had.
+
+**E6. What is told stays as after the play:** the score strip, the light-bulb board, the clock. Of the names over the men only his is there, no trail follows the
+ball, and nothing is painted on the grass. A small tag says that this is a replay.
+
+**E7. Phones.** Held upright, a phone has room above and below and none beside, so the camera goes in closer there. The two officials under the far posts
+both stay in its picture.
+
+**E8. What the camera looks at is in the middle of the picture,** all over the field. It aims at where the photo has a place, and no longer straight from the seat, which
+was up to a yard off at the near end: a fifth of a close picture. The TV camera and "Close up" have it too, so their pictures move by that much there.
+
+**Rejected.** *A camera on the sideline or behind the goal line.* The stadium is a photo from one seat; another place needs new pictures of the stands,
+which is a step of its own. *The whole play again from the snap.* "Run it again" does that, and forty times a game it would be too long. *One slow pace from
+beginning to end.* It is either too slow on the way or too fast in the moment. *A brighter picture everywhere in the shade.* The wide picture lives from its low sun.
+
+**Implied scope.** In a crowd a tackler can still be hidden at the moment itself: the seat is where it is. A line with what the man has done today would need the host to
+send it. Sound is a step of its own. All unruled.

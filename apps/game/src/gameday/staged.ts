@@ -56,11 +56,14 @@ export interface BallNow {
   dir: Vec;
   spin: number;
 }
+/** Where a camera looks, and how many yards of it go across the picture. */
 export interface View {
   x: number;
   y: number;
   z: number;
   wide: number;
+  /** In a replay: so many of them have to fit even on a phone held upright. */
+  least?: number;
 }
 
 /**
